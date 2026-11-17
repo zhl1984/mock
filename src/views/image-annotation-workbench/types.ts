@@ -35,6 +35,15 @@ export interface ImageAnnotationPoint {
   y: number;
 }
 
+/** 骨骼实例保留创建时的模板快照，模板后续修改不影响既有对象。 */
+export interface AnnotationSkeleton {
+  labelId: string;
+  color: string;
+  points: Array<{ id: string; name: string; color: string }>;
+  edges: Array<{ id: string; startId: string; endId: string; color: string }>;
+}
+export type SkeletonDrawingMethod = "point-by-point" | "whole";
+
 /** 不同图元在画布上的渲染方式。 */
 export type ImageAnnotationShape =
   | "rectangle"
@@ -59,7 +68,9 @@ export interface ImageAnnotationResult
   visible: boolean;
   isAiSuggestion: boolean;
   shape?: ImageAnnotationShape;
+  /** 立体框依次保存两面各四点（左上、右上、右下、左下），允许尺寸不同。 */
   points?: ImageAnnotationPoint[];
+  skeleton?: AnnotationSkeleton;
   mask?: AnnotationMaskData;
   depthOffset?: ImageAnnotationPoint;
   isGlobalTag?: boolean;

@@ -58,7 +58,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/** 挂载真实模版编辑器，绑定保存与取消沿用其原底部操作。 */
+/** 挂载真实模板编辑器，绑定保存与取消沿用其原底部操作。 */
 async function mountEditor() {
   const closed = vi.fn();
   const root = mountComponent(LabelTemplateEditor, {
@@ -94,7 +94,7 @@ async function selectRules(root: HTMLElement, names: string[]) {
   }
 }
 
-describe("标签模版规则绑定交互", () => {
+describe("标签模板规则绑定交互", () => {
   it("复制标签带独立规则绑定，删除原标签不删除复制品和规则", async () => {
     const data = await getLabelTemplateEditorData("0001");
     await writeTestMockRecord("label-template-editor:0001", {

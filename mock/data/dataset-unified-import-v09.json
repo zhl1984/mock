@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "maxArchiveBytes": 5000000000,
+  "frameInterval": 1,
+  "types": [
+    { "value": "medical", "formats": ["dicom"] },
+    { "value": "autonomous", "formats": ["nuscenes", "kitti"] },
+    { "value": "image", "formats": ["images", "coco"] },
+    { "value": "video", "formats": ["mp4"] }
+  ],
+  "storage": {
+    "bucketPrefix": "merchant-",
+    "root": "datasets/",
+    "available": true
+  },
+  "scanSamples": {
+    "dicom": { "count": 12, "failed": 0, "categories": [] },
+    "nuscenes": { "count": 32, "failed": 0, "categories": [] },
+    "kitti": { "count": 32, "failed": 0, "categories": [] },
+    "images": { "count": 24, "failed": 1, "categories": [] },
+    "coco": {
+      "count": 24,
+      "failed": 1,
+      "categories": ["person", "car", "bicycle"]
+    },
+    "mp4": { "count": 3, "failed": 0, "categories": [] }
+  },
+  "records": []
+}

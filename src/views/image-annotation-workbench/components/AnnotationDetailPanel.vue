@@ -7,6 +7,10 @@ import type { RadioChangeEvent } from "ant-design-vue/es/radio/interface";
 
 import type { ImageAnnotationResult } from "../types";
 import {
+  annotationObjectName,
+  isAnnotationObjectNameMissing,
+} from "../validation";
+import {
   createDefaultAnnotationAttributes,
   createDefaultEnvironmentAttributes,
   createDefaultRoadAttributes,
@@ -40,11 +44,15 @@ const props = defineProps<{
     type: "must-fix" | "suggestion";
   };
   storageBusy?: boolean;
+  requiredObjectName?: boolean;
+  showAttributeSync?: boolean;
+  attributeSyncDisabled?: boolean;
 }>();
 
 const emit = defineEmits<{
   dragStart: [event: PointerEvent];
   close: [];
+  attributeSync: [];
   qualityComment: [];
   qualityCommentUpdate: [patch: Partial<QualityCommentDraft>];
   qualityCommentSave: [];
@@ -85,8 +93,15 @@ const wearsMask = ref<ImageAnnotationMask>(
 const wearsHelmet = ref<ImageAnnotationHelmet>(
   props.result.wearsHelmet ?? helmetOptions[0],
 );
-const labelName = ref(
-  props.result.labelName ?? `${props.result.label}${props.result.order}`,
+const labelName = ref(annotationObjectName(props.result));
+// 使用与异常列表及提交相同的规则，清空立即红框，撤销恢复也同步清除错误。
+const objectNameMissing = computed(
+  () =>
+    Boolean(props.requiredObjectName) &&
+    isAnnotationObjectNameMissing({
+      ...props.result,
+      labelName: labelName.value,
+    }),
 );
 const isCar = computed(() => label.value === "小轿车");
 const isPedestrian = computed(() => label.value === "行人");
@@ -135,8 +150,7 @@ watch(
     openDoors.value = [...(props.result.openDoors ?? [])];
     wearsMask.value = props.result.wearsMask ?? maskOptions[0];
     wearsHelmet.value = props.result.wearsHelmet ?? helmetOptions[0];
-    labelName.value =
-      props.result.labelName ?? `${props.result.label}${props.result.order}`;
+    labelName.value = annotationObjectName(props.result);
   },
   { deep: true },
 );
@@ -170,9 +184,10 @@ function handleLabelChange(value: string): void {
     wearsHelmet: defaults.wearsHelmet,
   });
 }
-/** 修改当前对象的展示名称，不改变标签类型分组。 */
+/** 保留空名称草稿以供保存和修复，2D全局对象同样允许编辑；审核模式保持只读。 */
 function handleLabelNameChange(value: string): void {
-  if (props.isGlobalTag) return;
+  if (props.isQualityMode || (props.isGlobalTag && !props.requiredObjectName))
+    return;
   labelName.value = value;
   emit("update", { labelName: value });
 }
@@ -278,9 +293,40 @@ function handleHeaderPointerDown(event: PointerEvent): void {
 </script>
 
 <template>
-  <section class="annotation-detail-panel" aria-label="对象属性">
+  <section
+    class="annotation-detail-panel"
+    :class="{ 'annotation-detail-panel--light': light }"
+    aria-label="对象属性"
+  >
     <header class="adp-header" @pointerdown="handleHeaderPointerDown">
-      <strong>对象属性</strong>
+      <div class="adp-heading">
+        <strong>对象属性</strong>
+        <button
+          v-if="showAttributeSync && !isGlobalTag && !isQualityMode"
+          type="button"
+          class="adp-sync-button"
+          :aria-label="t('imageAnnotationSync.title')"
+          :title="t('imageAnnotationSync.title')"
+          :disabled="attributeSyncDisabled || storageBusy"
+          @click="emit('attributeSync')"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M8 5h8M8 10h8M8 15h8M8 20h8M4 19C1 14 1 9 5 4M2 5l3-1 .5 3M20 5c3 5 3 10-1 15M22 19l-3 1-.5-3"
+            />
+          </svg>
+        </button>
+      </div>
       <button
         type="button"
         class="adp-close-button"
@@ -308,11 +354,27 @@ function handleHeaderPointerDown(event: PointerEvent): void {
         ></label
       >
       <label class="adp-field"
-        ><span>对象名称</span
+        ><span
+          >{{ t("imageAnnotationValidation.objectName")
+          }}<span
+            v-if="requiredObjectName"
+            class="adp-required"
+            aria-hidden="true"
+          >
+            *</span
+          ></span
         ><a-input
           :value="labelName"
-          :disabled="props.isGlobalTag || props.isQualityMode"
-          @change="handleLabelNameChange(getInputValue($event))"
+          :disabled="
+            (props.isGlobalTag && !props.requiredObjectName) ||
+            props.isQualityMode
+          "
+          :aria-label="t('imageAnnotationValidation.objectName')"
+          :aria-required="props.requiredObjectName"
+          :aria-invalid="objectNameMissing"
+          :status="objectNameMissing ? 'error' : undefined"
+          :class="{ 'adp-name--error': objectNameMissing }"
+          @update:value="handleLabelNameChange"
       /></label>
       <!-- 业务页复用字段容器并提供属性内容，2D保留原有表单。 -->
       <label v-if="$slots.attributes" class="adp-field">
@@ -533,6 +595,13 @@ function handleHeaderPointerDown(event: PointerEvent): void {
 </style>
 
 <style scoped lang="less">
+/* 浅色共用皮肤对输入框边框有important规则，必填错误需要更具体的选择器覆盖。 */
+.annotation-detail-panel .adp-form :deep(.ant-input.adp-name--error) {
+  border-color: var(--dm-error, #ff4d4f) !important;
+}
+.adp-required {
+  color: var(--dm-error, #ff4d4f);
+}
 .annotation-detail-panel {
   box-sizing: border-box;
   display: flex;
@@ -563,6 +632,36 @@ function handleHeaderPointerDown(event: PointerEvent): void {
 }
 .adp-header strong {
   font-size: 16px;
+}
+.adp-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* 同步按钮显式接收组件主题，不依赖旧浅色皮肤逐个覆盖新增按钮。 */
+.annotation-detail-panel--light {
+  --adp-sync-color: var(--iaw-light-text-secondary, #595959);
+  --adp-sync-border: var(--dm-border, #d9d9d9);
+}
+.adp-sync-button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--adp-sync-border, var(--iaw-control-border, #2a405d));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--adp-sync-color, var(--iaw-text, #dce6f5));
+  cursor: pointer;
+}
+.adp-sync-button:hover:not(:disabled) {
+  color: #1677ff;
+  border-color: #1677ff;
+}
+.adp-sync-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 .adp-close-button {
   display: grid;

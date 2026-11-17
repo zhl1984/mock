@@ -1,5 +1,6 @@
 import { readFile, writeFile, realpath } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { exportIterationMarkdown } from "../assets/integration-source/designs/prd-review-v1/iterations.mjs";
 import { checkManifest } from "./check-manifest.mjs";
 
 /** 汇总原Markdown时只调整文档标题层级，保持代码块与业务正文。 */
@@ -35,10 +36,11 @@ try {
     !output ||
     !["--module", "--page"].includes(option) ||
     !scope ||
-    extra.length
+    (extra.length !== 0 &&
+      (extra.length !== 2 || extra[0] !== "--iteration" || !extra[1]))
   )
     throw new Error(
-      "用法: node export-md.mjs <manifest.json> <输出.md> --module <模块名> 或 --page <页面id>",
+      "用法: node export-md.mjs <manifest.json> <输出.md> --module <模块名> 或 --page <页面id> [--iteration <版本>]",
     );
   const manifest = await checkManifest(file);
   const page =
@@ -84,16 +86,22 @@ try {
   if (option === "--module" && manifest.revisions?.[module]?.length) {
     const cell = (text) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
     result +=
-      "## 修订记录\n\n| 日期 | 修改内容 |\n| --- | --- |\n" +
+      "## 修订记录\n\n| 日期 | 迭代 | 修改内容 |\n| --- | --- | --- |\n" +
       manifest.revisions[module]
-        .map((row) => `| ${row.date} | ${cell(row.content)} |`)
+        .map(
+          (row) =>
+            `| ${row.date} | ${cell(row.version || "—")} | ${cell(row.content)} |`,
+        )
         .join("\n") +
       "\n\n";
   }
   for (const { item, number } of selected)
     result +=
       rebase(
-        await readFile(resolve(base, item.file), "utf8"),
+        exportIterationMarkdown(
+          await readFile(resolve(base, item.file), "utf8"),
+          extra[1],
+        ),
         number,
         item.name,
       ) + "\n";

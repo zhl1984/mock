@@ -15,11 +15,14 @@ import AnnotationTimeline from "./components/AnnotationTimeline.vue";
 import AnnotationWorkbenchHeader from "./components/AnnotationWorkbenchHeader.vue";
 import AnnotationWorkbenchSettings from "./components/AnnotationWorkbenchSettings.vue";
 import AnnotationAiPanel from "./components/AnnotationAiPanel.vue";
+import AnnotationAttributeSyncModal from "./components/AnnotationAttributeSyncModal.vue";
+import type { AttributeSyncOptions } from "./attributeSync";
 import {
-  runImageAnnotationAi,
-  type ImageAnnotationAiRequest,
-} from "@/api/image-annotation-ai";
+  runImageAnnotationAssistance,
+  type ImageAnnotationAssistanceRequest,
+} from "@/api/image-annotation-assistance";
 import { createAnnotationDisplaySettings } from "./displaySettings";
+import { validateAnnotationObjectNames } from "./validation";
 import {
   IMAGE_ANNOTATION_SAMPLES,
   IMAGE_ANNOTATION_TIMELINE,
@@ -105,6 +108,16 @@ const {
   canToggleKeyframe,
 } = sequence;
 const comments = ref(createInitialImageAnnotationComments());
+// 统一检查全样本而非仅当前帧，隐藏对象和其他帧的空名称也会拦截提交。
+const validationIssues = computed(() =>
+  validateAnnotationObjectNames([
+    ...sequence.sequence.value.globals,
+    ...sequence.sequence.value.tracks.flatMap((track) => [
+      ...Object.values(track.keyframes),
+      ...Object.values(track.interpolated),
+    ]),
+  ]),
+);
 // 批注删除态按样本全部帧判断，不受当前帧投影及对象可见性影响。
 const existingCommentTargetNames = computed(() => [
   ...new Set(
@@ -123,6 +136,7 @@ let applyingSnapshot = false;
 let draftSaveFailed = false;
 const storageLoadFailed = ref(false);
 const storageBusy = ref(false);
+const attributeSyncOpen = ref(false);
 const qualityCommentOpen = ref(false);
 const sampleCommentOpen = ref(false);
 const sampleCommentOpinion = ref("");
@@ -168,6 +182,7 @@ const clipboardEnabled = computed(
     !failed.value &&
     !qualityCommentOpen.value &&
     !sampleCommentOpen.value &&
+    !attributeSyncOpen.value &&
     !rejectModalOpen.value &&
     !helpOpen.value &&
     !settingsOpen.value &&
@@ -396,9 +411,67 @@ function handleTrackDelete(resultId: string): void {
 
 /** 写入对象属性面板的字段变化，并保留一次可撤销快照。 */
 function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
-  if (!selectedResultId.value || isQualityMode.value) return;
-  sequence.updateResult(selectedResultId.value, patch);
-  isSaved.value = false;
+  if (!selectedResultId.value || isQualityMode.value || storageBusy.value)
+    return;
+  if (sequence.updateFrameAttributes(selectedResultId.value, patch))
+    isSaved.value = false;
+}
+
+// 当前帧必须真实存在源对象，不能用跨帧选择的最近结果冒充本帧来源。
+const attributeSyncSource = computed(() =>
+  results.value.find(
+    (result) => result.id === selectedResultId.value && !result.isGlobalTag,
+  ),
+);
+const attributeSyncDisabled = computed(
+  () =>
+    isQualityMode.value ||
+    storageBusy.value ||
+    storageLoadFailed.value ||
+    loading.value ||
+    failed.value ||
+    !attributeSyncSource.value,
+);
+// 上下文变化立即关闭，防止弹窗确认时意外把另一个对象或帧当作来源。
+watch(
+  [
+    sampleId,
+    currentFrame,
+    selectedResultId,
+    isQualityMode,
+    attributeSyncDisabled,
+  ],
+  () => {
+    attributeSyncOpen.value = false;
+  },
+);
+
+/** 只读或未就绪时不打开批量写入入口。 */
+function handleAttributeSyncOpen(): void {
+  if (!attributeSyncDisabled.value) attributeSyncOpen.value = true;
+}
+
+/** 批量确认共用现有暂存及历史，缺失帧跳过且永不新建其他轨迹。 */
+function handleAttributeSyncConfirm(options: AttributeSyncOptions): void {
+  if (attributeSyncDisabled.value || !attributeSyncSource.value) return;
+  const result = sequence.syncAttributes(
+    attributeSyncSource.value.id,
+    options,
+    IMAGE_ANNOTATION_TIMELINE.totalFrames,
+  );
+  attributeSyncOpen.value = false;
+  if (result.updatedFrames) {
+    isSaved.value = false;
+    message.success(
+      t("imageAnnotationSync.success", { count: result.updatedFrames }),
+    );
+  } else if (!result.skippedSizes) {
+    message.info(t("imageAnnotationSync.noChanges"));
+  }
+  if (result.skippedSizes)
+    message.warning(
+      t("imageAnnotationSync.skipped", { count: result.skippedSizes }),
+    );
 }
 
 /** 画布释放拖拽后只提交当前帧的几何，审核及未就绪资源不允许编辑。 */
@@ -505,8 +578,13 @@ async function handleSave(): Promise<void> {
   message.success("标注结果已保存");
 }
 
-/** 暂存提交结果后进入下一样本；末尾保留当前样本并提示题目已结束。 */
+/** 名称异常不影响保存草稿，但必须修复后才能提交及切换下一样本。 */
 async function handleSubmit(): Promise<void> {
+  if (storageBusy.value || storageLoadFailed.value) return;
+  if (validationIssues.value.length) {
+    message.error(t("imageAnnotationValidation.submitFailed"));
+    return;
+  }
   if (!(await persistCurrentSample({ status: "submitted" }))) return;
   // 最后一个样本仍需保存提交状态，但不能循环回到首个样本。
   if (!canGoNext.value) {
@@ -613,12 +691,14 @@ function handleAiOpenChange(open: boolean): void {
 }
 
 /** 模拟结果整批追加到发起时的当前帧，旧请求或失败不改变任何已有标注。 */
-async function handleAiRun(request: ImageAnnotationAiRequest): Promise<void> {
+async function handleAiRun(
+  request: ImageAnnotationAssistanceRequest,
+): Promise<void> {
   if (aiUnavailable.value || aiRunning.value) return;
   const version = ++aiRequestVersion;
   aiRunning.value = true;
   try {
-    const inputs = await runImageAnnotationAi(request);
+    const inputs = await runImageAnnotationAssistance(request);
     if (version !== aiRequestVersion || aiUnavailable.value) return;
     const created = sequence.addAiResults(inputs);
     if (!created.length) {
@@ -642,14 +722,25 @@ function handleToolChange(tool: ImageAnnotationTool): void {
     tool !== "move" &&
     tool !== "rectangle" &&
     tool !== "polygon" &&
-    tool !== "mask"
+    tool !== "line" &&
+    tool !== "cuboid" &&
+    tool !== "mask" &&
+    tool !== "point" &&
+    tool !== "skeleton-point"
   )
     return;
   if (
     activeTool.value === tool &&
-    (tool === "rectangle" || tool === "polygon" || tool === "mask")
+    (tool === "rectangle" ||
+      tool === "polygon" ||
+      tool === "line" ||
+      tool === "cuboid" ||
+      tool === "mask" ||
+      tool === "point" ||
+      tool === "skeleton-point")
   ) {
-    annotationCanvas.value?.openToolPanel();
+    if (tool === "skeleton-point") annotationCanvas.value?.toggleToolPanel();
+    else annotationCanvas.value?.openToolPanel();
     return;
   }
   activeTool.value = activeTool.value === tool ? null : tool;
@@ -662,7 +753,11 @@ function handleToolDrop(tool: ImageAnnotationTool): void {
     tool === "move" ||
     tool === "rectangle" ||
     tool === "polygon" ||
-    tool === "mask"
+    tool === "line" ||
+    tool === "cuboid" ||
+    tool === "mask" ||
+    tool === "point" ||
+    tool === "skeleton-point"
   )
     activeTool.value = tool;
 }
@@ -725,6 +820,7 @@ function handleToolShortcut(event: KeyboardEvent): void {
     event.shiftKey ||
     qualityCommentOpen.value ||
     sampleCommentOpen.value ||
+    attributeSyncOpen.value ||
     rejectModalOpen.value ||
     helpOpen.value ||
     settingsOpen.value ||
@@ -806,6 +902,9 @@ function handleToolShortcut(event: KeyboardEvent): void {
     "1": "move",
     "2": "rectangle",
     "3": "polygon",
+    "4": "line",
+    "5": "cuboid",
+    "7": "point",
   };
   const tool = shortcuts[event.key.toLowerCase()];
   if (!tool) return;
@@ -1025,6 +1124,8 @@ function handleToolDragStart(
     tool !== "move" &&
     tool !== "rectangle" &&
     tool !== "polygon" &&
+    tool !== "line" &&
+    tool !== "cuboid" &&
     tool !== "mask"
   ) {
     event.preventDefault();
@@ -1103,8 +1204,7 @@ function handleToolDragStart(
             </button>
             <button
               type="button"
-              draggable="false"
-              disabled
+              draggable="true"
               title="立体框工具（5）"
               aria-label="立体框工具"
               :class="{ 'iaw-tool--active': activeTool === 'cuboid' }"
@@ -1132,8 +1232,7 @@ function handleToolDragStart(
             </button>
             <button
               type="button"
-              draggable="false"
-              disabled
+              draggable="true"
               title="线段工具（4）"
               aria-label="线段工具"
               :class="{ 'iaw-tool--active': activeTool === 'line' }"
@@ -1148,7 +1247,6 @@ function handleToolDragStart(
             <button
               type="button"
               draggable="false"
-              disabled
               title="骨骼点工具（6）"
               aria-label="骨骼点工具"
               :class="{ 'iaw-tool--active': activeTool === 'skeleton-point' }"
@@ -1162,8 +1260,7 @@ function handleToolDragStart(
             </button>
             <button
               type="button"
-              draggable="false"
-              disabled
+              draggable="true"
               title="点工具（7）"
               aria-label="点工具"
               :class="{ 'iaw-tool--active': activeTool === 'point' }"
@@ -1198,6 +1295,8 @@ function handleToolDragStart(
             :context-key="aiContextKey"
             :tools-element="drawingTools"
             :canvas-element="annotationCanvas?.element"
+            :image-width="resource?.imageWidth"
+            :image-height="resource?.imageHeight"
             @open-change="handleAiOpenChange"
             @run="handleAiRun"
           />
@@ -1286,6 +1385,8 @@ function handleToolDragStart(
         </div>
         <AnnotationResultPanel
           ref="resultPanel"
+          show-validation
+          :validation-issues="validationIssues"
           :light="isLightTheme"
           :canvas-element="annotationCanvas?.element"
           :results="panelResults"
@@ -1296,10 +1397,13 @@ function handleToolDragStart(
           :current-reviewer="currentReviewer"
           :storage-busy="storageBusy"
           :selected-result-id="selectedResultId"
+          show-attribute-sync
+          :attribute-sync-disabled="attributeSyncDisabled"
           :quality-comment="{
             reason: qualityOpinion,
             type: qualityCommentType,
           }"
+          @attribute-sync="handleAttributeSyncOpen"
           @select="handleResultSelect"
           @panel-open-change="isResultPanelOpen = $event"
           @quality-comment="handleQualityComment"
@@ -1314,6 +1418,17 @@ function handleToolDragStart(
           @update-result="handleResultUpdate"
         />
       </section>
+      <AnnotationAttributeSyncModal
+        v-if="attributeSyncSource"
+        :open="attributeSyncOpen"
+        :result="attributeSyncSource"
+        :current-frame="currentFrame"
+        :total-frames="IMAGE_ANNOTATION_TIMELINE.totalFrames"
+        :light="isLightTheme"
+        :busy="storageBusy"
+        @cancel="attributeSyncOpen = false"
+        @confirm="handleAttributeSyncConfirm"
+      />
       <a-modal
         :open="sampleCommentOpen"
         :title="t('imageAnnotationWorkbench.sampleComment')"

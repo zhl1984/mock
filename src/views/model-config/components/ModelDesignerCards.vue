@@ -18,7 +18,7 @@ const emit = defineEmits<{
 const selectedDesigners = ref([...props.modelValue]);
 const activeCategoryKey = ref<ProjectTypeCategoryKey>("image");
 const designerCategories = PROJECT_TYPE_CATEGORIES;
-// 模型 CT 保留原选择值，仅映射到标签模版的医学影像图形。
+// 模型 CT 保留原选择值，仅映射到标签模板的医学影像图形。
 const designerIconTypes: Record<string, string> = {
   "image-2d": "image-2d",
   ct: "ct-medical-image",

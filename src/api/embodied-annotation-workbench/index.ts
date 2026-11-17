@@ -2,7 +2,6 @@ import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getCreatedProjectDesignDetail } from "@/api/project-design";
 import { i18n } from "@/locales";
 import { DEFAULT_EMBODIED_MEDIA_ID, getEmbodiedTaskMedia } from "./task-media";
-import { embodiedEpisodeMock } from "./seed";
 import { validateEpisode } from "./validation";
 import {
   isEpisodeSnapshot,
@@ -12,6 +11,7 @@ import { loadEmbodiedTemplate, normalizeEpisodeTemplate } from "./template";
 import { validateEpisodeTemplate } from "./template-values";
 import type {
   EmbodiedVideoSample,
+  EmbodiedEpisode,
   EpisodeSnapshot,
   WorkbenchContext,
 } from "./types";
@@ -19,6 +19,8 @@ import type {
 /** 明确的具身任务绑定，供页面异步加载后展示入口和样本导航。 */
 export interface EmbodiedTask {
   toolCode: typeof EMBODIED_DESIGNER_CODE;
+  mode: "annotation" | "review";
+  annotationTaskId: string;
   taskName: string;
   sampleIds: string[];
   samples: EmbodiedVideoSample[];
@@ -29,9 +31,18 @@ const tasks: Record<string, string> = {
   "project-task-1": "graspAnnotation",
   "project-task-3": "trajectoryAnnotation",
   "project-task-5": "intentAnnotation",
+  "project-task-2": "graspReview",
+  "project-task-4": "trajectoryReview",
+  "project-task-6": "intentReview",
+};
+// 审核与对应标注共用素材及答案，不按任务顺序猜测来源。
+const reviewTasks: Record<string, string> = {
+  "project-task-2": "project-task-1",
+  "project-task-4": "project-task-3",
+  "project-task-6": "project-task-5",
 };
 
-/** 显式绑定已配置的本地具身项目及三个标注任务，不推断真实接口工具类型。 */
+/** 显式绑定具身标注/审核任务，审核使用对应标注任务的素材清单。 */
 export async function getEmbodiedTask(
   projectId: string,
   taskId: string,
@@ -44,9 +55,12 @@ export async function getEmbodiedTask(
       "测试具身智能"
   )
     return null;
-  const samples = await getEmbodiedTaskMedia(projectId, taskId);
+  const annotationTaskId = reviewTasks[taskId] ?? taskId;
+  const samples = await getEmbodiedTaskMedia(projectId, annotationTaskId);
   return {
     toolCode: EMBODIED_DESIGNER_CODE,
+    mode: reviewTasks[taskId] ? "review" : "annotation",
+    annotationTaskId,
     taskName: i18n.global.t(
       `taskManagement.projectTasks.designNames.${nameKey}`,
     ),
@@ -68,12 +82,16 @@ function storageKey(
   context: WorkbenchContext,
   mediaId = DEFAULT_EMBODIED_MEDIA_ID,
 ): string {
-  const parts = [context.projectId, context.taskId, context.itemId];
+  const parts = [
+    context.projectId,
+    reviewTasks[context.taskId] ?? context.taskId,
+    context.itemId,
+  ];
   if (mediaId !== DEFAULT_EMBODIED_MEDIA_ID) parts.push(mediaId);
   return `embodied-annotation:${parts.map(encodeURIComponent).join(":")}`;
 }
 
-/** 任务详情按当前素材读取提交状态，不依赖工作台模版是否已配置完成。 */
+/** 任务详情按当前素材读取提交状态，不依赖工作台模板是否已配置完成。 */
 export async function getEmbodiedSampleSubmitted(
   context: WorkbenchContext,
 ): Promise<boolean> {
@@ -87,7 +105,7 @@ export async function getEmbodiedSampleSubmitted(
 }
 
 /**
- * 按项目、任务和样本读取完整快照，首次访问才返回独立种子。
+ * 按项目、任务和样本读取完整快照，无保存记录时从空白开始标注。
  * 使用当前绑定模板规范化加载副本；损坏文件或缺失模板直接反馈。
  * 加载不保存，不改写用户已试标的源文件及原保存时间。
  */
@@ -103,7 +121,7 @@ export async function loadEmbodiedEpisode(
     const cleaned = removeUnboundSupplement(saved);
     // 历史补充字段按用户要求移除；不重置savedAt或覆盖其他标注。
     const normalized = normalizeEpisodeTemplate(cleaned, template);
-    // 首次迁移动作绑定ID需落盘，后续模版重命名不会再次依赖旧显示名。
+    // 首次迁移动作绑定ID需落盘，后续模板重命名不会再次依赖旧显示名。
     const migratedBinding =
       template.editorKind === "embodied" &&
       saved.episode.actions.some(
@@ -124,7 +142,26 @@ export async function loadEmbodiedEpisode(
     };
     return normalized;
   }
-  const episode = structuredClone(embodiedEpisodeMock);
+  // 从业务元数据构造空白快照，不把已标演示种子带入生产加载链路。
+  const episode: EmbodiedEpisode = {
+    id: `EP-20260908-${String(task.sampleIds.indexOf(context.itemId) + 21).padStart(6, "0")}`,
+    taskName: task.taskName,
+    taskDescription: "",
+    scene: "具身智能",
+    source: "第一视角 RGB 视频",
+    durationMs: sample.durationMs,
+    fps: sample.fps,
+    resolution: `${sample.width}×${sample.height}`,
+    annotator: "",
+    version: "v1.3.0",
+    actions: [],
+    targets: [],
+    media: [{ key: "rgb", label: "RGB 相机", type: "video" }],
+    saveState: "本地离线编辑",
+    qualityState: "未提交",
+    taskNote: "",
+    globalAttributes: {},
+  };
   episode.video = {
     mediaId: sample.mediaId,
     url: sample.url,
@@ -132,23 +169,6 @@ export async function loadEmbodiedEpisode(
     height: sample.height,
     thumbnailAtlas: sample.thumbnailAtlas,
   };
-  episode.durationMs = sample.durationMs;
-  episode.fps = sample.fps;
-  episode.resolution = `${sample.width}×${sample.height}`;
-  // 仅首个原始演示样本保留预标内容，其余新样本从空白真实流程开始。
-  if (
-    context.itemId !== "project-sample-1" ||
-    sample.mediaId !== DEFAULT_EMBODIED_MEDIA_ID
-  ) {
-    episode.actions = [];
-    episode.targets = [];
-    episode.taskDescription = "";
-    episode.taskOutcome = undefined;
-    episode.taskNote = "";
-    episode.globalAttributes = {};
-  }
-  episode.taskName = task.taskName;
-  episode.id = `EP-20260908-${String(task.sampleIds.indexOf(context.itemId) + 21).padStart(6, "0")}`;
   return normalizeEpisodeTemplate({ episode, savedAt: null }, template);
 }
 
@@ -160,6 +180,9 @@ export async function saveEmbodiedEpisode(
   const task = await getContextTask(context);
   const sample = task.samples.find((item) => item.itemId === context.itemId)!;
   const key = storageKey(context, sample.mediaId);
+  // 本轮审核仅演示交互，不能通过标注保存入口覆写原始结果。
+  if (task.mode === "review")
+    throw new Error(i18n.global.t("embodiedWorkbench.locked"));
   const existing = await readMockStorage(key, isEpisodeSnapshot);
   if (existing?.episode.qualityState === "质检中")
     throw new Error(i18n.global.t("embodiedWorkbench.locked"));

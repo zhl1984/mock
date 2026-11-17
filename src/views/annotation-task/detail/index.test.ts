@@ -859,6 +859,42 @@ describe("任务管理列表项目名在标注和审核详情中回显", () => {
 });
 
 describe("具身智能工作台新标签页入口", () => {
+  it("具身审核任务进入同一工作台并携带审核模式", async () => {
+    const project = await createProjectDesign({
+      ...(await getLocalProjectDetail("PJ202609230001"))!,
+      projectName: "测试具身智能",
+      sceneName: "具身智能",
+    });
+    routeState.params = {
+      projectId: project.projectCode,
+      taskId: "project-task-4",
+    };
+    routeState.name = "project-management-task-review-detail";
+    routeState.fullPath = `/project-management/${project.projectCode}/tasks/project-task-4/review`;
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".annotation-task-workbench-button"),
+      ).not.toBeNull(),
+    );
+    container
+      .querySelector<HTMLButtonElement>(".annotation-task-workbench-button")!
+      .click();
+    const url = new URL(String(open.mock.calls[0]?.[0]), "http://localhost");
+    expect(url.pathname).toBe("/uitool/embodied-annotation");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      taskId: "project-task-4",
+      mode: "review",
+      itemId: "project-sample-1",
+    });
+    open.mockRestore();
+  });
+
   it("按任务素材清单展示具身样本并点击对应样本打开工作台", async () => {
     const project = await createProjectDesign({
       ...(await getLocalProjectDetail("PJ202609230001"))!,

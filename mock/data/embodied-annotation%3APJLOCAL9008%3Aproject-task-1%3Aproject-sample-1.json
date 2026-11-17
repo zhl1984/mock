@@ -2,7 +2,7 @@
   "episode": {
     "id": "EP-20260908-000021",
     "taskName": "机器人抓取动作标注任务",
-    "taskDescription": "以第一视角标注操作员从货篮抓取包装商品，将其移动至指定货架挂钩，并完成对准、挂放与释放的全过程。",
+    "taskDescription": "",
     "scene": "具身智能",
     "source": "第一视角 RGB 视频",
     "durationMs": 8986,
@@ -14,76 +14,9 @@
     "qualityState": "未提交",
     "targets": [
       {
-        "id": "target-package-01",
+        "id": "target-33ade3b0-b16c-43cd-86bd-138ae827863a",
         "trackId": "T01",
-        "category": "商品",
-        "name": "待补货包装商品",
-        "state": "被抓取",
-        "occlusion": 18,
-        "truncated": false,
-        "keyframes": [
-          {
-            "frame": 36,
-            "timeMs": 1200,
-            "box": {
-              "x": 34,
-              "y": 23,
-              "width": 15,
-              "height": 30
-            },
-            "visible": true
-          },
-          {
-            "frame": 57,
-            "timeMs": 1860,
-            "box": {
-              "x": 34,
-              "y": 24,
-              "width": 15,
-              "height": 30
-            },
-            "visible": true
-          },
-          {
-            "frame": 96,
-            "timeMs": 3200,
-            "box": {
-              "x": 47,
-              "y": 28,
-              "width": 14,
-              "height": 29
-            },
-            "visible": true
-          },
-          {
-            "frame": 156,
-            "timeMs": 5200,
-            "box": {
-              "x": 67,
-              "y": 30,
-              "width": 13,
-              "height": 28
-            },
-            "visible": true
-          },
-          {
-            "frame": 234,
-            "timeMs": 7800,
-            "box": {
-              "x": 76,
-              "y": 31,
-              "width": 12,
-              "height": 27
-            },
-            "visible": true
-          }
-        ],
-        "labelId": "retail-product"
-      },
-      {
-        "id": "target-731b694a-f1e3-4861-9965-3c394026886b",
-        "trackId": "T02",
-        "name": "商品",
+        "name": "牙刷",
         "category": "商品",
         "labelId": "retail-product",
         "attributes": {},
@@ -92,109 +25,13 @@
         "truncated": false,
         "keyframes": [
           {
-            "frame": 0,
-            "timeMs": 0,
+            "frame": 19,
+            "timeMs": 633.3333333333334,
             "box": {
-              "x": 32.58435677955588,
-              "y": 21.463424719844518,
-              "width": 17.66762808584543,
-              "height": 39.415429571737725
-            },
-            "visible": true
-          }
-        ]
-      },
-      {
-        "id": "target-c3eb7aba-6a9b-4d7c-b9e0-7a461dff49b7",
-        "trackId": "T03",
-        "name": "商品 3",
-        "category": "商品",
-        "labelId": "retail-product",
-        "attributes": {},
-        "state": "未知",
-        "occlusion": 0,
-        "truncated": false,
-        "keyframes": [
-          {
-            "frame": 89,
-            "timeMs": 2959,
-            "box": {
-              "x": 32.33973762560476,
-              "y": 25.494493376890105,
-              "width": 18.27665612206922,
-              "height": 56.4818260761692
-            },
-            "visible": true
-          }
-        ]
-      },
-      {
-        "id": "target-a764ef56-636e-4b16-9fc2-06c730f4edb7",
-        "trackId": "T04",
-        "name": "挂钩 4",
-        "category": "挂钩",
-        "labelId": "retail-hook",
-        "attributes": {},
-        "state": "未知",
-        "occlusion": 0,
-        "truncated": false,
-        "keyframes": [
-          {
-            "frame": 150,
-            "timeMs": 5004,
-            "box": {
-              "x": 47.077750899392136,
-              "y": 2.18748707769921,
-              "width": 6.5733159657610685,
-              "height": 15.067058126231927
-            },
-            "visible": true
-          }
-        ]
-      },
-      {
-        "id": "target-30b111b1-c29e-4e30-9b53-8fb67e5f31cf",
-        "trackId": "T05",
-        "name": "挂钩 5",
-        "category": "挂钩",
-        "labelId": "retail-hook",
-        "attributes": {},
-        "state": "未知",
-        "occlusion": 0,
-        "truncated": false,
-        "keyframes": [
-          {
-            "frame": 136,
-            "timeMs": 4527,
-            "box": {
-              "x": 46.823440019848654,
-              "y": 6.186163834098333,
-              "width": 5.826665426125793,
-              "height": 15.169747343174958
-            },
-            "visible": true
-          }
-        ]
-      },
-      {
-        "id": "target-ebcb853b-15f6-4cde-9369-a3733a54c3de",
-        "trackId": "T06",
-        "name": "商品 6",
-        "category": "商品",
-        "labelId": "retail-product",
-        "attributes": {},
-        "state": "未知",
-        "occlusion": 0,
-        "truncated": false,
-        "keyframes": [
-          {
-            "frame": 43,
-            "timeMs": 1449,
-            "box": {
-              "x": 33.727592730430466,
-              "y": 19.311086300293596,
-              "width": 17.588543605011786,
-              "height": 44.74493101214351
+              "x": 32.403721839589444,
+              "y": 23.511619999525553,
+              "width": 14.562337403034881,
+              "height": 36.28136292828732
             },
             "visible": true
           }
@@ -225,195 +62,43 @@
     ],
     "actions": [
       {
-        "issues": [],
-        "id": "action-01",
+        "id": "action-f94b7786-7443-48fa-ace7-18e55c04cac7",
         "code": "A01",
         "label": "定位商品",
-        "actor": "双手",
+        "actor": "未知",
         "phase": "接近",
         "startMs": 0,
-        "endMs": 1150,
-        "result": "成功",
-        "description": "双手靠近目标商品并完成视觉定位。",
-        "observableFact": "目标商品位于货篮中央，双手从画面下方向目标靠近。",
-        "targetIds": [
-          "target-731b694a-f1e3-4861-9965-3c394026886b"
-        ],
-        "events": [
-          {
-            "id": "event-01",
-            "type": "接近",
-            "frame": 20,
-            "timeMs": 667,
-            "targetId": "target-package-01",
-            "actor": "双手"
-          }
-        ],
+        "endMs": 800,
+        "result": "无法判断",
+        "description": "",
+        "observableFact": "",
+        "targetIds": ["target-33ade3b0-b16c-43cd-86bd-138ae827863a"],
+        "events": [],
         "status": "已完成",
+        "issues": [],
         "labelId": "action-locate",
         "attributes": {
           "action-locate-actor": "both",
           "action-locate-result": "located",
-          "action-locate-description": "双手靠近目标商品并完成视觉定位。"
+          "locate-method": "visual",
+          "action-locate-description": "双手在购物栏中梳理商品"
         }
       },
       {
-        "issues": [],
-        "id": "action-02",
+        "id": "action-078bd042-3999-47a0-9bc4-c3d7593130a0",
         "code": "A02",
-        "label": "抓取商品",
-        "actor": "双手",
-        "phase": "抓取",
-        "startMs": 1150,
-        "endMs": 2700,
-        "result": "成功",
-        "description": "目标商品已定位且抓取区域无遮挡，双手从包装两侧合拢并抓住商品。",
-        "observableFact": "双手分别接触包装两侧，商品仍与货篮保持接触。",
-        "targetIds": [
-          "target-ebcb853b-15f6-4cde-9369-a3733a54c3de"
-        ],
-        "events": [
-          {
-            "id": "event-02",
-            "type": "接触开始",
-            "frame": 38,
-            "timeMs": 1267,
-            "targetId": "target-package-01",
-            "actor": "双手"
-          },
-          {
-            "id": "event-03",
-            "type": "抓取开始",
-            "frame": 61,
-            "timeMs": 2033,
-            "targetId": "target-package-01",
-            "actor": "双手"
-          }
-        ],
-        "status": "已完成",
-        "labelId": "action-grasp",
-        "attributes": {
-          "action-grasp-actor": "both",
-          "action-grasp-result": "success",
-          "action-grasp-description": "目标商品已定位且抓取区域无遮挡，双手从包装两侧合拢并抓住商品。",
-          "grasp-method": "hold"
-        }
-      },
-      {
-        "issues": [
-          {
-            "id": "issue-03",
-            "level": "warning",
-            "type": "多模态",
-            "message": "深度视图在第 108 帧缺少有效测距，建议人工复核。",
-            "frame": 108,
-            "resolved": true
-          }
-        ],
-        "id": "action-03",
-        "code": "A03",
-        "label": "提起商品",
-        "actor": "双手",
-        "phase": "搬运",
-        "startMs": 2700,
-        "endMs": 3980,
-        "result": "成功",
-        "description": "双手向上提起商品，使其脱离货篮并保持包装朝向稳定。",
-        "observableFact": "商品底部离开货篮，手部与商品保持接触。",
-        "targetIds": [
-          "target-c3eb7aba-6a9b-4d7c-b9e0-7a461dff49b7"
-        ],
-        "events": [
-          {
-            "id": "event-04",
-            "type": "抓取完成",
-            "frame": 91,
-            "timeMs": 3033,
-            "targetId": "target-package-01",
-            "actor": "双手"
-          },
-          {
-            "id": "event-05",
-            "type": "提起",
-            "frame": 108,
-            "timeMs": 3600,
-            "targetId": "target-package-01",
-            "actor": "双手"
-          }
-        ],
-        "status": "已完成",
-        "labelId": "action-lift",
-        "attributes": {
-          "action-lift-actor": "both",
-          "action-lift-result": "lifted",
-          "action-lift-description": "双手向上提起商品，使其脱离货篮并保持包装朝向稳定。"
-        }
-      },
-      {
-        "issues": [
-          {
-            "id": "issue-04",
-            "level": "error",
-            "type": "时间边界",
-            "message": "动作结束帧过早，未覆盖商品进入货架区域的完整过程。",
-            "frame": 164,
-            "resolved": true
-          }
-        ],
-        "id": "action-04",
-        "code": "A04",
-        "label": "对准挂钩",
-        "actor": "右手",
-        "phase": "搬运",
-        "startMs": 3980,
-        "endMs": 5003,
-        "result": "成功",
-        "description": "保持双手夹持，将商品从货篮方向移动至指定货架区域。",
-        "observableFact": "商品沿右上方轨迹移动，货架区域逐渐进入画面中心。",
-        "targetIds": [
-          "target-30b111b1-c29e-4e30-9b53-8fb67e5f31cf"
-        ],
-        "events": [
-          {
-            "id": "event-06",
-            "type": "接近",
-            "frame": 143,
-            "timeMs": 4767,
-            "targetId": "target-package-01",
-            "actor": "双手"
-          }
-        ],
-        "status": "已完成",
-        "labelId": "action-align",
-        "attributes": {
-          "action-align-actor": "right",
-          "action-align-result": "aligned",
-          "action-align-description": "保持双手夹持，将商品从货篮方向移动至指定货架区域。"
-        }
-      },
-      {
-        "id": "action-89500976-214d-4e08-ad11-0c5cec4a44c1",
-        "code": "A05",
-        "label": "挂放商品",
+        "label": "",
         "actor": "未知",
         "phase": "接近",
-        "startMs": 5004,
-        "endMs": 5804,
+        "startMs": 801,
+        "endMs": 1601,
         "result": "无法判断",
         "description": "",
         "observableFact": "",
-        "targetIds": [
-          "target-a764ef56-636e-4b16-9fc2-06c730f4edb7"
-        ],
+        "targetIds": [],
         "events": [],
-        "status": "已完成",
-        "issues": [],
-        "labelId": "action-hang",
-        "attributes": {
-          "action-hang-actor": "right",
-          "action-hang-result": "hung",
-          "action-hang-description": "将商品挂入挂钩"
-        }
+        "status": "编辑中",
+        "issues": []
       }
     ],
     "globalAttributes": {
@@ -435,7 +120,8 @@
         "rows": 27,
         "frameCount": 269
       }
-    }
+    },
+    "taskNote": ""
   },
-  "savedAt": "2026-10-28T08:16:13.178Z"
+  "savedAt": "2026-11-03T13:23:17.358Z"
 }

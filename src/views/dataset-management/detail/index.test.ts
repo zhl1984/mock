@@ -1,0 +1,594 @@
+import { createApp, nextTick, reactive } from "vue";
+import Antd from "ant-design-vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "@/locales";
+import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
+import type { DatasetReferenceCopy } from "@/api/dataset-catalog";
+import type { Dataset } from "@/api/dataset";
+import type { SearchDataset } from "@/api/semantic-search";
+import type { ImportDesignRecord } from "@/api/dataset-import-design";
+const mocks = vi.hoisted(() => ({
+  samples: vi.fn(),
+  update: vi.fn(),
+  build: vi.fn(),
+  refresh: vi.fn(),
+  initialize: vi.fn(),
+  designUpdate: vi.fn(),
+  designRefresh: vi.fn(),
+  scenes: vi.fn(),
+  breadcrumb: vi.fn(),
+}));
+const route = reactive({
+  params: { id: "920001" },
+  fullPath: "/dataset-management/920001",
+  meta: { title: undefined as string | undefined },
+});
+const datasetState = reactive({
+  datasets: [] as Dataset[],
+  importDesignRecords: [] as ImportDesignRecord[],
+  referenceCopies: [] as DatasetReferenceCopy[],
+  initialize: mocks.initialize,
+  refreshImportDesignRecords: mocks.designRefresh,
+});
+const searchState = reactive({
+  datasets: [] as SearchDataset[],
+  scenes: [
+    { id: 1, name: "自动驾驶" },
+    { id: 2, name: "其他" },
+  ],
+  state: { jobs: [] },
+  refresh: mocks.refresh,
+});
+vi.mock("vue-router", () => ({
+  useRoute: () => route,
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("@/stores/dataset", () => ({ useDatasetStore: () => datasetState }));
+vi.mock("@/stores/semantic-search", () => ({
+  useSemanticSearchStore: () => searchState,
+}));
+vi.mock("@/api/dataset", () => ({ getDatasetSamplesApi: mocks.samples }));
+vi.mock("@/api/semantic-search", () => ({
+  updateDataset: mocks.update,
+  buildDatasetVectors: mocks.build,
+  liveSearchEnabled: true,
+  getSearchScenes: mocks.scenes,
+  resolveSearchImageUrl: (url: string) => url,
+  downloadSearchImage: vi.fn(),
+}));
+vi.mock("@/api/dataset-import-design", () => ({
+  updateUnifiedImportSettings: mocks.designUpdate,
+}));
+import Page from "./index.vue";
+import DatasetSearchSettings from "../components/DatasetSearchSettings.vue";
+let dispose = () => {};
+/** 挂载真实Ant卡片和检索组件，覆盖合并后保存、加载及分页协作。 */
+async function mountPage() {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const app = createApp(Page);
+  app.use(Antd).use(i18n);
+  app.provide(MAIN_LAYOUT_BREADCRUMB, mocks.breadcrumb);
+  app.mount(container);
+  dispose = () => {
+    app.unmount();
+    container.remove();
+  };
+  await vi.waitFor(() => expect(container.textContent).toContain("详情数据集"));
+  await nextTick();
+  return container;
+}
+beforeEach(() => {
+  route.params.id = "920001";
+  route.meta.title = undefined;
+  datasetState.datasets = [
+    {
+      id: 920001,
+      name: "详情数据集",
+      dataType: "IMAGE",
+      status: "SUCCESS",
+      itemCount: 11,
+      projectReferenceCount: 0,
+      description: "说明",
+      isDeleted: false,
+      createdAt: null,
+      updatedAt: null,
+    },
+  ];
+  datasetState.importDesignRecords = [];
+  datasetState.referenceCopies = [];
+  searchState.datasets = [
+    {
+      id: 920001,
+      name: "详情数据集",
+      description: "",
+      sceneIds: [1],
+      autoVector: false,
+      sampleIds: ["one"],
+      vectorIds: ["one"],
+      vectorState: "ready",
+      source: "selection",
+      createdAt: "",
+      imported: 11,
+      failed: 0,
+      inherited: {},
+    },
+  ];
+  mocks.samples.mockResolvedValue({
+    list: Array.from({ length: 11 }, (_, index) => ({
+      id: index + 1,
+      name: null,
+      imagePath: `https://images.test/${index + 1}.jpg`,
+    })),
+    total: 11,
+    page: 1,
+    pageSize: 20,
+  });
+  mocks.initialize.mockResolvedValue(undefined);
+  mocks.refresh.mockResolvedValue(undefined);
+  mocks.build.mockResolvedValue(undefined);
+  mocks.designUpdate.mockResolvedValue(undefined);
+  mocks.designRefresh.mockResolvedValue(undefined);
+  mocks.scenes.mockResolvedValue(searchState.scenes);
+  mocks.update.mockImplementation(
+    async (_id: number, patch: Partial<SearchDataset>) => {
+      searchState.datasets = [{ ...searchState.datasets[0]!, ...patch }];
+    },
+  );
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn(() => ({
+      matches: false,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  });
+});
+afterEach(() => {
+  dispose();
+  vi.clearAllMocks();
+});
+describe("数据集详情信息合并", () => {
+  it("翻页中收到向量更新时，先完成新页再刷新元信息，不回到旧页", async () => {
+    const first = {
+      list: [
+        { id: 1, name: "第一页.jpg", imagePath: "https://images.test/one.jpg" },
+      ],
+      total: 40,
+      page: 1,
+      pageSize: 20,
+    };
+    mocks.samples.mockResolvedValueOnce(first);
+    const page = await mountPage();
+    await vi.waitFor(() => expect(page.textContent).toContain("第一页.jpg"));
+    let resolve!: (value: typeof first) => void;
+    mocks.samples.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    const second = {
+      ...first,
+      page: 2,
+      list: [
+        {
+          id: 21,
+          name: "第二页.jpg",
+          imagePath: "https://images.test/two.jpg",
+        },
+      ],
+    };
+    mocks.samples.mockResolvedValue(second);
+    page
+      .querySelector<HTMLButtonElement>(".ant-pagination-next button")!
+      .click();
+    await nextTick();
+    searchState.datasets[0]!.vectorIds = ["one", "new-vector"];
+    await nextTick();
+    expect(mocks.samples).toHaveBeenCalledTimes(2);
+    resolve(second);
+    await vi.waitFor(() =>
+      expect(mocks.samples).toHaveBeenLastCalledWith({
+        datasetId: 920001,
+        page: 2,
+        pageSize: 20,
+      }),
+    );
+    await vi.waitFor(() => expect(page.textContent).toContain("第二页.jpg"));
+    expect(page.textContent).not.toContain("第一页.jpg");
+  });
+  it("向量任务更新后刷新当前页元信息，不关闭已打开的图片详情", async () => {
+    mocks.samples.mockResolvedValueOnce({
+      list: [
+        {
+          id: 1,
+          name: "图片.jpg",
+          imagePath: "https://images.test/one.jpg",
+          vectorState: "none",
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    const page = await mountPage();
+    await vi.waitFor(() => expect(page.textContent).toContain("图片.jpg"));
+    page
+      .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await nextTick();
+    expect(
+      document.body.querySelector('[role="dialog"]')?.textContent,
+    ).toContain("未生成");
+    mocks.samples.mockResolvedValue({
+      list: [
+        {
+          id: 1,
+          name: "图片.jpg",
+          imagePath: "https://images.test/one.jpg",
+          vectorState: "ready",
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    searchState.datasets[0]!.vectorIds = ["one", "new-vector"];
+    await vi.waitFor(() =>
+      expect(
+        document.body.querySelector('[role="dialog"]')?.textContent,
+      ).toContain("已生成"),
+    );
+    expect(mocks.samples).toHaveBeenLastCalledWith({
+      datasetId: 920001,
+      page: 1,
+      pageSize: 20,
+    });
+  });
+  it("已确认加载失败的图片不进入预览导航，仍保留占位样本卡片", async () => {
+    const page = await mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelectorAll('button[aria-label^="样本 "]')).toHaveLength(
+        11,
+      ),
+    );
+    page
+      .querySelector('button[aria-label="样本 2"] img')!
+      .dispatchEvent(new Event("error"));
+    await nextTick();
+    page
+      .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await nextTick();
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    expect(dialog.querySelector('button[aria-label="查看 2"]')).toBeNull();
+    expect(dialog.querySelectorAll(".sid-thumbnail")).toHaveLength(10);
+    expect(
+      page.querySelector('button[aria-label="样本 2"]')?.textContent,
+    ).toContain("暂无图片");
+  });
+  it("文件名卡片打开共享图片详情，六项元数据正确展示并可切图关闭", async () => {
+    mocks.samples.mockResolvedValueOnce({
+      list: [
+        {
+          id: 1,
+          name: "街景.jpg",
+          imagePath: "https://images.test/one.jpg",
+          filePath: "road-images/one.jpg",
+          width: 1920,
+          height: 1080,
+          ingestedAt: "2026-11-06T10:00:00+08:00",
+          vectorState: "ready",
+        },
+        { id: 2, name: "第二张.jpg", imagePath: "https://images.test/two.jpg" },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    const page = await mountPage();
+    await vi.waitFor(() => expect(page.textContent).toContain("街景.jpg"));
+    page
+      .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await nextTick();
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog).not.toBeNull();
+    expect(
+      [...dialog.querySelectorAll("dt")].map((node) => node.textContent),
+    ).toEqual([
+      "文件名称",
+      "文件路径",
+      "分辨率",
+      "入库时间",
+      "生成向量",
+      "所属数据集",
+    ]);
+    expect(dialog.textContent).toContain("road-images/one.jpg");
+    expect(dialog.textContent).toContain("1920 × 1080");
+    expect(dialog.textContent).toContain("已生成");
+    expect(dialog.textContent).toContain("详情数据集");
+    expect(dialog.textContent).not.toContain("查询来源");
+    expect(dialog.querySelector('[aria-label="下载"]')).not.toBeNull();
+    dialog.querySelector<HTMLButtonElement>('[aria-label="下一张"]')!.click();
+    await nextTick();
+    expect(dialog.textContent).toContain("第二张.jpg");
+    expect(dialog.textContent).not.toContain("road-images/one.jpg");
+    expect(dialog.querySelectorAll("dd")[1]!.textContent).toBe("--");
+    expect(dialog.querySelectorAll("dd")[3]!.textContent).toBe("--");
+    expect(dialog.querySelectorAll("dd")[4]!.textContent).toBe("--");
+    const image = dialog.querySelector<HTMLImageElement>(".sid-original")!;
+    Object.defineProperties(image, {
+      naturalWidth: { value: 800 },
+      naturalHeight: { value: 600 },
+    });
+    image.dispatchEvent(new Event("load"));
+    await nextTick();
+    expect(dialog.textContent).toContain("800 × 600");
+    dialog.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await nextTick();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
+  it("名称与检索控件同属信息卡片，移除图库标题且保留11个样本", async () => {
+    const page = await mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelectorAll('button[aria-label^="样本 "]')).toHaveLength(
+        11,
+      ),
+    );
+    const title = [...page.querySelectorAll("h1")].find(
+      (item) => item.textContent === "详情数据集",
+    )!;
+    const setting = page.querySelector('[aria-label="开始生成向量"]')!;
+    expect(title.closest(".ant-card")).toBe(setting.closest(".ant-card"));
+    expect(page.textContent).not.toContain("样本图库");
+    expect(page.textContent).not.toContain("数据集检索设置");
+    expect(page.textContent).toContain("关联场景");
+    expect(page.textContent).toContain("2D图像");
+    expect(page.textContent).toContain("描述");
+    expect(page.textContent).toContain("样本数");
+    expect(page.textContent).not.toContain("数据集说明");
+    expect(page.textContent).not.toContain("数据单元数");
+    expect(page.textContent).toContain("1 / 11");
+    expect(page.textContent).toContain("生成检索");
+    expect(page.querySelector('[role="switch"]')).toBeNull();
+  });
+  it("一键启动缺失样本向量任务，不改自动策略并保留图片预览", async () => {
+    const page = await mountPage();
+    page
+      .querySelector<HTMLButtonElement>('[aria-label="开始生成向量"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(mocks.build).toHaveBeenCalledWith(920001, false),
+    );
+    expect(mocks.update).not.toHaveBeenCalled();
+    page
+      .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await nextTick();
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+  it.each(["complete", "running", "empty"])(
+    "%s数据集禁用生成按钮",
+    async (state) => {
+      const dataset = searchState.datasets[0]!;
+      if (state === "complete") dataset.imported = 1;
+      if (state === "running") dataset.vectorState = "running";
+      if (state === "empty") {
+        dataset.imported = 0;
+        dataset.sampleIds = [];
+        dataset.vectorIds = [];
+      }
+      const page = await mountPage();
+      const button = page.querySelector<HTMLButtonElement>(
+        '[aria-label="开始生成向量"]',
+      )!;
+      expect(button.disabled).toBe(true);
+      button.click();
+      expect(mocks.build).not.toHaveBeenCalled();
+    },
+  );
+  it("提交中禁用按钮，失败后恢复重试且不清空统计", async () => {
+    let fail: (reason: Error) => void = () => {};
+    mocks.build.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const page = await mountPage();
+    const button = page.querySelector<HTMLButtonElement>(
+      '[aria-label="开始生成向量"]',
+    )!;
+    button.click();
+    button.click();
+    await nextTick();
+    expect(mocks.build).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(
+        page.querySelector<HTMLButtonElement>('[aria-label="开始生成向量"]')!
+          .disabled,
+      ).toBe(true),
+    );
+    fail(new Error("编码失败"));
+    await vi.waitFor(() =>
+      expect(
+        page.querySelector<HTMLButtonElement>('[aria-label="开始生成向量"]')!
+          .disabled,
+      ).toBe(false),
+    );
+    expect(page.textContent).toContain("1 / 11");
+  });
+  it("信息卡片合并后关联场景仍可修改并保存", async () => {
+    const page = await mountPage();
+    page
+      .querySelector(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('.ant-select-item-option[title="其他"]'),
+      ).not.toBeNull(),
+    );
+    document
+      .querySelector<HTMLElement>('.ant-select-item-option[title="其他"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith(920001, { sceneIds: [1, 2] }),
+    );
+  });
+  it("移除图库标题后仍按页替换样本并连续编号", async () => {
+    mocks.samples.mockResolvedValueOnce({
+      list: [{ id: 1, name: null, imagePath: "https://images.test/one.jpg" }],
+      total: 40,
+      page: 1,
+      pageSize: 20,
+    });
+    const page = await mountPage();
+    mocks.samples.mockResolvedValueOnce({
+      list: [{ id: 21, name: null, imagePath: "https://images.test/21.jpg" }],
+      total: 40,
+      page: 2,
+      pageSize: 20,
+    });
+    await vi.waitFor(() =>
+      expect(page.querySelector(".ant-pagination-next button")).not.toBeNull(),
+    );
+    page
+      .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await nextTick();
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+    page
+      .querySelector<HTMLButtonElement>(".ant-pagination-next button")!
+      .click();
+    await vi.waitFor(() =>
+      expect(mocks.samples).toHaveBeenLastCalledWith({
+        datasetId: 920001,
+        page: 2,
+        pageSize: 20,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(page.querySelector('button[aria-label="样本 21"]')).not.toBeNull(),
+    );
+    expect(page.querySelector('button[aria-label="样本 1"]')).toBeNull();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
+  it("列表弹窗模式仍保留自动生成策略开关和原文字按钮", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(DatasetSearchSettings, { datasetId: 920001 });
+    app.use(Antd).use(i18n).mount(container);
+    dispose = () => {
+      app.unmount();
+      container.remove();
+    };
+    await nextTick();
+    expect(container.textContent).toContain("自动生成检索向量");
+    expect(container.textContent).toContain("补建向量");
+    container.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    await vi.waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith(920001, { autoVector: true }),
+    );
+  });
+  it("大量错误默认折叠，展开仍能查看真实坏图而不替代样本", async () => {
+    searchState.datasets[0]!.errors = Array.from(
+      { length: 20 },
+      (_, index) => ({
+        name: `真正坏图-${index}.png`,
+        reason: "图片损坏或无法解码",
+      }),
+    );
+    const page = await mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelectorAll('button[aria-label^="样本 "]')).toHaveLength(
+        11,
+      ),
+    );
+    expect(page.textContent).toContain("异常文件 20 项");
+    expect(page.textContent).not.toContain("真正坏图-0.png");
+    const expand = [
+      ...page.querySelectorAll<HTMLElement>('[role="button"]'),
+    ].find((item) => item.textContent?.includes("异常文件 20 项"))!;
+    expand.click();
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(page.textContent).toContain("真正坏图-0.png"),
+    );
+  });
+  it("普通平台数据集不新增未提供的检索设置", async () => {
+    route.params.id = "101";
+    datasetState.datasets[0]!.id = 101;
+    const page = await mountPage();
+    expect(page.querySelector('[role="switch"]')).toBeNull();
+    expect(page.textContent).not.toContain("自动生成检索向量");
+    await vi.waitFor(() =>
+      expect(mocks.samples).toHaveBeenCalledWith({
+        datasetId: 101,
+        page: 1,
+        pageSize: 20,
+      }),
+    );
+  });
+  it("统一导入设计记录复用同一卡片，图库不伪造真实样本", async () => {
+    route.params.id = "890001";
+    datasetState.datasets[0]!.id = 890001;
+    datasetState.importDesignRecords = [
+      {
+        dataset: { ...datasetState.datasets[0]! },
+        type: "image",
+        format: "coco",
+        sceneIds: [1],
+        source: "browser",
+        sourceName: "coco.zip",
+        autoVector: false,
+        frameInterval: null,
+        failed: 0,
+      },
+    ];
+    const page = await mountPage();
+    const title = page.querySelector("h1")!,
+      setting = page.querySelector<HTMLButtonElement>(
+        '[aria-label="开始生成向量"]',
+      )!;
+    expect(title.closest(".ant-card")).toBe(setting.closest(".ant-card"));
+    expect(mocks.samples).not.toHaveBeenCalled();
+    expect(page.textContent).toContain("COCO");
+    expect(page.textContent).toContain("-- / --");
+    expect(setting.disabled).toBe(true);
+    expect(page.querySelector('[role="switch"]')).toBeNull();
+  });
+  it("副本详情回显复制的关联场景及向量数量", async () => {
+    const dataset = { ...datasetState.datasets[0]!, sourceDatasetId: 101 };
+    datasetState.datasets = [dataset];
+    datasetState.referenceCopies = [
+      {
+        dataset,
+        samples: [],
+        search: {
+          ...searchState.datasets[0]!,
+          sceneIds: [2],
+          vectorIds: ["one"],
+          imported: 11,
+        },
+      },
+    ];
+    searchState.datasets = [];
+    const page = await mountPage();
+    page
+      .querySelector(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(
+        document.body.querySelector(
+          '.ant-select-item-option-selected[title="其他"]',
+        ),
+      ).not.toBeNull(),
+    );
+    expect(page.textContent).toContain("1 / 11");
+    expect(page.querySelector('[aria-label="开始生成向量"]')).not.toBeNull();
+    expect(mocks.build).not.toHaveBeenCalled();
+  });
+});

@@ -79,8 +79,8 @@ describe("label template create page", () => {
     expect(
       callback([], {} as Parameters<MainLayoutBreadcrumbCallback>[1]),
     ).toEqual([
-      { path: "/label-management", title: "标签模版" },
-      { path: "/label-management/create", title: "新增标签模版" },
+      { path: "/label-management", title: "标签模板" },
+      { path: "/label-management/create", title: "新增标签模板" },
     ]);
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     expect(container.querySelector<HTMLInputElement>("input")?.value).toBe("");
@@ -93,7 +93,7 @@ describe("label template create page", () => {
     const confirm = button(container, "确认");
     confirm.click();
     await nextTick();
-    expect(container.textContent).toContain("请输入标签模版名称");
+    expect(container.textContent).toContain("请输入标签模板名称");
     expect(container.textContent).toContain("请选择数据类型");
     expect(push).not.toHaveBeenCalled();
     expect(await getLabelTemplateMocks()).toHaveLength(6);
@@ -101,7 +101,7 @@ describe("label template create page", () => {
     // 无效提交不写入；补齐字段后沿用现有创建协议。
     input(
       container.querySelector<HTMLInputElement>("input")!,
-      "  新增图像模版  ",
+      "  新增图像模板  ",
     );
     container
       .querySelector<HTMLButtonElement>('[data-template-type="image-2d"]')!
@@ -118,7 +118,7 @@ describe("label template create page", () => {
     expect(await getLabelTemplateMocks()).toHaveLength(7);
     expect((await getLabelTemplateMocks()).at(-1)).toMatchObject({
       id: "0007",
-      name: "新增图像模版",
+      name: "新增图像模板",
       category: "image",
       dataType: "image-2d",
       description: "描述内容",
@@ -158,7 +158,7 @@ describe("label template create page", () => {
 
   it("switches categories without retaining the previous selected type", async () => {
     const container = await mountPage();
-    input(container.querySelector<HTMLInputElement>("input")!, "点云模版");
+    input(container.querySelector<HTMLInputElement>("input")!, "点云模板");
     container
       .querySelector<HTMLButtonElement>('[data-template-type="image-2d"]')!
       .click();

@@ -4,7 +4,7 @@ import {
   isLabelRuleBindings,
   validEnabledBindings,
 } from "./rule-bindings";
-describe("模版规则稳定ID绑定", () => {
+describe("模板规则稳定ID绑定", () => {
   it("结构、启用空项、失效ID及关闭保留值", () => {
     const rows = [{ labelId: "custom-1", enabled: false, ruleIds: [-1, 7] }];
     expect(isLabelRuleBindings(rows)).toBe(true);

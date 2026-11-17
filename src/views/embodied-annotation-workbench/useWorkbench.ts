@@ -47,11 +47,12 @@ export function useWorkbench() {
   const route = useRoute();
   const router = useRouter();
   const theme = useThemeStore();
-  const draft = useEpisodeDraft();
+  const task = shallowRef<EmbodiedTask | null>(null);
+  const isReviewMode = computed(() => task.value?.mode === "review");
+  const draft = useEpisodeDraft(() => isReviewMode.value);
   const { snapshot, dirty, locked, canUndo, canRedo, saveState } = draft;
   const episode = computed(() => snapshot.value?.episode);
   const template = shallowRef<WorkbenchTemplate | null>(null);
-  const task = shallowRef<EmbodiedTask | null>(null);
   const actionId = ref<string>();
   const targetId = ref<string>();
   const currentMs = ref(0);
@@ -75,9 +76,18 @@ export function useWorkbench() {
   );
   const currentTargets = computed(
     () =>
-      episode.value?.targets.filter((target) =>
-        currentAction.value?.targetIds.includes(target.id),
-      ) ?? [],
+      episode.value?.targets
+        .filter((target) => currentAction.value?.targetIds.includes(target.id))
+        .map((target) => ({
+          ...target,
+          // 删除共享绘框只在本片段隐藏，播放器与时间轴不能显示已删除记录。
+          keyframes: target.keyframes.filter(
+            (frame) =>
+              !currentAction.value?.targetFrameExclusions?.[
+                target.id
+              ]?.includes(frame.frame),
+          ),
+        })) ?? [],
   );
   const context = computed<WorkbenchContext>(() => ({
     projectId: queryString(route.query.projectId),
@@ -188,7 +198,7 @@ export function useWorkbench() {
   }
   /** 原始文本尚未通过属性控件校验时保留输入并提示修正。 */
   function blockInvalidDraft(): boolean {
-    // 只有仍存在于当前模版和样本中的字段才可阻断保存；切页本身不忽略非法JSON。
+    // 只有仍存在于当前模板和样本中的字段才可阻断保存；切页本身不忽略非法JSON。
     for (const key of invalidDrafts) {
       const [scope, ownerId, labelId, attributeId] = key.split(":");
       const schemaId = scope === "global" ? ownerId : labelId;
@@ -295,7 +305,10 @@ export function useWorkbench() {
       actionId.value = value.actions[0]?.id;
     if (!currentAction.value?.targetIds.includes(targetId.value ?? "")) {
       targetId.value = undefined;
-      if (view.value === "target") view.value = "segment";
+      if (view.value === "target")
+        targetId.value = currentAction.value?.targetIds.find((id) =>
+          value.targets.some((target) => target.id === id),
+        );
     }
   });
   /** 视频时间可保留真实帧小数，显示与数据换算独立。 */
@@ -312,11 +325,27 @@ export function useWorkbench() {
     if (!action) return;
     draft.endGroup();
     objects.handleCancelDraw();
+    const showObjects = view.value === "target";
     actionId.value = id;
-    targetId.value = undefined;
-    view.value = "segment";
+    targetId.value = showObjects
+      ? action.targetIds.find((targetId) =>
+          episode.value?.targets.some((target) => target.id === targetId),
+        )
+      : undefined;
+    view.value = showObjects ? "target" : "segment";
     if (tab.value === "sample") tab.value = "annotations";
     handleSeek(action.startMs);
+  }
+  /** 右侧页签仅切换片段/对象视图，已提交数据也可只读浏览。 */
+  function handleInspectorView(next: "segment" | "target"): void {
+    draft.endGroup();
+    objects.handleCancelDraw();
+    view.value = next;
+    if (next === "target")
+      targetId.value = currentAction.value?.targetIds.find((id) =>
+        episode.value?.targets.some((target) => target.id === id),
+      );
+    else targetId.value = undefined;
   }
   /** 全局页签独立显示整段字段，返回时仍保留上次选择的片段。 */
   function handleTab(value: "annotations" | "sample" | "issues"): void {
@@ -345,7 +374,7 @@ export function useWorkbench() {
       `action:${currentAction.value.id}:${Object.keys(patch).join(",")}`,
     );
   }
-  /** 动作类别由稳定模版ID切换，保留时间/对象并明确确认清理旧动作答案。 */
+  /** 动作类别由稳定模板ID切换，保留时间/对象并明确确认清理旧动作答案。 */
   function handleActionCategory(labelId: string): void {
     const action = currentAction.value;
     const label =
@@ -541,13 +570,9 @@ export function useWorkbench() {
     else message.error(draft.error.value || t("embodiedWorkbench.saveFailed"));
     return saved;
   }
-  /** 恢复真正已保存样本，可撤销，不用默认样例覆盖当前输入。 */
-  function handleRestore(): void {
-    draft.restoreSaved();
-    message.info(t(prefix + "restored"));
-  }
   /** 全局检查保留错误定位，全部必要条件通过才进入预览。 */
   function handleCheck(): void {
+    if (isReviewMode.value) return;
     if (!template.value || locked.value) return;
     checked.value = true;
     validationActionIds.value =
@@ -658,10 +683,8 @@ export function useWorkbench() {
   }
   /** 对象编辑完成返回片段，不改变视频当前位置。 */
   function handleBack(): void {
-    draft.endGroup();
-    view.value = "segment";
+    handleInspectorView("segment");
     tab.value = "annotations";
-    targetId.value = undefined;
   }
   /** 时间单位切换只影响显示，不产生草稿修改。 */
   function handleUnit(value: "seconds" | "frames"): void {
@@ -684,6 +707,8 @@ export function useWorkbench() {
     t,
     prefix,
     draft,
+    context,
+    isReviewMode,
     snapshot,
     dirty,
     locked,
@@ -735,7 +760,7 @@ export function useWorkbench() {
     handleLocate,
     handleConfirm,
     handleSave,
-    handleRestore,
+    handleInspectorView,
     handleCheck,
     handleSubmit,
     handleSample,

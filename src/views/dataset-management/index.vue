@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { useSemanticSearchStore } from "@/stores/semantic-search";
+import { computed, onMounted, ref } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import {
+  copyDatasetReference,
+  createDatasetIdentity,
+} from "@/api/dataset-catalog";
+import { useUserStore } from "@/stores/user";
 import { Modal, message } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -17,12 +23,80 @@ const { t } = useI18n();
 const router = useRouter();
 const datasetStore = useDatasetStore();
 const keyword = ref("");
+const copyingId = ref<number>();
+const user = useUserStore();
+const searchStore = useSemanticSearchStore();
+/** 仅在页面派生展示字段，不修改API返回的原模型。 */
+const searchRows = computed(() => {
+  const rows = new Map<number, { scenes: string; vectors: string }>();
+  for (const item of searchStore.datasets) {
+    rows.set(item.id, {
+      scenes:
+        item.sceneIds
+          .map(
+            (id) => searchStore.scenes.find((scene) => scene.id === id)?.name,
+          )
+          .filter(Boolean)
+          .join("、") || "-",
+      vectors: `${item.vectorIds.length} / ${item.imported}`,
+    });
+  }
+  for (const record of datasetStore.importDesignRecords) {
+    rows.set(record.dataset.id, {
+      scenes:
+        record.sceneIds
+          .map(
+            (id) => searchStore.scenes.find((scene) => scene.id === id)?.name,
+          )
+          .filter(Boolean)
+          .join("、") || "-",
+      vectors:
+        record.type === "image" || record.type === "video"
+          ? t("datasetImport.notGenerated")
+          : "-",
+    });
+  }
+  for (const copy of datasetStore.referenceCopies ?? []) {
+    const settings = copy.search ?? copy.importDesign;
+    if (!settings) continue;
+    rows.set(copy.dataset.id, {
+      scenes:
+        settings.sceneIds
+          .map(
+            (id) => searchStore.scenes.find((scene) => scene.id === id)?.name,
+          )
+          .filter(Boolean)
+          .join("、") || "-",
+      vectors: copy.search
+        ? `${copy.search.vectorIds.length} / ${copy.search.imported}`
+        : copy.importDesign?.type === "image" ||
+            copy.importDesign?.type === "video"
+          ? t("datasetImport.notGenerated")
+          : "-",
+    });
+  }
+  return rows;
+});
+onMounted(() => {
+  void searchStore
+    .refresh()
+    .catch(() => message.error(t("semanticSearch.loadFailed")));
+});
 const displayRows = computed(() =>
   buildDatasetDisplayRows(datasetStore.datasets),
 );
 const filteredRows = computed(() =>
   filterDatasetRows(displayRows.value, keyword.value),
 );
+/** 筛选展示中文标签，实际过滤继续使用原始类型编码。 */
+const dataTypeFilterOptions = computed(() => [
+  ...new Map(
+    displayRows.value.map((row) => [
+      row.dataType,
+      { value: row.dataType, label: row.dataTypeDisplay },
+    ]),
+  ).values(),
+]);
 /** 状态筛选项：设计稿状态全集，实际命中的状态由后端数据决定。 */
 const DATASET_STATUS_FILTER_KEYS = [
   "pending",
@@ -56,6 +130,13 @@ const statusFilterOptions = computed(() =>
 
 const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
   {
+    title: t("datasetManagement.columns.datasetId"),
+    dataIndex: "id",
+    customRender: ({ record }) => record.datasetIdDisplay,
+    key: "datasetId",
+    width: 180,
+  },
+  {
     title: t("datasetManagement.columns.datasetName"),
     dataIndex: "name",
     key: "name",
@@ -64,10 +145,10 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
   {
     title: t("datasetManagement.columns.dataType"),
     dataIndex: "dataType",
+    customRender: ({ record }) => record.dataTypeDisplay,
     key: "dataType",
     width: 140,
-    // 数据类型筛选选项由表格在 client 模式下按当前数据自动收集。
-    dmFilter: { type: "enum" },
+    dmFilter: { type: "enum", options: dataTypeFilterOptions.value },
   },
   {
     title: t("datasetManagement.columns.samples"),
@@ -82,11 +163,28 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
     width: 120,
     dmFilter: { type: "enum", options: statusFilterOptions.value },
   },
+  { title: t("semanticSearch.scenes"), key: "searchScenes", width: 180 },
+  { title: t("semanticSearch.vector"), key: "searchVectors", width: 180 },
+  {
+    title: t("datasetManagement.columns.createdBy"),
+    dataIndex: "createdBy",
+    customRender: ({ record }) => record.createdByDisplay,
+    key: "createdBy",
+    width: 140,
+  },
+  {
+    title: t("datasetManagement.columns.createdAt"),
+    dataIndex: "createdAt",
+    customRender: ({ record }) => record.createdAtDisplay,
+    key: "createdAt",
+    width: 190,
+  },
   {
     title: t("datasetManagement.columns.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 130,
+    width: 240,
+    fixed: "right",
   },
 ]);
 
@@ -98,6 +196,38 @@ function isViewDisabled(record: DatasetDisplayRow): boolean {
 /** 删除入口按设计稿在校验中、处理中、已就绪状态下禁用；当前对应后端 SUCCESS。 */
 function isDeleteDisabled(record: DatasetDisplayRow): boolean {
   return record.status === "SUCCESS";
+}
+
+/** 仅已就绪记录可复制，期间禁用所有复制入口以阻止重复请求。 */
+function isCopyDisabled(record: DatasetDisplayRow): boolean {
+  return record.status !== "SUCCESS" || copyingId.value !== undefined;
+}
+
+/** 点击时冻结身份，API只保存样本URL引用；失败保留原记录供重试。 */
+async function handleCopyDataset(record: DatasetDisplayRow): Promise<void> {
+  if (isCopyDisabled(record)) return;
+  const identity = createDatasetIdentity(
+    user.user?.userName || user.user?.loginName || null,
+  );
+  copyingId.value = record.id;
+  try {
+    await copyDatasetReference(record, identity, {
+      search: searchStore.datasets.find((dataset) => dataset.id === record.id),
+      importDesign: datasetStore.importDesignRecords.find(
+        (entry) => entry.dataset.id === record.id,
+      ),
+    });
+    await datasetStore.refreshCatalog();
+    message.success(t("datasetManagement.copy.success"));
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("datasetManagement.copy.failed"),
+    );
+  } finally {
+    copyingId.value = undefined;
+  }
 }
 
 /** 删除数据集；后端暂未提供删除接口，二次确认后明确提示。 */
@@ -136,6 +266,7 @@ function goCreate(): void {
       :data-source="filteredRows"
       :loading="datasetStore.status === 'loading'"
       row-key="id"
+      :scroll="{ x: 1690 }"
     >
       <template #titleTool>
         <a-input
@@ -170,6 +301,12 @@ function goCreate(): void {
           <a-tag :color="STATUS_TAG_COLORS[record.statusDisplay]">{{
             record.statusDisplay
           }}</a-tag> </template
+        ><template v-else-if="column.key === 'searchScenes'">{{
+          searchRows.get(record.id)?.scenes || "-"
+        }}</template
+        ><template v-else-if="column.key === 'searchVectors'">{{
+          searchRows.get(record.id)?.vectors || "-"
+        }}</template
         ><template v-else-if="column.key === 'actions'">
           <div class="table-actions">
             <a-button
@@ -185,8 +322,19 @@ function goCreate(): void {
             </a-button>
             <a-button
               type="link"
-              danger
               size="small"
+              :disabled="isCopyDisabled(record)"
+              :loading="copyingId === record.id"
+              :aria-label="
+                t('datasetManagement.actions.copyName', { name: record.name })
+              "
+              @click="handleCopyDataset(record)"
+              >{{ t("datasetManagement.actions.copy") }}</a-button
+            >
+            <a-button
+              type="link"
+              size="small"
+              danger
               :disabled="isDeleteDisabled(record)"
               :aria-label="
                 t('datasetManagement.actions.deleteName', { name: record.name })

@@ -47,7 +47,7 @@ async function exportDraft(container: HTMLElement): Promise<{
     .spyOn(HTMLAnchorElement.prototype, "click")
     .mockImplementation(() => {});
   container
-    .querySelector<HTMLButtonElement>('[aria-label="导出模版 JSON"]')!
+    .querySelector<HTMLButtonElement>('[aria-label="导出模板 JSON"]')!
     .click();
   expect(click).toHaveBeenCalledOnce();
   const link = click.mock.instances[0];
@@ -191,7 +191,7 @@ describe("label template editor", () => {
 
   it.each([
     ["", "label-template-0001.json"],
-    ["试验/模版:*?", "试验_模版___.json"],
+    ["试验/模板:*?", "试验_模板___.json"],
   ])("导出名称 %s 使用可下载文件名 %s", async (name, filename) => {
     const container = await mountEditor();
     const input = container.querySelector<HTMLInputElement>(
@@ -298,7 +298,7 @@ describe("label template editor", () => {
     );
   });
 
-  it("空模版的选择提示在右侧详情容器中居中展示", async () => {
+  it("空模板的选择提示在右侧详情容器中居中展示", async () => {
     const container = await mountEditor("empty-template");
     const emptyState = container.querySelector(".label-editor-empty");
 
@@ -315,7 +315,7 @@ describe("label template editor", () => {
     expect(header.querySelector('[role="tablist"]')).not.toBeNull();
     expect(
       header.querySelector<HTMLInputElement>("[data-template-name]")?.value,
-    ).toBe("机动车标签模版");
+    ).toBe("机动车标签模板");
     expect(header.textContent).not.toContain("设置标签");
     expect(header.textContent).not.toContain("重命名");
     expect(header.textContent).not.toContain("创建副本");
@@ -465,7 +465,7 @@ describe("label template editor", () => {
     )!;
 
     expect(section.textContent).toContain("匹配模型标签");
-    expect(section.textContent).toContain("对模型预标注提供标签对应关系");
+    expect(section.textContent).not.toContain("对模型预标注提供标签对应关系");
     expect(section.textContent).not.toContain("平台标签");
     expect(section.textContent).not.toContain("模型对应标签");
     expect(toggle.getAttribute("aria-checked")).toBe("false");
@@ -737,7 +737,7 @@ describe("label template editor", () => {
     );
   });
 
-  it("测试模版的动作、对象及全局配置可切换，各动作属性保持独立", async () => {
+  it("测试模板的动作、对象及全局配置可切换，各动作属性保持独立", async () => {
     await writeTestMockRecord("label-template-editor:example", temporalExample);
     const container = await mountEditor("example");
     expect(container.querySelectorAll("[data-label-row]")).toHaveLength(6);
@@ -810,7 +810,7 @@ describe("label template editor", () => {
     });
   });
 
-  it("具身模版按作用域新增、复制和删除，保存导出后重新进入仍保持分组", async () => {
+  it("具身模板按作用域新增、复制和删除，保存导出后重新进入仍保持分组", async () => {
     await writeTestMockRecord("label-template-editor:example", temporalExample);
     let container = await mountEditor("example");
     container
@@ -1016,6 +1016,46 @@ describe("label template editor", () => {
       expect(button(container, "新增属性")).toBeDefined();
     },
   );
+
+  it("基本信息和属性信息独立收起，重新展开保留输入及属性实例", async () => {
+    const container = await mountEditor();
+    const input = container.querySelector<HTMLInputElement>(
+      ".label-editor-basic-name-input",
+    )!;
+    input.value = "保留折叠草稿";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const basic = container.querySelector<HTMLElement>(
+      "#label-editor-basic-content",
+    )!;
+    const attributes = container.querySelector<HTMLElement>(
+      "#label-editor-attributes-content",
+    )!;
+    const attributeInput = attributes.querySelector("input");
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="收起基本信息"]')!
+      .click();
+    await nextTick();
+    expect(basic.style.display).toBe("none");
+    expect(attributes.style.display).not.toBe("none");
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="收起属性信息"]')!
+      .click();
+    await nextTick();
+    expect(attributes.style.display).toBe("none");
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="展开基本信息"]')!
+      .click();
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="展开属性信息"]')!
+      .click();
+    await nextTick();
+    expect(basic.style.display).not.toBe("none");
+    expect(attributes.style.display).not.toBe("none");
+    expect(basic.querySelector("input")).toBe(input);
+    expect(input.value).toBe("保留折叠草稿");
+    expect(attributes.querySelector("input")).toBe(attributeInput);
+  });
 
   it("仅从底部新增属性，保留删除和展开收起类型配置", async () => {
     const container = await mountEditor();
@@ -1483,20 +1523,20 @@ describe("label template editor", () => {
     await nextTick();
     expect(
       container.querySelector(".label-editor-detail")?.textContent,
-    ).toContain("对整个资源进行分类与更详细的属性描述");
+    ).toContain("属性信息");
     expect(
       container.querySelector(".label-editor-detail")?.textContent,
     ).not.toContain("标注工具");
     expect(container.textContent).not.toContain("高级选项");
   });
 
-  it("支持直接修改模版名称、底部确认和取消", async () => {
+  it("支持直接修改模板名称、底部确认和取消", async () => {
     const close = vi.fn();
     const container = await mountEditorWithEvents({ onClose: close });
     const nameInput = container.querySelector<HTMLInputElement>(
       "[data-template-name]",
     )!;
-    nameInput.value = "机动车训练模版";
+    nameInput.value = "机动车训练模板";
     nameInput.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
 
@@ -1505,7 +1545,7 @@ describe("label template editor", () => {
     await vi.waitFor(() => expect(close).toHaveBeenCalled());
     expect(
       JSON.stringify(await readTestMockRecord("label-template-editor:0001")),
-    ).toContain("机动车训练模版");
+    ).toContain("机动车训练模板");
 
     close.mockReset();
     button(container.querySelector("[data-editor-footer]")!, "取消").click();

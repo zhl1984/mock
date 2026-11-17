@@ -39,7 +39,7 @@ describe("label template create modal", () => {
     const formText =
       document.body.querySelector(".label-template-create-content")
         ?.textContent ?? "";
-    const nameIndex = formText.indexOf("标签模版名称");
+    const nameIndex = formText.indexOf("标签模板名称");
     const typeIndex = formText.indexOf("数据类型");
     const descriptionIndex = formText.indexOf("描述");
     expect(nameIndex).toBeGreaterThan(-1);
@@ -192,7 +192,7 @@ describe("label template create modal", () => {
 
     const modal = document.body.querySelector(".ant-modal")!;
     const inputs = modal.querySelectorAll<HTMLInputElement>("input");
-    inputs[0]!.value = "新建肺部模版";
+    inputs[0]!.value = "新建肺部模板";
     inputs[0]!.dispatchEvent(new Event("input", { bubbles: true }));
     modal
       .querySelector<HTMLButtonElement>('[data-template-type="image-2d"]')
@@ -207,7 +207,7 @@ describe("label template create modal", () => {
     await Promise.resolve();
 
     expect(created).toHaveBeenCalledWith({
-      name: "新建肺部模版",
+      name: "新建肺部模板",
       category: "image",
       dataType: "image-2d",
       description: "肺部图像标注描述",

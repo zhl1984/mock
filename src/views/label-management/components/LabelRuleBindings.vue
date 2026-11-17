@@ -5,7 +5,7 @@ import type { RuleListItem } from "@/api/rule";
 import { loadBindingRules, type LabelRuleBinding } from "../rule-bindings";
 /**
  * 仅渲染父层提供的自定义标签，不自行推断全局或具身作用域。
- * 配置内容仍属于模版草稿，组件读取规则但不直接持久化模版。
+ * 配置内容仍属于模板草稿，组件读取规则但不直接持久化模板。
  */
 const props = withDefaults(
   defineProps<{

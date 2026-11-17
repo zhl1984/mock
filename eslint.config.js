@@ -34,6 +34,13 @@ export default tseslint.config(
     },
   },
   {
+    // PRD 文档前端直接在浏览器加载，和 src 一样使用浏览器全局对象。
+    files: ["designs/prd-review-v1/{app,attachments}.mjs"],
+    languageOptions: {
+      globals: globals.browser,
+    },
+  },
+  {
     // 工程配置文件运行于 Node 环境。
     files: [
       "**/*.config.{js,mjs,cjs,ts}",

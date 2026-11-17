@@ -18,6 +18,7 @@
 - 用户信息接口使用 `{ code, message, data }` 统一响应结构，API 层负责解包 `data`，Store 和页面不得直接依赖响应信封。
 - 用户资料使用后端返回的 `id`、账号、姓名、联系方式、角色、工作组、岗位描述和菜单树结构；工作组字段允许为空。
 - 菜单树节点包含 `id`、`parentId`、`menuName`、`menuType`、`permissionKey` 和递归 `children`。
+- 检索服务配置在远端保持仅R0可见、可操作；仅本地开发模式兼容服务端原始system-management、operations-management、merchant-management、search-settings运维授权，不依据设计菜单补齐后的分组推断管理员身份。菜单、页面及Mock保存均区分开发与远端构建。
 - 前端不得读取、写入或删除 Token 和用户资料 localStorage 项。
 - 本地设计管理员仅允许在 `sessionStorage` 写入 `local-design-admin-session=1`；不得写入账号、密码、用户资料、Token 或 `login-platform`，也不得写入 localStorage。
 - 开发环境刷新时可根据该标记恢复本地设计管理员且不请求用户信息接口；清理会话时必须删除该标记。

@@ -1,4 +1,6 @@
+import { getSearchDesignSamples } from "@/api/semantic-search/dataset-adapter";
 import http from "@/api/http";
+import { getDatasetCatalog } from "@/api/dataset-catalog";
 import { i18n } from "@/locales";
 
 export type DatasetStatus = "SUCCESS" | "FAILED";
@@ -11,6 +13,11 @@ export type DatasetImportPhase =
 
 export type Dataset = {
   id: number;
+  /** 新建确认后生成的14位业务ID；历史记录继续显示原主键。 */
+  datasetCode?: string;
+  createdBy?: string | null;
+  /** 引用副本的来源，仅供溯源，不把副本当作新的上传文件。 */
+  sourceDatasetId?: number;
   name: string;
   dataType: string;
   status: DatasetStatus | null;
@@ -169,11 +176,18 @@ export async function getDatasetListApi(): Promise<
 /** 详情页样本图库默认每页展示 10 条。 */
 export const DATASET_SAMPLE_DEFAULT_PAGE_SIZE = 10;
 
-/** 详情页使用的样本模型；名称与图片地址按接口契约允许为空。 */
+/** 详情页样本模型；元数据仅由支持的来源提供，生产 DTO 暂不包含这些可选字段。 */
 export type DatasetSample = {
   id: number;
   name: string | null;
   imagePath: string | null;
+  /** 原文件路径或对象 key，与 imagePath 渲染地址独立。 */
+  filePath?: string | null;
+  width?: number | null;
+  height?: number | null;
+  /** 图片本身的入库时间，不使用数据集创建时间代替。 */
+  ingestedAt?: string | null;
+  vectorState?: "ready" | "running" | "failed" | "none" | null;
 };
 
 export type DatasetSampleListParams = {
@@ -228,7 +242,7 @@ function unwrapRequired<T>(
   return response.data;
 }
 
-/** 将接口样本项转换为页面模型，空值原样保留交由展示层处理。 */
+/** 按生产 DTO 转换基础字段；未提供的图片详情元数据保持缺省。 */
 function toDatasetSample(dto: DatasetSampleDto): DatasetSample {
   return {
     id: dto.itemId,
@@ -244,6 +258,7 @@ function toDatasetSample(dto: DatasetSampleDto): DatasetSample {
  * @param params.page 页码，从 1 开始，默认第一页。
  * @param params.pageSize 每页数量，默认 DATASET_SAMPLE_DEFAULT_PAGE_SIZE。
  * @returns 样本集合、总数以及后端确认的页码与页大小；分页由后端处理。
+ * 语义来源附带可用图片元数据；生产接口未提供的可选字段保持缺省。
  * 样本资源返回 404 时由详情页展示统一空状态，避免全局拦截器将整个页面跳走。
  */
 export async function getDatasetSamplesApi(
@@ -251,6 +266,21 @@ export async function getDatasetSamplesApi(
 ): Promise<DatasetSampleListResult> {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? DATASET_SAMPLE_DEFAULT_PAGE_SIZE;
+  // 引用副本只读取冻结的样本URL，不请求后端不存在的副本主键。
+  if (params.datasetId >= 10_000_000_000_000) {
+    const copy = (await getDatasetCatalog()).copies.find(
+      (entry) => entry.dataset.id === params.datasetId,
+    );
+    if (copy)
+      return {
+        list: copy.samples.slice((page - 1) * pageSize, page * pageSize),
+        total: copy.samples.length,
+        page,
+        pageSize,
+      };
+  }
+  const design = await getSearchDesignSamples(params.datasetId, page, pageSize);
+  if (design) return design;
   const response = await http.get<ApiResponse<DatasetSamplePageDto>>(
     "/datasets/samples/pageList",
     {
@@ -284,4 +314,18 @@ export async function getDatasetSamplesApi(
     page: data.pageNo ?? page,
     pageSize: data.pageSize ?? pageSize,
   };
+}
+
+/** 按既有预签名目标直传原文件，不附加平台鉴权或改变上传方法。 */
+export async function uploadDatasetSource(
+  target: UploadTarget,
+  file: File,
+): Promise<void> {
+  const response = await fetch(target.url, {
+    method: target.method,
+    headers: target.headers,
+    body: file,
+  });
+  if (!response.ok)
+    throw new Error(`Dataset source upload failed: ${response.status}`);
 }

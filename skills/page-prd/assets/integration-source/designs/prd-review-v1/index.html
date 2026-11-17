@@ -27,6 +27,10 @@
           ></button>
           <h1 id="document-title">登录 PRD</h1>
           <span id="save-status" role="status"></span>
+          <label id="iteration-control" class="pr-iteration-control"
+            >迭代
+            <select id="iteration-select" aria-label="迭代版本"></select>
+          </label>
           <div class="pr-tools">
             <button
               id="insert-toggle"
@@ -161,6 +165,7 @@
           </div>
           <button id="source-open">编辑 Markdown 源码</button
           ><button id="export">下载 Markdown</button
+          ><button id="export-html">下载 HTML</button
           ><button id="retry-save" hidden>重试保存</button
           ><label
             ><input id="review-mode" type="checkbox" />评审模式（演示）</label
@@ -174,7 +179,8 @@
           ><button data-format="table">表格</button
           ><button id="insert-flow">流程图</button
           ><button id="insert-architecture">架构图</button
-          ><button id="insert-image">上传图片</button>
+          ><button id="insert-image">上传图片</button
+          ><button id="insert-html">上传 HTML</button>
         </div>
       </section>
     </main>
@@ -203,6 +209,33 @@
       hidden
     />
     <div id="toast" class="pr-toast" role="status" hidden></div>
+    <input id="html-file" type="file" accept=".html,.htm,text/html" hidden />
+    <dialog id="html-link-dialog" class="pr-dialog">
+      <header>
+        <h2>HTML访问链接</h2>
+        <button
+          data-close="html-link-dialog"
+          class="pr-icon"
+          aria-label="关闭HTML访问链接"
+        >
+          ×
+        </button>
+      </header>
+      <p>链接已插入正文；随项目部署后可供团队访问。</p>
+      <label
+        >访问链接
+        <textarea
+          id="html-link"
+          class="pr-html-link"
+          rows="3"
+          readonly
+        ></textarea>
+      </label>
+      <footer>
+        <button data-close="html-link-dialog">关闭</button>
+        <button id="copy-html-link" class="pr-primary">复制链接</button>
+      </footer>
+    </dialog>
     <dialog id="diagram-dialog" class="pr-dialog">
       <header>
         <h2 id="diagram-title">编辑图表</h2>
@@ -269,5 +302,30 @@
       <div id="zoom-content"></div>
     </dialog>
     <script type="module" src="./app.mjs"></script>
+    <dialog id="revision-dialog" class="pr-dialog">
+      <form id="revision-form">
+        <h2>编辑修订记录</h2>
+        <p>
+          <label>日期 <input id="revision-date" type="date" required /></label>
+        </p>
+        <p>
+          <label>迭代 <input id="revision-version" /></label>
+        </p>
+        <p>
+          <label
+            >修改内容
+            <textarea
+              id="revision-content"
+              rows="8"
+              cols="55"
+              required
+            ></textarea>
+          </label>
+        </p>
+        <p id="revision-error" role="alert"></p>
+        <button id="revision-save" type="submit">保存</button>
+        <button id="revision-cancel" type="button">取消</button>
+      </form>
+    </dialog>
   </body>
 </html>

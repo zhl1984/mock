@@ -484,7 +484,7 @@ export default class Image2DRenderView extends Render {
     renderObjects() {
         if (!this.renderBox) return;
 
-        let { groupPoints, selection, selectColor } = this.pointCloud;
+        let { groupPoints, selection } = this.pointCloud;
         let { renderer } = this.proxy;
         let selection3Ds = selection.filter((e) => e instanceof THREE.Object3D);
         let object3Ds = this.get3DObject();
@@ -510,7 +510,7 @@ export default class Image2DRenderView extends Render {
                     type: 1,
                     min: bbox?.min,
                     max: bbox?.max,
-                    color: selectColor,
+                    color: box.color,
                     matrix: this.boxInvertMatrix.copy(box.matrixWorld).invert(),
                 },
             });
@@ -559,13 +559,10 @@ export default class Image2DRenderView extends Render {
                 this.camera,
                 !!this.pointCloud.selectionMap[box.uuid] || this.pointCloud.hoveredObject === box,
             );
-        let { selectionMap, selectColor, highlightColor } = this.pointCloud;
         let { renderer } = this.proxy;
         let boxMaterial = box.material as THREE.LineBasicMaterial;
 
-        let color = selectionMap[box.uuid] ? selectColor : box.color;
-        let highFlag = this.isHighlight(box);
-        color = highFlag ? highlightColor : color;
+        let color = box.color;
         // let mask = this.showMask(box);
         // if (mask) {
         //     renderBoxMask(box, this.renderer, this.camera);

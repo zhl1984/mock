@@ -14,7 +14,7 @@
 
 ## 模板约束
 
-保留既有 labels、globalLabels、attributes、keypointAttributes、约束与工具的结构。此原型使用驾驶示例配置，不覆盖现有“机动车标签模版”中的补货内容。标签属性支持 text、number、boolean、date、enum、json，必填、只读、默认值、范围与枚举按配置生成。驾驶片段时间、证据引用、来源、确认状态属于标注记录，不冒充模板新增结构。
+保留既有 labels、globalLabels、attributes、keypointAttributes、约束与工具的结构。此原型使用驾驶示例配置，不覆盖现有“机动车标签模板”中的补货内容。标签属性支持 text、number、boolean、date、enum、json，必填、只读、默认值、范围与枚举按配置生成。驾驶片段时间、证据引用、来源、确认状态属于标注记录，不冒充模板新增结构。
 
 ## 交互与状态
 

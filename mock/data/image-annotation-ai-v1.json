@@ -1,4 +1,8 @@
 {
+  "promptModels": [
+    { "id": "sam-2", "name": "Segment Anything 2.0（模拟）" },
+    { "id": "sam", "name": "Segment Anything（模拟）" }
+  ],
   "models": [
     {
       "id": "general-detection",

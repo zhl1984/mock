@@ -67,6 +67,7 @@ vi.mock("./components/AnnotationResultPanel.vue", () => ({
       "select",
       "visibilityChange",
       "groupVisibilityChange",
+      "updateResult",
     ],
     setup: () => ({
       openComments: vi.fn(),
@@ -86,6 +87,7 @@ vi.mock("./components/AnnotationResultPanel.vue", () => ({
       <button @click="$emit('deleteComment', 'current-comment-2')">删除当前批注2</button>
       <button @click="$emit('deleteResult', 'result-1')">删除车辆对象</button>
       <button @click="$emit('select', 'result-1')">选中车辆对象</button>
+      <button @click="$emit('updateResult', {labelName:'已修复名称'})">修复对象名称</button>
       <button @click="$emit('select', 'global-weather')">选中环境标签</button>
       <button @click="$emit('visibilityChange', 'result-1')">切换车辆对象可见性</button>
       <button @click="$emit('groupVisibilityChange', '车辆')">切换车辆类别可见性</button>
@@ -172,6 +174,61 @@ function click(page: HTMLElement, label: string): void {
 }
 
 describe("图像标注保存操作", () => {
+  it.each(["result-1", "global-weather"])(
+    "%s 空名称可保存并刷新恢复，提交报错不跳样本，修复后允许提交",
+    async (id) => {
+      const snapshot = await readImageAnnotationMock("sample-1");
+      snapshot.results = createImageAnnotationTestResults().map((result) =>
+        result.id === id ? { ...result, labelName: "   " } : result,
+      );
+      snapshot.sequence = createSequence(snapshot.results);
+      await annotationMock.saveImageAnnotationMock("sample-1", snapshot);
+      let page = mountPage();
+      const waitIdle = async () => {
+        await nextTick();
+        await vi.waitFor(() =>
+          expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+            "false",
+          ),
+        );
+      };
+      await waitIdle();
+      click(page, "保存");
+      await vi.waitFor(() =>
+        expect(message.success).toHaveBeenCalledWith("标注结果已保存"),
+      );
+      expect(
+        (await readImageAnnotationMock("sample-1")).results.find(
+          (result) => result.id === id,
+        )?.labelName,
+      ).toBe("   ");
+      dispose();
+      // 重新挂载模拟刷新，名称异常必须继续存在，而不是被恢复为默认名称。
+      page = mountPage();
+      await waitIdle();
+      vi.mocked(message.success).mockClear();
+      click(page, "提交");
+      await vi.waitFor(() =>
+        expect(message.error).toHaveBeenCalledWith(
+          "提交失败：存在必填属性缺失，请填写对象名称后再提交",
+        ),
+      );
+      expect(message.success).not.toHaveBeenCalled();
+      expect((await readImageAnnotationMock("sample-1")).status).toBe("saved");
+      click(page, id === "result-1" ? "选中车辆对象" : "选中环境标签");
+      await nextTick();
+      click(page, "修复对象名称");
+      await waitIdle();
+      click(page, "提交");
+      await vi.waitFor(() =>
+        expect(message.success).toHaveBeenCalledWith("提交成功"),
+      );
+      expect((await readImageAnnotationMock("sample-1")).status).toBe(
+        "submitted",
+      );
+    },
+  );
+
   it.each(["image-annotation-workbench", "image-annotation-quality"])(
     "%s 中 B 仅为选中对象切换属性，输入、弹窗与组合输入不触发",
     async (mode) => {
@@ -1080,13 +1137,16 @@ describe("图像标注保存操作", () => {
     ).toBe(true);
   });
 
-  it("移动、矩形和多边形工具可用，其余四个工具不能点击或通过快捷键启用", async () => {
+  it("移动、矩形、多边形、线段、立体框、点和骨骼配置可用", async () => {
     const page = mountPage();
     await nextTick();
     expect(page.querySelector('[aria-label="矩形工具（AI辅助）"]')).toBeNull();
     const tools = [
       ["1", "移动工具"],
       ["2", "矩形工具"],
+      ["7", "点工具"],
+      ["4", "线段工具"],
+      ["5", "立体框工具"],
       ["3", "多边形工具"],
     ];
     for (const [key, label] of tools) {
@@ -1100,24 +1160,17 @@ describe("图像标注保存操作", () => {
           ?.classList.contains("iaw-tool--active"),
       ).toBe(true);
     }
-    const disabledTools = [
-      ["4", "线段工具"],
-      ["5", "立体框工具"],
-      ["6", "骨骼点工具"],
-      ["7", "点工具"],
-    ];
-    for (const [key, label] of disabledTools) {
-      const button = page.querySelector<HTMLButtonElement>(
-        `.iaw-tools [aria-label="${label}"]`,
-      )!;
-      expect(button.disabled).toBe(true);
-      button.click();
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", { key, bubbles: true }),
-      );
-      await nextTick();
-      expect(button.classList.contains("iaw-tool--active")).toBe(false);
-    }
+    const cuboidButton = page.querySelector<HTMLButtonElement>(
+      '[aria-label="立体框工具"]',
+    )!;
+    expect(cuboidButton.disabled).toBe(false);
+    cuboidButton.click();
+    await nextTick();
+    expect(cuboidButton.classList.contains("iaw-tool--active")).toBe(true);
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "3", bubbles: true }),
+    );
+    await nextTick();
     const input = document.createElement("input");
     page.append(input);
     input.dispatchEvent(
@@ -1152,6 +1205,18 @@ describe("图像标注保存操作", () => {
         .querySelector('[aria-label="多边形工具"]')
         ?.classList.contains("iaw-tool--active"),
     ).toBe(true);
+  });
+
+  it("骨骼点工具可以点击选中，审核仍不提供入口", async () => {
+    const page = mountPage();
+    await nextTick();
+    const button = page.querySelector<HTMLButtonElement>(
+      '[aria-label="骨骼点工具"]',
+    )!;
+    expect(button.disabled).toBe(false);
+    button.click();
+    await nextTick();
+    expect(button.classList.contains("iaw-tool--active")).toBe(true);
   });
 
   it("审核模式快捷键不会启用绘制工具", async () => {

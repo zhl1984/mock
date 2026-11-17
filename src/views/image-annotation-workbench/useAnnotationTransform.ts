@@ -1,5 +1,7 @@
+import { cuboidVertices } from "./cuboid";
 import { computed, onBeforeUnmount, ref, watch, type Ref } from "vue";
 import utils from "@/utils";
+import { scaleSkeleton } from "./skeletonTransform";
 import type {
   ImageAnnotationGeometry,
   ImageAnnotationPoint,
@@ -8,7 +10,7 @@ import type {
 } from "./types";
 
 type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
-// 数字模式表示独立编辑的多边形顶点索引。
+// 数字模式表示已选中多边形、线段或骨骼中的顶点索引。
 type TransformMode = ResizeHandle | "move" | number;
 interface TransformProps {
   tool: ImageAnnotationTool | null;
@@ -71,7 +73,18 @@ export function useAnnotationTransform(
         result.id === props.selectedResultId &&
         result.visible &&
         !result.isGlobalTag &&
-        result.shape === "polygon",
+        (result.shape === "polygon" || result.shape === "line"),
+    ),
+  );
+  const selectedSkeleton = computed(() =>
+    results.value.find(
+      (result) =>
+        editable.value &&
+        result.id === props.selectedResultId &&
+        result.visible &&
+        !result.isGlobalTag &&
+        result.shape === "skeleton" &&
+        result.points?.length,
     ),
   );
   // 角点双轴缩放，边缘单轴缩放；只为矩形提供这组控制，不改变多点拓扑。
@@ -118,10 +131,18 @@ export function useAnnotationTransform(
       result.isGlobalTag
     )
       return;
-    // 顶点模式仅允许有效多边形节点，避免过期控制点改变其他图元。
+    // 未选中也可直接整体移动；缩放和单点编辑仅对已选中骨骼开放。
+    if (
+      result.shape === "skeleton" &&
+      mode !== "move" &&
+      result.id !== props.selectedResultId
+    )
+      return;
+    // 顶点模式仅接受有效节点，避免过期控制点改变其他图元。
     if (
       typeof mode === "number" &&
-      (result.shape !== "polygon" || !result.points?.[mode])
+      (!["polygon", "line", "skeleton"].includes(result.shape ?? "") ||
+        !result.points?.[mode])
     )
       return;
     const bounds = viewport.value?.getBoundingClientRect();
@@ -188,15 +209,7 @@ export function useAnnotationTransform(
             { x: result.x + result.width, y: result.y + result.height },
           ];
       const extent =
-        result.shape === "cuboid"
-          ? [
-              ...points,
-              ...points.map((point) => ({
-                x: point.x + (result.depthOffset?.x ?? 0),
-                y: point.y + (result.depthOffset?.y ?? 0),
-              })),
-            ]
-          : points;
+        result.shape === "cuboid" ? cuboidVertices(result) : points;
       dx = clamp(
         dx,
         -Math.min(...extent.map((point) => point.x)),
@@ -216,6 +229,11 @@ export function useAnnotationTransform(
           y: point.y + dy,
         })),
       };
+      return;
+    }
+    // 骨骼自由缩放时同时重算节点坐标，普通矩形只需改变外框。
+    if (result.shape === "skeleton") {
+      preview.value = scaleSkeleton(result, mode, dx, dy);
       return;
     }
     let left = result.x;
@@ -290,6 +308,7 @@ export function useAnnotationTransform(
     results,
     selectedRectangle,
     selectedPolygon,
+    selectedSkeleton,
     handles,
     edges,
     active,

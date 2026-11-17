@@ -1,3 +1,4 @@
+import { cuboidVertices } from "./cuboid";
 import {
   computed,
   onBeforeUnmount,
@@ -23,15 +24,7 @@ export function positionPastedResult(
         { x: result.x + result.width, y: result.y + result.height },
       ];
   // 立体框的前后两面共同参与边界约束，不能只裁切正面。
-  const extent = result.depthOffset
-    ? [
-        ...points,
-        ...points.map((p) => ({
-          x: p.x + result.depthOffset!.x,
-          y: p.y + result.depthOffset!.y,
-        })),
-      ]
-    : points;
+  const extent = result.shape === "cuboid" ? cuboidVertices(result) : points;
   const left = Math.min(...extent.map((p) => p.x));
   const top = Math.min(...extent.map((p) => p.y));
   const right = Math.max(...extent.map((p) => p.x));

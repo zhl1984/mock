@@ -371,14 +371,13 @@ watch(
             }}</a-button></template
           ></a-alert
         >
-        <section v-if="!propertiesFailed" class="m-b-24">
+        <section v-if="!propertiesFailed" class="rcm-properties m-b-24">
           <strong class="font-base">{{ t("genericRules.title") }}</strong>
           <AttributeEditor
             v-model:expanded-id="expandedPropertyId"
             class="m-t-8"
             :model-value="editorProperties"
             :readonly="readonly || propertiesLoading"
-            extra-constraints
             @update:model-value="handleEditorProperties"
             @remove="handleEditorRemove"
           />
@@ -428,8 +427,39 @@ watch(
 .rcm-form > :deep(.ant-form-item) {
   width: min(400px, 100%);
 }
+/* 共享属性区沿用模板的32px基线，隔离二级表单壳的38px覆盖。 */
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-input),
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-input-number),
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-picker),
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-select-selector) {
+  height: 32px;
+  min-height: 32px;
+}
+.rcm-form.app-form-page-form :deep(.attribute-editor .ant-input-number-input) {
+  height: 30px;
+}
+.rcm-form.app-form-page-form
+  :deep(
+    .attribute-editor
+      .ant-select-single
+      .ant-select-selector
+      .ant-select-selection-item
+  ),
+.rcm-form.app-form-page-form
+  :deep(
+    .attribute-editor
+      .ant-select-single
+      .ant-select-selector
+      .ant-select-selection-placeholder
+  ) {
+  line-height: 30px;
+}
 .rcm-properties-error {
   color: var(--dm-error);
+}
+/* 属性列表与 IF/THEN 条件列表等宽，不改变共享编辑器的列配置。 */
+.rcm-properties {
+  width: min(816px, 100%);
 }
 .rcm-description-field {
   width: min(400px, 100%);

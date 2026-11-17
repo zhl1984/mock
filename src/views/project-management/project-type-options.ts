@@ -16,7 +16,7 @@ export type ProjectTypeCategoryKey =
   | "audio-video"
   | "collection";
 
-/** 项目、模型设计器与标签模版统一使用标签模版的分类图标。 */
+/** 项目、模型设计器与标签模板统一使用标签模板的分类图标。 */
 export const PROJECT_TYPE_CATEGORY_ICONS: Record<
   ProjectTypeCategoryKey,
   Component

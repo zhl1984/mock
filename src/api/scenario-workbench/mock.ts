@@ -138,7 +138,7 @@ export const sceneTasks: SceneTask[] = [
   {
     key: "t2",
     name: "高速匝道目标轨迹一致性质检",
-    type: "质检",
+    type: "审核",
     project: "高速场景 4D Tracking 数据项目",
     assignee: "高级质检组",
     quantity: 1860,
@@ -150,7 +150,7 @@ export const sceneTasks: SceneTask[] = [
   {
     key: "t3",
     name: "夜雨场景低置信度样本返修",
-    type: "返工",
+    type: "审核",
     project: "武汉城区 3D 感知数据项目",
     assignee: "困难样本组",
     quantity: 428,
@@ -162,7 +162,7 @@ export const sceneTasks: SceneTask[] = [
   {
     key: "t4",
     name: "BEV 可行驶区域语义分割复核",
-    type: "专家复核",
+    type: "审核",
     project: "Occupancy 长尾场景数据项目",
     assignee: "分割二组",
     quantity: 5400,

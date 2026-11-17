@@ -1,0 +1,23 @@
+{
+  "type": "design",
+  "designSystems": [],
+  "primaryDesignSystem": null,
+  "assets": {
+    "平台语义搜图页面": {
+      "versions": [
+        {
+          "path": "index.html",
+          "createdAt": "2026-11-04T07:30:48.848Z",
+          "status": "needs-review",
+          "subtitle": "原平台Vue页面设计入口，待用户刷新验收",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          }
+        }
+      ]
+    }
+  },
+  "createdAt": "2026-11-04T07:30:48.848Z",
+  "updatedAt": "2026-11-04T07:30:48.848Z"
+}

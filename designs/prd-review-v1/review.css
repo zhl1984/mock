@@ -340,7 +340,7 @@ textarea:focus-visible,
   width: 44px;
   white-space: nowrap;
 }
-.pr-document .pr-revision-table td:last-child {
+.pr-document .pr-revision-table td:nth-child(3) {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -1003,4 +1003,11 @@ body.pr-embedded > .pr-open {
   .pr-iteration-control select {
     background: #252930;
   }
+}
+
+/* 附件地址可选择复制，宽度随现有弹窗收缩。 */
+.pr-html-link {
+  display: block;
+  width: 100%;
+  resize: vertical;
 }

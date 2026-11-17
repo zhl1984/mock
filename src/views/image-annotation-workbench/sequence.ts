@@ -1,3 +1,4 @@
+import { cuboidVertices } from "./cuboid";
 import utils from "@/utils";
 import type {
   AnnotationSequence,
@@ -18,16 +19,7 @@ export function annotationCenter(
   const points = result.points ?? [];
   if (!points.length)
     return { x: result.x + result.width / 2, y: result.y + result.height / 2 };
-  const extent =
-    result.shape === "cuboid"
-      ? [
-          ...points,
-          ...points.map((point) => ({
-            x: point.x + (result.depthOffset?.x ?? 0),
-            y: point.y + (result.depthOffset?.y ?? 0),
-          })),
-        ]
-      : points;
+  const extent = result.shape === "cuboid" ? cuboidVertices(result) : points;
   const xs = extent.map((point) => point.x);
   const ys = extent.map((point) => point.y);
   return {

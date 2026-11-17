@@ -2,6 +2,16 @@ import { onScopeDispose, readonly, ref, shallowRef } from "vue";
 
 import { defineStore } from "pinia";
 
+import { getSearchDesignDatasets } from "@/api/semantic-search/dataset-adapter";
+import {
+  getUnifiedImportState,
+  type ImportDesignRecord,
+} from "@/api/dataset-import-design";
+import {
+  getDatasetCatalog,
+  applyDatasetCatalog,
+  type DatasetReferenceCopy,
+} from "@/api/dataset-catalog";
 import { getDatasetListApi, type Dataset } from "@/api/dataset";
 
 export type DatasetLoadStatus = "uninitialized" | "loading" | "initialized";
@@ -10,6 +20,9 @@ const STALE_DATASET_REFRESH_DELAY = 30_000;
 
 export const useDatasetStore = defineStore("dataset", () => {
   const datasets = shallowRef<Dataset[]>([]);
+  const referenceCopies = shallowRef<DatasetReferenceCopy[]>([]);
+  // 新导入设计记录独立维护，既有服务数据仍按原模型加载。
+  const importDesignRecords = shallowRef<ImportDesignRecord[]>([]);
   const status = ref<DatasetLoadStatus>("uninitialized");
   let loadingPromise: Promise<void> | null = null;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -35,17 +48,52 @@ export const useDatasetStore = defineStore("dataset", () => {
   /** 请求完整数据集集合，并根据返回标记维护后续刷新任务。 */
   function loadDatasets(): Promise<void> {
     status.value = "loading";
-    loadingPromise = getDatasetListApi()
-      .then((result) => {
-        if (result.code !== "0") throw new Error(result.message || "Err");
-        const data = result.data;
-        datasets.value = data?.list ?? [];
+    loadingPromise = Promise.allSettled([
+      getDatasetListApi(),
+      getSearchDesignDatasets(),
+      getUnifiedImportState(),
+      getDatasetCatalog(),
+    ])
+      .then(([platform, search, imports, catalog]) => {
+        if (imports.status === "fulfilled")
+          importDesignRecords.value = imports.value.records;
+        // 两个服务独立加载；任一失败不阻止另一来源的已确认数据展示。
+        const data =
+          platform.status === "fulfilled" && platform.value.code === "0"
+            ? platform.value.data
+            : undefined;
+        const design = search.status === "fulfilled" ? search.value : [];
+        const previous = datasets.value;
+        const platformRows =
+          data?.list ?? previous.filter((item) => item.id < 910001);
+        const searchRows =
+          search.status === "fulfilled"
+            ? design
+            : previous.filter((item) => item.id >= 910001);
+        datasets.value = [
+          ...platformRows.filter(
+            (item) => !searchRows.some((row) => row.id === item.id),
+          ),
+          ...searchRows,
+          ...importDesignRecords.value
+            .map((record) => record.dataset)
+            .filter(
+              (item) =>
+                !platformRows.some((row) => row.id === item.id) &&
+                !searchRows.some((row) => row.id === item.id),
+            ),
+        ];
+        if (catalog.status === "fulfilled") {
+          datasets.value = applyDatasetCatalog(datasets.value, catalog.value);
+          referenceCopies.value = catalog.value.copies;
+        } else throw catalog.reason;
+        if (platform.status === "rejected") throw platform.reason;
+        if (platform.value.code !== "0")
+          throw new Error(platform.value.message || "Err");
+        if (search.status === "rejected") throw search.reason;
         status.value = "initialized";
-        if (data?.hasRunningImport === true) {
-          scheduleRefresh();
-        } else {
-          clearRefreshTimer();
-        }
+        if (data?.hasRunningImport === true) scheduleRefresh();
+        else clearRefreshTimer();
       })
       .catch((error: unknown) => {
         // 失败时停止自动刷新并允许下一次外部调用重试。
@@ -78,6 +126,34 @@ export const useDatasetStore = defineStore("dataset", () => {
     return loadDatasets();
   }
 
+  /** 设计设置变更只刷新其文件快照，不额外请求或替换真实数据。 */
+  async function refreshImportDesignRecords(): Promise<void> {
+    const [state, catalog] = await Promise.all([
+      getUnifiedImportState(),
+      getDatasetCatalog(),
+    ]);
+    const previousIds = new Set(
+      importDesignRecords.value.map((record) => record.dataset.id),
+    );
+    importDesignRecords.value = state.records;
+    const nextIds = new Set(state.records.map((record) => record.dataset.id));
+    datasets.value = [
+      ...datasets.value.filter(
+        (item) => !previousIds.has(item.id) && !nextIds.has(item.id),
+      ),
+      ...state.records.map((record) => record.dataset),
+    ];
+    datasets.value = applyDatasetCatalog(datasets.value, catalog);
+    referenceCopies.value = catalog.copies;
+  }
+
+  /** 副本保存后仅刷新目录，不因无关服务不可用隐藏已成功保存的记录。 */
+  async function refreshCatalog(): Promise<void> {
+    const catalog = await getDatasetCatalog();
+    datasets.value = applyDatasetCatalog(datasets.value, catalog);
+    referenceCopies.value = catalog.copies;
+  }
+
   /** 强制重新获取数据集，供配置变更后同步所有使用方。 */
   async function refresh(): Promise<void> {
     clearRefreshTimer();
@@ -96,8 +172,12 @@ export const useDatasetStore = defineStore("dataset", () => {
 
   return {
     datasets,
+    referenceCopies,
+    importDesignRecords,
     initialize,
     refresh,
+    refreshImportDesignRecords,
+    refreshCatalog,
     status: readonly(status),
   };
 });

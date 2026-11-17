@@ -1,108 +1,82 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { Button, Select, Slider, message } from "ant-design-vue";
-import AnnotationToolPanelShell from "./AnnotationToolPanelShell.vue";
-import { useI18n } from "vue-i18n";
+import { ref } from "vue";
 import {
-  getImageAnnotationAiModels,
-  type ImageAnnotationAiModel,
-  type ImageAnnotationAiRequest,
-} from "@/api/image-annotation-ai";
-
-const props = defineProps<{
-  light: boolean;
-  disabled: boolean;
-  running: boolean;
-  contextKey: string;
-  toolsElement?: HTMLElement;
-  canvasElement?: HTMLElement;
-}>();
+  Button,
+  Select,
+  SelectOption,
+  Slider,
+  Switch,
+  Tabs,
+  TabPane,
+} from "ant-design-vue";
+import { useI18n } from "vue-i18n";
+import AnnotationToolPanelShell from "./AnnotationToolPanelShell.vue";
+import AnnotationAiRegion from "./AnnotationAiRegion.vue";
+import AnnotationAiMappings from "./AnnotationAiMappings.vue";
+import AnnotationAiCanvasInput from "./AnnotationAiCanvasInput.vue";
+import {
+  useAiAnnotationPanel,
+  type AiAnnotationPanelProps,
+} from "../useAiAnnotationPanel";
+import type { ImageAnnotationAssistanceRequest } from "@/api/image-annotation-assistance";
+const props = defineProps<AiAnnotationPanelProps>();
 const emit = defineEmits<{
   openChange: [open: boolean];
-  run: [request: ImageAnnotationAiRequest];
+  run: [request: ImageAnnotationAssistanceRequest];
 }>();
 const { t } = useI18n();
-const open = ref(false);
 const triggerButton = ref<HTMLButtonElement>();
-const models = ref<ImageAnnotationAiModel[]>([]);
-const modelId = ref<string>();
-const confidence = ref(0.5);
-const loadingModels = ref(false);
-const confidenceText = computed(() => confidence.value.toFixed(2));
-const options = computed(() =>
-  models.value.map((model) => ({ label: model.name, value: model.id })),
-);
-const cannotRun = computed(
-  () =>
-    props.disabled || props.running || loadingModels.value || !modelId.value,
-);
-let requestVersion = 0;
-
-/** 每次打开刷新可用模型；关闭和卸载后忽略迟到请求，保留本次已选择的配置。 */
-async function handleOpenChange(value: boolean): Promise<void> {
-  open.value = value && !props.disabled;
-  emit("openChange", open.value);
-  const version = ++requestVersion;
-  if (!open.value) {
-    loadingModels.value = false;
-    return;
-  }
-  loadingModels.value = true;
-  try {
-    const available = await getImageAnnotationAiModels();
-    if (version !== requestVersion) return;
-    models.value = available;
-    if (!available.some((model) => model.id === modelId.value))
-      modelId.value = available[0]?.id;
-  } catch {
-    // 模型加载失败不保留过期可运行列表，重开面板可重新获取。
-    if (version === requestVersion) {
-      models.value = [];
-      modelId.value = undefined;
-      message.error(t("imageAnnotationAi.modelsFailed"));
-    }
-  } finally {
-    if (version === requestVersion) loadingModels.value = false;
-  }
+const {
+  open,
+  tab,
+  modelId,
+  promptModelId,
+  autoModelId,
+  confidence,
+  threshold,
+  label,
+  convertToPolygon,
+  startWithBox,
+  mappings,
+  modelRegion,
+  promptRegion,
+  autoRegion,
+  regionResetKey,
+  modelInvalid,
+  promptInvalid,
+  autoInvalid,
+  canvasTask,
+  loadingModels,
+  busy,
+  width,
+  height,
+  confidenceText,
+  thresholdText,
+  options,
+  promptOptions,
+  labelOptions,
+  sourceLabels,
+  region,
+  cannotRun,
+  handleOpenChange,
+  handleReset,
+  handleRun,
+  handlePickRegion,
+  handleRegion,
+  handlePrompt,
+} = useAiAnnotationPanel(props, handleOpen, handleRunRequest);
+/** 面板状态交给工作台协调其他绘制工具。 */
+function handleOpen(value: boolean): void {
+  emit("openChange", value);
 }
-
-/** 重置仅恢复推理配置，不能删除画布中已存在的标注。 */
-function handleReset(): void {
-  modelId.value = models.value[0]?.id;
-  confidence.value = 0.5;
+/** 结果仍由工作台统一写入，配置组件不直接修改数据。 */
+function handleRunRequest(request: ImageAnnotationAssistanceRequest): void {
+  emit("run", request);
 }
-/** 把当前配置交给工作台运行，统一管理数据写入、忙碌和样本隔离。 */
-function handleRun(): void {
-  if (!cannotRun.value && modelId.value)
-    emit("run", { modelId: modelId.value, confidence: confidence.value });
-}
-/** 弹窗内部优先处理 Esc，不把关闭配置误传成删除焦点。 */
-function handleKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === "Escape" && !event.isComposing) {
-    event.preventDefault();
-    event.stopPropagation();
-    void handleOpenChange(false);
-  }
-}
-/** Select 浮层留在当前卡片内，选择模型时不关闭配置。 */
+/** 下拉浮层留在卡片内，点击选项不会触发外部关闭。 */
 function popupContainer(trigger: HTMLElement): HTMLElement {
   return trigger.closest<HTMLElement>(".annotation-tool-panel") ?? trigger;
 }
-watch(
-  () => props.contextKey,
-  () => void handleOpenChange(false),
-);
-watch(
-  () => props.disabled,
-  (disabled) => {
-    if (disabled) void handleOpenChange(false);
-  },
-);
-onMounted(() => document.addEventListener("keydown", handleKeydown, true));
-onBeforeUnmount(() => {
-  document.removeEventListener("keydown", handleKeydown, true);
-  requestVersion++;
-});
 </script>
 
 <template>
@@ -131,58 +105,244 @@ onBeforeUnmount(() => {
         :anchor-element="triggerButton"
         @close="handleOpenChange(false)"
       >
-        <label class="atp-label" for="aip-model">{{
-          t("imageAnnotationAi.model")
-        }}</label>
-        <Select
-          id="aip-model"
-          v-model:value="modelId"
-          class="atp-select font-sm"
-          :aria-label="t('imageAnnotationAi.model')"
-          :options="options"
-          :loading="loadingModels"
-          :disabled="running || loadingModels"
-          :placeholder="t('imageAnnotationAi.modelPlaceholder')"
-          :get-popup-container="popupContainer"
-        />
-        <div
-          class="annotation-slider-row annotation-slider-row--peer font-sm"
-          :class="{ 'annotation-slider-row--light': light }"
-        >
-          <label id="aip-confidence-label">{{
-            t("imageAnnotationAi.confidence")
+        <Tabs v-model:active-key="tab" class="aip-tabs" :animated="false">
+          <TabPane key="model" :tab="t('imageAnnotationAi.tabs.model')" />
+          <TabPane key="prompt" :tab="t('imageAnnotationAi.tabs.prompt')" />
+          <TabPane key="auto" :tab="t('imageAnnotationAi.tabs.auto')" />
+        </Tabs>
+        <template v-if="tab === 'model'">
+          <label class="atp-label font-sm" for="aip-model">{{
+            t("imageAnnotationAi.model")
           }}</label>
-          <Slider
-            id="aip-confidence"
-            v-model:value="confidence"
-            aria-labelledby="aip-confidence-label"
-            :aria-label-for-handle="t('imageAnnotationAi.confidence')"
-            :min="0"
-            :max="1"
-            :step="0.01"
-            :disabled="running"
+          <Select
+            id="aip-model"
+            v-model:value="modelId"
+            class="atp-select font-sm"
+            :aria-label="t('imageAnnotationAi.model')"
+            :options="options"
+            :loading="loadingModels"
+            :disabled="busy"
+            :placeholder="t('imageAnnotationAi.modelPlaceholder')"
+            :get-popup-container="popupContainer"
           />
-          <output>{{ confidenceText }}</output>
-        </div>
+          <div
+            class="annotation-slider-row annotation-slider-row--peer font-sm"
+            :class="{ 'annotation-slider-row--light': light }"
+          >
+            <label id="aip-confidence-label">{{
+              t("imageAnnotationAi.confidence")
+            }}</label>
+            <Slider
+              v-model:value="confidence"
+              aria-labelledby="aip-confidence-label"
+              :aria-label-for-handle="t('imageAnnotationAi.confidence')"
+              :min="0"
+              :max="1"
+              :step="0.01"
+              :disabled="busy"
+            />
+            <output>{{ confidenceText }}</output>
+          </div>
+          <AnnotationAiRegion
+            :key="regionResetKey"
+            v-model:value="modelRegion"
+            :image-width="width"
+            :image-height="height"
+            :disabled="busy"
+            :picking="canvasTask === 'region'"
+            @invalid="modelInvalid = $event"
+            @pick="handlePickRegion"
+          />
+        </template>
+        <template v-else-if="tab === 'prompt'">
+          <label class="atp-label font-sm" for="aip-prompt-model">{{
+            t("imageAnnotationAi.model")
+          }}</label>
+          <Select
+            id="aip-prompt-model"
+            v-model:value="promptModelId"
+            class="atp-select font-sm"
+            :options="promptOptions"
+            :aria-label="t('imageAnnotationAi.model')"
+            :disabled="busy"
+            :loading="loadingModels"
+            :get-popup-container="popupContainer"
+          />
+          <label class="atp-label font-sm" for="aip-label">{{
+            t("imageAnnotationAi.label")
+          }}</label>
+          <Select
+            id="aip-label"
+            v-model:value="label"
+            class="atp-select font-sm"
+            :aria-label="t('imageAnnotationAi.label')"
+            :disabled="busy"
+            :get-popup-container="popupContainer"
+          >
+            <SelectOption
+              v-for="option in labelOptions"
+              :key="option.value"
+              :value="option.value"
+              ><span class="aip-label-option"
+                ><i :style="{ background: option.color }" />{{
+                  option.label
+                }}</span
+              ></SelectOption
+            >
+          </Select>
+          <AnnotationAiRegion
+            :key="regionResetKey"
+            v-model:value="promptRegion"
+            :image-width="width"
+            :image-height="height"
+            :disabled="busy"
+            :picking="canvasTask === 'region'"
+            @invalid="promptInvalid = $event"
+            @pick="handlePickRegion"
+          />
+          <label class="aip-switch font-sm"
+            ><Switch v-model:checked="convertToPolygon" :disabled="busy" />{{
+              t("imageAnnotationAi.convertPolygon")
+            }}</label
+          >
+          <label class="aip-switch font-sm"
+            ><Switch v-model:checked="startWithBox" :disabled="busy" />{{
+              t("imageAnnotationAi.startWithBox")
+            }}</label
+          >
+        </template>
+        <template v-else>
+          <label class="atp-label font-sm" for="aip-auto-model">{{
+            t("imageAnnotationAi.model")
+          }}</label>
+          <Select
+            id="aip-auto-model"
+            v-model:value="autoModelId"
+            class="atp-select font-sm"
+            :options="options"
+            :aria-label="t('imageAnnotationAi.model')"
+            :disabled="busy"
+            :loading="loadingModels"
+            :get-popup-container="popupContainer"
+          />
+          <AnnotationAiMappings
+            v-model:value="mappings"
+            :source-labels="sourceLabels"
+            :disabled="busy"
+          />
+          <div
+            class="annotation-slider-row annotation-slider-row--peer font-sm"
+            :class="{ 'annotation-slider-row--light': light }"
+          >
+            <label id="aip-auto-confidence-label">{{
+              t("imageAnnotationAi.confidence")
+            }}</label>
+            <Slider
+              v-model:value="threshold"
+              aria-labelledby="aip-auto-confidence-label"
+              :aria-label-for-handle="t('imageAnnotationAi.confidence')"
+              :min="0"
+              :max="1"
+              :step="0.01"
+              :disabled="busy"
+            />
+            <output>{{ thresholdText }}</output>
+          </div>
+          <AnnotationAiRegion
+            :key="regionResetKey"
+            v-model:value="autoRegion"
+            :image-width="width"
+            :image-height="height"
+            :disabled="busy"
+            :picking="canvasTask === 'region'"
+            @invalid="autoInvalid = $event"
+            @pick="handlePickRegion"
+          />
+        </template>
         <footer class="aip-actions">
-          <Button :disabled="running || loadingModels" @click="handleReset">{{
+          <Button :disabled="busy" @click="handleReset">{{
             t("imageAnnotationAi.reset")
           }}</Button>
           <Button
             type="primary"
             :loading="running"
             :disabled="cannotRun"
+            :aria-pressed="!!canvasTask && tab === 'prompt'"
             @click="handleRun"
-            >{{ t("imageAnnotationAi.run") }}</Button
           >
+            {{
+              tab === "prompt"
+                ? t(
+                    canvasTask
+                      ? "imageAnnotationAi.cancelInput"
+                      : "imageAnnotationAi.addPrompts",
+                  )
+                : t("imageAnnotationAi.run")
+            }}
+          </Button>
         </footer>
       </AnnotationToolPanelShell>
     </Teleport>
+    <AnnotationAiCanvasInput
+      v-if="open && canvasElement"
+      :canvas-element="canvasElement"
+      :task="canvasTask"
+      :region="region"
+      @region="handleRegion"
+      @prompt="handlePrompt"
+    />
   </div>
 </template>
 
 <style scoped lang="less">
 @import "../annotation-slider.less";
+.aip-panel {
+  width: 460px;
+}
+.aip-tabs :deep(.ant-tabs-nav) {
+  margin-bottom: 0;
+}
+.aip-tabs :deep(.ant-tabs-content-holder) {
+  display: none;
+}
+.aip-tabs :deep(.ant-tabs-tab) {
+  padding: 8px 0;
+}
+.aip-tabs :deep(.ant-tabs-tab + .ant-tabs-tab) {
+  margin-left: 24px;
+}
+.aip-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.aip-label-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.aip-label-option i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.aip-panel :deep(.ant-btn) {
+  box-shadow: none;
+}
+.aip-panel:not(.atp--light) :deep(.ant-btn-default) {
+  background: #111c2d;
+  color: #dce6f5;
+  border-color: #2a405d;
+}
+.aip-panel:not(.atp--light) :deep(.ant-btn-text) {
+  color: #dce6f5;
+}
+.aip-panel:not(.atp--light) :deep(.ant-btn-text:disabled) {
+  color: #4f5d72;
+}
+.aip-panel:not(.atp--light) :deep(.ant-switch:not(.ant-switch-checked)) {
+  background: #3b4657;
+}
 .annotation-ai-panel {
   flex-shrink: 0;
 }

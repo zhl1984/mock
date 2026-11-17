@@ -139,7 +139,7 @@ export async function loadEmbodiedTemplate(
   return structuredClone(template);
 }
 
-/** 模版动作由稳定作用域筛选，不能把画面对象作为动作候选。 */
+/** 模板动作由稳定作用域筛选，不能把画面对象作为动作候选。 */
 export function getSegmentLabels(template: WorkbenchTemplate) {
   return template.labels.filter((item) => item.scope === "segment");
 }

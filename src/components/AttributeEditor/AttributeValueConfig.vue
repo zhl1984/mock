@@ -69,7 +69,7 @@ function handleNumber(
       typeof value === "number" && Number.isFinite(value) ? value : undefined,
   });
 }
-/** 文本默认值保持原文；JSON与模版一致不提供默认值配置。 */
+/** 文本默认值保持原文；JSON与模板一致不提供默认值配置。 */
 function handleText(value: string): void {
   update({ defaultValue: value });
 }

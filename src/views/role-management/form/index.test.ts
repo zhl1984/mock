@@ -130,6 +130,34 @@ describe("角色功能权限", () => {
     );
   });
 
+  it("运维管理支持独立选择检索服务配置及父组联动", async () => {
+    const container = mountRoleForm();
+    await nextTick();
+    const operations = findPermissionNode(container, "运维管理");
+    const search = findPermissionNode(container, "检索服务配置");
+    expect(operations.closest("section")?.contains(search)).toBe(true);
+
+    search.querySelector<HTMLInputElement>("input")?.click();
+    await nextTick();
+    expect(search.querySelector<HTMLInputElement>("input")?.checked).toBe(true);
+    expect(
+      operations.querySelector(".ant-checkbox-indeterminate"),
+    ).not.toBeNull();
+
+    operations.querySelector<HTMLInputElement>("input")?.click();
+    await nextTick();
+    expect(operations.querySelector<HTMLInputElement>("input")?.checked).toBe(
+      true,
+    );
+    expect(search.querySelector<HTMLInputElement>("input")?.checked).toBe(true);
+
+    operations.querySelector<HTMLInputElement>("input")?.click();
+    await nextTick();
+    expect(search.querySelector<HTMLInputElement>("input")?.checked).toBe(
+      false,
+    );
+  });
+
   it("每个树节点都有复选框并支持父子联动与半选状态", async () => {
     const container = mountRoleForm();
     await nextTick();
@@ -143,8 +171,8 @@ describe("角色功能权限", () => {
     treeNodes.forEach((node) => {
       expect(node.querySelector(".ant-checkbox")).not.toBeNull();
     });
-    expect(container.textContent).toContain("设计器");
-    expect(container.textContent).toContain("2D图像标注");
+    expect(container.textContent).not.toContain("设计器");
+    expect(container.textContent).not.toContain("2D图像标注");
 
     const productionNode = findPermissionNode(container, "生产中心");
     productionNode.querySelector<HTMLElement>(".ant-checkbox-input")?.click();

@@ -1,3 +1,5 @@
+<!-- page-prd-iterations {"iterations":["v0.8"],"owners":{"1pmlz5u-1w23vwo-78:0":"v0.8","djseml-1s15y5b-47:0":"v0.8","1kr0tnu-1epxydk-15:0":"v0.8","f97bko-xsewko-25:0":"v0.8","16v0kni-z9l19c-23:0":"v0.8","19fhiex-1g41qhf-34:0":"v0.8","saxb6n-sopmlx-64:0":"v0.8","1n5n2nc-1eq10dq-43:0":"v0.8","dk9bu8-1bo464y-41:0":"v0.8","zj5jso-1yg1dau-32:0":"v0.8","ps7lvy-pxeaqi-39:0":"v0.8","18kv2i1-1b26ceh-35:0":"v0.8","1vp97mm-1dmvyr2-39:0":"v0.8","azrfhh-195utc3-44:0":"v0.8","1hhdyzg-stjaze-42:0":"v0.8","1s3l05d-ca3uzl-21:0":"v0.8","feu00u-17mxamu-80:0":"v0.8","1nxixhh-1tlf3ix-54:0":"v0.8","70hzd9-lgfg9v-41:0":"v0.8","1hap1cw-1jex6ie-59:0":"v0.8","1467ozu-1xacatq-46:0":"v0.8","aahv9d-g24vqt-48:0":"v0.8","1jbtwqe-1o6gghq-55:0":"v0.8","w6rr60-18tzs52-60:0":"v0.8","137nlck-1d3xkh8-41:0":"v0.8","18o0x75-lp8jb-55:0":"v0.8","cu69l9-1jcheh1-32:0":"v0.8","b6freh-7jcu9d-55:0":"v0.8","ibx8gm-fbo3gw-24:0":"v0.8","apwsg6-1xg9uz4-24:0":"v0.8","t35imn-ybcicv-34:0":"v0.8","1jbqc6a-1h2olag-49:0":"v0.8","smdjr-1p58t63-28:0":"v0.8","a6ww9c-p1k640-28:0":"v0.8","1jqgm78-1csvhug-36:0":"v0.8","geuv3t-ryg303-67:0":"v0.8","adoohm-1ih73r2-32:0":"v0.8","updw89-15zf3un-34:0":"v0.8","6dhwe0-1rzgbk4-45:0":"v0.8","u9zpg5-1cuv8xj-47:0":"v0.8","7c6d03-1qpirtx-59:0":"v0.8","1e4ycco-5e0y4w-58:0":"v0.8","1bgb99x-ctqgr3-57:0":"v0.8","wb5imp-1cqme6b-53:0":"v0.8","8iswi5-jvgzn-53:0":"v0.8","exzfq0-4tywmu-37:0":"v0.8","1qfl4y1-18tad6r-27:0":"v0.8","1cjv5ej-1b3ejlv-30:0":"v0.8","15kxelt-1jkfdl9-38:0":"v0.8","tmepxk-ur9r36-30:0":"v0.8","zbyoiu-1gz6oak-56:0":"v0.8","1cnnv0l-xd16ov-68:0":"v0.8","d4uh41-16fsxs1-88:0":"v0.8","mfjun1-dlal21-30:0":"v0.8","t40bkv-16ecje5-19:0":"v0.8","kr9g75-1ftc4ih-17:0":"v0.8","14no4vf-1t69x2z-51:0":"v0.8","1022r6e-yzljry-52:0":"v0.8","15o2slu-1rnha4s-80:0":"v0.8","7kif5s-199v2s2-36:0":"v0.8","1biwiju-owsq18-28:0":"v0.8","1e5trh2-b3howy-28:0":"v0.8","ep3di0-1uhzmxc-69:0":"v0.8","143p645-9g7hwp-43:0":"v0.8","3zoz1j-1syoc5t-103:0":"v0.8","1l67ldz-1ct6b73-54:0":"v0.8","136vsqa-53a2s4-43:0":"v0.8","z4zt86-iivqc6-56:0":"v0.8","y4bq6m-1p45e2q-63:0":"v0.8","15zlgdl-1qhikbh-39:0":"v0.8","vm4wqm-rw4h9c-31:0":"v0.8","13n363d-1nczcvh-38:0":"v0.8","12kapfp-cvqy83-37:0":"v0.8","yax0ga-cxzqbu-54:0":"v0.8","1n7u8p8-18gkhii-36:0":"v0.8","1wdp6ri-3wro4k-35:0":"v0.8","11kllkk-eloigs-41:0":"v0.8","1kqo7h7-94hrnj-52:0":"v0.8","xtpzkr-wxaa4v-30:0":"v0.8","1qyowgv-16b4m67-48:0":"v0.8","82k46i-j3dty4-156:0":"v0.8","11vtp5g-g6wzb4-56:0":"v0.8","yqjqey-1yz4tmm-93:0":"v0.8","l6tubk-uxycmk-61:0":"v0.8","1tvx0ma-1bjvns0-70:0":"v0.8","fv6hia-1hyvyyq-54:0":"v0.8","1tz6cvu-144n9vm-58:0":"v0.8","1yfgp18-rfgfx8-86:0":"v0.8","1prkouy-1cm6gae-64:0":"v0.8","1k00dw8-14chhog-85:0":"v0.8","14rntxp-i3ig3z-66:0":"v0.8","1kqjk9i-88zhy6-79:0":"v0.8","hvocz3-zx02qd-80:0":"v0.8","13z6i9j-nhx11z-81:0":"v0.8","1frzutj-sqn3l3-115:0":"v0.8","10f8in-qjb115-76:0":"v0.8","oe18fp-fp9zch-63:0":"v0.8","1v67hua-f0uuw4-78:0":"v0.8","11fezxu-pbombc-114:0":"v0.8","1ct9mlt-l1994n-57:0":"v0.8","1qb28us-1qw7go8-48:0":"v0.8","29legk-juluzs-71:0":"v0.8","1bsrslv-3zhq09-117:0":"v0.8"}} -->
+
 # 数据总览 PRD
 
 ## 功能说明
@@ -42,8 +44,6 @@
 - 经营指标、SALT指标、生产构成进度条、健康度及风险待办均为只读展示；点击数字、卡片或图标不应被解释为已实现钻取查询。
 
 ## 规则与限制
-
-迭代归属：**v0.8**。本页既有需求统一归属 v0.8。
 
 ### 1. 访问、数据来源与状态
 
@@ -156,7 +156,7 @@
 
 当前各模块样例独立：经营概览项目总数4、进行中0，状态分布合计3、进行中1，进度档合计1；经营数据总量1,576、已完成1,280，与生产构成总量1,496、完成1,296不同。上述差异属于当前样例的数据边界，不能推导为跨模块已一致。统一项目集合、统计周期、指标分母、风险阈值及真实查询能力需接入统计服务后确认。
 
-### 10. v0.7明确业务口径与当前页面对齐
+### 10. 明确业务口径与当前页面对齐
 
 以下口径来自旧PRD第五章第5节，作为正式业务依据保留。当前看板仍为独立样例展示；名称相近不代表已按该口径聚合。
 

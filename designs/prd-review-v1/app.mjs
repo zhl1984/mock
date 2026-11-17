@@ -14,6 +14,7 @@ import {
 import { directoryFor, findPage, createFileSession } from "./state.mjs";
 import { mountComments } from "./comments.mjs";
 import { mountFigures, paintFigures } from "./figures.mjs";
+import { mountHtmlFiles } from "./attachments.mjs";
 const $ = (id) => document.getElementById(id);
 const shell = document.querySelector(".pr-shell");
 const embedded = new URLSearchParams(location.search).get("embedded") === "1";
@@ -73,6 +74,19 @@ const figures = mountFigures({
   imageEndpoint: dataBase + "images",
 });
 if (!embedded) $("page-frame").src = initial.path;
+mountHtmlFiles({
+  editable: () =>
+    editableRuntime &&
+    state.editing &&
+    !state.review &&
+    !state.revisions &&
+    !$("prd-panel").hidden,
+  identity: () => state.page + ":" + state.editSession,
+  rememberSelection,
+  insert,
+  toast,
+  endpoint: dataBase + "html-files",
+});
 
 /** 编辑会话仅用于合并本轮修订；普通HTTP预览也可生成，不承担鉴权职责。 */
 function newEditSession() {
@@ -175,17 +189,23 @@ function updateChrome() {
   $("revisions").innerHTML =
     "<h2>修订记录</h2>" +
     (history.length
-      ? '<table class="pr-revision-table"><thead><tr><th>日期</th><th>迭代</th><th>修改内容</th></tr></thead><tbody>' +
+      ? '<table class="pr-revision-table"><thead><tr><th>日期</th><th>迭代</th><th>修改内容</th>' +
+        (!state.review ? "<th>操作</th>" : "") +
+        "</tr></thead><tbody>" +
         history
           .map(
-            (row) =>
+            (row, index) =>
               "<tr><td>" +
               esc(row.date) +
               "</td><td>" +
               esc(row.version || "—") +
               "</td><td>" +
               esc(row.content) +
-              "</td></tr>",
+              "</td>" +
+              (!state.review
+                ? `<td><button type="button" data-revision-edit="${index}">编辑</button></td>`
+                : "") +
+              "</tr>",
           )
           .join("") +
         "</tbody></table>"
@@ -399,6 +419,62 @@ $("revision-entry").addEventListener("click", async () => {
   hideFloating();
   updateChrome();
 });
+let revisionDraft = null;
+/** 弹窗保留原模块历史快照，服务器据此拒绝其他窗口的新变更被覆盖。 */
+$("revisions").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-revision-edit]");
+  if (!button || state.review || !editableRuntime) return;
+  const module = pages.find((page) => page.id === state.actual)?.module;
+  const index = Number(button.dataset.revisionEdit);
+  const previous = structuredClone(revisions[module] || []);
+  const row = previous[index];
+  if (!row) return;
+  revisionDraft = { module, index, previous };
+  $("revision-date").value = row.date || "";
+  $("revision-version").value = row.version || "";
+  $("revision-content").value = row.content || "";
+  $("revision-error").textContent = "";
+  $("revision-dialog").showModal();
+});
+/** 只提交可编辑字段，成功后采用服务端返回历史，不新增记录。 */
+$("revision-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (
+    !revisionDraft ||
+    state.review ||
+    !editableRuntime ||
+    $("revision-save").disabled
+  )
+    return;
+  $("revision-save").disabled = true;
+  $("revision-cancel").disabled = true;
+  try {
+    const response = await fetch(dataBase + "revisions", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...revisionDraft,
+        date: $("revision-date").value,
+        version: $("revision-version").value,
+        content: $("revision-content").value,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "修订保存失败");
+    revisions[revisionDraft.module] = result.revisions;
+    $("revision-dialog").close();
+    updateChrome();
+  } catch (error) {
+    $("revision-error").textContent = error.message || "修订保存失败，请重试";
+  } finally {
+    $("revision-save").disabled = false;
+    $("revision-cancel").disabled = false;
+  }
+});
+$("revision-cancel").addEventListener("click", () =>
+  $("revision-dialog").close(),
+);
+
 $("edit").addEventListener("click", async () => {
   if (state.editing && !(await flush())) return;
   state.editing = !state.editing;
@@ -512,6 +588,46 @@ $("iteration-select").addEventListener("change", async (event) => {
   state.iteration = selected;
   state.editSession = newEditSession();
   updateIterationChrome();
+});
+
+/** 下载当前页完整正文及已有迭代，资源指向当前部署地址。 */
+$("export-html").addEventListener("click", () => {
+  const data = readIterations(file.content);
+  const views = (data.iterations.length ? data.iterations : [""])
+    .map((version) => {
+      const article = document.createElement("article");
+      article.innerHTML = markdownToHtml(data.body);
+      paintIterations(article, file.content, version);
+      // 导出不再加载渲染引擎：已有图表复制SVG，未完成渲染则展示可读源码。
+      article.querySelectorAll("figure.prd-diagram").forEach((figure) => {
+        const rendered = [
+          ...$("document").querySelectorAll("figure.prd-diagram"),
+        ]
+          .find((current) => current.dataset.source === figure.dataset.source)
+          ?.querySelector("svg");
+        figure.innerHTML = rendered
+          ? rendered.outerHTML
+          : `<pre><code>${esc(figure.dataset.source)}</code></pre>`;
+      });
+      // 相对图片按当前文档资源解析，避免下载目录改变资源指向。
+      article.querySelectorAll("img").forEach((image) => {
+        image.src = new URL(image.getAttribute("src"), location.href).href;
+      });
+      article.querySelectorAll("a[href]").forEach((link) => {
+        link.href = new URL(link.getAttribute("href"), location.href).href;
+      });
+      return `<section data-version="${esc(version)}"${version === state.iteration ? "" : " hidden"}>${article.outerHTML}</section>`;
+    })
+    .join("");
+  const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${esc($("document-title").textContent)}</title><style>body{font:16px/1.8 system-ui;margin:32px auto;padding:0 24px;max-width:1100px;color:#20252c}table{border-collapse:collapse;width:100%}td,th{border:1px solid #d9dde3;padding:8px;text-align:left}img{max-width:100%}[data-prd-iteration=selected],[data-prd-iteration=selected] *{font-weight:700!important}[data-prd-iteration=other],[data-prd-iteration=other] *{color:#8b9098!important;font-weight:400!important}@media(prefers-color-scheme:dark){body{background:#16191e;color:#e9edf3}[data-prd-iteration=other],[data-prd-iteration=other] *{color:#939ba7!important}}</style><h1>${esc($("document-title").textContent)}</h1><label${data.iterations.length ? "" : " hidden"}>迭代 <select aria-label="迭代版本">${data.iterations.map((version) => `<option${version === state.iteration ? " selected" : ""}>${esc(version)}</option>`).join("")}</select></label>${views}<script>document.querySelector('select').addEventListener('change',function(){document.querySelectorAll('section[data-version]').forEach(section=>{section.hidden=section.dataset.version!==this.value})})</script></html>`;
+  const url = URL.createObjectURL(
+    new Blob([html], { type: "text/html;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = (state.page || "prd") + ".html";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 $("export").addEventListener("click", () => {

@@ -184,7 +184,7 @@ export async function deleteProjectDesign(projectCode: string): Promise<void> {
   await writeMockStorage(STORAGE_KEY, snapshot);
 }
 
-/** 旧项目唯一解析模版引用时仅需稳定编号及历史列表名称。 */
+/** 旧项目唯一解析模板引用时仅需稳定编号及历史列表名称。 */
 function isTemplateReferences(
   value: unknown,
 ): value is Array<{ id: string; name: string }> {

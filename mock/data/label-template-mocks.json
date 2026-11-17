@@ -1,7 +1,7 @@
 [
   {
     "id": "0001",
-    "name": "机动车标签模版",
+    "name": "机动车标签模板",
     "category": "image",
     "dataType": "image-2d",
     "modelMatch": "yes",
@@ -10,7 +10,7 @@
   },
   {
     "id": "0002",
-    "name": "城市道路点云标注模版",
+    "name": "城市道路点云标注模板",
     "category": "point-cloud",
     "dataType": "point-cloud-3d",
     "modelMatch": "no",
@@ -19,7 +19,7 @@
   },
   {
     "id": "0003",
-    "name": "客服文本分类模版",
+    "name": "客服文本分类模板",
     "category": "text",
     "dataType": "text-summary",
     "modelMatch": "yes",
@@ -28,7 +28,7 @@
   },
   {
     "id": "0004",
-    "name": "大模型回答评测模版",
+    "name": "大模型回答评测模板",
     "category": "large-model",
     "dataType": "large-model-evaluation",
     "modelMatch": "no",
@@ -37,7 +37,7 @@
   },
   {
     "id": "0005",
-    "name": "语音转录模版",
+    "name": "语音转录模板",
     "category": "audio-video",
     "dataType": "audio-transcription",
     "modelMatch": "yes",
@@ -46,7 +46,7 @@
   },
   {
     "id": "0006",
-    "name": "图片采集模版",
+    "name": "图片采集模板",
     "category": "collection",
     "dataType": "image-collection",
     "modelMatch": "no",
@@ -55,7 +55,7 @@
   },
   {
     "id": "0007",
-    "name": "持久化验收模版-1019",
+    "name": "持久化验收模板-1019",
     "category": "image",
     "dataType": "image-2d",
     "modelMatch": "yes",
@@ -64,11 +64,20 @@
   },
   {
     "id": "0008",
-    "name": "具身智能标签模版（测试）",
+    "name": "具身智能标签模板（测试）",
     "category": "image",
     "dataType": "embodied-ai",
     "modelMatch": "no",
     "createdBy": "系统管理员",
     "description": "具身配置评审样例：操作片段、画面对象、整段语义分别配置；每个动作独立维护属性与选项。尚未绑定项目或接入工作台片段字段。"
+  },
+  {
+    "id": "0009",
+    "name": "2D道路脸人机非模板",
+    "category": "image",
+    "dataType": "image-2d",
+    "modelMatch": "no",
+    "createdBy": "系统管理员",
+    "description": ""
   }
 ]

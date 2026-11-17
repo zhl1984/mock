@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { DatasetSample } from "@/api/dataset";
@@ -13,6 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   open: [sample: DatasetSample];
+  unavailable: [id: number];
 }>();
 
 const { t } = useI18n();
@@ -26,6 +27,19 @@ const showPlaceholder = computed(() => !imageUrl.value || imageFailed.value);
 const label = computed(() =>
   t("datasetManagement.detail.sampleNo", { no: props.no }),
 );
+
+/** 文件名与检索卡片一致；接口无名称时保留原连续编号作为兜底。 */
+const filename = computed(() => props.sample.name?.trim() || label.value);
+// 相同样本更新地址后允许重试新图片，不让前一地址的错误污染当前内容。
+watch(imageUrl, () => {
+  imageFailed.value = false;
+});
+
+/** 坏图保持卡片占位，同时从父级的可预览导航中排除。 */
+function handleImageError(): void {
+  imageFailed.value = true;
+  emit("unavailable", props.sample.id);
+}
 
 /** 将有效图片交回页面，由详情页打开大尺寸预览。 */
 function handleOpen(): void {
@@ -43,50 +57,53 @@ function handleOpen(): void {
         class="dsc-thumb__image"
         :src="imageUrl"
         alt=""
-        @error="imageFailed = true"
+        loading="lazy"
+        @error="handleImageError"
       />
       <div v-else class="dsc-thumb__placeholder font-sm">
         {{ t("datasetManagement.detail.thumbnailEmpty") }}
       </div>
     </div>
-    <div class="dsc-body">
-      <span class="dsc-body__label font-base">{{ label }}</span>
+    <div class="dsc-body pd-12">
+      <strong class="dsc-label font-base" :title="filename">{{
+        filename
+      }}</strong>
     </div>
   </button>
 </template>
 
-<style scoped lang="less">
+<style scoped>
+/* 与检索结果卡片共用白底、边框、圆角与文件名分区，保留只读浏览。 */
 .dsc {
   display: block;
   width: 100%;
+  min-width: 0;
   padding: 0;
   overflow: hidden;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+  background: var(--dm-bg-container);
   cursor: pointer;
   font: inherit;
   text-align: start;
+  transition: border-color 0.15s;
 }
-
-/* 缩略图固定 16:9；图片居中不裁切，比例不符时露出浅灰底色。 */
+.dsc:hover,
+.dsc:focus-visible {
+  border-color: var(--dm-primary);
+}
 .dsc-thumb {
   position: relative;
   width: 100%;
-  padding-bottom: 56.25%;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
-  /* 静止态留白底色略深于内容区，形成上下两段式分层。 */
-  background: var(--dm-fill-4);
+  background: var(--dm-bg-layout);
 }
-
 .dsc-thumb__image {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
-
 .dsc-thumb__placeholder {
   position: absolute;
   inset: 0;
@@ -95,37 +112,12 @@ function handleOpen(): void {
   justify-content: center;
   color: var(--dm-text-3);
 }
-
-.dsc-body {
-  padding: 8px 12px;
-  background: var(--dm-fill-3);
-}
-
-/* 悬停/聚焦时整块转为蓝底：背景由外层网格项提供，卡片自身置空透出。 */
-.dsc:hover .dsc-thumb,
-.dsc:focus-visible .dsc-thumb,
-.dsc:hover .dsc-body,
-.dsc:focus-visible .dsc-body {
-  background: transparent;
-}
-
-.dsc:hover .dsc-body__label,
-.dsc:focus-visible .dsc-body__label,
-.dsc:hover .dsc-thumb__placeholder,
-.dsc:focus-visible .dsc-thumb__placeholder {
-  color: #fff;
-}
-
-/* 焦点态由外层的蓝色底块表达，不再叠加浏览器默认轮廓。 */
-.dsc:focus-visible {
-  outline: none;
-}
-
-.dsc-body__label {
+.dsc-label {
   display: block;
   overflow: hidden;
-  color: var(--dm-text-2);
+  color: var(--dm-text);
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 500;
 }
 </style>

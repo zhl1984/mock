@@ -131,25 +131,21 @@ export default class ActionManager {
         this.currentAction = null;
     }
 
-    /** Esc仅取消当前操作，保留工具；绘制重新等待落点而不退出工具。 */
+    /** Esc取消草稿和对象选择，保持当前工具并让绘制工具继续等待落点。 */
     handleEsc() {
-        const config = this.editor.state.config;
-        const hadTool =
-            config.activeSelect ||
-            config.activeTranslate ||
-            config.active3DBox ||
-            config.active2DBox ||
-            config.activeRect;
+        let drawing: IActionName | undefined;
         if (this.currentAction) {
             const name = this.currentAction.name as IActionName;
-            const drawing = ['createObjectWith3', 'create2DBox', 'create2DRect'].includes(name);
-            // 使旧草图和异步结果失效，再启动同一工具以便继续绘制。
+            if (['createObjectWith3', 'create2DBox', 'create2DRect'].includes(name)) {
+                drawing = name;
+            }
+            // 先回滚进行中的操作，使其旧异步结果失效，再清除选择。
             this.stopCurrentAction();
-            if (drawing) void this.execute(name);
-        } else if (!hadTool && this.editor.pc.selection.length > 0) {
-            // this.editor.cmdManager.execute('select-object');
-            this.editor.selectObject();
         }
+        // 工具高亮与对象选择互相独立，移动/选择工具启用时也需要取消对象。
+        if (this.editor.pc.selection.length > 0) this.editor.selectObject();
+        // 清除旧轨迹后才恢复绘制，避免新对象沿用刚取消选择的轨迹。
+        if (drawing) void this.execute(drawing);
         this.editor.pc.render();
     }
 

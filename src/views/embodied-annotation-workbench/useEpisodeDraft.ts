@@ -17,7 +17,7 @@ import type { WorkbenchTemplate } from "@/api/embodied-annotation-workbench/type
 import { validateEpisode } from "@/api/embodied-annotation-workbench/validation";
 
 /** 管理一个样本的不可变草稿、历史记录及保存边界，面板只通过操作方法修改。 */
-export function useEpisodeDraft() {
+export function useEpisodeDraft(readOnly: () => boolean = () => false) {
   const snapshot = shallowRef<EpisodeSnapshot | null>(null);
   const context = shallowRef<WorkbenchContext | null>(null);
   const baseline = ref("");
@@ -30,7 +30,10 @@ export function useEpisodeDraft() {
   const savedEpisode = shallowRef<EmbodiedEpisode | null>(null);
   let editGroup: string | undefined;
   const locked = computed(
-    () => submitting.value || snapshot.value?.episode.qualityState === "质检中",
+    () =>
+      readOnly() ||
+      submitting.value ||
+      snapshot.value?.episode.qualityState === "质检中",
   );
   const dirty = computed(
     () =>
@@ -85,7 +88,7 @@ export function useEpisodeDraft() {
     if (!saving.value) saveState.value = "idle";
   }
 
-  /** 模版刷新按ID同步名称及默认值，保留未保存答案、播放上下文及撤销历史。 */
+  /** 模板刷新按ID同步名称及默认值，保留未保存答案、播放上下文及撤销历史。 */
   function syncTemplate(template: WorkbenchTemplate): void {
     if (!snapshot.value) return;
     const normalize = (episode: EmbodiedEpisode) =>

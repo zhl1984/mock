@@ -6,6 +6,7 @@ import { IMAGE_ANNOTATION_LABELS } from "@/views/image-annotation-workbench/labe
 export interface ImageAnnotationAiModel {
   id: string;
   name: string;
+  labels?: string[];
 }
 export interface ImageAnnotationAiRequest {
   modelId: string;
@@ -21,6 +22,7 @@ interface Detection {
 }
 interface AiSeed {
   models: Array<ImageAnnotationAiModel & { detections: Detection[] }>;
+  promptModels?: ImageAnnotationAiModel[];
 }
 
 /** 校验文件候选框及阈值，避免损坏样例生成越界或无效标注。 */
@@ -82,7 +84,31 @@ export async function getImageAnnotationAiModels(): Promise<
   ImageAnnotationAiModel[]
 > {
   const data = await readAiSeed();
-  return data.models.map(({ id, name }) => ({ id, name }));
+  return data.models.map(({ id, name, detections }) => ({
+    id,
+    name,
+    labels: [...new Set(detections.map((item) => item.label))],
+  }));
+}
+
+/** 分割模型同样读取设计样例，旧版样例不包含该字段时使用内置目录。 */
+export async function getImageAnnotationPromptModels(): Promise<
+  ImageAnnotationAiModel[]
+> {
+  const data = await readAiSeed();
+  const models = data.promptModels ?? seed.promptModels;
+  if (
+    !Array.isArray(models) ||
+    !models.length ||
+    models.some(
+      (model) =>
+        !model ||
+        typeof model.id !== "string" ||
+        typeof model.name !== "string",
+    )
+  )
+    throw new Error("Invalid prompt models");
+  return models.map(({ id, name }) => ({ id, name }));
 }
 
 /** 按模型和最低置信度筛选模拟框；身份和当前帧归属由工作台一次性分配。 */

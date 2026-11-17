@@ -1,3 +1,4 @@
+import { readIterations } from "./iterations.mjs";
 /** 首版只支持界面中开放的Markdown结构；复杂代码块保留源码，不冒充通用编辑器。 */
 export const flowSource =
   "flowchart TD\nA[填写手机号] --> B[校验位数与号段]\nB --> C[查询注册状态]\nC --> D[获取验证码]\nD --> E[填写验证码并登录]";
@@ -45,7 +46,9 @@ function fence(language, source) {
 
 /** 将独立Markdown渲染为整篇可编辑正文，保留段落和表格结构。 */
 export function markdownToHtml(markdown) {
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const lines = readIterations(markdown)
+    .body.replace(/\r\n/g, "\n")
+    .split("\n");
   const blocks = [];
   let i = 0;
   while (i < lines.length) {
@@ -71,7 +74,11 @@ export function markdownToHtml(markdown) {
       i++;
       continue;
     }
-    if (line.startsWith("|") && /^\|[\s:|-]+\|$/.test(lines[i + 1] || "")) {
+    // 编辑表格时可能留下行尾空格，识别时忽略行边缘空白，避免整表退化成段落。
+    if (
+      line.trim().startsWith("|") &&
+      /^\|[\s:|-]+\|$/.test((lines[i + 1] || "").trim())
+    ) {
       const cells = (row) =>
         row
           .trim()
@@ -81,7 +88,7 @@ export function markdownToHtml(markdown) {
       const headers = cells(line);
       i += 2;
       const rows = [];
-      while (i < lines.length && lines[i].startsWith("|"))
+      while (i < lines.length && lines[i].trim().startsWith("|"))
         rows.push(cells(lines[i++]));
       blocks.push(
         `<table><thead><tr>${headers.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>`,

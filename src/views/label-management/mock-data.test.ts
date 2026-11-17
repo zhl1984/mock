@@ -23,14 +23,14 @@ beforeEach(() => {
 });
 
 const input = {
-  name: "保存测试模版",
+  name: "保存测试模板",
   category: "image" as const,
   dataType: "image-2d",
   description: "本地数据",
 };
 
 describe("label template mock persistence", () => {
-  it("保存模版不写入浏览器存储", async () => {
+  it("保存模板不写入浏览器存储", async () => {
     await createLabelTemplateMock(input);
     expect(localStorage.getItem(LABEL_TEMPLATE_STORAGE_KEY)).toBeNull();
     expect(sessionStorage.getItem(LABEL_TEMPLATE_STORAGE_KEY)).toBeNull();
@@ -57,7 +57,7 @@ describe("label template mock persistence", () => {
     expect(await getLabelTemplateMocks()).toEqual([]);
   });
 
-  it("删除的 ID 不分配给新模版", async () => {
+  it("删除的 ID 不分配给新模板", async () => {
     await deleteLabelTemplateMock("0006");
     expect((await createLabelTemplateMock(input)).id).not.toBe("0006");
     const removed = await createLabelTemplateMock(input);

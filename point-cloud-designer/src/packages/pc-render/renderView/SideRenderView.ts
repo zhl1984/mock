@@ -303,7 +303,7 @@ export default class SideRenderView extends Render {
                     type: 0,
                     min: bbox.min,
                     max: bbox.max,
-                    color: this.selectColor,
+                    color: box.color,
                     matrix: this.boxInvertMatrix.copy(box.matrixWorld).invert(),
                 },
             });
@@ -315,7 +315,13 @@ export default class SideRenderView extends Render {
             // render box
             selection.forEach((object) => {
                 if (object instanceof THREE.Object3D) {
+                    const material = object instanceof Box
+                        ? object.material as THREE.LineBasicMaterial
+                        : undefined;
+                    const previousColor = material?.color;
+                    if (material && object instanceof Box) material.color = object.color;
                     this.renderer.render(object, this.camera);
+                    if (material && previousColor) material.color = previousColor;
                 }
             });
         }

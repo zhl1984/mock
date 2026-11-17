@@ -15,7 +15,9 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache \
     && yarn install --immutable
 
 COPY . .
-RUN yarn build
+# vite 构建(sourcemap+terser+legacy 双份产物)堆内存约 2GB，会撞 Node 默认堆上限
+# 导致 OOM(exit 129)，显式放开到 4GB（2026-11-09，11-06 起 UI 流水线连续两连败）
+RUN NODE_OPTIONS=--max-old-space-size=4096 yarn build
 
 FROM git.whdei.com:5050/autolabeling/fe-management/base-nginx:1.22
 

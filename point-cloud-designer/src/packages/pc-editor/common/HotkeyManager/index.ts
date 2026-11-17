@@ -36,10 +36,37 @@ export default class HotkeyManager {
         this.bindEsc();
     }
 
+    /** 输入及浮层优先关闭；普通工作区的Esc交由统一动作流程取消选择。 */
     bindEsc() {
-        hotkeys('esc', (event, handler) => {
+        hotkeys('esc', (event) => {
+            const target = event.target;
+            const hasOverlay = Array.from(
+                document.querySelectorAll(
+                    '.ant-modal-wrap, .ant-select-dropdown, .ant-popover, .cuboid-tool-panel, .pc-ai-panel',
+                ),
+            ).some(
+                (element) =>
+                    element.getClientRects().length > 0 &&
+                    getComputedStyle(element).visibility !== 'hidden',
+            );
+            // 即使焦点仍在画布，打开的配置和确认面板也不能被后台取消选择干扰。
+            if (
+                event.defaultPrevented ||
+                event.repeat ||
+                event.isComposing ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.altKey ||
+                event.shiftKey ||
+                hasOverlay ||
+                (target instanceof HTMLElement &&
+                    (target.isContentEditable ||
+                        target.closest(
+                            'input, textarea, select, [contenteditable], [role="textbox"], [role="combobox"], [role="dialog"]',
+                        )))
+            )
+                return;
             event.preventDefault();
-            console.log('esc', '--> ');
             this.editor.actionManager.handleEsc();
         });
     }

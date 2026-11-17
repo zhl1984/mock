@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { build } from "esbuild";
+import { migrateIterations } from "./iterations.mjs";
 
 /** 运行实际面板及文件保存代码；jsdom没有SVG布局，图表渲染由真实浏览器验收。 */
 async function render(options = {}) {
@@ -47,7 +48,11 @@ async function render(options = {}) {
         return {
           ok: true,
           json: async () => ({
-            content: "# " + id + " PRD\n\n## 功能说明\n\n示例正文\n",
+            content: migrateIterations(
+              "# " +
+                id +
+                " PRD\n\n## 功能说明\n\n示例正文\n\n- 【v0.9 新增】新版内容\n",
+            ),
             version: "v0",
           }),
         };
@@ -109,7 +114,7 @@ test("原位编辑保持同一正文节点，完成编辑等待保存并不改if
     await new Promise((resolve) => setTimeout(resolve, 15));
     assert.equal(article.contentEditable, "false");
     assert.equal(d.querySelector("#document"), article);
-    assert.match(saves[0].content, /示例正文\n\n新增段落/);
+    assert.match(saves[0].content, /示例正文[\s\S]*新增段落/);
     assert.equal(d.querySelector("#page-frame").src, source);
   } finally {
     dom.window.close();
@@ -128,7 +133,7 @@ test("真实页面变化限定模块，目录切换不导航，未知页面不�
       (el) => el.dataset.page,
     );
     const manifest = JSON.parse(
-      await readFile(new URL("./manifest.json", import.meta.url), "utf8"),
+      await readFile(new URL("./manifest.json", import.meta.url)),
     );
     assert.equal(
       entries.length,
@@ -249,6 +254,73 @@ test("目录分隔线可调宽，收起恢复和切换章节保持宽度，不�
         d.querySelector("#directory-panel").style.width.replace("px", ""),
       ) <= 324,
     );
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("迭代默认最新，单选改变正文归属效果，切页恢复最新且不导航业务", async () => {
+  const { dom, saves } = await render();
+  const d = dom.window.document;
+  try {
+    const picker = d.querySelector("#iteration-select");
+    assert.equal(picker.value, "v0.9");
+    assert.equal(d.querySelector("#document p").dataset.prdIteration, "other");
+    picker.value = "v0.8";
+    picker.dispatchEvent(new dom.window.Event("change"));
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    assert.equal(
+      d.querySelector("#document p").dataset.prdIteration,
+      "selected",
+    );
+    assert.equal(d.querySelector("#document li").dataset.prdIteration, "other");
+    d.querySelector("#edit").click();
+    d.querySelector("#document p").textContent = "修改到旧迭代";
+    d.querySelector("#document").dispatchEvent(new dom.window.Event("input"));
+    d.querySelector("#edit").click();
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    assert.equal(saves[0].iteration, "v0.8");
+    assert.ok(saves[0].editSession);
+    const frame = d.querySelector("#page-frame");
+    frame.contentWindow.history.replaceState(null, "", "/project-management");
+    frame.dispatchEvent(new dom.window.Event("load"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(picker.value, "v0.9");
+    assert.equal(
+      d.querySelector("#document").textContent.includes("v0.9"),
+      false,
+    );
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("HTML导出保留迭代选择，未渲染图表以源码回退而非永久加载", async () => {
+  const { dom } = await render();
+  const d = dom.window.document;
+  let blob;
+  try {
+    dom.window.URL.createObjectURL = (value) => {
+      blob = value;
+      return "blob:export";
+    };
+    dom.window.URL.revokeObjectURL = () => {};
+    dom.window.HTMLAnchorElement.prototype.click = () => {};
+    dom.window.Blob = class {
+      constructor(parts) {
+        this.text = parts.join("");
+      }
+    };
+    const source = d.querySelector("#markdown-source");
+    d.querySelector("#source-dialog").showModal = () => {};
+    d.querySelector("#source-open").click();
+    source.value += "\n```mermaid\nflowchart TD\nA-->B\n```\n";
+    d.querySelector("#source-dialog").close = () => {};
+    d.querySelector("#source-apply").click();
+    d.querySelector("#export-html").click();
+    assert.ok(blob.text.includes("迭代版本"));
+    assert.ok(!blob.text.includes("图表加载中"));
+    assert.ok(blob.text.includes("flowchart TD"));
   } finally {
     dom.window.close();
   }

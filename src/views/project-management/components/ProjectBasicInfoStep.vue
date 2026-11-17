@@ -34,6 +34,7 @@ const sceneTypeOptions = [
   "遥感测绘",
   "轨道交通",
   "低空经济",
+  "其他",
 ];
 const projectTypeCategories = PROJECT_TYPE_CATEGORIES;
 const activeCategory = computed(

@@ -1,0 +1,207 @@
+"""Sequential, durable reranking bound to a user's immutable retrieval snapshot."""
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from reranker import MODEL, REVISION, RerankerGateway, validate_reranker, validate_threshold
+
+
+ACTIVE = ('queued', 'running', 'pausing')
+
+
+class RerankTaskManager:
+    """One executor runs actual images; SQLite commits task and snapshot progress together."""
+    def __init__(self, service, gateway=None):
+        """Recover interrupted work as paused without automatically repeating inference."""
+        self.service = service
+        self.repo = service.repo
+        self.gateway = gateway or RerankerGateway(service)
+        self.stopping = threading.Event()
+        self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix='annotation-rerank')
+        self.repo.recover_reranks()
+
+    def close(self):
+        """Lifecycle shutdown finishes the current image and pauses all queued work."""
+        with self.repo.lock:
+            self.stopping.set()
+        self.worker.shutdown(wait=True)
+
+    def _snapshot(self, state, search_id, user):
+        """Reject unknown accounts and snapshots before accessing any source images."""
+        if not isinstance(user, str) or not user.strip() or len(user) > 100:
+            raise ValueError('当前用户无效')
+        snapshot = next((item for item in state['histories'] if item['id'] == search_id and item['userId'] == user), None)
+        if snapshot is None:
+            raise ValueError('检索快照不存在或选择已失效')
+        return snapshot
+
+    def _owned(self, state, task, user, current=False):
+        """Old tasks remain readable, but only the current snapshot stage can be modified."""
+        if task is None or task['userId'] != user:
+            raise ValueError('重排任务不存在或不属于当前用户')
+        snapshot = self._snapshot(state, task['searchId'], user)
+        if current and snapshot.get('rerank', {}).get('id') != task['id']:
+            raise ValueError('重排任务已被新任务替代')
+        return snapshot
+
+    def _config(self, state, task=None, pinned=None):
+        """Pin only transport/model identity; default filtering preferences never invalidate scores."""
+        settings = validate_reranker(state['settings']['reranker'])
+        config = {key: settings[key] for key in ('enabled', 'endpoint', 'model')}
+        config['endpoint'] = config['endpoint'].rstrip('/')
+        if not config['enabled']:
+            raise ValueError('重排服务未启用')
+        # Ignore optional preferences in previously persisted pins as well as current settings.
+        pinned = {key: pinned.get(key) for key in config} if isinstance(pinned, dict) else pinned
+        if task and (task['model'] != MODEL or task['revision'] != REVISION or config != pinned):
+            raise ValueError('重排模型版本或配置已变化，请恢复原配置或重新启动任务')
+        return config
+
+    def start(self, search_id, user, sample_ids, threshold=None):
+        """Create exactly the selected subset of this user's original recall, never a wider scope."""
+        validate_threshold(threshold)
+        if not isinstance(sample_ids, list) or not 1 <= len(sample_ids) <= 100 or any(not isinstance(i, str) or not i for i in sample_ids) or len(set(sample_ids)) != len(sample_ids):
+            raise ValueError('重排样本必须为1至100个不重复的样本ID')
+        task_id = uuid.uuid4().hex
+        def create(state, previous, config):
+            """Validate and publish the new current stage atomically with its task record."""
+            snapshot = self._snapshot(state, search_id, user)
+            if any(i not in {hit['sampleId'] for hit in snapshot['hits']} for i in sample_ids):
+                raise ValueError('重排选择不属于本次检索快照')
+            if snapshot.get('rerank', {}).get('status') in ACTIVE:
+                raise ValueError('重排任务正在运行，请先暂停')
+            text = snapshot['query'].get('text')
+            if not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000:
+                raise ValueError('请输入1至1000字的重排查询')
+            config = self._config(state)
+            task = {'id': task_id, 'searchId': search_id, 'userId': user, 'status': 'queued',
+                    'sampleIds': sample_ids.copy(), 'results': [], 'failures': [], 'activeSampleId': None,
+                    'completed': 0, 'total': len(sample_ids), 'model': MODEL, 'revision': REVISION,
+                    'threshold': threshold}
+            snapshot['rerank'] = task
+            return task, config
+        with self.repo.lock:
+            if self.stopping.is_set():
+                raise ValueError('重排服务正在关闭')
+            snapshot = self._snapshot(self.repo.state(), search_id, user)
+            previous = snapshot.get('rerank')
+            # A search owns one immutable processing scope; repeated POST reuses its cache.
+            if previous:
+                if set(previous['sampleIds']) != set(sample_ids):
+                    raise ValueError('本次检索已固定重排范围，请重新检索后选择其他图片')
+                task, pinned = self.repo.rerank_task(previous['id'])
+                if task is None:
+                    raise ValueError('重排任务记录不存在，请重新检索')
+                self._config(self.repo.state(), task, pinned)
+                if task['threshold'] != threshold:
+                    return self.threshold(task['id'], user, threshold)
+                return task
+            task = self.repo.change_rerank(task_id, create)
+            self.worker.submit(self._run, task_id)
+        return task
+
+    def get(self, task_id, user):
+        """Read durable progress and validate ownership even after a process restart."""
+        task, _ = self.repo.rerank_task(task_id)
+        self._owned(self.repo.state(), task, user)
+        return task
+
+    def pause(self, task_id, user):
+        """A running image is never interrupted; a queued job can pause immediately."""
+        def change(state, task, config):
+            """Persist pause intent before the worker can claim another image."""
+            self._owned(state, task, user, current=True)
+            if task['status'] in ACTIVE:
+                task['status'] = 'pausing' if task['activeSampleId'] is not None else 'paused'
+            return task, config
+        return self.repo.change_rerank(task_id, change)
+
+    def resume(self, task_id, user, retry_failed=False):
+        """Reuse successes; optionally clear failures so only failed/pending images are eligible."""
+        if type(retry_failed) is not bool:
+            raise ValueError('失败重试参数无效')
+        def change(state, task, config):
+            """Lock scope/config before requeueing; a pausing call must finish first."""
+            self._owned(state, task, user, current=True)
+            if task['status'] in ACTIVE:
+                raise ValueError('重排任务仍在运行或暂停中')
+            self._config(state, task, config)
+            if retry_failed:
+                task['failures'] = []
+            task.update(status='queued', activeSampleId=None,
+                        completed=len(task['results']) + len(task['failures']))
+            task.pop('error', None)
+            return task, config
+        with self.repo.lock:
+            if self.stopping.is_set():
+                raise ValueError('重排服务正在关闭')
+            task = self.repo.change_rerank(task_id, change)
+            self.worker.submit(self._run, task_id)
+        return task
+
+    def threshold(self, task_id, user, value):
+        """Change only filtering metadata; successful scores are never recalculated."""
+        validate_threshold(value)
+        def change(state, task, config):
+            """Keep active tasks immutable while the page locks related controls."""
+            self._owned(state, task, user, current=True)
+            if task['status'] in ACTIVE:
+                raise ValueError('重排处理中不可调整相关度门槛')
+            task['threshold'] = value
+            return task, config
+        return self.repo.change_rerank(task_id, change)
+
+    def _prepare(self, state, task, config):
+        """Commit the next active image before reading storage or calling the model."""
+        if task['status'] not in ACTIVE:
+            return task, config
+        # Shutdown and cooperative pause preserve every completed result and failure.
+        if self.stopping.is_set() or task['status'] == 'pausing':
+            task.update(status='paused', activeSampleId=None)
+            return task, config
+        try:
+            self._owned(state, task, task['userId'], current=True)
+            self._config(state, task, config)
+        except ValueError as exc:
+            task.update(status='paused', activeSampleId=None, error=str(exc))
+            return task, config
+        finished = {item['sampleId'] for item in task['results'] + task['failures']}
+        pending = next((sid for sid in task['sampleIds'] if sid not in finished), None)
+        if pending is None:
+            task.update(status='done' if not task['failures'] else 'partial' if task['results'] else 'failed', activeSampleId=None)
+        else:
+            task.update(status='running', activeSampleId=pending)
+        return task, config
+
+    def _run(self, task_id):
+        """Perform one genuine gateway request per image and publish only compatible results."""
+        while True:
+            task = self.repo.change_rerank(task_id, self._prepare)
+            sid = task['activeSampleId']
+            if task['status'] != 'running' or sid is None:
+                return
+            _, config = self.repo.rerank_task(task_id)
+            try:
+                snapshot = self._snapshot(self.repo.state(), task['searchId'], task['userId'])
+                result = self.gateway.score({'query': snapshot['query']['text'], 'sampleIds': [sid]}, config=config)
+                if result['model'] != task['model'] or result['revision'] != task['revision']:
+                    raise ValueError('重排模型响应版本无效')
+                results, failures = result['results'], result['failures']
+            except Exception as exc:
+                # A failed model call is a completed failure, never an irrelevant score.
+                results, failures = [], [{'sampleId': sid, 'reason': str(exc)[:400] or '重排处理失败'}]
+            def finish(state, current, pinned):
+                """Recheck configuration after inference to discard incompatible in-flight scores."""
+                try:
+                    self._owned(state, current, current['userId'], current=True)
+                    self._config(state, current, pinned)
+                except ValueError as exc:
+                    current.update(status='paused', activeSampleId=None, error=str(exc))
+                    return current, pinned
+                current['results'].extend(results)
+                current['failures'].extend(failures)
+                current['completed'] = len(current['results']) + len(current['failures'])
+                current['activeSampleId'] = None
+                if current['status'] == 'pausing' or self.stopping.is_set():
+                    current['status'] = 'paused'
+                return current, pinned
+            self.repo.change_rerank(task_id, finish)

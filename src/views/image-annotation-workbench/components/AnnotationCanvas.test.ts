@@ -1,6 +1,13 @@
 import { createApp, h, nextTick, reactive } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { getImageAnnotationSkeletonLabels } from "@/api/image-annotation-skeleton";
+vi.mock("@/api/image-annotation-skeleton", () => ({
+  getImageAnnotationSkeletonLabels: vi.fn(async () => [
+    { id: "body", label: "人体", color: "#662af5" },
+  ]),
+}));
+
 import AnnotationCanvas from "./AnnotationCanvas.vue";
 import { i18n } from "@/locales";
 import type {
@@ -10,6 +17,24 @@ import type {
 } from "../types";
 
 const mountedApps: Array<() => void> = [];
+const skeletonTemplate = {
+  id: "body",
+  label: "人体",
+  color: "#662af5",
+  skeleton: {
+    showNames: true,
+    points: [
+      { id: "head", name: "头", color: "#ff0000", x: 400, y: 40 },
+      { id: "wrist", name: "腕", color: "#00ff00", x: 100, y: 360 },
+      { id: "shoulder", name: "肩", color: "#0000ff", x: 700, y: 200 },
+    ],
+    edges: [
+      { id: "edge0", startId: "head", endId: "wrist", color: "#aaff00" },
+      { id: "edge1", startId: "head", endId: "shoulder", color: "#ffaa00" },
+      { id: "edge2", startId: "wrist", endId: "shoulder", color: "#ff00aa" },
+    ],
+  },
+};
 
 afterEach(() => {
   mountedApps.splice(0).forEach((unmount) => unmount());
@@ -106,6 +131,551 @@ function mountEditable() {
 }
 
 describe("AnnotationCanvas", () => {
+  it.each(["Enter", " "])("线段逐点绘制，%s完成后保持开放折线", async (key) => {
+    const { container, state, stage, pointer, create } = mountEditable();
+    state.tool = "line";
+    await nextTick();
+    const panel = container.querySelector('[role="dialog"]')!;
+    expect(panel.getAttribute("aria-label")).toBe("创建线段");
+    expect(panel.textContent).toContain("选择标签");
+    expect(panel.textContent).not.toContain("绘制方式");
+    panel
+      .querySelector<HTMLElement>(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    const options = [
+      ...document.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      "小轿车",
+      "公交车",
+      "卡车",
+      "行人",
+      "摩托车",
+    ]);
+    options.find((option) => option.textContent?.includes("行人"))!.click();
+    await nextTick();
+    const canvas = container.querySelector("section")!;
+    const finish = () =>
+      canvas.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    pointer(stage, "pointerdown", 70, 40);
+    pointer(stage, "pointerup", 70, 40);
+    finish();
+    expect(create).not.toHaveBeenCalled();
+    pointer(stage, "pointermove", 110, 40);
+    await nextTick();
+    expect(
+      container.querySelector(".ac-polygon-draft")?.getAttribute("points"),
+    ).toBe("10,10 30,10");
+    pointer(stage, "pointerdown", 110, 40);
+    pointer(stage, "pointerup", 110, 40);
+    expect(create).not.toHaveBeenCalled();
+    finish();
+    expect(create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        label: "行人",
+        shape: "line",
+        points: [
+          { x: 10, y: 10 },
+          { x: 30, y: 10 },
+        ],
+      }),
+    );
+    const line = create.mock.calls[0][0];
+    state.results.push({ ...line, id: "line-1", order: 2 });
+    state.selectedResultId = "line-1";
+    await nextTick();
+    expect(container.querySelector(".ac-geometry--line")?.tagName).toBe(
+      "polyline",
+    );
+    expect(
+      container.querySelector(".ac-geometry--line")?.getAttribute("points"),
+    ).toBe("10,10 30,10");
+    expect(container.querySelector(".ac-result-label")?.textContent).toContain(
+      "车辆",
+    );
+    expect(
+      [...container.querySelectorAll(".ac-result-label")].some((label) =>
+        label.textContent?.includes("行人"),
+      ),
+    ).toBe(true);
+    // 在已有对象上仍追加折线点，不抢走当前绘制工具。
+    pointer(stage, "pointerdown", 70, 40);
+    pointer(container.querySelector(".ac-result")!, "pointerdown", 110, 40);
+    pointer(stage, "pointerdown", 90, 60);
+    finish();
+    finish();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][0]).toMatchObject({
+      shape: "line",
+      points: [
+        { x: 10, y: 10 },
+        { x: 30, y: 10 },
+        { x: 20, y: 30 },
+      ],
+    });
+    await nextTick();
+    expect(container.querySelector(".ac-polygon-draft")).toBeNull();
+  });
+
+  it("线段忽略图像外点击，Esc及切帧清空草稿，表单按键不提交", async () => {
+    const { container, state, stage, pointer, create } = mountEditable();
+    state.tool = "line";
+    await nextTick();
+    pointer(stage, "pointerdown", 30, 10);
+    pointer(stage, "pointerdown", 70, 40);
+    pointer(stage, "pointermove", 290, 170);
+    await nextTick();
+    expect(
+      container.querySelector(".ac-polygon-draft")?.getAttribute("points"),
+    ).toBe("10,10 100,100");
+    pointer(stage, "pointerdown", 290, 170);
+    const canvas = container.querySelector("section")!;
+    canvas.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    expect(create).not.toHaveBeenCalled();
+    pointer(stage, "pointerdown", 110, 40);
+    const input = document.createElement("input");
+    canvas.append(input);
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    expect(create).not.toHaveBeenCalled();
+    canvas.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await nextTick();
+    expect(container.querySelector(".ac-polygon-draft")).toBeNull();
+    pointer(stage, "pointerdown", 70, 40);
+    pointer(stage, "pointerdown", 110, 40);
+    state.frame++;
+    await nextTick();
+    expect(container.querySelector(".ac-polygon-draft")).toBeNull();
+    canvas.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("选择工具可以拖动线段的独立顶点，开放连线随之变化", async () => {
+    const { container, state, stage, pointer, transform } = mountEditable();
+    state.results = [
+      {
+        ...state.results[0],
+        shape: "line",
+        points: [
+          { x: 10, y: 10 },
+          { x: 30, y: 10 },
+          { x: 20, y: 30 },
+        ],
+      },
+    ];
+    await nextTick();
+    const vertices = container.querySelectorAll(".ac-polygon-vertex");
+    expect(vertices).toHaveLength(3);
+    pointer(vertices[0], "pointerdown", 70, 40);
+    pointer(stage, "pointermove", 60, 35);
+    await nextTick();
+    expect(
+      container.querySelector(".ac-geometry--line")?.getAttribute("points"),
+    ).toBe("5,5 30,10 20,30");
+    pointer(stage, "pointerup", 60, 35);
+    expect(transform).toHaveBeenCalledExactlyOnceWith(
+      "result-1",
+      expect.objectContaining({
+        points: [
+          { x: 5, y: 5 },
+          { x: 30, y: 10 },
+          { x: 20, y: 30 },
+        ],
+      }),
+    );
+  });
+
+  it("点工具只有与矩形相同的标签选择，每次单击创建独立的当前标签点", async () => {
+    const { container, state, stage, pointer, create } = mountEditable();
+    state.tool = "point";
+    await nextTick();
+    const panel = container.querySelector('[role="dialog"]')!;
+    expect(panel.getAttribute("aria-label")).toBe("创建点");
+    expect(panel.textContent).toContain("选择标签");
+    expect(panel.textContent).not.toContain("绘制方式");
+    expect(panel.querySelectorAll(".ant-radio-group")).toHaveLength(0);
+    expect(
+      panel.querySelector(".ant-select-selection-item")?.textContent,
+    ).toContain("小轿车");
+    // 使用真实选择控件换标签，选项集合直接复用矩形工具。
+    panel
+      .querySelector<HTMLElement>(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    const options = [
+      ...document.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      "小轿车",
+      "公交车",
+      "卡车",
+      "行人",
+      "摩托车",
+    ]);
+    options.find((option) => option.textContent?.includes("行人"))!.click();
+    await nextTick();
+    pointer(stage, "pointerdown", 90, 50);
+    pointer(stage, "pointerup", 90, 50);
+    pointer(stage, "pointerdown", 130, 80);
+    pointer(stage, "pointerup", 130, 80);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[0][0]).toMatchObject({
+      label: "行人",
+      shape: "point",
+      points: [{ x: 20, y: 20 }],
+    });
+    expect(create.mock.calls[1][0]).toMatchObject({
+      label: "行人",
+      shape: "point",
+      points: [{ x: 40, y: 50 }],
+    });
+    // 落点不被已有对象拦截，留白区、右键及审核模式不创建对象。
+    pointer(container.querySelector(".ac-result")!, "pointerdown", 110, 70);
+    expect(create).toHaveBeenCalledTimes(3);
+    pointer(stage, "pointerdown", 20, 20);
+    pointer(stage, "pointerdown", 90, 50, 2);
+    pointer(stage, "pointerup", 90, 50, 2);
+    state.readonly = true;
+    await nextTick();
+    pointer(stage, "pointerdown", 90, 50);
+    expect(create).toHaveBeenCalledTimes(3);
+  });
+  it("未选中骨骼可直接移动整体，选中后才可单点调整", async () => {
+    const { container, state, stage, pointer, transform, select } =
+      mountEditable();
+    state.results = [
+      {
+        ...state.results[0],
+        label: "人体",
+        shape: "skeleton",
+        x: 20,
+        y: 20,
+        width: 30,
+        height: 40,
+        points: [
+          { x: 20, y: 20 },
+          { x: 30, y: 60 },
+          { x: 50, y: 40 },
+        ],
+        skeleton: {
+          labelId: "body",
+          color: "#662af5",
+          points: skeletonTemplate.skeleton.points,
+          edges: skeletonTemplate.skeleton.edges,
+        },
+      },
+    ];
+    state.selectedResultId = "";
+    await nextTick();
+    expect(container.querySelectorAll(".asl-point--editable")).toHaveLength(0);
+    const target = container.querySelector(".ac-result")!;
+    pointer(target, "pointerdown", 110, 70);
+    pointer(stage, "pointermove", 130, 80);
+    pointer(stage, "pointerup", 130, 80);
+    await nextTick();
+    expect(select).toHaveBeenCalledWith("result-1");
+    expect(transform).toHaveBeenCalledTimes(1);
+    expect(transform.mock.calls[0][1].points).toEqual([
+      { x: 30, y: 30 },
+      { x: 40, y: 70 },
+      { x: 60, y: 50 },
+    ]);
+    transform.mockClear();
+    expect(container.querySelectorAll(".asl-point--editable")).toHaveLength(3);
+    expect(container.querySelectorAll(".ac-transform-handle")).toHaveLength(8);
+    pointer(target, "pointerdown", 110, 70);
+    pointer(stage, "pointermove", 130, 80);
+    pointer(stage, "pointerup", 130, 80);
+    expect(transform).toHaveBeenCalledTimes(1);
+    expect(transform.mock.calls[0][1].points).toEqual([
+      { x: 30, y: 30 },
+      { x: 40, y: 70 },
+      { x: 60, y: 50 },
+    ]);
+    const node = container.querySelector(".asl-point--editable")!;
+    pointer(node, "pointerdown", 90, 50);
+    pointer(stage, "pointermove", 100, 60);
+    pointer(stage, "pointerup", 100, 60);
+    expect(transform).toHaveBeenCalledTimes(2);
+    expect(transform.mock.calls[1][1].points).toEqual([
+      { x: 25, y: 30 },
+      { x: 30, y: 60 },
+      { x: 50, y: 40 },
+    ]);
+    state.readonly = true;
+    await nextTick();
+    expect(container.querySelectorAll(".asl-point--editable")).toHaveLength(0);
+    expect(
+      container.querySelector(".ac-transform-bounds--skeleton"),
+    ).toBeNull();
+  });
+
+  it("骨骼拖边仅改变对应轴，节点拖出边界会夹紧，Esc取消当前编辑", async () => {
+    const { container, state, stage, pointer, transform } = mountEditable();
+    state.results = [
+      {
+        ...state.results[0],
+        label: "人体",
+        shape: "skeleton",
+        x: 20,
+        y: 20,
+        width: 30,
+        height: 40,
+        points: [
+          { x: 20, y: 20 },
+          { x: 30, y: 60 },
+          { x: 50, y: 40 },
+        ],
+        skeleton: {
+          labelId: "body",
+          color: "#662af5",
+          points: skeletonTemplate.skeleton.points,
+          edges: skeletonTemplate.skeleton.edges,
+        },
+      },
+    ];
+    await nextTick();
+    const east = container.querySelector(
+      ".ac-transform-handle--e.ac-transform-handle",
+    )!;
+    pointer(east, "pointerdown", 150, 70);
+    pointer(stage, "pointermove", 180, 70);
+    await nextTick();
+    expect(transform).not.toHaveBeenCalled();
+    pointer(stage, "pointerup", 180, 70);
+    expect(transform).toHaveBeenCalledTimes(1);
+    expect(transform.mock.calls[0][1]).toMatchObject({
+      x: 20,
+      y: 20,
+      width: 45,
+      height: 40,
+    });
+    pointer(
+      container.querySelector(".asl-point--editable")!,
+      "pointerdown",
+      90,
+      50,
+    );
+    pointer(stage, "pointerup", -300, 500);
+    expect(transform.mock.calls[1][1].points[0]).toEqual({ x: 0, y: 100 });
+    pointer(east, "pointerdown", 150, 70);
+    pointer(stage, "pointermove", 180, 70);
+    container
+      .querySelector(".annotation-canvas")!
+      .dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    pointer(stage, "pointerup", 180, 70);
+    expect(transform).toHaveBeenCalledTimes(2);
+    state.selectedResultId = "";
+    await nextTick();
+    expect(container.querySelectorAll(".asl-point--editable")).toHaveLength(0);
+  });
+
+  it("逐点显示模板点名，只连接已确认端点，末点完成才创建一个对象", async () => {
+    vi.mocked(getImageAnnotationSkeletonLabels).mockResolvedValueOnce([
+      skeletonTemplate,
+    ]);
+    const { container, state, stage, pointer, create } = mountEditable();
+    state.tool = "skeleton-point";
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".ant-select-selection-item")?.textContent,
+      ).toContain("人体"),
+    );
+    pointer(stage, "pointermove", 90, 50);
+    await nextTick();
+    expect(
+      container.querySelector(".ac-skeleton-cursor")?.textContent,
+    ).toContain("头");
+    pointer(stage, "pointerdown", 90, 50);
+    await nextTick();
+    expect(
+      container.querySelector(".ac-skeleton-cursor")?.textContent,
+    ).toContain("腕");
+    expect(container.querySelectorAll(".asl-point")).toHaveLength(1);
+    expect(container.querySelectorAll(".asl-lines line")).toHaveLength(0);
+    pointer(stage, "pointerdown", 110, 90);
+    await nextTick();
+    expect(
+      container.querySelector(".ac-skeleton-cursor")?.textContent,
+    ).toContain("肩");
+    expect(container.querySelectorAll(".asl-lines line")).toHaveLength(1);
+    expect(create).not.toHaveBeenCalled();
+    pointer(stage, "pointerdown", 150, 70);
+    await nextTick();
+    expect(create).toHaveBeenCalledTimes(1);
+    const created = create.mock.calls[0][0];
+    expect(created).toMatchObject({
+      label: "人体",
+      shape: "skeleton",
+      points: [
+        { x: 20, y: 20 },
+        { x: 30, y: 60 },
+        { x: 50, y: 40 },
+      ],
+      skeleton: { labelId: "body", edges: skeletonTemplate.skeleton.edges },
+    });
+    expect(
+      container.querySelector(".ac-skeleton-cursor")?.textContent,
+    ).toContain("头");
+    state.results = [{ ...created, id: "skeleton-1", order: 1 }];
+    await nextTick();
+    expect(container.querySelectorAll(".asl-point")).toHaveLength(3);
+    expect(
+      [...container.querySelectorAll(".asl-lines line")].map((line) =>
+        line.getAttribute("stroke"),
+      ),
+    ).toEqual(["#aaff00", "#ffaa00", "#ff00aa"]);
+  });
+
+  it("整体拖框映射模板布局，绘制限制在图像内，切帧和Esc取消草稿", async () => {
+    vi.mocked(getImageAnnotationSkeletonLabels).mockResolvedValueOnce([
+      skeletonTemplate,
+    ]);
+    const { container, state, stage, pointer, create } = mountEditable();
+    state.tool = "skeleton-point";
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".ant-select-selection-item")?.textContent,
+      ).toContain("人体"),
+    );
+    const whole = container.querySelector<HTMLInputElement>(
+      'input[value="whole"]',
+    )!;
+    whole.click();
+    await nextTick();
+    pointer(stage, "pointerdown", 90, 50);
+    pointer(stage, "pointermove", 450, 250);
+    await nextTick();
+    expect(container.querySelectorAll(".asl-point")).toHaveLength(3);
+    expect(container.querySelectorAll(".asl-lines line")).toHaveLength(3);
+    expect(create).not.toHaveBeenCalled();
+    pointer(stage, "pointerup", 450, 250);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].points).toEqual([
+      { x: 60, y: 20 },
+      { x: 20, y: 100 },
+      { x: 100, y: 60 },
+    ]);
+    // 重新打开面板再切回逐点模式。
+    vi.mocked(getImageAnnotationSkeletonLabels).mockResolvedValueOnce([
+      skeletonTemplate,
+    ]);
+    state.tool = "rectangle";
+    await nextTick();
+    state.tool = "skeleton-point";
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".ant-select-selection-item")?.textContent,
+      ).toContain("人体"),
+    );
+    container
+      .querySelector<HTMLInputElement>('input[value="point-by-point"]')!
+      .click();
+    await nextTick();
+    pointer(stage, "pointerdown", 90, 50);
+    await nextTick();
+    expect(container.querySelectorAll(".asl-point")).toHaveLength(1);
+    state.frame = 2;
+    await nextTick();
+    expect(container.querySelectorAll(".asl-point")).toHaveLength(0);
+    pointer(stage, "pointerdown", 90, 50);
+    await nextTick();
+    container
+      .querySelector(".annotation-canvas")!
+      .dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    await nextTick();
+    expect(container.querySelectorAll(".asl-point")).toHaveLength(0);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("骨骼点复用工具面板并显示模板色和绘制方式，空模板不可绘制", async () => {
+    vi.mocked(getImageAnnotationSkeletonLabels).mockResolvedValueOnce([
+      { id: "body", label: "人体", color: "#662af5" },
+    ]);
+    const { container, state, stage, pointer, create } = mountEditable();
+    state.tool = "skeleton-point";
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".ant-select-selection-item")?.textContent,
+      ).toContain("人体"),
+    );
+    const panel = container.querySelector('[aria-label="创建骨骼点"]')!;
+    expect(panel).not.toBeNull();
+    expect(panel.textContent).toContain("逐点绘制");
+    expect(panel.textContent).toContain("整体绘制");
+    expect(
+      panel.querySelector<HTMLElement>(".atp-dot")?.style.backgroundColor,
+    ).toBe("rgb(102, 42, 245)");
+    pointer(stage, "pointerdown", 90, 50);
+    pointer(stage, "pointerup", 130, 80);
+    expect(create).not.toHaveBeenCalled();
+    await nextTick();
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    vi.mocked(getImageAnnotationSkeletonLabels).mockResolvedValueOnce([
+      { id: "face", label: "面部", color: "#1677ff" },
+    ]);
+    state.tool = "rectangle";
+    await nextTick();
+    state.tool = "skeleton-point";
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(".ant-select-selection-item")?.textContent,
+      ).toContain("面部"),
+    );
+    state.readonly = true;
+    await nextTick();
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("骨骼模板空态及失败不回退默认车辆标签", async () => {
+    vi.mocked(getImageAnnotationSkeletonLabels).mockResolvedValueOnce([]);
+    const { container, state } = mountEditable();
+    state.tool = "skeleton-point";
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toContain(
+        "暂无骨骼点标签",
+      ),
+    );
+    expect(container.querySelector(".ant-select-disabled")).not.toBeNull();
+    vi.mocked(getImageAnnotationSkeletonLabels).mockRejectedValueOnce(
+      new Error("模板读取失败"),
+    );
+    state.tool = "rectangle";
+    await nextTick();
+    state.tool = "skeleton-point";
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toContain(
+        "模板读取失败",
+      ),
+    );
+    expect(
+      container
+        .querySelector(".ant-select-selection-item")
+        ?.textContent?.trim() ?? "",
+    ).toBe("");
+  });
+
   it("医疗选择工具左键平移，右键上拖放大下拖缩小且不修改对象", async () => {
     const {
       container,
@@ -382,6 +952,66 @@ describe("AnnotationCanvas", () => {
     },
   );
 
+  it.each([false, true])(
+    "左键双击将缩放和平移复位，保留标注及选择（审核=%s）",
+    async (readonly) => {
+      const { viewport, stage, state, pointer, create, transform, select } =
+        mountEditable();
+      state.readonly = readonly;
+      await nextTick();
+      const initialResults = JSON.parse(JSON.stringify(state.results));
+      for (const deltaY of [-700, 300]) {
+        stage.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY }));
+        pointer(stage, "pointerdown", 90, 50, 2);
+        pointer(stage, "pointermove", 140, 80, 2);
+        pointer(stage, "pointerup", 140, 80, 2);
+        await nextTick();
+        expect(viewport.style.transform).not.toBe(
+          "translate(0px, 0px) scale(1)",
+        );
+        stage.dispatchEvent(
+          new MouseEvent("dblclick", { bubbles: true, button: 0 }),
+        );
+        await nextTick();
+        expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1)");
+        expect(state.selectedResultId).toBe("result-1");
+        expect(state.results).toEqual(initialResults);
+      }
+      expect(create).not.toHaveBeenCalled();
+      expect(transform).not.toHaveBeenCalled();
+      expect(select).not.toHaveBeenCalled();
+    },
+  );
+
+  it("右键双击和医疗导航不复位，连续左键双击可重复复位", async () => {
+    const { viewport, stage, state } = mountEditable();
+    stage.dispatchEvent(
+      new WheelEvent("wheel", { bubbles: true, deltaY: -500 }),
+    );
+    await nextTick();
+    stage.dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, button: 2 }),
+    );
+    await nextTick();
+    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1.5)");
+    state.medicalNavigation = true;
+    await nextTick();
+    stage.dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, button: 0 }),
+    );
+    await nextTick();
+    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1.5)");
+    state.medicalNavigation = false;
+    await nextTick();
+    for (let count = 0; count < 2; count++) {
+      stage.dispatchEvent(
+        new MouseEvent("dblclick", { bubbles: true, button: 0 }),
+      );
+      await nextTick();
+      expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1)");
+    }
+  });
+
   it.each(["move", "rectangle", "polygon", null] as const)(
     "%s 工具下右键平移图片，释放后停止且不创建或编辑对象",
     async (tool) => {
@@ -655,17 +1285,149 @@ describe("AnnotationCanvas", () => {
     );
   });
 
-  it("立体框深度不得将背面推到图像外", async () => {
+  it("立体框分别拖出两个不同大小矩形，反向绘制后按对应四角连接且只创建一个对象", async () => {
+    const { container, stage, state, pointer, create, transform } =
+      mountEditable();
+    state.tool = "cuboid";
+    await nextTick();
+    const panel = container.querySelector('[role="dialog"]')!;
+    expect(panel.getAttribute("aria-label")).toBe("创建立体框");
+    expect(panel.textContent).toContain("选择标签");
+    expect(panel.textContent).not.toContain("绘制方式");
+    pointer(stage, "pointerdown", 70, 40);
+    pointer(stage, "pointerup", 110, 70);
+    await nextTick();
+    expect(create).not.toHaveBeenCalled();
+    expect(container.querySelectorAll(".ac-geometry--draft rect")).toHaveLength(
+      1,
+    );
+    // 第二面可反向拖拽，也可以从已有对象的范围开始绘制。
+    pointer(container.querySelector(".ac-result")!, "pointerdown", 210, 110);
+    pointer(stage, "pointermove", 150, 50);
+    await nextTick();
+    const draftEdges = container.querySelectorAll(".ac-geometry--draft line");
+    expect(draftEdges).toHaveLength(4);
+    expect(draftEdges[0].getAttribute("x2")).toBe("50");
+    expect(draftEdges[2].getAttribute("y2")).toBe("80");
+    expect(create).not.toHaveBeenCalled();
+    pointer(stage, "pointerup", 150, 50);
+    expect(create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        shape: "cuboid",
+        label: "小轿车",
+        x: 10,
+        y: 10,
+        width: 70,
+        height: 70,
+        points: [
+          { x: 10, y: 10 },
+          { x: 30, y: 10 },
+          { x: 30, y: 40 },
+          { x: 10, y: 40 },
+          { x: 50, y: 20 },
+          { x: 80, y: 20 },
+          { x: 80, y: 80 },
+          { x: 50, y: 80 },
+        ],
+      }),
+    );
+    const created = create.mock.calls[0][0];
+    state.results = [{ ...created, id: "cuboid-1", order: 1 }];
+    state.tool = "move";
+    await nextTick();
+    const faces = container.querySelectorAll(".ac-geometry--cuboid polygon");
+    expect(faces).toHaveLength(6);
+    expect(faces[0].getAttribute("points")).toBe("10,10 30,10 30,40 10,40");
+    expect(faces[1].getAttribute("points")).toBe("50,20 80,20 80,80 50,80");
+    expect(
+      container.querySelectorAll(".ac-geometry--cuboid line"),
+    ).toHaveLength(4);
+    expect(container.querySelector(".ac-result-label")?.textContent).toContain(
+      "小轿车",
+    );
+    pointer(container.querySelector(".ac-result")!, "pointerdown", 90, 50);
+    pointer(stage, "pointermove", 290, 170);
+    pointer(stage, "pointerup", 290, 170);
+    expect(transform).toHaveBeenCalledExactlyOnceWith(
+      "cuboid-1",
+      expect.objectContaining({
+        x: 30,
+        y: 30,
+        width: 70,
+        height: 70,
+        points: created.points.map((point: { x: number; y: number }) => ({
+          x: point.x + 20,
+          y: point.y + 20,
+        })),
+      }),
+    );
+  });
+
+  it("立体框两面均限制在图片内，第二面单击不提交或丢弃第一面", async () => {
     const { stage, state, pointer, create } = mountEditable();
     state.tool = "cuboid";
     await nextTick();
     pointer(stage, "pointerdown", 190, 90);
     pointer(stage, "pointerup", 230, 110);
-    pointer(stage, "pointerdown", 250, 130);
+    pointer(stage, "pointerdown", 210, 100);
+    pointer(stage, "pointerup", 210, 100);
+    expect(create).not.toHaveBeenCalled();
+    pointer(stage, "pointerdown", 210, 100);
+    pointer(stage, "pointerup", 500, 300);
     expect(create).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ depthOffset: { x: 10, y: 20 } }),
+      expect.objectContaining({
+        shape: "cuboid",
+        x: 70,
+        y: 60,
+        width: 30,
+        height: 40,
+        points: [
+          { x: 70, y: 60 },
+          { x: 90, y: 60 },
+          { x: 90, y: 80 },
+          { x: 70, y: 80 },
+          { x: 80, y: 70 },
+          { x: 100, y: 70 },
+          { x: 100, y: 100 },
+          { x: 80, y: 100 },
+        ],
+      }),
     );
   });
+
+  it.each(["Escape", "tool", "frame", "readonly", "loading"])(
+    "立体框未完成时通过%s清理两面草稿，不创建半成品",
+    async (cancel) => {
+      const { container, stage, state, pointer, create } = mountEditable();
+      state.tool = "cuboid";
+      await nextTick();
+      pointer(stage, "pointerdown", 70, 40);
+      pointer(stage, "pointerup", 110, 70);
+      pointer(stage, "pointerdown", 150, 50);
+      pointer(stage, "pointermove", 210, 110);
+      if (cancel === "Escape")
+        container
+          .querySelector("section")!
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+          );
+      else if (cancel === "tool") state.tool = "move";
+      else if (cancel === "frame") state.frame++;
+      else if (cancel === "readonly") state.readonly = true;
+      else state.loading = true;
+      await nextTick();
+      expect(container.querySelector(".ac-geometry--draft")).toBeNull();
+      pointer(stage, "pointerup", 210, 110);
+      expect(create).not.toHaveBeenCalled();
+      state.tool = "cuboid";
+      state.readonly = false;
+      state.loading = false;
+      await nextTick();
+      pointer(stage, "pointerdown", 70, 40);
+      pointer(stage, "pointerup", 110, 70);
+      expect(create).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(["Enter", " "])(
     "多边形逐点连边，至少三点后通过%s闭合且仅创建一次",

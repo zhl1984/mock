@@ -13,7 +13,9 @@ const assets = [
   "app.mjs",
   "comments.mjs",
   "document.mjs",
+  "iterations.mjs",
   "figures.mjs",
+  "attachments.mjs",
   "state.mjs",
   "review.css",
 ];
@@ -35,11 +37,26 @@ export function pagePrdIntegrationPlugin(): Plugin {
       base = config.base;
       directory = join(root, "designs/prd-review-v1");
     },
+    config() {
+      // PRD保存走独立文件接口；数据落盘不能中断宿主业务页和编辑光标。
+      return {
+        server: {
+          watch: {
+            ignored: [
+              "**/designs/prd-review-v1/documents/**",
+              "**/designs/prd-review-v1/manifest.json",
+            ],
+          },
+        },
+      };
+    },
     async configureServer(server) {
       const manifest = await loadManifest();
       const files = createReviewServer(
         join(directory, "documents"),
         manifest.pages.map((page) => page.id),
+        undefined,
+        { manifestPath: join(directory, "manifest.json") },
       );
       const prefix = base + "__page-prd/";
       server.middlewares.use((req, res, next) => {
@@ -63,8 +80,8 @@ export function pagePrdIntegrationPlugin(): Plugin {
         // 静态JSON读取与本地写入共享处理器，不开放额外服务端口。
         req.url = rest.startsWith("documents/")
           ? "/" + rest.replace(/\.json$/, "")
-          : rest === "images"
-            ? "/images"
+          : ["images", "html-files", "revisions"].includes(rest)
+            ? "/" + rest
             : "/__prd-review/" + rest;
         files.emit("request", req, res);
       });
@@ -75,7 +92,8 @@ export function pagePrdIntegrationPlugin(): Plugin {
       const emit = async (name: string, path: string): Promise<void> => {
         const source = await readFile(path);
         // 入口和完整依赖链一起改写，包括 Mermaid 延迟加载的内部模块。
-        const browserCode = /\.(html|m?js)$/.test(name);
+        const browserCode =
+          !name.startsWith("assets/html/") && /\.(html|m?js)$/.test(name);
         this.emitFile({
           type: "asset",
           fileName: "__page-prd/" + name.replace(/\.mjs$/, ".js"),
@@ -117,7 +135,7 @@ export function pagePrdIntegrationPlugin(): Plugin {
                 relative(
                   target === "vendor"
                     ? resolve(root, "node_modules/mermaid/dist")
-                    : join(directory, "documents/assets/uploads"),
+                    : join(directory, "documents", target),
                   source,
                 )
                   .split("\\")
@@ -131,14 +149,19 @@ export function pagePrdIntegrationPlugin(): Plugin {
         "vendor",
         /\.m?js$/,
       );
-      try {
-        await collect(
-          join(directory, "documents/assets/uploads"),
-          "assets/uploads",
-          /\.(png|jpg|webp|gif)$/,
-        );
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      // HTML附件按保存后的隔离文件原样发布，不改写用户文档中的模块或链接文字。
+      for (const folder of ["uploads", "html"]) {
+        try {
+          await collect(
+            join(directory, "documents/assets", folder),
+            "assets/" + folder,
+            folder === "html"
+              ? /^[a-f0-9]{64}\.html$/
+              : /\.(png|jpg|webp|gif)$/,
+          );
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        }
       }
     },
   };

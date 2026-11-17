@@ -36,6 +36,7 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
     title: t("memberManagement.columns.name"),
     dataIndex: "userName",
     key: "name",
+    className: "font-bold",
     width: 140,
   },
   {

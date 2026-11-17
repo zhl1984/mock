@@ -1,0 +1,134 @@
+"""Fixed local AWQ model boundary, bounded image input and truthful visual probes."""
+import base64
+import io
+import json
+import math
+import os
+import re
+import urllib.error
+import urllib.request
+from PIL import Image
+from repository import PUBLIC_ROOT
+
+MODEL = 'Qwen2.5-VL-7B-Instruct-AWQ'
+# The deployment pins both weight hashes and each processor file revision in deployment.json.
+REVISION = 'awq-4f75e3de7265-dae4128bbfd2'
+ENDPOINT = PUBLIC_ROOT + '/multimodal'
+LOCAL_ROOT = 'http://127.0.0.1:8769'
+MAX_BODY = 6 * 1024 * 1024
+
+
+def multimodal_defaults():
+    """Stay disabled until installation and a real visual probe have completed."""
+    return {'enabled': False, 'endpoint': ENDPOINT, 'model': MODEL}
+
+
+def validate_config(config):
+    """Only the deployed bridge is configurable; disabled drafts may be incomplete."""
+    if not isinstance(config, dict) or type(config.get('enabled')) is not bool:
+        raise ValueError('多模态大模型配置无效')
+    if not all(isinstance(config.get(key, ''), str) for key in ('endpoint', 'model')):
+        raise ValueError('多模态大模型地址和名称必须为文字')
+    if config['enabled'] and (config.get('endpoint', '').rstrip('/') != ENDPOINT or config.get('model') != MODEL):
+        raise ValueError('请输入本项目已部署的多模态大模型地址和名称')
+    result = {key: config.get(key, '') for key in ('enabled', 'endpoint', 'model')}
+    if 'scenePrompts' in config:
+        prompts = config['scenePrompts']
+        if not isinstance(prompts, dict) or any(not isinstance(key, str) or not re.fullmatch(r'[1-9][0-9]{0,14}', key) or not isinstance(text, str) or not 1 <= len(text.strip()) <= 3800 or len(text) > 3800 for key, text in prompts.items()):
+            raise ValueError('场景提示词须为有效场景ID对应的1至3800字非空文字')
+        result['scenePrompts'] = dict(prompts)
+    return result
+
+
+def validate_request(value):
+    """Accept a single user prompt with at most one decoded inline image; never fetch URLs."""
+    if not isinstance(value, dict) or value.get('model') != MODEL or value.get('stream', False) is not False:
+        raise ValueError('多模态模型或请求模式无效')
+    messages = value.get('messages')
+    if not isinstance(messages, list) or len(messages) != 1 or not isinstance(messages[0], dict) or messages[0].get('role') != 'user':
+        raise ValueError('仅接受一条用户图文消息')
+    content = messages[0].get('content')
+    if isinstance(content, str): content = [{'type': 'text', 'text': content}]
+    if not isinstance(content, list) or not 1 <= len(content) <= 2:
+        raise ValueError('仅接受文字及最多一张图片')
+    output = []
+    for item in content:
+        if not isinstance(item, dict): raise ValueError('图文内容格式无效')
+        if item.get('type') == 'text':
+            text = item.get('text')
+            if not isinstance(text, str) or not 1 <= len(text.strip()) <= 4000:
+                raise ValueError('请输入1至4000字的提示')
+            output.append({'type': 'text', 'text': text})
+        elif item.get('type') == 'image_url':
+            source = item.get('image_url')
+            url = source.get('url') if isinstance(source, dict) else None
+            if not isinstance(url, str) or not url.startswith(('data:image/jpeg;base64,', 'data:image/png;base64,')) or len(url) > 4_000_000:
+                raise ValueError('仅接受有限大小的内联JPEG或PNG图片')
+            try:
+                raw = base64.b64decode(url.split(',', 1)[1], validate=True)
+                with Image.open(io.BytesIO(raw)) as image:
+                    if image.format not in ('JPEG', 'PNG') or image.width * image.height > 1_048_576:
+                        raise ValueError('图片格式或像素超限')
+                    image.verify()
+            except (OSError, ValueError, Image.DecompressionBombError) as exc:
+                raise ValueError('图片无效或超过1048576像素限制') from exc
+            output.append({'type': 'image', 'image': url, 'min_pixels': 56 * 56, 'max_pixels': 768 * 768})
+        else:
+            raise ValueError('不支持的多模态内容')
+    if sum(item['type'] == 'text' for item in output) != 1 or sum(item['type'] == 'image' for item in output) > 1:
+        raise ValueError('需要一段文字及最多一张图片')
+    tokens, temperature = value.get('max_tokens', 512), value.get('temperature', 0)
+    if type(tokens) is not int or not 1 <= tokens <= 4096 or type(temperature) not in (int, float) or not math.isfinite(temperature) or not 0 <= temperature <= 1:
+        raise ValueError('多模态生成参数无效')
+    return [{'role': 'user', 'content': output}], tokens, temperature
+
+
+class MultimodalClient:
+    """The API only proxies the owned loopback worker, independently of other models."""
+    def health(self):
+        """A metadata lookup never implies that visual inference has passed."""
+        try:
+            with urllib.request.urlopen(LOCAL_ROOT + '/health', timeout=3) as response:
+                data = json.loads(response.read(8192))
+            if data.get('ok') is not True or data.get('model') != MODEL or data.get('revision') != REVISION:
+                raise ValueError('多模态模型身份不匹配')
+            return {**data, 'ready': True, 'endpoint': ENDPOINT}
+        except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
+            return {'ready': False, 'model': MODEL, 'revision': REVISION, 'endpoint': ENDPOINT}
+
+    def complete(self, config, value):
+        """Validate both boundaries; missing text, wrong identity and busy workers fail explicitly."""
+        config = validate_config(config)
+        if not config['enabled']: raise ValueError('多模态大模型未启用')
+        validate_request(value)
+        payload = json.dumps(value).encode()
+        if len(payload) > MAX_BODY: raise ValueError('多模态请求过大')
+        request = urllib.request.Request(LOCAL_ROOT + '/v1/chat/completions', payload, {'Content-Type': 'application/json'})
+        try:
+            with urllib.request.urlopen(request, timeout=float(os.environ.get('ANNOTATION_MULTIMODAL_TIMEOUT', '100'))) as response:
+                raw = response.read(1024 * 1024 + 1)
+            if len(raw) > 1024 * 1024: raise ValueError('多模态响应过大')
+            data = json.loads(raw)
+            text = data['choices'][0]['message']['content']
+            if data.get('model') != MODEL or data.get('revision') != REVISION or not isinstance(text, str) or not text.strip():
+                raise ValueError('多模态模型身份或返回内容无效')
+            return data
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise ValueError('多模态服务不可用、繁忙或超时，请稍后重试') from exc
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ValueError('多模态服务响应格式无效') from exc
+
+    def test(self, config):
+        """A real red-image question verifies visual inference instead of echoing a fixed string."""
+        config = validate_config({**config, 'enabled': True})
+        image = io.BytesIO()
+        Image.new('RGB', (96, 96), 'red').save(image, 'PNG')
+        value = {'model': MODEL, 'messages': [{'role': 'user', 'content': [
+            {'type': 'text', 'text': 'What is the main color of this image? Answer with one color word.'},
+            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + base64.b64encode(image.getvalue()).decode()}}
+        ]}], 'max_tokens': 24, 'temperature': 0}
+        result = self.complete(config, value)
+        answer = result['choices'][0]['message']['content'].strip().lower()
+        if '红' not in answer and 'red' not in answer:
+            raise ValueError('多模态服务可连接，但视觉探针回答未通过')
+        return {'ok': True, 'model': MODEL, 'revision': REVISION}

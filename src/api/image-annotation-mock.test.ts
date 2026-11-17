@@ -24,6 +24,125 @@ beforeEach(async () => {
 });
 
 describe("图像标注 mock 会话", () => {
+  it.each(["", "   ", "自定义名称"])(
+    "保存和模块刷新保留全局对象名称草稿 %j",
+    async (labelName) => {
+      const snapshot = await readImageAnnotationMock("name-roundtrip");
+      snapshot.results = snapshot.results.map((result) => ({
+        ...result,
+        labelName,
+      }));
+      snapshot.sequence = { globals: snapshot.results, tracks: [] };
+      await saveImageAnnotationMock("name-roundtrip", snapshot);
+      vi.resetModules();
+      mockApi = await import("./image-annotation-mock");
+      const restored = await readImageAnnotationMock("name-roundtrip");
+      expect(restored.results.map((result) => result.labelName)).toEqual([
+        labelName,
+        labelName,
+      ]);
+      expect(
+        restored.sequence?.globals.map((result) => result.labelName),
+      ).toEqual([labelName, labelName]);
+    },
+  );
+
+  it("两个独立矩形构成的立体框八点经保存和刷新完整恢复", async () => {
+    const snapshot = await readImageAnnotationMock("cuboid-roundtrip");
+    const cuboid = {
+      id: "cuboid-1",
+      label: "小轿车",
+      order: 1,
+      x: 10,
+      y: 10,
+      width: 70,
+      height: 70,
+      visible: true,
+      isAiSuggestion: false,
+      shape: "cuboid" as const,
+      points: [
+        { x: 10, y: 10 },
+        { x: 30, y: 10 },
+        { x: 30, y: 40 },
+        { x: 10, y: 40 },
+        { x: 50, y: 20 },
+        { x: 80, y: 20 },
+        { x: 80, y: 80 },
+        { x: 50, y: 80 },
+      ],
+    };
+    snapshot.results.push(cuboid);
+    snapshot.sequence = {
+      globals: [],
+      tracks: [{ id: cuboid.id, keyframes: { 1: cuboid }, interpolated: {} }],
+    };
+    await saveImageAnnotationMock("cuboid-roundtrip", snapshot);
+    vi.resetModules();
+    mockApi = await import("./image-annotation-mock");
+    const restored = await readImageAnnotationMock("cuboid-roundtrip");
+    expect(restored.results.find((result) => result.id === cuboid.id)).toEqual(
+      cuboid,
+    );
+    expect(restored.sequence).toEqual(snapshot.sequence);
+  });
+  it("骨骼点坐标、名称及连线颜色随跨帧快照保存恢复", async () => {
+    const snapshot = await readImageAnnotationMock("skeleton-roundtrip");
+    const skeleton = {
+      id: "skeleton-1",
+      label: "人体",
+      order: 1,
+      x: 20,
+      y: 20,
+      width: 30,
+      height: 40,
+      visible: true,
+      isAiSuggestion: false,
+      shape: "skeleton" as const,
+      points: [
+        { x: 20, y: 20 },
+        { x: 50, y: 60 },
+      ],
+      skeleton: {
+        labelId: "body",
+        color: "#662af5",
+        points: [
+          { id: "head", name: "头", color: "#ff0000" },
+          { id: "foot", name: "脚", color: "#00ff00" },
+        ],
+        edges: [
+          { id: "edge", startId: "head", endId: "foot", color: "#ffaa00" },
+        ],
+      },
+    };
+    snapshot.results.push(skeleton);
+    snapshot.sequence = {
+      globals: [],
+      tracks: [
+        {
+          id: skeleton.id,
+          keyframes: {
+            1: skeleton,
+            2: {
+              ...skeleton,
+              points: [
+                { x: 30, y: 30 },
+                { x: 60, y: 70 },
+              ],
+            },
+          },
+          interpolated: {},
+        },
+      ],
+    };
+    await saveImageAnnotationMock("skeleton-roundtrip", snapshot);
+    vi.resetModules();
+    mockApi = await import("./image-annotation-mock");
+    const restored = await readImageAnnotationMock("skeleton-roundtrip");
+    expect(
+      restored.results.find((result) => result.id === skeleton.id),
+    ).toEqual(skeleton);
+    expect(restored.sequence).toEqual(snapshot.sequence);
+  });
   it("Mask 像素及跨帧身份经现有保存恢复，损坏游程不能加载", async () => {
     const snapshot = await readImageAnnotationMock("mask-roundtrip");
     const mask = {

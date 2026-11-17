@@ -43,7 +43,6 @@ const GROUP_TITLE_KEYS: Record<string, string> = {
   project: "navigation.groups.production",
   "production-center": "navigation.groups.production",
   "system-management": "navigation.groups.merchant",
-  designers: "navigation.groups.designers",
   member: "navigation.groups.members",
   merchant: "navigation.groups.merchant",
 };
@@ -56,6 +55,7 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   "work-overview": "navigation.menus.workbench",
   "scene-dashboard": "navigation.menus.sceneDashboard",
   "scenario-config": "navigation.menus.scenarioConfig",
+  "scene-search": "semanticSearch.title",
   "label-management": "navigation.menus.labelManagement",
   "model-config": "navigation.menus.modelManagement",
   "rule-center": "navigation.menus.ruleManagement",
@@ -68,8 +68,7 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   "group-management": "navigation.menus.groupManagement",
   "permission-management": "navigation.menus.roleManagement",
   "merchant-management": "navigation.menus.merchantManagement",
-  "image-annotation-workbench": "navigation.menus.imageAnnotationWorkbench",
-  "point-cloud-designer": "navigation.menus.pointCloudDesigner",
+  "search-settings": "semanticSearch.settings",
 };
 
 /** 将菜单树展开为权限项；仅收录页面级菜单（menuType 2），按钮级权限不进入功能权限分配。 */
@@ -85,25 +84,27 @@ function collectItems(nodes: MenuTreeNode[]): PermissionItem[] {
   return items;
 }
 
-/** 权限组数据源：工作总览在权限配置中以“工作台”展示，并移至生产中心首位。 */
+/** 权限组排除按项目类型绑定的设计器；工作台仍位于生产中心首位。 */
 const permissionGroups: PermissionGroup[] = (
   MENU_TREE as readonly MenuTreeNode[]
-).map((group) => {
-  const items = collectItems(group.children).filter(
-    (item) => item.key !== WORKBENCH_PERMISSION_KEY,
-  );
-  if (group.permissionKey === "production-center") {
-    items.unshift({
-      key: WORKBENCH_PERMISSION_KEY,
-      titleKey: MENU_TITLE_KEYS[WORKBENCH_PERMISSION_KEY],
-    });
-  }
-  return {
-    key: group.permissionKey,
-    titleKey: GROUP_TITLE_KEYS[group.permissionKey] ?? "",
-    items,
-  };
-});
+)
+  .filter((group) => group.permissionKey !== "designers")
+  .map((group) => {
+    const items = collectItems(group.children).filter(
+      (item) => item.key !== WORKBENCH_PERMISSION_KEY,
+    );
+    if (group.permissionKey === "production-center") {
+      items.unshift({
+        key: WORKBENCH_PERMISSION_KEY,
+        titleKey: MENU_TITLE_KEYS[WORKBENCH_PERMISSION_KEY],
+      });
+    }
+    return {
+      key: group.permissionKey,
+      titleKey: GROUP_TITLE_KEYS[group.permissionKey] ?? "",
+      items,
+    };
+  });
 
 /** 从权限树节点中收集页面级菜单 permissionKey，用于编辑回填。 */
 function collectMenuKeys(nodes: MenuTreeNode[]): string[] {
@@ -359,9 +360,6 @@ watch(
               />
             </a-tabs>
             <div v-if="activeTab === 'feature'" class="rfp-permissions">
-              <div class="rfp-hint">
-                {{ t("roleManagement.createPage.permissionHint") }}
-              </div>
               <div class="rfp-tree-shell">
                 <div class="rfp-tree" role="tree">
                   <section
@@ -461,10 +459,6 @@ watch(
   flex-direction: column;
   gap: 16px;
   margin-bottom: 20px;
-}
-
-.rfp-hint {
-  color: var(--dm-text-3);
 }
 
 .rfp-tree-shell {

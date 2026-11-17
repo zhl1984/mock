@@ -41,14 +41,15 @@ export function bindCuboidResize(editor: Editor, view: MainRenderView): () => vo
         overflow: 'hidden',
     });
     const handles = CUBOID_CORNERS.map((_, index) => {
-        const circle = document.createElementNS(SVG_NS, 'circle');
-        circle.setAttribute('r', '4');
-        circle.setAttribute('fill', '#fff');
-        circle.setAttribute('stroke', '#1677ff');
-        circle.setAttribute('stroke-width', '1.5');
-        circle.dataset.corner = String(index);
-        svg.append(circle);
-        return circle;
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        // SVG描边居中，7px主体加1px描边的外尺寸与2D的8px控制点一致。
+        rect.setAttribute('width', '7');
+        rect.setAttribute('height', '7');
+        rect.setAttribute('fill', '#fff');
+        rect.setAttribute('stroke-width', '1');
+        rect.dataset.corner = String(index);
+        svg.append(rect);
+        return rect;
     });
     container.append(svg);
     const raycaster = new THREE.Raycaster();
@@ -97,8 +98,9 @@ export function bindCuboidResize(editor: Editor, view: MainRenderView): () => vo
         box.updateMatrixWorld(true);
         CUBOID_CORNERS.forEach((corner, index) => {
             const pixel = project(corner.clone().multiplyScalar(0.5).applyMatrix4(box.matrixWorld));
-            handles[index].setAttribute('cx', String(pixel.x));
-            handles[index].setAttribute('cy', String(pixel.y));
+            handles[index].setAttribute('x', String(pixel.x - 3.5));
+            handles[index].setAttribute('y', String(pixel.y - 3.5));
+            handles[index].setAttribute('stroke', `#${box.color.getHexString()}`);
             handles[index].style.display = Math.abs(pixel.z) <= 1 ? '' : 'none';
         });
     }

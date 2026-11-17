@@ -61,7 +61,7 @@ export type WorkbenchAttribute = {
 
 /** 对象标签与整段标签共享现有编辑器标签结构。 */
 export type WorkbenchLabel = {
-  /** 具身动作与画面对象按模版稳定作用域区分。 */
+  /** 具身动作与画面对象按模板稳定作用域区分。 */
   scope?: "segment" | "object";
   id: string;
   displayName: string;
@@ -107,6 +107,8 @@ export type TargetKeyframe = {
   timeMs: number;
   box: BoundingBox;
   visible: boolean;
+  /** 用户明确复用已有身份时才为true；旧帧与新绘框默认无关联选择。 */
+  associated?: boolean;
 };
 
 export type TargetObject = {
@@ -156,7 +158,7 @@ export type QualityIssue = {
 };
 
 export type ActionSegment = {
-  /** 动作类别和答案由当前绑定模版驱动，旧样本载入时迁移。 */
+  /** 动作类别和答案由当前绑定模板驱动，旧样本载入时迁移。 */
   labelId?: string;
   attributes?: AttributeValues;
   id: string;
@@ -170,6 +172,8 @@ export type ActionSegment = {
   description: string;
   observableFact: string;
   targetIds: string[];
+  /** 按片段排除单条共享绘框，旧快照缺失时沿用时间范围内全部关键帧。 */
+  targetFrameExclusions?: Record<string, number[]>;
   /** 历史事件继续保存以兼容旧结果，但不产生新的事件编辑要求。 */
   events: InteractionEvent[];
   status: ActionStatus;

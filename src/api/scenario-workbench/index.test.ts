@@ -1,6 +1,8 @@
 import {
   useMockFileStorage,
   failMockFileWrites,
+  writeTestMockRecord,
+  readTestMockRecord,
 } from "@/test/mock-file-storage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -26,6 +28,34 @@ beforeEach(() => {
 });
 
 describe("场景工作台 mock", () => {
+  it("旧文件的质检、返工和专家复核统一读为审核，保留标注及其他字段", async () => {
+    const original = await getWorkbenchApi(1);
+    const types = ["标注", "质检", "返工", "专家复核", "审核"];
+    const stored = {
+      ...original,
+      tasks: original.tasks.map((task, index) => ({
+        ...task,
+        type: types[index]!,
+      })),
+    };
+    await writeTestMockRecord("scenario-workbench-v1:1", stored);
+    const loaded = await getWorkbenchApi(1);
+    expect(loaded.tasks.map((task) => task.type)).toEqual([
+      "标注",
+      "审核",
+      "审核",
+      "审核",
+      "审核",
+    ]);
+    for (const [index, task] of loaded.tasks.entries())
+      expect(task).toEqual({
+        ...stored.tasks[index],
+        type: index ? "审核" : "标注",
+      });
+    // 读取兼容不覆盖源文件，也不触及原状态、人员和样本数。
+    expect(await readTestMockRecord("scenario-workbench-v1:1")).toEqual(stored);
+  });
+
   it("重新加载后恢复四类新建资源并保持场景隔离", async () => {
     await createResourceApi(1, "assets", {
       name: "持久数据",

@@ -5,6 +5,8 @@ import { useMockFileStorage } from "@/test/mock-file-storage";
 import { i18n } from "@/locales";
 import type { ResourceModule } from "@/api/scenario-workbench/types";
 import ResourcePage from "./ResourcePage.vue";
+import ScenarioList from "../../index.vue";
+import AppTable from "@/components/Table/index.vue";
 
 useMockFileStorage();
 vi.mock("vue-router", () => ({
@@ -39,10 +41,14 @@ afterEach(() => {
 });
 
 /** 使用真实公共表格检查可见列及名称跳转，不对模板源码或CSS做断言。 */
-async function mountPage(module: ResourceModule) {
+async function mountPage(module: ResourceModule | "sceneList") {
   const container = document.createElement("div");
   document.body.append(container);
-  const app = createApp(ResourcePage, { module, sceneId: 1, seeded: true });
+  const app =
+    module === "sceneList"
+      ? createApp(ScenarioList)
+      : createApp(ResourcePage, { module, sceneId: 1, seeded: true });
+  app.component("DmAppTable", AppTable);
   app.use(Antd).use(i18n).mount(container);
   cleanup = () => {
     app.unmount();
@@ -51,9 +57,11 @@ async function mountPage(module: ResourceModule) {
   await vi.waitFor(() =>
     expect(
       container.querySelector(
-        ["assets", "models", "workflows"].includes(module)
-          ? ".wrc-card"
-          : ".wrp-name-link",
+        module === "sceneList"
+          ? ".scp-name"
+          : ["assets", "models", "workflows"].includes(module)
+            ? ".wrc-card"
+            : ".wrp-name-link",
       ),
     ).not.toBeNull(),
   );
@@ -61,6 +69,77 @@ async function mountPage(module: ResourceModule) {
 }
 
 describe("场景项目与任务列表精简", () => {
+  it("场景列表移除生成模型，保留其他统计和操作", async () => {
+    const container = await mountPage("sceneList");
+    const headings = [...container.querySelectorAll("th")].map((cell) =>
+      cell.textContent?.trim(),
+    );
+    expect(headings).toEqual([
+      "场景名称",
+      "数据资产",
+      "场景项目",
+      "生成任务",
+      "描述",
+      "操作",
+    ]);
+    expect(container.textContent).toContain("自动驾驶");
+  });
+
+  it.each(["projects", "tasks"] as const)(
+    "%s概览不显示辅助文案，保留五项数值",
+    async (module) => {
+      const container = await mountPage(module);
+      expect(
+        container.querySelectorAll(".workbench-metric-grid small"),
+      ).toHaveLength(0);
+      expect(
+        container.querySelectorAll(".workbench-metric-grid .ant-statistic"),
+      ).toHaveLength(5);
+    },
+  );
+
+  it("任务类型统一审核且筛选和详情使用新字段名", async () => {
+    const container = await mountPage("tasks");
+    const headings = [...container.querySelectorAll("th")].map((cell) =>
+      cell.textContent?.trim(),
+    );
+    expect(headings).toContain("操作员");
+    expect(headings).toContain("样本数");
+    const rows = [
+      ...container.querySelectorAll(".ant-table-body tbody tr.ant-table-row"),
+    ];
+    expect(
+      rows.map((row) => row.querySelectorAll("td")[1]?.textContent),
+    ).toEqual(["标注", "审核", "审核", "审核", "审核"]);
+    const filter = [...container.querySelectorAll("th")]
+      .find((cell) => cell.textContent?.trim() === "类型")!
+      .querySelector<HTMLElement>(".ant-table-filter-trigger")!;
+    filter.click();
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(
+        document.body.querySelector(".ant-checkbox-wrapper")?.textContent,
+      ).toBeTruthy(),
+    );
+    const option = [
+      ...document.body.querySelectorAll<HTMLElement>(".ant-checkbox-wrapper"),
+    ].find((item) => item.textContent === "审核")!;
+    expect(option).toBeDefined();
+    option.querySelector<HTMLInputElement>("input")!.click();
+    await vi.waitFor(() =>
+      expect(container.querySelectorAll(".wrp-name-link")).toHaveLength(4),
+    );
+    container.querySelector<HTMLButtonElement>(".wrp-name-link")!.click();
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(document.body.querySelector(".ant-drawer")?.textContent).toContain(
+        "操作员",
+      ),
+    );
+    expect(document.body.querySelector(".ant-drawer")?.textContent).toContain(
+      "样本数",
+    );
+  });
   it("任务的标注、质检、返工统一展示进行中，原始类别在筛选中可区分", async () => {
     const container = await mountPage("tasks");
     const tags = [
@@ -221,7 +300,7 @@ describe("场景项目与任务列表精简", () => {
     expect(headings).toEqual(
       expect.arrayContaining([
         "项目名称",
-        "项目负责人",
+        "项目创建人",
         "进度",
         "状态",
         "更新时间",
@@ -241,12 +320,15 @@ describe("场景项目与任务列表精简", () => {
     );
     const fieldChoices =
       document.body.querySelector(".ant-popover")?.textContent;
-    expect(fieldChoices).toContain("项目负责人");
+    expect(fieldChoices).toContain("项目创建人");
     expect(fieldChoices).not.toContain("数据生产方案");
     container.querySelector<HTMLButtonElement>(".wrp-name-link")!.click();
     await nextTick();
     await vi.waitFor(() =>
       expect(document.body.querySelector(".ant-drawer")).not.toBeNull(),
+    );
+    expect(document.body.querySelector(".ant-drawer")?.textContent).toContain(
+      "项目创建人",
     );
   });
 

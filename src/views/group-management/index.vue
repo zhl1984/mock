@@ -61,6 +61,7 @@ const columns = computed<DmTableColumn<GroupRow>[]>(() => [
     title: t("groupManagement.columns.name"),
     dataIndex: "name",
     key: "name",
+    className: "font-bold",
     width: 220,
   },
   {

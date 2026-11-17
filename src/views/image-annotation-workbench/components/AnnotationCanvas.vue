@@ -8,14 +8,19 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
+import { useSkeletonToolLabels } from "../useSkeletonToolLabels";
+import { useSkeletonDrawing } from "../useSkeletonDrawing";
+import AnnotationSkeletonLayer from "./AnnotationSkeletonLayer.vue";
 import AnnotationToolPanel from "./AnnotationToolPanel.vue";
 import AnnotationMaskLayer from "./AnnotationMaskLayer.vue";
 import AnnotationPastePreview from "./AnnotationPastePreview.vue";
+import AnnotationPointMarker from "./AnnotationPointMarker.vue";
 import { useAnnotationPaste } from "../useAnnotationPaste";
 import { useMaskEditing } from "../useMaskEditing";
 import { maskBounds } from "../mask";
 import { useAnnotationTransform } from "../useAnnotationTransform";
 import { annotationCenter } from "../sequence";
+import { cuboidFaces, cuboidVertices, rectangleCorners } from "../cuboid";
 import type { AnnotationDisplaySettings } from "../displaySettings";
 import { formatLabelDisplay, getLabelDisplayItems } from "../labelDisplay";
 import {
@@ -29,6 +34,7 @@ import type {
   ImageAnnotationResult,
   ImageAnnotationTool,
   MaskTool,
+  SkeletonDrawingMethod,
 } from "../types";
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -153,20 +159,33 @@ watch(
   clearPointerPosition,
 );
 const toolPanelOpen = ref(false);
+const skeletonLabels = useSkeletonToolLabels();
+const panelLabel = computed(() =>
+  props.tool === "skeleton-point"
+    ? skeletonLabels.selected.value
+    : activeLabel.value,
+);
 const panelTool = computed(() =>
   props.tool === "rectangle" ||
   props.tool === "polygon" ||
-  props.tool === "mask"
+  props.tool === "line" ||
+  props.tool === "cuboid" ||
+  props.tool === "mask" ||
+  props.tool === "point" ||
+  props.tool === "skeleton-point"
     ? props.tool
     : null,
 );
 /** 重新点击已选绘制工具时仅打开配置，不取消当前工具。 */
 function openToolPanel(): void {
   toolPanelOpen.value = Boolean(panelTool.value && !props.readonly);
+  if (toolPanelOpen.value && props.tool === "skeleton-point")
+    void skeletonLabels.refresh();
 }
 /** 开始绘制、外部操作及 Esc 只收起临时配置，保留已选标签。 */
 function closeToolPanel(): void {
   toolPanelOpen.value = false;
+  skeletonLabels.cancel();
 }
 /** 医疗工具按钮重复点击只切换配置面板，不改变工具或未完成的绘制。 */
 function toggleToolPanel(): void {
@@ -190,6 +209,7 @@ const {
   results: transformedResults,
   selectedRectangle,
   selectedPolygon,
+  selectedSkeleton,
   handles: resizeHandles,
   edges: resizeEdges,
   active: transforming,
@@ -198,13 +218,74 @@ const {
   finish: finishTransform,
   cancel: cancelTransform,
 } = useAnnotationTransform(props, imageViewport, handleTransformCommit);
+const selectedBox = computed(
+  () => selectedRectangle.value ?? selectedSkeleton.value,
+);
+// 外框直接使用节点极值；线宽与普通矩形、骨骼连线共用设置，随底图同步缩放。
+const selectedBoxStyle = computed(() => {
+  const result = selectedBox.value;
+  if (!result) return undefined;
+  const box = result.shape === "skeleton" ? bounds(result) : result;
+  return {
+    left: `${box.x}%`,
+    top: `${box.y}%`,
+    width: `${box.width}%`,
+    height: `${box.height}%`,
+    "--ac-handle-size": `${8 / zoom.value}px`,
+    "--ac-skeleton-stroke": `${props.displaySettings?.borderWidth ?? 1}px`,
+    "--ac-handle-stroke": `${1 / zoom.value}px`,
+    "--ac-skeleton-color":
+      result.skeleton?.color ?? getImageAnnotationLabelColor(result.label),
+  };
+});
 const drawingStart = ref<ImageAnnotationPoint>();
 const draft = ref<Rect>();
 const polygonPoints = ref<ImageAnnotationPoint[]>([]);
-const skeletonPoints = ref<ImageAnnotationPoint[]>([]);
+const skeletonDrawing = useSkeletonDrawing(
+  () =>
+    skeletonLabels.options.value.find(
+      (item) => item.id === skeletonLabels.selected.value,
+    ),
+  (result) => emit("create", result),
+);
+const skeletonMethod = skeletonDrawing.method;
+const skeletonDefinition = skeletonDrawing.definition;
+const skeletonDraftPoints = computed(() =>
+  skeletonMethod.value === "whole" && draft.value
+    ? skeletonDrawing.fit(draft.value)
+    : skeletonDrawing.points.value,
+);
+const skeletonCursor = computed(() =>
+  props.tool === "skeleton-point" &&
+  skeletonMethod.value === "point-by-point" &&
+  !props.readonly &&
+  !props.loading &&
+  !props.loadFailed &&
+  !isPanning.value &&
+  !paste.active.value &&
+  maskCursorPosition.value &&
+  skeletonDrawing.nextPoint.value
+    ? {
+        ...maskCursorPosition.value,
+        ...skeletonDrawing.nextPoint.value,
+        screenX: maskCursorPosition.value.x,
+        screenY: maskCursorPosition.value.y,
+      }
+    : undefined,
+);
 const cursorPoint = ref<ImageAnnotationPoint>();
 const cuboidFront = ref<Rect>();
-const cuboidDepth = ref<ImageAnnotationPoint>();
+// 第二面独立拖框，只有两面均完成后才提交一个对象。
+const cuboidPreviewEdges = computed(() =>
+  cuboidFront.value && draft.value
+    ? cuboidFaces({
+        points: [
+          ...rectangleCorners(cuboidFront.value),
+          ...rectangleCorners(draft.value),
+        ],
+      }).edges
+    : [],
+);
 const labelOptions = props.labels ?? IMAGE_ANNOTATION_LABELS;
 const activeLabel = ref(labelOptions[0]);
 const activeLabelStyle = computed(() => ({
@@ -346,6 +427,9 @@ watch(visibleResults, (results) => {
     hoveredResultId.value = undefined;
 });
 // 叠帧只进入SVG展示层，点击目标仍只来自当前帧的visibleResults。
+const pointResults = computed(() =>
+  geometryResults.value.filter(({ result }) => result.shape === "point"),
+);
 const geometryResults = computed(() => [
   ...(props.ghostResults ?? [])
     .filter((result) => result.visible && !result.isGlobalTag)
@@ -404,8 +488,24 @@ watch(imageTransform, () => {
 const previewPolygon = computed(() =>
   svgPoints(addCursor(polygonPoints.value)),
 );
-const previewSkeleton = computed(() =>
-  svgPoints(addCursor(skeletonPoints.value)),
+const skeletonResults = computed(() =>
+  geometryResults.value.flatMap(({ result, ghost, key }) =>
+    result.shape === "skeleton" && result.skeleton
+      ? [
+          {
+            definition: result.skeleton,
+            points: result.points ?? [],
+            ghost,
+            key,
+            editable: !ghost && result.id === selectedSkeleton.value?.id,
+            active:
+              !ghost &&
+              (result.id === props.selectedResultId ||
+                result.id === hoveredResultId.value),
+          },
+        ]
+      : [],
+  ),
 );
 
 /** 只在拖拽结束后交给页面写入当前帧几何及一次撤回快照。 */
@@ -473,10 +573,11 @@ function rect(start: ImageAnnotationPoint, end: ImageAnnotationPoint): Rect {
 function bounds(
   result: Pick<
     ImageAnnotationResult,
-    "x" | "y" | "width" | "height" | "points"
+    "x" | "y" | "width" | "height" | "points" | "shape" | "depthOffset"
   >,
 ): Rect {
-  const points = result.points ?? [];
+  const points =
+    result.shape === "cuboid" ? cuboidVertices(result) : (result.points ?? []);
   if (!points.length)
     return {
       x: result.x,
@@ -488,11 +589,14 @@ function bounds(
   const ys = points.map((point) => point.y);
   const x = Math.min(...xs);
   const y = Math.min(...ys);
+  // 骨骼框不使用其他图元的最小点击范围，以免窄骨骼出现额外空白。
+  const minimum =
+    result.shape === "skeleton" || result.shape === "cuboid" ? 0 : 3;
   return {
     x,
     y,
-    width: Math.min(100 - x, Math.max(3, Math.max(...xs) - x)),
-    height: Math.min(100 - y, Math.max(3, Math.max(...ys) - y)),
+    width: Math.min(100 - x, Math.max(minimum, Math.max(...xs) - x)),
+    height: Math.min(100 - y, Math.max(minimum, Math.max(...ys) - y)),
   };
 }
 /** 标签内容与对象属性共用名称回退规则，重命名后随结果实时更新。 */
@@ -521,10 +625,10 @@ function resultLabelItems(result: ImageAnnotationResult) {
 /** 抵消图片缩放及矩形边框内缩，使标签固定尺寸并与对象外边缘对齐。 */
 function resultLabelStyle(result: ImageAnnotationResult) {
   // 医疗共享画布没有2D显示配置，继续使用原有标签定位和缩放。
-  if (!props.displaySettings) return undefined;
+  if (!props.displaySettings && result.shape !== "skeleton") return undefined;
   const borderOffset =
     !result.shape || result.shape === "rectangle"
-      ? props.displaySettings.borderWidth
+      ? (props.displaySettings?.borderWidth ?? 0)
       : 0;
   return {
     left: `${-borderOffset}px`,
@@ -540,7 +644,15 @@ function createGeometry(
   points: ImageAnnotationPoint[],
   depthOffset?: ImageAnnotationPoint,
 ): void {
-  const box = bounds({ x: 0, y: 0, width: 0, height: 0, points });
+  const box = bounds({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    points,
+    shape,
+    depthOffset,
+  });
   emit("create", {
     label: activeLabel.value || label,
     ...box,
@@ -552,60 +664,41 @@ function createGeometry(
   });
 }
 
+/** 切换绘制方式时清理尚未提交的点和拖框，保留已创建的对象。 */
+function handleSkeletonMethodChange(method: SkeletonDrawingMethod): void {
+  resetFrameDraft();
+  skeletonMethod.value = method;
+}
+
 /** 标签面板只保存绘制类型，修改对象类型仍通过右侧对象属性面板。 */
 function handleLabelChange(value: string): void {
+  if (props.tool === "skeleton-point") {
+    drawingStart.value = undefined;
+    draft.value = undefined;
+    skeletonDrawing.reset();
+    skeletonLabels.select(value);
+    return;
+  }
   if (props.tool === "mask") maskEditing.cancel();
   activeLabel.value = value;
 }
 
-/** 单击仅追加顶点，闭合由回车或空格明确确认。 */
+/** 多边形与线段共用逐点草稿，完成时按工具决定是否闭合。 */
 function polygon(point: ImageAnnotationPoint): void {
   polygonPoints.value = [...polygonPoints.value, point];
   cursorPoint.value = undefined;
 }
-/** 单击添加骨骼节点，双击后保存当前节点链。 */
-function skeleton(point: ImageAnnotationPoint, count: number): void {
-  if (count === 2 && skeletonPoints.value.length >= 2) {
-    createGeometry("骨骼点", "skeleton", skeletonPoints.value);
-    skeletonPoints.value = [];
-    cursorPoint.value = undefined;
+/** 第一面只保留草稿，第二面确认后一次性保存八个顶点及整体边界。 */
+function completeCuboidFace(face: Rect): void {
+  if (!cuboidFront.value) {
+    cuboidFront.value = face;
     return;
   }
-  skeletonPoints.value = [...skeletonPoints.value, point];
-}
-/** 根据正面矩形和鼠标偏移创建立体框。 */
-function createCuboid(point: ImageAnnotationPoint): void {
-  const front = cuboidFront.value;
-  if (!front) return;
-  createGeometry(
-    "立体框",
-    "cuboid",
-    [
-      { x: front.x, y: front.y },
-      { x: front.x + front.width, y: front.y },
-      { x: front.x + front.width, y: front.y + front.height },
-      { x: front.x, y: front.y + front.height },
-    ],
-    cuboidOffset(point, front),
-  );
+  createGeometry("立体框", "cuboid", [
+    ...rectangleCorners(cuboidFront.value),
+    ...rectangleCorners(face),
+  ]);
   cuboidFront.value = undefined;
-  cuboidDepth.value = undefined;
-}
-/** 将立体框背面整体限制在图像内，正面和背面共同决定最终外沿。 */
-function cuboidOffset(
-  point: ImageAnnotationPoint,
-  front: Rect,
-): ImageAnnotationPoint {
-  return {
-    x: Math.max(
-      -front.x,
-      Math.min(100 - front.x - front.width, point.x - front.x),
-    ),
-    y: Math.max(
-      -front.y,
-      Math.min(100 - front.y - front.height, point.y - front.y),
-    ),
-  };
 }
 /** 捕获视图手势起点；医疗右键缩放与平移共用指针释放及取消流程。 */
 function startPan(event: PointerEvent): void {
@@ -680,7 +773,7 @@ function handlePointerDown(event: PointerEvent): void {
   closeToolPanel();
   // 帧资源未准备好时禁止在前一帧场景或空场景上创建几何。
   if (props.loading || props.loadFailed) return;
-  if (event.button !== 0 || panStart.value) return;
+  if (event.button !== 0 || event.isPrimary === false || panStart.value) return;
   if (!props.tool || props.tool === "move") {
     startPan(event);
     return;
@@ -697,17 +790,16 @@ function handlePointerDown(event: PointerEvent): void {
     createGeometry("点", "point", [point]);
     return;
   }
-  if (props.tool === "polygon") {
+  if (props.tool === "polygon" || props.tool === "line") {
     polygon(point);
     return;
   }
   if (props.tool === "skeleton-point") {
-    skeleton(point, event.detail);
-    return;
-  }
-  if (props.tool === "cuboid" && cuboidFront.value) {
-    createCuboid(point);
-    return;
+    if (!skeletonDefinition.value?.points.length) return;
+    if (skeletonMethod.value === "point-by-point") {
+      skeletonDrawing.append(point);
+      return;
+    }
   }
   if (props.tool === "ai-rectangle") {
     emit("create", {
@@ -756,12 +848,12 @@ function handlePointerMove(event: PointerEvent): void {
     };
     return;
   }
-  if (props.tool === "polygon" || props.tool === "skeleton-point")
+  if (
+    props.tool === "polygon" ||
+    props.tool === "line" ||
+    props.tool === "skeleton-point"
+  )
     cursorPoint.value = point;
-  if (props.tool === "cuboid" && cuboidFront.value) {
-    cuboidDepth.value = cuboidOffset(point, cuboidFront.value);
-    return;
-  }
   if (drawingStart.value) draft.value = rect(drawingStart.value, point);
 }
 /** 平移释放只结束视图拖拽；绘图和对象编辑仍走各自提交入口。 */
@@ -783,15 +875,12 @@ function handlePointerUp(event: PointerEvent): void {
   drawingStart.value = undefined;
   draft.value = undefined;
   if (!next || next.width < 1 || next.height < 1) return;
-  if (tool === "line") {
-    createGeometry("线段", "line", [
-      { x: next.x, y: next.y },
-      { x: next.x + next.width, y: next.y + next.height },
-    ]);
+  if (tool === "skeleton-point") {
+    skeletonDrawing.completeWhole(next);
     return;
   }
   if (tool === "cuboid") {
-    cuboidFront.value = next;
+    completeCuboidFace(next);
     return;
   }
   if (tool === "rectangle")
@@ -802,6 +891,24 @@ function handlePointerUp(event: PointerEvent): void {
       isAiSuggestion: false,
       shape: "rectangle",
     });
+}
+/** 左键双击恢复2D初始适配视图，标注数据与未完成的逐点草稿保持不变。 */
+function handleDoubleClick(event: MouseEvent): void {
+  // 医疗沿用自身导航；资源未就绪或正在拖拽图形时不改变坐标基准。
+  if (
+    event.button !== 0 ||
+    props.medicalNavigation ||
+    props.loading ||
+    props.loadFailed ||
+    transforming.value ||
+    maskEditing.active.value ||
+    drawingStart.value
+  )
+    return;
+  event.preventDefault();
+  finishPan();
+  zoom.value = 1;
+  panOffset.value = { x: 0, y: 0 };
 }
 /** 滚轮缩放范围限制为 50% 至 300%。 */
 function handleWheel(event: WheelEvent): void {
@@ -847,10 +954,9 @@ function resetFrameDraft(): void {
   draft.value = undefined;
   finishPan();
   polygonPoints.value = [];
-  skeletonPoints.value = [];
+  skeletonDrawing.reset();
   cursorPoint.value = undefined;
   cuboidFront.value = undefined;
-  cuboidDepth.value = undefined;
 }
 watch(
   () => [
@@ -903,7 +1009,7 @@ function handleKeyDown(event: KeyboardEvent): void {
   )
     return;
   if (
-    props.tool !== "polygon" ||
+    (props.tool !== "polygon" && props.tool !== "line") ||
     props.readonly ||
     props.loading ||
     props.loadFailed ||
@@ -911,21 +1017,42 @@ function handleKeyDown(event: KeyboardEvent): void {
   )
     return;
   event.preventDefault();
-  // 不足三个顶点不能构成面，保留草稿等待继续绘制。
-  if (polygonPoints.value.length < 3) return;
-  createGeometry("多边形", "polygon", polygonPoints.value);
+  // 线段至少两点，多边形至少三点；不把首点重复追加到开放线段。
+  if (polygonPoints.value.length < (props.tool === "line" ? 2 : 3)) return;
+  createGeometry(
+    props.tool === "line" ? "线段" : "多边形",
+    props.tool,
+    polygonPoints.value,
+  );
   polygonPoints.value = [];
   cursorPoint.value = undefined;
 }
 /** 点击对象先选择；移动工具从内部开始对象拖拽，空白处才平移底图。 */
+function handleSkeletonPointPointerDown(
+  event: PointerEvent,
+  index: number,
+): void {
+  const result = selectedSkeleton.value;
+  if (result) startTransform(event, result, index);
+}
+
+/** 按下对象时选中整体并允许直接拖动，骨骼节点的编辑由独立入口处理。 */
 function handleResultPointerDown(
   event: PointerEvent,
   result: ImageAnnotationResult,
 ): void {
   // Mask 的命中、选择和绘制已由捕获阶段统一处理。
   if (props.tool === "mask" && !props.readonly) return;
-  // 绘制多边形时点击已有图形仍由画布添加顶点，不切走当前绘制流程。
-  if (props.tool === "polygon" && !props.readonly) return;
+  // 单击绘制工具在已有图形上也继续落点，不切走当前绘制流程。
+  if (
+    (props.tool === "polygon" ||
+      props.tool === "line" ||
+      props.tool === "cuboid" ||
+      props.tool === "skeleton-point" ||
+      props.tool === "point") &&
+    !props.readonly
+  )
+    return;
   event.stopPropagation();
   if (
     event.button !== 0 ||
@@ -961,7 +1088,18 @@ defineExpose({
       v-if="toolPanelOpen && panelTool"
       :key="panelTool"
       :tool="panelTool"
-      :label="activeLabel"
+      :label="panelLabel"
+      :label-options="
+        panelTool === 'skeleton-point'
+          ? skeletonLabels.options.value
+          : undefined
+      "
+      :loading="panelTool === 'skeleton-point' && skeletonLabels.loading.value"
+      :status-message="
+        panelTool === 'skeleton-point'
+          ? skeletonLabels.message.value
+          : undefined
+      "
       :labels="labels"
       :light="light"
       :tools-element="toolsElement"
@@ -969,6 +1107,8 @@ defineExpose({
       :mask-tool="maskTool"
       :brush-size="brushSize"
       :mask-tolerance="maskTolerance"
+      :skeleton-method="skeletonMethod"
+      @skeleton-method-change="handleSkeletonMethodChange"
       @mask-tool-change="handleMaskToolChange"
       @brush-size-change="brushSize = $event"
       @mask-tolerance-change="maskTolerance = $event"
@@ -995,6 +1135,7 @@ defineExpose({
       @pointercancel="handlePointerCancel"
       @lostpointercapture="handleLostPointerCapture"
       @contextmenu.prevent
+      @dblclick="handleDoubleClick"
       @wheel.prevent="handleWheel"
       @dragover="handleToolDragOver"
       @drop="handleToolDrop"
@@ -1062,15 +1203,11 @@ defineExpose({
               :height="result.height"
               class="ac-geometry"
             />
-            <circle
-              v-if="result.shape === 'point'"
-              :cx="result.points?.[0]?.x"
-              :cy="result.points?.[0]?.y"
-              r="1.25"
-              class="ac-geometry"
-            />
             <polyline
-              v-else-if="result.shape === 'skeleton' || result.shape === 'line'"
+              v-if="
+                (result.shape === 'skeleton' && !result.skeleton) ||
+                result.shape === 'line'
+              "
               :points="svgPoints(result.points ?? [])"
               class="ac-geometry ac-geometry--line"
             />
@@ -1080,38 +1217,24 @@ defineExpose({
               class="ac-geometry ac-geometry--polygon"
             />
             <g
-              v-else-if="
-                result.shape === 'cuboid' && result.points?.length === 4
-              "
+              v-else-if="result.shape === 'cuboid'"
               class="ac-geometry ac-geometry--cuboid"
             >
-              <polygon :points="svgPoints(result.points)" />
+              <polygon :points="cuboidFaces(result).front" />
+              <polygon :points="cuboidFaces(result).back" />
               <polygon
-                :points="
-                  svgPoints(
-                    result.points.map((point) => ({
-                      x: point.x + (result.depthOffset?.x ?? 0),
-                      y: point.y + (result.depthOffset?.y ?? 0),
-                    })),
-                  )
-                "
+                v-for="(side, index) in cuboidFaces(result).sides"
+                :key="'side-' + index"
+                :points="side"
+                class="ac-cuboid-side"
               />
               <line
-                v-for="point in result.points"
-                :key="`${result.id}-${point.x}-${point.y}`"
-                :x1="point.x"
-                :y1="point.y"
-                :x2="point.x + (result.depthOffset?.x ?? 0)"
-                :y2="point.y + (result.depthOffset?.y ?? 0)"
+                v-for="(edge, index) in cuboidFaces(result).edges"
+                :key="index"
+                v-bind="edge"
               />
             </g>
           </g>
-          <polyline
-            v-if="skeletonPoints.length"
-            :points="previewSkeleton"
-            class="ac-geometry ac-geometry--draft"
-            :style="activeLabelStyle"
-          />
           <polyline
             v-if="polygonPoints.length"
             :points="previewPolygon"
@@ -1129,30 +1252,39 @@ defineExpose({
               :width="cuboidFront.width"
               :height="cuboidFront.height"
             />
-            <rect
-              :x="cuboidFront.x + (cuboidDepth?.x ?? 0)"
-              :y="cuboidFront.y + (cuboidDepth?.y ?? 0)"
-              :width="cuboidFront.width"
-              :height="cuboidFront.height"
-            />
+            <rect v-if="draft" v-bind="draft" />
             <line
-              v-for="point in [
-                { x: cuboidFront.x, y: cuboidFront.y },
-                { x: cuboidFront.x + cuboidFront.width, y: cuboidFront.y },
-                {
-                  x: cuboidFront.x + cuboidFront.width,
-                  y: cuboidFront.y + cuboidFront.height,
-                },
-                { x: cuboidFront.x, y: cuboidFront.y + cuboidFront.height },
-              ]"
-              :key="`cuboid-draft-${point.x}-${point.y}`"
-              :x1="point.x"
-              :y1="point.y"
-              :x2="point.x + (cuboidDepth?.x ?? 0)"
-              :y2="point.y + (cuboidDepth?.y ?? 0)"
+              v-for="(edge, index) in cuboidPreviewEdges"
+              :key="index"
+              v-bind="edge"
             />
           </g>
         </svg>
+        <AnnotationPointMarker
+          v-for="{ result, ghost, key } in pointResults"
+          :key="key"
+          :point="result.points?.[0]"
+          :color="getImageAnnotationLabelColor(result.label)"
+          :zoom="zoom"
+          :ghost="ghost"
+        />
+        <AnnotationSkeletonLayer
+          v-for="skeleton in skeletonResults"
+          :key="`skeleton-${skeleton.key}`"
+          :definition="skeleton.definition"
+          :points="skeleton.points"
+          :zoom="zoom"
+          :ghost="skeleton.ghost"
+          :active="skeleton.active"
+          :editable="skeleton.editable"
+          @point-pointer-down="handleSkeletonPointPointerDown"
+        />
+        <AnnotationSkeletonLayer
+          v-if="skeletonDefinition && skeletonDraftPoints.length"
+          :definition="skeletonDefinition"
+          :points="skeletonDraftPoints"
+          :zoom="zoom"
+        />
         <span
           v-for="(point, index) in polygonPoints"
           :key="`draft-vertex-${index}`"
@@ -1201,8 +1333,13 @@ defineExpose({
             'ac-result--selected':
               result.id === selectedResultId &&
               result.shape !== 'polygon' &&
-              result.shape !== 'mask',
+              result.shape !== 'line' &&
+              result.shape !== 'cuboid' &&
+              result.shape !== 'point' &&
+              result.shape !== 'mask' &&
+              result.shape !== 'skeleton',
             'ac-result--mask': result.shape === 'mask',
+            'ac-result--skeleton': result.shape === 'skeleton',
             'ac-result--ai': result.isAiSuggestion,
             'ac-result--movable': tool === 'move' && !readonly,
             'ac-result--rectangle':
@@ -1213,7 +1350,9 @@ defineExpose({
             top: `${bounds(result).y}%`,
             width: `${bounds(result).width}%`,
             height: `${bounds(result).height}%`,
-            '--ac-label-color': getImageAnnotationLabelColor(result.label),
+            '--ac-label-color':
+              result.skeleton?.color ??
+              getImageAnnotationLabelColor(result.label),
           }"
           @pointerdown="handleResultPointerDown($event, result)"
           @pointerenter="hoveredResultId = result.id"
@@ -1226,12 +1365,17 @@ defineExpose({
               (!result.shape ||
                 result.shape === 'rectangle' ||
                 result.shape === 'mask' ||
-                result.shape === 'polygon')
+                result.shape === 'polygon' ||
+                result.shape === 'line' ||
+                result.shape === 'cuboid' ||
+                result.shape === 'point' ||
+                result.shape === 'skeleton')
             "
             class="ac-result-label"
             :style="resultLabelStyle(result)"
             :class="{
-              'ac-result-label--corner': Boolean(displaySettings),
+              'ac-result-label--corner':
+                Boolean(displaySettings) || result.shape === 'skeleton',
             }"
           >
             <span
@@ -1243,15 +1387,12 @@ defineExpose({
           </span>
         </button>
         <div
-          v-if="selectedRectangle"
+          v-if="selectedBox"
           class="ac-transform-bounds"
-          :style="{
-            left: `${selectedRectangle.x}%`,
-            top: `${selectedRectangle.y}%`,
-            width: `${selectedRectangle.width}%`,
-            height: `${selectedRectangle.height}%`,
-            '--ac-handle-size': `${8 / zoom}px`,
+          :class="{
+            'ac-transform-bounds--skeleton': Boolean(selectedSkeleton),
           }"
+          :style="selectedBoxStyle"
         >
           <span
             v-for="edge in resizeEdges"
@@ -1259,9 +1400,7 @@ defineExpose({
             class="ac-transform-edge"
             :class="edge.className"
             :title="t(`imageAnnotationCanvas.resize.${edge.mode}`)"
-            @pointerdown.stop="
-              startTransform($event, selectedRectangle, edge.mode)
-            "
+            @pointerdown.stop="startTransform($event, selectedBox, edge.mode)"
           />
           <span
             v-for="handle in resizeHandles"
@@ -1269,13 +1408,11 @@ defineExpose({
             class="ac-transform-handle"
             :class="handle.className"
             :title="t(`imageAnnotationCanvas.resize.${handle.mode}`)"
-            @pointerdown.stop="
-              startTransform($event, selectedRectangle, handle.mode)
-            "
+            @pointerdown.stop="startTransform($event, selectedBox, handle.mode)"
           />
         </div>
         <span
-          v-if="draft"
+          v-if="draft && tool !== 'skeleton-point' && !cuboidFront"
           class="ac-result ac-result--draft"
           :style="{
             left: `${draft.x}%`,
@@ -1286,7 +1423,11 @@ defineExpose({
           }"
         />
         <slot name="image-overlay" :viewport="imageViewport" :zoom="zoom" />
-        <AnnotationPastePreview v-if="pastePreview" :result="pastePreview" />
+        <AnnotationPastePreview
+          v-if="pastePreview"
+          :result="pastePreview"
+          :zoom="zoom"
+        />
       </div>
       <div
         v-if="measurementVisible"
@@ -1303,6 +1444,19 @@ defineExpose({
         :style="maskCursorStyle"
         aria-hidden="true"
       />
+      <div
+        v-if="skeletonCursor"
+        class="ac-skeleton-cursor font-sm"
+        :style="{
+          left: `${skeletonCursor.screenX}px`,
+          top: `${skeletonCursor.screenY}px`,
+        }"
+      >
+        <span
+          class="ac-skeleton-cursor-dot"
+          :style="{ backgroundColor: skeletonCursor.color }"
+        />{{ skeletonCursor.name }}
+      </div>
       <div v-if="loading || loadFailed" class="ac-frame-state" role="status">
         <span>{{
           t(
@@ -1320,6 +1474,26 @@ defineExpose({
 </template>
 
 <style scoped lang="less">
+.ac-skeleton-cursor {
+  position: absolute;
+  z-index: 15;
+  pointer-events: none;
+  transform: translate(14px, 14px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  color: #fff;
+  background: #0b1220e6;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.ac-skeleton-cursor-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+}
 .annotation-canvas {
   position: relative;
   display: flex;
@@ -1598,6 +1772,17 @@ defineExpose({
   stroke: inherit;
   vector-effect: non-scaling-stroke;
 }
+/* 六个面均使用结果不透明度；侧面仅填色，轮廓仍由两矩形及四条连接线绘制。 */
+.ac-geometry--cuboid polygon {
+  fill: var(--ac-label-color, #00d2aa);
+}
+.ac-geometry--cuboid .ac-cuboid-side {
+  stroke: none;
+}
+/* 叠帧继续只展示轮廓，不因补齐侧面而遮挡当前帧。 */
+.ac-geometry-ghost .ac-geometry--cuboid polygon {
+  fill: none;
+}
 .ac-geometry--draft {
   fill: var(--ac-label-color, #00d2aa);
   fill-opacity: 0.08;
@@ -1641,6 +1826,44 @@ defineExpose({
 /* Mask 由真实像素命中；透明包围框不可遮挡其他对象或空洞。 */
 .ac-result--mask {
   pointer-events: none;
+}
+/* 未选中骨骼的边缘节点也命中整体，节点本身不接收编辑手势。 */
+.ac-result--skeleton::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.ac-transform-bounds--skeleton {
+  box-shadow: 0 0 0 var(--ac-skeleton-stroke) var(--ac-skeleton-color);
+}
+.ac-transform-bounds--skeleton .ac-transform-handle {
+  border-width: var(--ac-handle-stroke);
+  border-color: var(--ac-skeleton-color);
+}
+/* 控制柄置于贴合外框的外侧，让边界上的骨骼点仍能独立拖动。 */
+.ac-transform-bounds--skeleton .ac-transform-handle--nw {
+  transform: translate(-100%, -100%);
+}
+.ac-transform-bounds--skeleton .ac-transform-handle--n {
+  transform: translate(-50%, -100%);
+}
+.ac-transform-bounds--skeleton .ac-transform-handle--ne {
+  transform: translate(0, -100%);
+}
+.ac-transform-bounds--skeleton .ac-transform-handle--e {
+  transform: translate(0, -50%);
+}
+.ac-transform-bounds--skeleton .ac-transform-handle--se {
+  transform: translate(0, 0);
+}
+.ac-transform-bounds--skeleton .ac-transform-handle--s {
+  transform: translate(-50%, 0);
+}
+.ac-transform-bounds--skeleton .ac-transform-handle--sw {
+  transform: translate(-100%, 0);
+}
+.ac-transform-bounds--skeleton .ac-transform-handle--w {
+  transform: translate(-100%, -50%);
 }
 /* 仅临时提升当前选择；编辑控制点仍位于更高层，不影响顶点和缩放操作。 */
 .ac-result--raised {

@@ -7,6 +7,8 @@ import {
   CopyOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  DownOutlined,
+  UpOutlined,
   GlobalOutlined,
   RobotOutlined,
   TagOutlined,
@@ -17,6 +19,7 @@ import { useI18n } from "vue-i18n";
 
 import DmAppFormPageShell from "@/components/Form/FormPageShell.vue";
 import LabelColorPicker from "./LabelColorPicker.vue";
+import SkeletonConfigEditor from "./SkeletonConfigEditor.vue";
 import AttributeEditor from "@/components/AttributeEditor/AttributeEditor.vue";
 import LabelRuleBindings from "./LabelRuleBindings.vue";
 import {
@@ -46,6 +49,10 @@ const { t } = useI18n();
 const loadFailed = ref(false);
 const loading = ref(true);
 const saving = ref(false);
+// 仅控制展示；保留表单实例和未保存输入，三个区块互不影响。
+const basicExpanded = ref(true);
+const attributesExpanded = ref(true);
+const skeletonExpanded = ref(true);
 const draft = ref<LabelTemplateEditorData>({
   name: "",
   labels: [],
@@ -187,30 +194,20 @@ const editorCopy = computed(() => {
     const prefix = `labelManagement.editor.embodied.${scope}`;
     return {
       group: t(`${prefix}.group`),
-      description: t(`${prefix}.description`),
       add: t(`${prefix}.add`),
       basic: t(`${prefix}.basic`),
       name: t(`${prefix}.name`),
       attributes: t(`${prefix}.attributes`),
-      attributeHint: t(`${prefix}.attributeHint`),
       color: t(`${prefix}.color`),
       empty: t(`${prefix}.empty`),
     };
   }
   return {
     group: t("labelManagement.editor.labelGroup"),
-    description:
-      selectedKind.value === "label"
-        ? "对标注结果进行分类与描述"
-        : "对整个资源进行分类与描述",
     add: t("labelManagement.createLabel.actions.submit"),
     basic: "基本信息",
     name: "标签名称",
     attributes: "属性信息",
-    attributeHint:
-      selectedKind.value === "global"
-        ? "对整个资源进行分类与更详细的属性描述"
-        : "对标注结果进行分类与更详细的属性描述",
     color: t("labelManagement.editor.colors.label"),
     empty: "请选择标签",
   };
@@ -227,6 +224,12 @@ const availableToolOptions = computed(() =>
   isEmbodied.value
     ? toolOptions.filter((item) => item.value === "rectangle")
     : toolOptions,
+);
+const showSkeletonConfig = computed(
+  () =>
+    !isEmbodied.value &&
+    selectedKind.value === "label" &&
+    selectedItem.value?.tool === "skeleton",
 );
 
 const selectedItem = computed<LabelEditorItem | undefined>(() => {
@@ -682,9 +685,6 @@ async function save(): Promise<void> {
               {{ editorCopy.add }}
             </a-button>
           </div>
-          <p class="label-editor-group-description">
-            {{ editorCopy.description }}
-          </p>
 
           <template v-if="selectedKind === 'label'">
             <div class="label-editor-tree-list">
@@ -845,9 +845,6 @@ async function save(): Promise<void> {
               <strong>{{
                 $t("labelManagement.editor.modelMatching.title")
               }}</strong>
-              <span>{{
-                $t("labelManagement.editor.modelMatching.description")
-              }}</span>
             </div>
             <a-switch
               data-model-matching-switch
@@ -895,22 +892,44 @@ async function save(): Promise<void> {
               </label>
             </div>
           </template>
-          <p
-            v-else-if="!draft.modelMatchingEnabled"
-            class="label-editor-model-matching-hint"
-          >
-            {{ $t("labelManagement.editor.modelMatching.disabledHint") }}
-          </p>
           <a-empty
-            v-else
+            v-else-if="draft.modelMatchingEnabled"
             description="请选择标签"
             class="label-editor-model-matching-hint"
           />
         </section>
         <template v-else-if="selectedItem">
-          <section class="label-editor-panel">
-            <h2 class="font-md">{{ editorCopy.basic }}</h2>
+          <section
+            class="label-editor-panel"
+            :class="{ 'label-editor-panel--collapsed': !basicExpanded }"
+          >
             <div
+              class="label-editor-section-heading label-editor-panel-heading"
+            >
+              <h2 class="font-md">{{ editorCopy.basic }}</h2>
+              <a-button
+                type="text"
+                size="small"
+                :aria-expanded="basicExpanded"
+                :aria-label="
+                  t(
+                    basicExpanded
+                      ? 'labelManagement.editor.collapseSection'
+                      : 'labelManagement.editor.expandSection',
+                    { name: editorCopy.basic },
+                  )
+                "
+                aria-controls="label-editor-basic-content"
+                @click="basicExpanded = !basicExpanded"
+              >
+                <template #icon
+                  ><UpOutlined v-if="basicExpanded" /><DownOutlined v-else
+                /></template>
+              </a-button>
+            </div>
+            <div
+              v-show="basicExpanded"
+              id="label-editor-basic-content"
               class="label-editor-basic-grid label-editor-basic-grid--aligned"
             >
               <label>
@@ -945,19 +964,85 @@ async function save(): Promise<void> {
             </div>
           </section>
 
-          <section class="label-editor-panel">
-            <div class="label-editor-section-heading">
+          <section
+            class="label-editor-panel"
+            :class="{ 'label-editor-panel--collapsed': !attributesExpanded }"
+          >
+            <div
+              class="label-editor-section-heading label-editor-panel-heading"
+            >
               <h2 class="font-md">
                 {{ editorCopy.attributes }}
-                <small>{{ editorCopy.attributeHint }}</small>
               </h2>
+              <a-button
+                type="text"
+                size="small"
+                :aria-expanded="attributesExpanded"
+                :aria-label="
+                  t(
+                    attributesExpanded
+                      ? 'labelManagement.editor.collapseSection'
+                      : 'labelManagement.editor.expandSection',
+                    { name: editorCopy.attributes },
+                  )
+                "
+                aria-controls="label-editor-attributes-content"
+                @click="attributesExpanded = !attributesExpanded"
+              >
+                <template #icon
+                  ><UpOutlined v-if="attributesExpanded" /><DownOutlined v-else
+                /></template>
+              </a-button>
             </div>
-            <AttributeEditor
-              :key="selectedItem.id"
-              v-model="selectedItem.attributes"
-              v-model:expanded-id="expandedAttributeId"
-              @remove="handleRemoveAttribute"
-            />
+            <div
+              v-show="attributesExpanded"
+              id="label-editor-attributes-content"
+            >
+              <AttributeEditor
+                :key="selectedItem.id"
+                v-model="selectedItem.attributes"
+                v-model:expanded-id="expandedAttributeId"
+                @remove="handleRemoveAttribute"
+              />
+            </div>
+          </section>
+
+          <section
+            v-if="showSkeletonConfig"
+            class="label-editor-panel"
+            :class="{ 'label-editor-panel--collapsed': !skeletonExpanded }"
+          >
+            <div
+              class="label-editor-section-heading label-editor-panel-heading"
+            >
+              <h2 class="font-md">{{ t("labelSkeleton.title") }}</h2>
+              <a-button
+                type="text"
+                size="small"
+                :aria-expanded="skeletonExpanded"
+                :aria-label="
+                  t(
+                    skeletonExpanded
+                      ? 'labelManagement.editor.collapseSection'
+                      : 'labelManagement.editor.expandSection',
+                    { name: t('labelSkeleton.title') },
+                  )
+                "
+                aria-controls="label-editor-skeleton-content"
+                @click="skeletonExpanded = !skeletonExpanded"
+              >
+                <template #icon
+                  ><UpOutlined v-if="skeletonExpanded" /><DownOutlined v-else
+                /></template>
+              </a-button>
+            </div>
+            <div v-show="skeletonExpanded" id="label-editor-skeleton-content">
+              <SkeletonConfigEditor
+                :key="selectedItem.id"
+                v-model="selectedItem.skeleton"
+                :label-color="selectedItem.color"
+              />
+            </div>
           </section>
         </template>
         <div v-else class="label-editor-empty">
@@ -1135,12 +1220,6 @@ async function save(): Promise<void> {
   font-size: 12px;
   line-height: 20px;
 }
-.label-editor-group-description {
-  margin: 16px 0;
-  color: var(--dm-text-3);
-  font-size: 12px;
-  line-height: 20px;
-}
 .label-editor-tree-list {
   display: flex;
   min-height: 0;
@@ -1258,11 +1337,6 @@ async function save(): Promise<void> {
   font-size: 15px;
   line-height: 24px;
 }
-.label-editor-model-matching-heading span {
-  color: var(--dm-text-3);
-  font-size: 12px;
-  line-height: 20px;
-}
 .label-editor-model-matching-heading :deep(.ant-switch) {
   flex: 0 0 auto;
 }
@@ -1335,6 +1409,12 @@ async function save(): Promise<void> {
   margin-bottom: 16px;
 }
 .label-editor-panel .label-editor-section-heading h2 {
+  margin-bottom: 0;
+}
+.label-editor-panel-heading {
+  justify-content: space-between;
+}
+.label-editor-panel--collapsed .label-editor-panel-heading {
   margin-bottom: 0;
 }
 .label-editor-tree-heading {

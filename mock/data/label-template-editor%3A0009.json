@@ -1,0 +1,453 @@
+{
+  "name": "2D道路脸人机非模板",
+  "labels": [
+    {
+      "id": "label-1794377507309-1",
+      "displayName": "人体13点",
+      "exportName": "人体13点",
+      "color": "#ff0000",
+      "tool": "skeleton",
+      "attributes": [
+        {
+          "id": "attributes-1794377507309-1",
+          "displayName": "",
+          "exportName": "",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "skeleton": {
+        "points": [
+          {
+            "id": "88474675-c64b-4908-a161-81e0d895b79c",
+            "x": 359.5,
+            "y": 129.58,
+            "name": "头",
+            "color": "#1677ff"
+          },
+          {
+            "id": "fac9eca5-0c71-4537-a0c0-b6d9bc3fa31c",
+            "x": 217.5,
+            "y": 211.58,
+            "name": "左腕",
+            "color": "#1677ff"
+          },
+          {
+            "id": "c619f0cf-bfd6-45a1-a62d-81f00f0ff5d7",
+            "x": 256.5,
+            "y": 165.58,
+            "name": "左肘",
+            "color": "#1677ff"
+          },
+          {
+            "id": "1e5c0e6e-6f98-46ed-afce-e42d7eaa02a5",
+            "x": 307.5,
+            "y": 133.58,
+            "name": "左肩",
+            "color": "#1677ff"
+          },
+          {
+            "id": "189a4ae4-0ab9-4945-a481-5b7043cd75d1",
+            "x": 405.5,
+            "y": 135.58,
+            "name": "右肩",
+            "color": "#1677ff"
+          },
+          {
+            "id": "2ffd019a-30b5-464f-9ca0-e1010d346a91",
+            "x": 427.5,
+            "y": 179.58,
+            "name": "右肘",
+            "color": "#1677ff"
+          },
+          {
+            "id": "8b028df9-44a3-48e3-b94f-be114c7c33a0",
+            "x": 459.5,
+            "y": 229.58,
+            "name": "右腕",
+            "color": "#1677ff"
+          },
+          {
+            "id": "a78fa8fa-2b83-4b8f-a4c7-910676438246",
+            "x": 303.5,
+            "y": 215.58,
+            "name": "左髋",
+            "color": "#1677ff"
+          },
+          {
+            "id": "03224c13-e1cf-41e0-ac78-8640c2eea8b8",
+            "x": 258.5,
+            "y": 281.58,
+            "name": "左膝",
+            "color": "#1677ff"
+          },
+          {
+            "id": "7e2f4994-d87b-47f4-b4fd-6a051906ea28",
+            "x": 268.5,
+            "y": 347.58,
+            "name": "左踝",
+            "color": "#1677ff"
+          },
+          {
+            "id": "cb574849-e420-466f-a3ff-e59c8b36790a",
+            "x": 384.5,
+            "y": 219.58,
+            "name": "右髋",
+            "color": "#1677ff"
+          },
+          {
+            "id": "6cd078c5-0beb-40a8-b47a-9b6f9b1d77b3",
+            "x": 388.5,
+            "y": 287.58,
+            "name": "右膝",
+            "color": "#1677ff"
+          },
+          {
+            "id": "5798fdda-2d33-4bee-913c-c62bcc8a7828",
+            "x": 406.5,
+            "y": 357.58,
+            "name": "右踝",
+            "color": "#1677ff"
+          }
+        ],
+        "edges": [
+          {
+            "id": "af6e70d8-f16c-4721-ae9c-832782efd845",
+            "startId": "fac9eca5-0c71-4537-a0c0-b6d9bc3fa31c",
+            "endId": "c619f0cf-bfd6-45a1-a62d-81f00f0ff5d7",
+            "color": "#000000"
+          },
+          {
+            "id": "1ba50a67-5ada-49b8-b274-432641c24e13",
+            "startId": "c619f0cf-bfd6-45a1-a62d-81f00f0ff5d7",
+            "endId": "1e5c0e6e-6f98-46ed-afce-e42d7eaa02a5",
+            "color": "#000000"
+          },
+          {
+            "id": "83aa5a1d-3cfa-4f6e-a5e0-ca046b489f48",
+            "startId": "7e2f4994-d87b-47f4-b4fd-6a051906ea28",
+            "endId": "03224c13-e1cf-41e0-ac78-8640c2eea8b8",
+            "color": "#000000"
+          },
+          {
+            "id": "0b000aa0-a89b-4790-8f5d-185836312ca6",
+            "startId": "03224c13-e1cf-41e0-ac78-8640c2eea8b8",
+            "endId": "a78fa8fa-2b83-4b8f-a4c7-910676438246",
+            "color": "#000000"
+          },
+          {
+            "id": "f7c3ab22-d461-4a1a-b573-736dfc4ee92a",
+            "startId": "5798fdda-2d33-4bee-913c-c62bcc8a7828",
+            "endId": "6cd078c5-0beb-40a8-b47a-9b6f9b1d77b3",
+            "color": "#000000"
+          },
+          {
+            "id": "0245f46c-44be-472f-8a34-455b8d567726",
+            "startId": "6cd078c5-0beb-40a8-b47a-9b6f9b1d77b3",
+            "endId": "cb574849-e420-466f-a3ff-e59c8b36790a",
+            "color": "#000000"
+          },
+          {
+            "id": "b63f4098-2739-4aea-a549-a9e3649e2151",
+            "startId": "189a4ae4-0ab9-4945-a481-5b7043cd75d1",
+            "endId": "2ffd019a-30b5-464f-9ca0-e1010d346a91",
+            "color": "#000000"
+          },
+          {
+            "id": "68721069-1bca-4ba2-b3dd-b2cf04c4af83",
+            "startId": "2ffd019a-30b5-464f-9ca0-e1010d346a91",
+            "endId": "8b028df9-44a3-48e3-b94f-be114c7c33a0",
+            "color": "#000000"
+          },
+          {
+            "id": "267c9323-7b84-4259-9022-687074a543a9",
+            "startId": "1e5c0e6e-6f98-46ed-afce-e42d7eaa02a5",
+            "endId": "a78fa8fa-2b83-4b8f-a4c7-910676438246",
+            "color": "#000000"
+          },
+          {
+            "id": "99e3110e-18e6-4acf-b0b5-88ef4bd66409",
+            "startId": "a78fa8fa-2b83-4b8f-a4c7-910676438246",
+            "endId": "cb574849-e420-466f-a3ff-e59c8b36790a",
+            "color": "#000000"
+          },
+          {
+            "id": "e0891608-43c9-4454-ba8c-6e0307ea5523",
+            "startId": "189a4ae4-0ab9-4945-a481-5b7043cd75d1",
+            "endId": "cb574849-e420-466f-a3ff-e59c8b36790a",
+            "color": "#000000"
+          },
+          {
+            "id": "59d9763c-1271-4860-8355-d0ab1059ee87",
+            "startId": "1e5c0e6e-6f98-46ed-afce-e42d7eaa02a5",
+            "endId": "88474675-c64b-4908-a161-81e0d895b79c",
+            "color": "#000000"
+          },
+          {
+            "id": "92c4d423-228d-4493-ad7d-9e9d4351b15b",
+            "startId": "88474675-c64b-4908-a161-81e0d895b79c",
+            "endId": "189a4ae4-0ab9-4945-a481-5b7043cd75d1",
+            "color": "#000000"
+          }
+        ],
+        "showNames": true
+      }
+    },
+    {
+      "id": "label-1794377507309-1-copy",
+      "displayName": "人体14点",
+      "exportName": "人体14点",
+      "color": "#662af5",
+      "tool": "skeleton",
+      "attributes": [
+        {
+          "id": "attributes-1794377507309-1",
+          "displayName": "",
+          "exportName": "",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": [
+          "",
+          ""
+        ],
+        "width": [
+          "",
+          ""
+        ],
+        "area": [
+          "",
+          ""
+        ],
+        "points": [
+          "",
+          ""
+        ]
+      },
+      "skeleton": {
+        "points": [
+          {
+            "id": "88474675-c64b-4908-a161-81e0d895b79c",
+            "x": 356.5,
+            "y": 120.58,
+            "name": "颈",
+            "color": "#1677ff"
+          },
+          {
+            "id": "fac9eca5-0c71-4537-a0c0-b6d9bc3fa31c",
+            "x": 217.5,
+            "y": 211.58,
+            "name": "左腕",
+            "color": "#1677ff"
+          },
+          {
+            "id": "c619f0cf-bfd6-45a1-a62d-81f00f0ff5d7",
+            "x": 256.5,
+            "y": 165.58,
+            "name": "左肘",
+            "color": "#1677ff"
+          },
+          {
+            "id": "1e5c0e6e-6f98-46ed-afce-e42d7eaa02a5",
+            "x": 307.5,
+            "y": 133.58,
+            "name": "左肩",
+            "color": "#1677ff"
+          },
+          {
+            "id": "189a4ae4-0ab9-4945-a481-5b7043cd75d1",
+            "x": 405.5,
+            "y": 135.58,
+            "name": "右肩",
+            "color": "#1677ff"
+          },
+          {
+            "id": "2ffd019a-30b5-464f-9ca0-e1010d346a91",
+            "x": 427.5,
+            "y": 179.58,
+            "name": "右肘",
+            "color": "#1677ff"
+          },
+          {
+            "id": "8b028df9-44a3-48e3-b94f-be114c7c33a0",
+            "x": 459.5,
+            "y": 229.58,
+            "name": "右腕",
+            "color": "#1677ff"
+          },
+          {
+            "id": "a78fa8fa-2b83-4b8f-a4c7-910676438246",
+            "x": 303.5,
+            "y": 215.58,
+            "name": "左髋",
+            "color": "#1677ff"
+          },
+          {
+            "id": "03224c13-e1cf-41e0-ac78-8640c2eea8b8",
+            "x": 258.5,
+            "y": 281.58,
+            "name": "左膝",
+            "color": "#1677ff"
+          },
+          {
+            "id": "7e2f4994-d87b-47f4-b4fd-6a051906ea28",
+            "x": 268.5,
+            "y": 347.58,
+            "name": "左踝",
+            "color": "#1677ff"
+          },
+          {
+            "id": "cb574849-e420-466f-a3ff-e59c8b36790a",
+            "x": 384.5,
+            "y": 219.58,
+            "name": "右髋",
+            "color": "#1677ff"
+          },
+          {
+            "id": "6cd078c5-0beb-40a8-b47a-9b6f9b1d77b3",
+            "x": 388.5,
+            "y": 287.58,
+            "name": "右膝",
+            "color": "#1677ff"
+          },
+          {
+            "id": "5798fdda-2d33-4bee-913c-c62bcc8a7828",
+            "x": 406.5,
+            "y": 357.58,
+            "name": "右踝",
+            "color": "#1677ff"
+          },
+          {
+            "id": "4f0101e2-b9ec-4703-9fed-f4d4a7713851",
+            "x": 361.5,
+            "y": 64.58,
+            "name": "头",
+            "color": "#1677ff"
+          }
+        ],
+        "edges": [
+          {
+            "id": "af6e70d8-f16c-4721-ae9c-832782efd845",
+            "startId": "fac9eca5-0c71-4537-a0c0-b6d9bc3fa31c",
+            "endId": "c619f0cf-bfd6-45a1-a62d-81f00f0ff5d7",
+            "color": "#000000"
+          },
+          {
+            "id": "1ba50a67-5ada-49b8-b274-432641c24e13",
+            "startId": "c619f0cf-bfd6-45a1-a62d-81f00f0ff5d7",
+            "endId": "1e5c0e6e-6f98-46ed-afce-e42d7eaa02a5",
+            "color": "#000000"
+          },
+          {
+            "id": "83aa5a1d-3cfa-4f6e-a5e0-ca046b489f48",
+            "startId": "7e2f4994-d87b-47f4-b4fd-6a051906ea28",
+            "endId": "03224c13-e1cf-41e0-ac78-8640c2eea8b8",
+            "color": "#000000"
+          },
+          {
+            "id": "0b000aa0-a89b-4790-8f5d-185836312ca6",
+            "startId": "03224c13-e1cf-41e0-ac78-8640c2eea8b8",
+            "endId": "a78fa8fa-2b83-4b8f-a4c7-910676438246",
+            "color": "#000000"
+          },
+          {
+            "id": "f7c3ab22-d461-4a1a-b573-736dfc4ee92a",
+            "startId": "5798fdda-2d33-4bee-913c-c62bcc8a7828",
+            "endId": "6cd078c5-0beb-40a8-b47a-9b6f9b1d77b3",
+            "color": "#000000"
+          },
+          {
+            "id": "0245f46c-44be-472f-8a34-455b8d567726",
+            "startId": "6cd078c5-0beb-40a8-b47a-9b6f9b1d77b3",
+            "endId": "cb574849-e420-466f-a3ff-e59c8b36790a",
+            "color": "#1677ff"
+          },
+          {
+            "id": "b63f4098-2739-4aea-a549-a9e3649e2151",
+            "startId": "189a4ae4-0ab9-4945-a481-5b7043cd75d1",
+            "endId": "2ffd019a-30b5-464f-9ca0-e1010d346a91",
+            "color": "#1677ff"
+          },
+          {
+            "id": "68721069-1bca-4ba2-b3dd-b2cf04c4af83",
+            "startId": "2ffd019a-30b5-464f-9ca0-e1010d346a91",
+            "endId": "8b028df9-44a3-48e3-b94f-be114c7c33a0",
+            "color": "#1677ff"
+          },
+          {
+            "id": "267c9323-7b84-4259-9022-687074a543a9",
+            "startId": "1e5c0e6e-6f98-46ed-afce-e42d7eaa02a5",
+            "endId": "a78fa8fa-2b83-4b8f-a4c7-910676438246",
+            "color": "#1677ff"
+          },
+          {
+            "id": "99e3110e-18e6-4acf-b0b5-88ef4bd66409",
+            "startId": "a78fa8fa-2b83-4b8f-a4c7-910676438246",
+            "endId": "cb574849-e420-466f-a3ff-e59c8b36790a",
+            "color": "#1677ff"
+          },
+          {
+            "id": "e0891608-43c9-4454-ba8c-6e0307ea5523",
+            "startId": "189a4ae4-0ab9-4945-a481-5b7043cd75d1",
+            "endId": "cb574849-e420-466f-a3ff-e59c8b36790a",
+            "color": "#1677ff"
+          },
+          {
+            "id": "59d9763c-1271-4860-8355-d0ab1059ee87",
+            "startId": "1e5c0e6e-6f98-46ed-afce-e42d7eaa02a5",
+            "endId": "88474675-c64b-4908-a161-81e0d895b79c",
+            "color": "#1677ff"
+          },
+          {
+            "id": "92c4d423-228d-4493-ad7d-9e9d4351b15b",
+            "startId": "88474675-c64b-4908-a161-81e0d895b79c",
+            "endId": "189a4ae4-0ab9-4945-a481-5b7043cd75d1",
+            "color": "#1677ff"
+          },
+          {
+            "id": "342de168-a552-4641-a303-f5646ae45333",
+            "startId": "4f0101e2-b9ec-4703-9fed-f4d4a7713851",
+            "endId": "88474675-c64b-4908-a161-81e0d895b79c",
+            "color": "#1677ff"
+          }
+        ],
+        "showNames": true
+      }
+    }
+  ],
+  "globalLabels": [],
+  "modelMatchingEnabled": false,
+  "modelLabelMatches": []
+}

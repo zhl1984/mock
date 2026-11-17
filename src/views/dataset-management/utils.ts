@@ -1,6 +1,39 @@
+import { formatDateTime } from "@/utils/format";
 import { i18n } from "@/locales";
 import type { Dataset } from "@/api/dataset";
 import type { DatasetDisplayRow } from "@/views/dataset-management/types";
+
+/** 按现有类型族生成中文显示，不改写接口编码；未知类型保持原值。 */
+export function formatDatasetType(value: string | null | undefined): string {
+  if (!value?.trim()) return "--";
+  // 展示层只映射已知原始编码，不依赖导入请求模块或改写业务数据。
+  const families: Record<string, string> = {
+    DICOM: "medical",
+    MEDICAL: "medical",
+    医疗: "medical",
+    医学影像: "medical",
+    LIDAR: "autonomous",
+    POINT_CLOUD: "autonomous",
+    POINT_CLOUD_FUSION: "autonomous",
+    KITTI: "autonomous",
+    NUSCENES: "autonomous",
+    AUTONOMOUS: "autonomous",
+    自驾: "autonomous",
+    自动驾驶: "autonomous",
+    点云: "autonomous",
+    IMAGE: "image",
+    IMAGES: "image",
+    "2D图像": "image",
+    图像: "image",
+    图片: "image",
+    VIDEO: "video",
+    AUDIO_VIDEO: "video",
+    视频: "video",
+    音视频: "video",
+  };
+  const family = families[value.trim().toUpperCase()];
+  return family ? i18n.global.t(`datasetImport.types.${family}`) : value;
+}
 
 /**
  * 后端数据集状态到设计稿状态文案的映射。
@@ -26,6 +59,10 @@ export function buildDatasetDisplayRows(
 ): DatasetDisplayRow[] {
   return datasets.map((dataset) => ({
     ...dataset,
+    datasetIdDisplay: dataset.datasetCode || String(dataset.id),
+    createdByDisplay: dataset.createdBy?.trim() || "-",
+    createdAtDisplay: formatDateTime(dataset.createdAt),
+    dataTypeDisplay: formatDatasetType(dataset.dataType),
     // 说明允许为空，列表统一以短横线表达未填写状态。
     descriptionDisplay: dataset.description?.trim() || "-",
     statusDisplay: buildDatasetStatusDisplay(dataset.status),
@@ -42,8 +79,8 @@ export function filterDatasetRows(
   // 空搜索条件表示恢复完整目录，不改变原行内容。
   if (!normalizedKeyword) return [...rows];
   return rows.filter((row) =>
-    [row.name, row.description ?? "", row.dataType].some((value) =>
-      value.toLocaleLowerCase().includes(normalizedKeyword),
+    [row.name, row.description ?? "", row.dataType, row.dataTypeDisplay].some(
+      (value) => value.toLocaleLowerCase().includes(normalizedKeyword),
     ),
   );
 }

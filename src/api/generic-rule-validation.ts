@@ -274,7 +274,7 @@ export function validGenericGroup(
 /**
  * 文件读取和业务保存共用完整契约，防止损坏文件进入表单。
  * THEN规则只检查实际生效的then；WHILE_THEN还必须有完整while。
- * 标签关联由模版持有，这里不要求也不生成任何标签ID。
+ * 标签关联由模板持有，这里不要求也不生成任何标签ID。
  */
 export function validGenericRuleInput(
   value: unknown,

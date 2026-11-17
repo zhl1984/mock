@@ -19,6 +19,9 @@ function mountPanel(
     qualityMode: boolean;
     qualityComment: { reason: string; type: "must-fix" | "suggestion" };
     globalTag?: boolean;
+    requiredObjectName?: boolean;
+    showAttributeSync?: boolean;
+    attributeSyncDisabled?: boolean;
   },
 ) {
   const currentResult = ref(result);
@@ -27,6 +30,7 @@ function mountPanel(
   });
   const onQualityCommentSave = vi.fn();
   const onQualityCommentUpdate = vi.fn();
+  const onAttributeSync = vi.fn();
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp(() =>
@@ -34,7 +38,11 @@ function mountPanel(
       result: currentResult.value,
       labelOptions: ["小轿车", "公交车", "卡车", "行人", "摩托车"],
       isGlobalTag: qualityOptions?.globalTag,
+      requiredObjectName: qualityOptions?.requiredObjectName,
       isQualityMode: qualityOptions?.qualityMode,
+      showAttributeSync: qualityOptions?.showAttributeSync,
+      attributeSyncDisabled: qualityOptions?.attributeSyncDisabled,
+      onAttributeSync,
       showQualityCommentAction: qualityOptions?.qualityMode,
       qualityComment: qualityOptions?.qualityComment,
       onUpdate,
@@ -50,6 +58,7 @@ function mountPanel(
     onUpdate,
     onQualityCommentSave,
     onQualityCommentUpdate,
+    onAttributeSync,
   };
 }
 
@@ -68,6 +77,64 @@ function createResult(label: string): ImageAnnotationResult {
 }
 
 describe("AnnotationDetailPanel attributes", () => {
+  it.each([
+    { qualityMode: false, globalTag: false, disabled: false, visible: true },
+    { qualityMode: false, globalTag: false, disabled: true, visible: true },
+    { qualityMode: true, globalTag: false, disabled: false, visible: false },
+    { qualityMode: false, globalTag: true, disabled: false, visible: false },
+  ])("属性同步入口遵守审核、全局及禁用状态 %j", async (scenario) => {
+    const { container, onAttributeSync } = mountPanel(createResult("小轿车"), {
+      qualityMode: scenario.qualityMode,
+      globalTag: scenario.globalTag,
+      qualityComment: { reason: "", type: "must-fix" },
+      showAttributeSync: true,
+      attributeSyncDisabled: scenario.disabled,
+    });
+    const button = container.querySelector<HTMLButtonElement>(
+      '[aria-label="属性同步"]',
+    );
+    expect(Boolean(button)).toBe(scenario.visible);
+    if (!button) return;
+    expect(button.disabled).toBe(scenario.disabled);
+    button.click();
+    await nextTick();
+    expect(onAttributeSync).toHaveBeenCalledTimes(scenario.disabled ? 0 : 1);
+  });
+  it.each([false, true])(
+    "对象名称必填，实时保留空草稿并在修复或撤销时清除错误（全局=%s）",
+    async (globalTag) => {
+      const { container, currentResult, onUpdate } = mountPanel(
+        {
+          ...createResult(globalTag ? "环境" : "小轿车"),
+          isGlobalTag: globalTag,
+        },
+        {
+          qualityMode: false,
+          globalTag,
+          requiredObjectName: true,
+          qualityComment: { reason: "", type: "must-fix" },
+        },
+      );
+      const input = container.querySelector<HTMLInputElement>(
+        '[aria-label="对象名称"]',
+      )!;
+      expect(input.getAttribute("aria-required")).toBe("true");
+      expect(input.closest("label")?.textContent).toContain("*");
+      expect(input.disabled).toBe(false);
+      for (const value of ["", "   "]) {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await nextTick();
+        expect(onUpdate).toHaveBeenLastCalledWith({ labelName: value });
+        expect(input.getAttribute("aria-invalid")).toBe("true");
+      }
+      currentResult.value = { ...currentResult.value, labelName: "已恢复名称" };
+      await nextTick();
+      expect(input.value).toBe("已恢复名称");
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+    },
+  );
+
   it("edits four independent environment radios and follows restored values", async () => {
     const { container, currentResult, onUpdate } = mountPanel(
       {

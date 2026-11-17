@@ -86,7 +86,7 @@ const routes: MenuRoute[] = [
 const translations: Record<string, string> = {
   "navigation.groups.production": "生产中心",
   "navigation.groups.merchant": "运维管理",
-  "navigation.menus.labelManagement": "标签模版",
+  "navigation.menus.labelManagement": "标签模板",
   "navigation.menus.ruleManagement": "规则管理",
   "navigation.menus.modelManagement": "模型管理",
   "navigation.groups.designers": "设计器",
@@ -321,7 +321,7 @@ describe("getGroupedMenus", () => {
         permissionKey: "production-center",
         title: "生产中心",
         children: [
-          { path: "/label-management", title: "标签模版" },
+          { path: "/label-management", title: "标签模板" },
           { path: "/rule-center", title: "规则管理" },
         ],
       },

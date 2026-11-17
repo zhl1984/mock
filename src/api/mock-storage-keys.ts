@@ -3,8 +3,12 @@ export function isMockStorageKey(key: string): boolean {
   return (
     [
       "project-design-v1",
+      "merchant-switch-design-v1",
       "generic-rule-design-v1",
       "scenario-design-v1",
+      "semantic-search-design-v1",
+      "dataset-unified-import-v09",
+      "dataset-catalog-v1",
       "label-template-mocks",
       "label-template-mocks:sequence",
       "upload-task-mock",

@@ -12,20 +12,32 @@ import {
   IMAGE_ANNOTATION_LABELS,
   getImageAnnotationLabelColor,
 } from "../labelColors";
-import type { MaskTool } from "../types";
+import type { MaskTool, SkeletonDrawingMethod } from "../types";
 import AnnotationToolPanelShell from "./AnnotationToolPanelShell.vue";
 
 const props = defineProps<{
-  tool: "rectangle" | "polygon" | "mask";
+  tool:
+    | "rectangle"
+    | "polygon"
+    | "mask"
+    | "skeleton-point"
+    | "point"
+    | "line"
+    | "cuboid";
   maskTool?: MaskTool;
   brushSize?: number;
   maskTolerance?: number;
+  skeletonMethod?: SkeletonDrawingMethod;
   label: string;
   light?: boolean;
   toolsElement?: HTMLElement;
   canvasElement?: HTMLElement;
   /** 未指定时继续展示2D默认标签。 */
   labels?: string[];
+  /** 骨骼点标签从指定模板读取，显式空列表不回退通用标签。 */
+  labelOptions?: { id: string; label: string; color: string }[];
+  loading?: boolean;
+  statusMessage?: string;
 }>();
 const emit = defineEmits<{
   labelChange: [label: string];
@@ -33,12 +45,26 @@ const emit = defineEmits<{
   maskToolChange: [tool: MaskTool];
   brushSizeChange: [size: number];
   maskToleranceChange: [tolerance: number];
+  skeletonMethodChange: [method: SkeletonDrawingMethod];
 }>();
 const { t } = useI18n();
 const title = computed(() =>
   t(`imageAnnotationWorkbench.toolPanel.${props.tool}`),
 );
+const choices = computed(
+  () =>
+    props.labelOptions ??
+    (props.labels ?? IMAGE_ANNOTATION_LABELS).map((label) => ({
+      id: label,
+      label,
+      color: getImageAnnotationLabelColor(label),
+    })),
+);
 const maskChoices: MaskTool[] = ["brush", "eraser", "wand"];
+const skeletonMethodValue = computed({
+  get: () => props.skeletonMethod ?? "point-by-point",
+  set: (method: SkeletonDrawingMethod) => emit("skeletonMethodChange", method),
+});
 const maskToolValue = computed({
   get: () => props.maskTool ?? "brush",
   set: (value: MaskTool) => emit("maskToolChange", value),
@@ -83,23 +109,29 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
       class="atp-select font-sm"
       :aria-label="t('imageAnnotationWorkbench.toolPanel.label')"
       :get-popup-container="popupContainer"
+      :loading="loading"
+      :disabled="loading || choices.length === 0"
+      :placeholder="statusMessage"
     >
       <SelectOption
-        v-for="option in labels ?? IMAGE_ANNOTATION_LABELS"
-        :key="option"
-        :value="option"
+        v-for="option in choices"
+        :key="option.id"
+        :value="option.id"
       >
         <span class="atp-option"
           ><span
             class="atp-dot"
             :style="{
-              backgroundColor: getImageAnnotationLabelColor(option),
+              backgroundColor: option.color,
             }"
             aria-hidden="true"
-          />{{ option }}</span
+          />{{ option.label }}</span
         >
       </SelectOption>
     </Select>
+    <span v-if="statusMessage && !loading" class="atp-label" role="status">{{
+      statusMessage
+    }}</span>
     <template v-if="tool === 'rectangle'">
       <span id="atp-method-label" class="atp-label">{{
         t("imageAnnotationWorkbench.toolPanel.method")
@@ -117,6 +149,23 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
         }}</RadioButton>
         <RadioButton value="auto-edge" disabled>{{
           t("imageAnnotationWorkbench.toolPanel.autoEdge")
+        }}</RadioButton>
+      </RadioGroup>
+    </template>
+    <template v-if="tool === 'skeleton-point'">
+      <span id="atp-skeleton-method" class="atp-label">{{
+        t("imageAnnotationWorkbench.toolPanel.method")
+      }}</span>
+      <RadioGroup
+        v-model:value="skeletonMethodValue"
+        class="atp-methods font-sm"
+        aria-labelledby="atp-skeleton-method"
+      >
+        <RadioButton value="point-by-point">{{
+          t("imageAnnotationWorkbench.toolPanel.pointByPoint")
+        }}</RadioButton>
+        <RadioButton value="whole">{{
+          t("imageAnnotationWorkbench.toolPanel.whole")
         }}</RadioButton>
       </RadioGroup>
     </template>

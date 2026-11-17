@@ -60,6 +60,26 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
           },
         ],
       },
+      {
+        menuName: "场景检索",
+        menuType: 2,
+        permissionKey: "scene-search",
+        children: [
+          {
+            menuName: "候选库",
+            menuType: 3,
+            permissionKey: "semantic-candidates",
+            children: [
+              {
+                menuName: "导出清单",
+                menuType: 3,
+                permissionKey: "semantic-candidates-export",
+                children: [],
+              },
+            ],
+          },
+        ],
+      },
     ],
   },
   {
@@ -99,7 +119,7 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
     permissionKey: "configuration-management",
     children: [
       {
-        menuName: "标签模版",
+        menuName: "标签模板",
         menuType: 2,
         permissionKey: "label-management",
         children: [],
@@ -148,6 +168,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
     menuType: 1,
     permissionKey: "system-management",
     children: [
+      {
+        menuName: "检索服务配置",
+        menuType: 2,
+        permissionKey: "search-settings",
+        children: [],
+      },
       {
         menuName: "商户列表",
         menuType: 2,

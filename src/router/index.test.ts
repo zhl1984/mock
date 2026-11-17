@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getRoutes } from "./index";
 
 describe("project task route separation", () => {
-  it("新增标签模版沿用列表权限，并与动态详情路由区分", () => {
+  it("新增标签模板沿用列表权限，并与动态详情路由区分", () => {
     const routes = getRoutes([{ permissionKey: "label-management" }] as never);
     const route = routes.find(
       (item) => item.name === "label-management-create",
