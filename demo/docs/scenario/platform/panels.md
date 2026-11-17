@@ -12,6 +12,8 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 平台演示采用隔离的协议演练，不复制需鉴权的真实业务页面。具体业务校验与 API 请求仍由原 layout 维护。
 
+医疗 `health/label-panel` 向宿主 fe-health 发送 `LABEL_CATALOG`，载荷为 `{ labels: [{ id, name }] }`。面板在发送前仅保留配置中 `labelType === "NORMAL"` 的项，并保持原顺序；GLOBAL、ACTION_SEGMENT 及缺失或未知类型不发送。联调时可使用混合类型标签配置，确认宿主的类型选项仅含普通标签；没有普通标签时收到 `{ labels: [] }`。
+
 整段语义和操作片段面板收到有效 `SCENARIO_DATA_INIT` 前持续显示 loading，切换样本重新等待；不会提前显示空态或可编辑表单。初次标注也需要显式发送 `null`，非法载荷不会结束等待。面板仍正常发送 READY，请场景收到后及时初始化。
 
 ### 整段语义面板联调
