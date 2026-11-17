@@ -37,23 +37,23 @@ function objectFixture(): ScenarioIframeAnnotationObject {
 describe("encodeRoadPcObject", () => {
   it.each([true, false])(
     "几何包装保留关键帧 %s，模型内容不混入该字段",
-    (isKeyFrame) => {
+    (keyFrame) => {
       const geometry = {
         type: "3D_BOX",
-        isKeyFrame,
+        keyFrame,
         center3D: { x: 1, y: 2, z: 3 },
         size3D: { x: 4, y: 5, z: 6 },
         rotation3D: { x: 0, y: 0, z: 0 },
       };
-      const originalModel = { score: 0.8, isKeyFrame: !isKeyFrame };
+      const originalModel = { score: 0.8, isKeyFrame: !keyFrame };
       const result = encodeRoadPcObject(geometry, "front-104", originalModel);
-      expect(result).toHaveProperty("keyFrame", isKeyFrame);
+      expect(result).toHaveProperty("keyFrame", keyFrame);
       expect(result.frontObject).toMatchObject({ id: "front-104" });
       expect(result.frontObject).not.toHaveProperty("isKeyFrame");
       expect(result.modelObject).toMatchObject({ score: 0.8 });
       expect(result.modelObject).not.toHaveProperty("isKeyFrame");
       expect(result.modelObject).not.toHaveProperty("geometry.isKeyFrame");
-      expect(originalModel.isKeyFrame).toBe(!isKeyFrame);
+      expect(originalModel.isKeyFrame).toBe(!keyFrame);
     },
   );
   it("使用稳定前端身份包装纯几何，更新模型几何并保留原模型附加字段", () => {
@@ -146,7 +146,8 @@ describe("decodeRoadPcObject", () => {
       front.isKeyFrame = outer;
       if (inner !== undefined)
         Object.assign(object.classAttributes!, { keyFrame: inner });
-      expect(decodeRoadPcObject(object)).toHaveProperty("isKeyFrame", expected);
+      expect(decodeRoadPcObject(object)).toHaveProperty("keyFrame", expected);
+      expect(decodeRoadPcObject(object)).not.toHaveProperty("isKeyFrame");
     },
   );
   it.each([null, [], "broken", 1, "true"])(
@@ -160,7 +161,7 @@ describe("decodeRoadPcObject", () => {
       front.isKeyFrame = true;
       Object.assign(object.classAttributes!, { keyFrame: value });
       object.classAttributes!.modelObject = { isKeyFrame: true };
-      expect(decodeRoadPcObject(object).isKeyFrame).toBe(false);
+      expect(decodeRoadPcObject(object).keyFrame).toBe(false);
     },
   );
   it("恢复任务 574 的平铺 modelObject 预标注，不丢失几何与模型身份", () => {

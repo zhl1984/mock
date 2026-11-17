@@ -31,7 +31,7 @@ export interface RoadPcObjectProjection {
   trackId: string | null;
   generationType: ScenarioIframeGenerationType | null;
   /** 仅供 PC 编辑的投影；接口状态唯一来自 classAttributes.keyFrame。 */
-  isKeyFrame: boolean;
+  keyFrame: boolean;
   trackName?: string;
   originObjectId: string | null;
   reviewAction: ScenarioIframeAnnotationObject["reviewAction"];
@@ -143,7 +143,7 @@ export function decodeRoadPcObject(
     trackId: object.trackId,
     generationType: object.generationType ?? null,
     // 不读取废弃 frontObject 及对象顶层标记，缺失或非布尔值统一为 false。
-    isKeyFrame: attributes?.keyFrame === true,
+    keyFrame: attributes?.keyFrame === true,
     originObjectId:
       object.originObjectId === null ? null : String(object.originObjectId),
     reviewAction: object.reviewAction,
@@ -244,7 +244,7 @@ export function encodeRoadPcObject(
   delete model.isKeyFrame;
   return {
     // 每次按当前编辑状态写入，显式 false 及缺省值都不会沿用旧 JSON 标记。
-    keyFrame: geometry.isKeyFrame === true,
+    keyFrame: geometry.keyFrame === true,
     frontObject: {
       id: frontId,
       type,
