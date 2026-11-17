@@ -77,6 +77,6 @@ renderer 和 currentAnnotations 由接入业务维护；SDK 不替场景实现�
 
 审核批注面板的样本批注入口为标题旁的描边对话图标按钮，悬停提示“样本批注”，继续发送原有样本弹窗消息。当前审核及历史卡片统一为细边框、5px 圆角、12px 卡片间距；等级标签为透明描边胶囊，已删除对象的文字和标签同步灰化。在联调示例中检查深浅主题、长批注换行、样本入口、当前批注选择与删除，消息参数、权限和接口不变；右侧宿主工具栏由接入工作台保留。
 
-审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D、road 的旧扁平列表调用本轮暂不迁移，仍需后续适配新返回结构。
+审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D 历史面板同步读取 current.issues 和 history.list[].issues，保留问题 ID 并按历史分组 ID 分卡；current 为 null、空历史均显示合法空态。road 的旧扁平列表仍需后续适配。
 
 公共属性面板标题行高度固定为 55px（含底部分隔线），所有对象身份模式保持一致；标题行 padding 与标签面板统一为 0 16px，不再随对象身份切换；关闭按钮与标签面板统一：使用 CloseCircleOutlined 空心圆叉图标，字号 0.2rem、32×32px 点击区域、水平垂直居中、颜色沿用 --dm-text-2；不再根据对象身份切换为普通叉号，关闭事件保持原有行为。
