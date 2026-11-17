@@ -337,10 +337,13 @@ onBeforeUnmount(() => {
 }
 .mm-data {
   min-height: 0;
+  border-radius: 8px;
   background: var(--dm-bg-container);
 }
 .mm-data :deep(.ant-card-body) {
   height: 100%;
+  /* 卡片内容由 Ant Design Vue 生成，统一设置标题、表格与分页的留白。 */
+  padding: 20px;
 }
 .mm-search {
   width: max(15vw, 240px);
