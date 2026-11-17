@@ -30,7 +30,7 @@ export type ScenarioBusinessReadApi = Pick<
 >;
 
 export interface ScenarioBusinessFrame {
-  /** 原始结果完整保留，包括不参与渲染的人工删除标记。 */
+  /** 保留 API 实际返回的结果，不额外查询被过滤的删除记录。 */
   objects: ScenarioIframeAnnotationObject[];
   modelObjects: ScenarioIframeAnnotationObject[];
   humanObjects: ScenarioIframeAnnotationObject[];
@@ -147,15 +147,16 @@ export function createScenarioBusinessSession(
   let requestedItemId: ScenarioIframeId | undefined;
   let snapshot: ScenarioBusinessSnapshot = { cachedFrameIds: [] };
   const frameCache = new Map<number, ScenarioBusinessFrame>();
-  const drafts = new Map<
-    number,
-    { revision: number; objects: ScenarioIframeAnnotationInput[] }
-  >();
+  // 仅记录本样本已提交删除的模型归属，供撤销恢复使用，不追踪墓碑身份或几何。
+  const deletedOrigins = new Map<number, Set<number>>();
+  type FrameDraft = {
+    revision: number;
+    objects: ScenarioIframeAnnotationInput[];
+    effectiveObjects: ScenarioBusinessObjectDraft[];
+  };
+  const drafts = new Map<number, FrameDraft>();
   const committedDrafts = new Map<number, ScenarioIframeAnnotationInput[]>();
-  const pendingIdentity = new Map<
-    number,
-    { revision: number; objects: ScenarioIframeAnnotationInput[] }
-  >();
+  const pendingIdentity = new Map<number, FrameDraft>();
   type GlobalDraft = {
     revision: number;
     attributes: ScenarioIframeGlobalLabelAttribute[];
@@ -192,6 +193,7 @@ export function createScenarioBusinessSession(
     requestedItemId = undefined;
     itemRequest = undefined;
     frameCache.clear();
+    deletedOrigins.clear();
     drafts.clear();
     committedDrafts.clear();
     pendingIdentity.clear();
@@ -358,6 +360,7 @@ export function createScenarioBusinessSession(
             frameCache.clear();
             drafts.clear();
             committedDrafts.clear();
+            deletedOrigins.clear();
             pendingIdentity.clear();
             globalDraft = undefined;
             pendingGlobal = undefined;
@@ -448,8 +451,22 @@ export function createScenarioBusinessSession(
       );
       // 服务端须显式返回 objects: []；省略一帧不能被解释为合法空帧。
       const copied = structuredClone(result);
-      for (const frame of copied.FRAME ?? [])
+      for (const frame of copied.FRAME ?? []) {
         frameCache.set(frame.frameId, projectFrame(frame.objects));
+        // 显式未过滤查询也可接入；只记删除归属，恢复后不依赖墓碑继续返回。
+        deletedOrigins.set(
+          frame.frameId,
+          new Set(
+            frame.objects.flatMap((entry) =>
+              entry.source === "HUMAN" &&
+              entry.reviewAction === "DELETE" &&
+              entry.originObjectId
+                ? [entry.originObjectId]
+                : [],
+            ),
+          ),
+        );
+      }
       snapshot.annotationResultId = copied.annotationResultId;
       if (
         queriedGlobalVersion === globalVersion &&
@@ -646,6 +663,7 @@ export function createScenarioBusinessSession(
     const changes: {
       frameId: number;
       objects: ScenarioIframeAnnotationInput[];
+      effectiveObjects: ScenarioBusinessObjectDraft[];
     }[] = [];
     for (const { frameId, objects } of frames) {
       requireContract(!frameIds.has(frameId), "批量编辑帧 ID 重复");
@@ -655,19 +673,28 @@ export function createScenarioBusinessSession(
       const next = buildHumanSnapshot(
         baseline.objects,
         objects,
-        drafts.get(frameId)?.objects,
+        drafts.get(frameId)?.objects ?? committedDrafts.get(frameId),
+        deletedOrigins.get(frameId),
       );
       // 重复事件与已提交内容不产生版本，但仍须校验批次内其他帧。
       if (isEqual(next, drafts.get(frameId)?.objects)) continue;
       if (!drafts.has(frameId) && isEqual(next, committedDrafts.get(frameId)))
         continue;
-      changes.push({ frameId, objects: next });
+      changes.push({
+        frameId,
+        objects: next,
+        effectiveObjects: structuredClone(objects),
+      });
     }
     if (!changes.length) return;
     // 此前只有局部计算，所有帧校验通过后才一起写入并推进全局版本。
     revision += 1;
     for (const change of changes) {
-      drafts.set(change.frameId, { revision, objects: change.objects });
+      drafts.set(change.frameId, {
+        revision,
+        objects: change.objects,
+        effectiveObjects: change.effectiveObjects,
+      });
     }
   }
 
@@ -712,15 +739,15 @@ export function createScenarioBusinessSession(
       validateObjects(objects);
       const pending = pendingIdentity.get(frameId)!;
       const idMappings = pending.objects.flatMap((input) => {
+        // 删除已由写入成功确认；过滤后的查询不承诺返回墓碑，不再追踪其身份。
+        if (input.reviewAction === "DELETE") return [];
         const matches = objects.filter(
           (entry) =>
             entry.source === "HUMAN" &&
+            entry.reviewAction !== "DELETE" &&
             (input.id
               ? entry.id === input.id
-              : input.reviewAction === "DELETE"
-                ? entry.originObjectId === input.originObjectId &&
-                  entry.reviewAction === "DELETE"
-                : objectFrontId(entry) === input.frontId),
+              : objectFrontId(entry) === input.frontId),
         );
         requireContract(
           matches.length === 1,
@@ -731,7 +758,40 @@ export function createScenarioBusinessSession(
           ? [{ frontId: input.frontId, objectId: found.id }]
           : [];
       });
-      return { frameId, objects, pending, idMappings };
+      const deleted = new Set(deletedOrigins.get(frameId));
+      for (const input of pending.objects)
+        if (input.reviewAction === "DELETE") deleted.add(input.originObjectId);
+      // 以回读的可见范围重新投影保存基线，避免已过滤墓碑造成重复脏状态。
+      const committed = buildHumanSnapshot(
+        objects,
+        pending.effectiveObjects,
+        pending.objects.map((entry) => {
+          const mapping = idMappings.find(
+            (item) => item.frontId === entry.frontId,
+          );
+          return mapping ? { ...entry, id: mapping.objectId } : entry;
+        }),
+        deleted,
+      );
+      const current = drafts.get(frameId);
+      const nextObjects =
+        current && current.revision !== pending.revision
+          ? buildHumanSnapshot(
+              objects,
+              current.effectiveObjects,
+              current.objects,
+              deleted,
+            )
+          : undefined;
+      return {
+        frameId,
+        objects,
+        pending,
+        idMappings,
+        deleted,
+        committed,
+        nextObjects,
+      };
     });
     // 全局是样本级 JSON，按标签核对保存值；不套用帧对象的固定主键约束。
     const globalPending = pendingGlobal;
@@ -750,26 +810,20 @@ export function createScenarioBusinessSession(
       }
     }
     // 整批映射通过再替换基线；新编辑只补身份，不能被旧回读覆盖。
-    for (const { frameId, objects, pending, idMappings } of refreshed) {
+    for (const {
+      frameId,
+      objects,
+      pending,
+      deleted,
+      committed,
+      nextObjects,
+    } of refreshed) {
       frameCache.set(frameId, projectFrame(structuredClone(objects)));
-      committedDrafts.set(
-        frameId,
-        pending.objects.map((entry) => {
-          const mapping = idMappings.find(
-            (item) => item.frontId === entry.frontId,
-          );
-          return mapping ? { ...entry, id: mapping.objectId } : entry;
-        }),
-      );
+      deletedOrigins.set(frameId, deleted);
+      committedDrafts.set(frameId, committed);
       const current = drafts.get(frameId);
       if (current?.revision === pending.revision) drafts.delete(frameId);
-      else if (current)
-        current.objects = current.objects.map((entry) => {
-          const mapping = idMappings.find(
-            (item) => item.frontId === entry.frontId,
-          );
-          return mapping ? { ...entry, id: mapping.objectId } : entry;
-        });
+      else if (current && nextObjects) current.objects = nextObjects;
       pendingIdentity.delete(frameId);
     }
     snapshot.annotationResultId = result.annotationResultId;
@@ -804,6 +858,66 @@ export function createScenarioBusinessSession(
     return saving;
   }
 
+  /** 只有恢复已保存删除时才查原人工 ID；普通删除不读取或保存墓碑身份。 */
+  async function resolveRestoredIdentities(
+    writes: (FrameDraft & { frameId: number })[],
+    epoch: number,
+  ) {
+    const restores = writes.flatMap((write) => {
+      const objects = write.objects.filter(
+        (entry) =>
+          entry.reviewAction === "MODIFY" &&
+          !entry.id &&
+          deletedOrigins.get(write.frameId)?.has(entry.originObjectId),
+      );
+      return objects.length ? [{ frameId: write.frameId, objects }] : [];
+    });
+    if (!restores.length) return;
+    const result = await api.queryAnnotations(
+      snapshot.taskId!,
+      snapshot.itemId!,
+      {
+        scope: {
+          targetTypes: ["FRAME"],
+          frameIds: restores.map((entry) => entry.frameId),
+        },
+        clearDeletes: false,
+      },
+    );
+    ensureAlive();
+    requireContract(epoch === itemEpoch, "恢复查询上下文已过期");
+    requireContract(
+      result &&
+        sameId(result.itemId, snapshot.itemId!) &&
+        Array.isArray(result.FRAME),
+      "恢复查询结构无效",
+    );
+    for (const restore of restores) {
+      const frames = result.FRAME.filter(
+        (entry) => entry.frameId === restore.frameId,
+      );
+      requireContract(
+        frames.length === 1 && Array.isArray(frames[0]?.objects),
+        "恢复查询缺少请求帧",
+      );
+      const objects = frames[0]!.objects;
+      validateObjects(objects);
+      for (const input of restore.objects) {
+        const matches = objects.filter(
+          (entry) =>
+            entry.source === "HUMAN" &&
+            entry.originObjectId === input.originObjectId,
+        );
+        requireContract(
+          matches.length === 1,
+          `恢复对象 ${input.frontId} 缺少唯一人工身份`,
+        );
+        // 只更新即将提交的隔离快照；后续编辑仍由原版本草稿保留。
+        input.id = matches[0]!.id;
+      }
+    }
+  }
+
   /** 固定当前版本快照，未修改或未加载帧不加入覆盖请求。 */
   async function saveOnce(
     frameIds?: number[],
@@ -828,6 +942,7 @@ export function createScenarioBusinessSession(
     const globalWrite = globalDraft ? structuredClone(globalDraft) : undefined;
     if (writes.length || globalWrite) {
       requireContract(api.saveAnnotations, "当前 API 未提供保存能力");
+      await resolveRestoredIdentities(writes, epoch);
       const success = await api.saveAnnotations(
         snapshot.taskId!,
         snapshot.itemId!,
@@ -869,6 +984,7 @@ export function createScenarioBusinessSession(
         pendingIdentity.set(write.frameId, {
           revision: write.revision,
           objects: write.objects,
+          effectiveObjects: write.effectiveObjects,
         });
       mappings.push(
         ...(await refreshIdentities(

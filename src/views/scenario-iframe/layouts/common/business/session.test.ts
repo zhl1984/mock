@@ -926,6 +926,246 @@ describe("公共业务会话编辑保存", () => {
     ]);
   });
 
+  it.each([true, false])(
+    "删除回读过滤=%s，不映射墓碑身份且重复同步不重新保存",
+    async (filtered) => {
+      const { api, session } = fixture();
+      const model = {
+        ...saved(2, "model-2"),
+        source: "MODEL" as const,
+        reviewAction: null,
+      };
+      const keep = {
+        ...saved(3, "keep"),
+        generationType: "INTERPOLATION" as const,
+      };
+      api.queryAnnotations.mockResolvedValue(result(100, [model, keep]));
+      await session.loadItem(1, 10);
+      await session.queryFrames(1, 10, [100]);
+      session.replaceFrame(100, [keep]);
+      api.queryAnnotations.mockResolvedValue(
+        result(
+          100,
+          filtered ? [keep] : [model, object(9, "HUMAN", 2, "DELETE"), keep],
+        ),
+      );
+      const response = await session.save();
+      expect(response.frames[0]?.idMappings).toEqual([
+        { frontId: "keep", objectId: 3 },
+      ]);
+      expect(session.getSnapshot()).toMatchObject({
+        dirtyFrameIds: [],
+        pendingIdentityFrameIds: [],
+      });
+      session.replaceFrame(100, [keep]);
+      await session.save();
+      expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
+      expect(session.getFrame(100)?.effectiveObjects).toEqual([keep]);
+      // 下一次真实编辑不依赖已被过滤的删除对象，也不能重建它的墓碑。
+      const edited = { ...keep, name: "保留对象的新名称" };
+      session.replaceFrame(100, [edited]);
+      api.queryAnnotations.mockResolvedValue(
+        result(
+          100,
+          filtered
+            ? [edited]
+            : [model, object(9, "HUMAN", 2, "DELETE"), edited],
+        ),
+      );
+      await session.save();
+      const sent = api.saveAnnotations.mock.calls[1]?.[2].FRAME![0]!.objects;
+      expect(sent).toContainEqual(
+        expect.objectContaining({ id: 3, generationType: "INTERPOLATION" }),
+      );
+      if (filtered) expect(sent).toHaveLength(1);
+    },
+  );
+
+  it.each(["MODEL", "MODIFY", "ADD"] as const)(
+    "删除 %s 后回读空帧，允许继续保存和切换样本",
+    async (kind) => {
+      const { api, session } = fixture();
+      const initial =
+        kind === "MODEL"
+          ? { ...saved(2), source: "MODEL" as const, reviewAction: null }
+          : {
+              ...saved(),
+              reviewAction: kind,
+              originObjectId: kind === "MODIFY" ? 2 : null,
+            };
+      api.queryAnnotations.mockResolvedValue(result(100, [initial]));
+      await session.loadItem(1, 10);
+      await session.queryFrames(1, 10, [100]);
+      session.replaceFrame(100, []);
+      api.queryAnnotations.mockResolvedValue(result(100, []));
+      await session.save();
+      session.replaceFrame(100, []);
+      await session.save();
+      expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
+      expect(session.getFrame(100)?.effectiveObjects).toEqual([]);
+      await session.loadItem(1, 20);
+      expect(session.getSnapshot().itemId).toBe(20);
+    },
+  );
+
+  it.each([false, true])(
+    "删除保存后恢复模型（回读完成前撤销=%s）生成有效 MODIFY，重做仍可删除",
+    async (undoDuringRead) => {
+      const { api, session } = fixture();
+      const model = {
+        ...saved(2, "model-2"),
+        source: "MODEL" as const,
+        reviewAction: null,
+      };
+      api.queryAnnotations.mockResolvedValue(result(100, [model]));
+      await session.loadItem(1, 10);
+      await session.queryFrames(1, 10, [100]);
+      session.replaceFrame(100, []);
+      const delayed = deferred<ScenarioIframeAnnotationsResult>();
+      api.queryAnnotations.mockReturnValueOnce(delayed.promise);
+      const saving = session.save();
+      await Promise.resolve();
+      if (undoDuringRead) session.replaceFrame(100, [model]);
+      delayed.resolve(result(100, []));
+      await saving;
+      if (!undoDuringRead) session.replaceFrame(100, [model]);
+      expect(session.getFrameDraft(100)).toMatchObject([
+        {
+          frontId: "model-2",
+          reviewAction: "MODIFY",
+          originObjectId: 2,
+          classAttributes: model.classAttributes,
+        },
+      ]);
+      expect(session.getFrameDraft(100)?.[0]).not.toHaveProperty("id");
+      const restored = {
+        ...saved(9, "model-2"),
+        reviewAction: "MODIFY" as const,
+        originObjectId: 2,
+      };
+      api.queryAnnotations.mockResolvedValueOnce(
+        result(100, [model, object(9, "HUMAN", 2, "DELETE")]),
+      );
+      api.queryAnnotations.mockResolvedValue(result(100, [restored]));
+      await session.save();
+      expect(api.queryAnnotations).toHaveBeenCalledWith(1, 10, {
+        scope: { targetTypes: ["FRAME"], frameIds: [100] },
+        clearDeletes: false,
+      });
+      expect(
+        api.saveAnnotations.mock.calls[1]?.[2].FRAME![0]?.objects,
+      ).toMatchObject([{ id: 9, reviewAction: "MODIFY", originObjectId: 2 }]);
+      // 撤销命令可继续携带旧 MODEL 快照，稳定前端身份仍须复用恢复后的主键。
+      session.replaceFrame(100, [model]);
+      await session.save();
+      expect(api.saveAnnotations).toHaveBeenCalledTimes(2);
+      session.replaceFrame(100, []);
+      expect(session.getFrameDraft(100)).toMatchObject([
+        { id: 9, reviewAction: "DELETE", originObjectId: 2 },
+      ]);
+      api.queryAnnotations.mockResolvedValue(result(100, []));
+      await session.save();
+      expect(session.getSnapshot()).toMatchObject({
+        dirtyFrameIds: [],
+        pendingIdentityFrameIds: [],
+      });
+      // 删除来源的恢复凭据仅属于当前样本，不得放行其他帧或切样本后的旧命令。
+      api.queryAnnotations.mockResolvedValue(result(101, []));
+      await session.queryFrames(1, 10, [101]);
+      expect(() => session.replaceFrame(101, [model])).toThrow(
+        "模型对象不属于已查询帧",
+      );
+    },
+  );
+
+  it("未过滤查询已有墓碑时直接用其 ID 恢复，重复保存不取消恢复", async () => {
+    const { api, session } = fixture();
+    const model = {
+      ...saved(2, "model-2"),
+      source: "MODEL" as const,
+      reviewAction: null,
+    };
+    api.queryAnnotations.mockResolvedValue(
+      result(100, [model, object(9, "HUMAN", 2, "DELETE")]),
+    );
+    await session.loadItem(1, 10);
+    await session.queryFrames(1, 10, [100]);
+    session.replaceFrame(100, [model]);
+    expect(session.getFrameDraft(100)).toMatchObject([
+      { id: 9, reviewAction: "MODIFY", originObjectId: 2 },
+    ]);
+    const restored = {
+      ...saved(9, "model-2"),
+      reviewAction: "MODIFY" as const,
+      originObjectId: 2,
+    };
+    api.queryAnnotations.mockResolvedValue(result(100, [restored]));
+    await session.save();
+    session.replaceFrame(100, [model]);
+    await session.save();
+    expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
+    expect(api.queryAnnotations).toHaveBeenCalledTimes(2);
+  });
+
+  it("恢复查询缺失人工身份不提交，重试使用正式 ID 并保留属性", async () => {
+    const { api, session } = fixture();
+    const human = {
+      ...saved(8, "modified"),
+      reviewAction: "MODIFY" as const,
+      originObjectId: 2,
+      generationType: "INTERPOLATION" as const,
+    };
+    api.queryAnnotations.mockResolvedValue(result(100, [human]));
+    await session.loadItem(1, 10);
+    await session.queryFrames(1, 10, [100]);
+    session.replaceFrame(100, []);
+    api.queryAnnotations.mockResolvedValue(result(100, []));
+    await session.save();
+    session.replaceFrame(100, [human]);
+    await expect(session.save()).rejects.toThrow("缺少唯一人工身份");
+    expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
+    expect(session.getSnapshot().dirtyFrameIds).toEqual([100]);
+    api.queryAnnotations.mockResolvedValueOnce(
+      result(100, [object(9, "HUMAN", 2, "DELETE")]),
+    );
+    api.queryAnnotations.mockResolvedValue(result(100, [{ ...human, id: 9 }]));
+    await session.save();
+    expect(
+      api.saveAnnotations.mock.calls[1]?.[2].FRAME![0]?.objects,
+    ).toMatchObject([
+      {
+        id: 9,
+        reviewAction: "MODIFY",
+        originObjectId: 2,
+        generationType: "INTERPOLATION",
+        classAttributes: human.classAttributes,
+      },
+    ]);
+    expect(session.getSnapshot().dirtyFrameIds).toEqual([]);
+  });
+
+  it("混合删除与新增回读失败仍保留草稿，恢复只查询并验证存活对象身份", async () => {
+    const { api, session } = fixture();
+    const model = {
+      ...saved(2, "model-2"),
+      source: "MODEL" as const,
+      reviewAction: null,
+    };
+    api.queryAnnotations.mockResolvedValue(result(100, [model]));
+    await session.loadItem(1, 10);
+    await session.queryFrames(1, 10, [100]);
+    session.replaceFrame(100, [draft()]);
+    api.queryAnnotations.mockResolvedValue(result(100, []));
+    await expect(session.save()).rejects.toThrow("保存后身份未同步");
+    expect(session.getSnapshot().pendingIdentityFrameIds).toEqual([100]);
+    api.queryAnnotations.mockResolvedValue(result(100, [saved()]));
+    await session.save();
+    expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
+    session.replaceFrame(100, [{ ...draft(), id: 8 }]);
+    await session.save();
+    expect(api.saveAnnotations).toHaveBeenCalledTimes(1);
+  });
+
   it("保存失败保留草稿，回读失败重试不重复 POST", async () => {
     const { api, session } = fixture();
     await session.loadItem(1, 10);
