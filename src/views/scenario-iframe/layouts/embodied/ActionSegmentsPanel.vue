@@ -13,6 +13,12 @@ import type { ScenarioLayoutMessageProps } from "@/views/scenario-iframe/type";
 import { readAction, validRange, type ActionForm } from "./actionProperty";
 import type { ActionSegment } from "./actionSegments";
 import { SegmentData } from "./actionSegmentData";
+import {
+  readVideoMetadata,
+  timeToFrame,
+  validVideoRange,
+  type VideoMetadata,
+} from "./videoPosition";
 
 const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
@@ -34,6 +40,8 @@ const segmentData = new SegmentData();
 const awaitingInitialData = ref(true);
 const activeId = ref<number | string | null>(null);
 const labels = shallowRef<ScenarioIframeLabel[]>([]);
+const video = shallowRef<VideoMetadata | null>(null);
+const frameMode = ref(false);
 const rows = computed(() =>
   items.value.map((item, index) => ({
     // 渲染身份与业务身份分开；空 ID 草稿使用位置，数字与字符串保持区分。
@@ -48,7 +56,9 @@ const rows = computed(() =>
           item.labelName ||
           item.name ||
           t("actionSegments.unselected"),
-    time: `${formatTime(item.start)} – ${formatTime(item.end)} s`,
+    time: frameMode.value
+      ? `${timeToFrame(item.start, video.value) ?? "—"}-${timeToFrame(item.end, video.value) ?? "—"} f`
+      : `${formatTime(item.start)} – ${formatTime(item.end)} s`,
     confirmed: item.status === "confirmed",
     className: { "asp-row--active": item.id === activeId.value },
     active: item.id === activeId.value,
@@ -83,6 +93,15 @@ function segmentSummaries() {
 }
 // Scene snapshots never echo; only local property edits publish state.
 const stopMessages = props.registerMessageHandler?.((event) => {
+  if (event.source === "scenario" && event.type === "SCENARIO_VIDEO_METADATA") {
+    video.value = readVideoMetadata(event.payload);
+    return;
+  }
+  if (event.source === "scenario" && event.type === "SCENARIO_CURRENT_TIME") {
+    frameMode.value =
+      (event.payload as { type?: string } | undefined)?.type === "fps";
+    return;
+  }
   // 属性面板仅表达删除当前片段，由 object 维护列表并同步场景。
   if (
     event.source === "actionProperties" &&
@@ -96,9 +115,11 @@ const stopMessages = props.registerMessageHandler?.((event) => {
     syncProperty();
     return;
   }
-  if (event.source === "actionProperties" && event.type === "PLATFORM_READY")
+  if (event.source === "actionProperties" && event.type === "PLATFORM_READY") {
     syncProperty();
-  else if (
+    // 属性 READY 原本只中继给片段；同时通知场景补发视频上下文。
+    emit("ready");
+  } else if (
     event.source === "scenario" &&
     event.type === "SCENARIO_STATE_CHANGE"
   ) {
@@ -126,7 +147,11 @@ const stopMessages = props.registerMessageHandler?.((event) => {
 // Object alone collects segment forms, avoiding duplicate property results.
 const stops = ["annotation-draft", "annotation-submit"].map((purpose) =>
   props.registerCollector?.(purpose, () => {
-    if (!segmentData.dataReady || !segmentData.stateReady)
+    if (
+      !segmentData.dataReady ||
+      !segmentData.stateReady ||
+      (frameMode.value && !video.value)
+    )
       return {
         valid: false,
         errors: [{ message: t("scenarioIframeLayout.loadFailed") }],
@@ -137,7 +162,9 @@ const stops = ["annotation-draft", "annotation-submit"].map((purpose) =>
         (item) =>
           item.status !== "confirmed" ||
           item.labelId === null ||
-          !validRange(item.start, item.end, true),
+          !(video.value
+            ? validVideoRange(item.start, item.end, video.value, true)
+            : validRange(item.start, item.end, true)),
       )
     )
       return {
@@ -155,6 +182,8 @@ watch(
       current = false;
     });
     segmentData.reset();
+    video.value = null;
+    frameMode.value = false;
     awaitingInitialData.value = true;
     items.value = [];
     activeId.value = null;

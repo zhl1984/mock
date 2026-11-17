@@ -22,6 +22,8 @@ SCENARIO_STATE_CHANGE 使用现有 `{ segmentId, segmentList: [{ id, start, end,
 
 ## 交互
 
+- 卡片帧号为可点击的定位入口，发送 `PLATFORM_FRAME_LOCATE { frameId }` 给场景，由场景跳转到对应的 1 基帧号。定位不修改标注、不触发保存，质检和只读模式仍可使用；未知或非正整数帧号不提供定位。scenario.js 显式分支交给 onFrameLocate，测试 Viewer 回显当前位置并同步面板，实际播放器 seek 由场景实现。
+
 - 名称必填，全样本所有帧去首尾空白后精确比较唯一；失焦及提交校验，非法草稿不发送名称更新。切标签不改名称、帧时间和绘制数据，仅清空 trackId 和全部标签属性值（保留 \_meta），不填旧配置默认值。
 - 关联下拉仅含其他帧同标签对象，按 track 去重，代表选择帧号最早的一条。同帧已被其他对象占用的 track 不可关联。选择后合并当前 track 到目标 track，并只复制当前对象的目标标签属性，保留本对象 \_meta；后续属性修改不扩散。没有 track 的目标分配稳定 UUID；取消关联仅拆出当前对象并分配新 UUID。名称保持各对象唯一，不因关联改名。
 - 用户修改名称或标签时，对对象所有 annotations 发送 `{ annotationId, name, labelName }`；不发送属性、track 或绘图数据。收集再组装这些本地属性。

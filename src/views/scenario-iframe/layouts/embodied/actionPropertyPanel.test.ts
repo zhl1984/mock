@@ -169,6 +169,64 @@ async function settle() {
   await nextTick();
 }
 
+it("帧模式只编辑结束帧，定位换算为精确秒数，切回时间不改写数据", async () => {
+  shared.load.mockResolvedValue({
+    labels: [{ labelId: 1, labelName: "动作", attributes: [] }],
+  });
+  let handler:
+    | Parameters<
+        NonNullable<ScenarioLayoutMessageProps["registerMessageHandler"]>
+      >[0]
+    | undefined;
+  const sync = vi.fn();
+  const root = document.createElement("div");
+  const panelProps = {
+    registerMessageHandler: (value: typeof handler) => {
+      handler = value;
+      return () => {};
+    },
+    onSync: sync,
+  };
+  app = createApp(ActionPropertyPanel, panelProps).use(i18n);
+  app.mount(root);
+  await settle();
+  const send = (type: string, payload: unknown, source = "scenario") =>
+    handler?.({ type, payload, source } as ScenarioMessage<string>);
+  send(
+    "PLATFORM_PROPERTY_FORM_SYNC",
+    { labelId: 1, start: 0, end: 1, status: "pending", values: {} },
+    "actions",
+  );
+  send("SCENARIO_CURRENT_TIME", { type: "fps", time: 1 / 24, fps: 2 });
+  await nextTick();
+  expect(root.textContent).toContain("开始帧");
+  expect(root.querySelectorAll<HTMLInputElement>("input")[1]?.disabled).toBe(
+    true,
+  );
+  send("SCENARIO_VIDEO_METADATA", {
+    duration: 10,
+    totalFrameCount: 240,
+    avgFps: 24,
+  });
+  send("SCENARIO_CURRENT_TIME", { type: "fps", time: 1 / 24, fps: 2 });
+  await nextTick();
+  expect(root.querySelector<HTMLInputElement>("input")?.value).toBe("1");
+  expect(root.querySelector<HTMLInputElement>("input")?.disabled).toBe(true);
+  root
+    .querySelector<HTMLButtonElement>('[aria-label="使用当前帧作为结束帧"]')
+    ?.click();
+  await settle();
+  expect(sync).toHaveBeenLastCalledWith(
+    expect.objectContaining({ start: 0, end: 1 / 24 }),
+  );
+  expect(root.querySelectorAll<HTMLInputElement>("input")[1]?.value).toBe("2");
+  sync.mockClear();
+  send("SCENARIO_CURRENT_TIME", { type: "time", time: 1, fps: 25 });
+  await nextTick();
+  expect(root.textContent).toContain("结束时间 / 秒");
+  expect(sync).not.toHaveBeenCalled();
+});
+
 it("完整初始化不回发，确认后编辑撤销确认，删除仅通知场景并清空", async () => {
   shared.load.mockResolvedValue({
     labels: [

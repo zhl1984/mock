@@ -21,6 +21,13 @@ import {
   validTime,
   type ActionForm,
 } from "./actionProperty";
+import {
+  frameToTime,
+  timeToFrame,
+  readVideoMetadata,
+  validVideoRange,
+  type VideoMetadata,
+} from "./videoPosition";
 
 const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
@@ -45,6 +52,71 @@ const loadAttempt = ref(0);
 const timeError = ref(false);
 const labelError = ref(false);
 const currentTime = ref<number | null>(null);
+const video = shallowRef<VideoMetadata | null>(null);
+const frameMode = ref(false);
+const startValue = computed(() =>
+  frameMode.value
+    ? (timeToFrame(form.value.start, video.value) ?? undefined)
+    : (form.value.start ?? undefined),
+);
+const endValue = computed(() =>
+  frameMode.value
+    ? (timeToFrame(form.value.end, video.value) ?? undefined)
+    : (form.value.end ?? undefined),
+);
+const inputDisabled = computed(
+  () => disabled.value || (frameMode.value && !video.value),
+);
+const startLabel = computed(() =>
+  t(frameMode.value ? "actionProperty.startFrame" : "actionProperty.start"),
+);
+const endLabel = computed(() =>
+  t(frameMode.value ? "actionProperty.endFrame" : "actionProperty.end"),
+);
+const rangeHelp = computed(() =>
+  t(
+    frameMode.value
+      ? "actionProperty.invalidFrameRange"
+      : "actionProperty.invalidRange",
+  ),
+);
+const locateLabel = computed(() =>
+  t(
+    frameMode.value
+      ? "actionProperty.currentEndFrame"
+      : "actionProperty.currentEnd",
+  ),
+);
+/** 仅在输入边界换算帧号；表单与中继始终持有秒数。 */
+function handleEndInput(value: number | string | null) {
+  if (inputDisabled.value || typeof value === "string") return;
+  const seconds =
+    value === null
+      ? null
+      : frameMode.value
+        ? frameToTime(value, video.value)
+        : value;
+  if (value !== null && seconds === null) {
+    timeError.value = true;
+    return;
+  }
+  handleTimeChange("end", seconds);
+}
+/** 帧模式依赖视频信息；秒模式兼容未接入元信息的旧场景。 */
+function rangeValid(required = false) {
+  if (frameMode.value && !video.value) return false;
+  if (
+    frameMode.value &&
+    form.value.start !== null &&
+    form.value.end !== null &&
+    timeToFrame(form.value.end, video.value)! <=
+      timeToFrame(form.value.start, video.value)!
+  )
+    return false;
+  return video.value
+    ? validVideoRange(form.value.start, form.value.end, video.value, required)
+    : validRange(form.value.start, form.value.end, required);
+}
 // 引用只用于调用模板公开的校验接口，不读取模板内部表单状态。
 const propertyForm = ref<InstanceType<typeof PropertyForm>>();
 let revision = 0;
@@ -137,7 +209,7 @@ let lastTimes = "";
  */
 function handleTimeBlur() {
   if (disabled.value) return;
-  timeError.value = !validRange(form.value.start, form.value.end);
+  timeError.value = !rangeValid();
   const times = JSON.stringify([form.value.start, form.value.end]);
   if (!timeError.value && times !== lastTimes) {
     lastTimes = times;
@@ -150,7 +222,11 @@ function handleTimeBlur() {
  * 保留原始秒数，不进行截断或四舍五入，并沿用时段校验。
  */
 function handleCurrentTime() {
-  if (disabled.value || !hasActiveSegment.value || currentTime.value === null)
+  if (
+    inputDisabled.value ||
+    !hasActiveSegment.value ||
+    currentTime.value === null
+  )
     return;
   handleTimeChange("end", currentTime.value);
   handleTimeBlur();
@@ -207,7 +283,7 @@ function handleProperties(values: Record<string, unknown>) {
  */
 function handleConfirm() {
   if (configDisabled.value || confirmed.value) return;
-  timeError.value = !validRange(form.value.start, form.value.end, true);
+  timeError.value = !rangeValid(true);
   labelError.value = !selectedLabel.value;
   const errors =
     propertyForm.value?.validateValues([], form.value.values, true) ?? [];
@@ -266,8 +342,22 @@ function handleRetryConfig() {
 
 // 完整同步替换全部状态；动作变更按接收顺序应用，不再依赖片段身份匹配。
 const stopMessages = props.registerMessageHandler?.((event) => {
+  if (event.source === "scenario" && event.type === "SCENARIO_VIDEO_METADATA") {
+    video.value = readVideoMetadata(event.payload);
+    return;
+  }
   if (event.source === "scenario" && event.type === "SCENARIO_CURRENT_TIME") {
-    const payload = event.payload;
+    const payload = event.payload as
+      | { type?: string; time?: unknown; fps?: unknown }
+      | undefined;
+    frameMode.value = payload?.type === "fps";
+    if (frameMode.value) {
+      currentTime.value =
+        typeof payload?.fps === "number"
+          ? frameToTime(payload.fps, video.value)
+          : null;
+      return;
+    }
     if (
       payload &&
       typeof payload === "object" &&
@@ -312,6 +402,8 @@ watch(
     if (contextChanged) {
       reset();
       currentTime.value = null;
+      video.value = null;
+      frameMode.value = false;
       readySent = false;
     }
     loaded.value = false;
@@ -397,43 +489,44 @@ onBeforeUnmount(() => {
           </div>
           <a-form-item
             :validate-status="timeError ? 'error' : undefined"
-            :help="timeError ? t('actionProperty.invalidRange') : undefined"
+            :help="timeError ? rangeHelp : undefined"
           >
             <div class="app-times">
               <a-form-item
-                :label="t('actionProperty.start')"
+                :label="startLabel"
                 required
                 :validate-status="timeError ? 'error' : undefined"
               >
                 <div class="app-time-control">
                   <a-input-number
-                    :value="form.start ?? undefined"
+                    :value="startValue"
                     :disabled="true"
-                    :min="0"
-                    :step="0.1"
-                    :precision="3"
+                    :min="frameMode ? 1 : 0"
+                    :step="frameMode ? 1 : 0.1"
+                    :precision="frameMode ? 0 : 3"
                     @blur="handleTimeBlur"
                   />
                 </div>
               </a-form-item>
               <a-form-item
-                :label="t('actionProperty.end')"
+                :label="endLabel"
                 required
                 :validate-status="timeError ? 'error' : undefined"
               >
                 <div class="app-time-control">
                   <a-input-number
-                    :value="form.end ?? undefined"
-                    :disabled="disabled"
-                    :min="0"
-                    :step="0.1"
-                    :precision="3"
-                    @change="handleTimeChange('end', $event)"
+                    :value="endValue"
+                    :disabled="inputDisabled"
+                    :min="frameMode ? 1 : 0"
+                    :max="frameMode ? video?.totalFrameCount : video?.duration"
+                    :step="frameMode ? 1 : 0.1"
+                    :precision="frameMode ? 0 : 3"
+                    @change="handleEndInput"
                     @blur="handleTimeBlur"
                   /><a-button
                     class="app-time-locate"
-                    :disabled="disabled || currentTime === null"
-                    :aria-label="t('actionProperty.currentEnd')"
+                    :disabled="inputDisabled || currentTime === null"
+                    :aria-label="locateLabel"
                     @click="handleCurrentTime"
                     ><template #icon><AimOutlined /></template
                   ></a-button>
@@ -481,7 +574,7 @@ onBeforeUnmount(() => {
         block
         :type="buttonType"
         :class="buttonClass"
-        :disabled="configDisabled"
+        :disabled="configDisabled || inputDisabled"
         @click="handleConfirm"
         >{{ buttonText }}</a-button
       >

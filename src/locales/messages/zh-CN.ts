@@ -2761,6 +2761,11 @@ export default {
     end: "结束时间 / 秒",
     currentStart: "使用当前时间作为开始时间",
     currentEnd: "使用当前时间作为结束时间",
+    startFrame: "开始帧",
+    endFrame: "结束帧",
+    currentEndFrame: "使用当前帧作为结束帧",
+    invalidFrameRange:
+      "请填写视频范围内的正整数帧号，结束帧须大于开始帧；需先同步视频信息",
     operation: "操作内容",
     label: "动作标签",
     requiredLabel: "请选择动作标签",

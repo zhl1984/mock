@@ -146,6 +146,47 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
     expect(root.querySelector('[aria-pressed="true"]')?.textContent).toContain(
       "1",
     );
+    send("SCENARIO_VIDEO_METADATA", {
+      duration: 10,
+      totalFrameCount: 240,
+      avgFps: 24,
+    });
+    send("SCENARIO_CURRENT_TIME", { type: "fps", time: 0, fps: 1 });
+    send("SCENARIO_STATE_CHANGE", {
+      segmentId: 1,
+      segmentList: [
+        {
+          id: 1,
+          ...emptyAction(),
+          start: 0,
+          end: 4 / 24,
+          labelId: 1,
+          status: "confirmed",
+        },
+      ],
+    });
+    await nextTick();
+    expect(root.textContent).toContain("1-5 f");
+    const frameResult = await collectors.get("annotation-submit")?.({
+      purpose: "annotation-submit",
+    });
+    expect(frameResult).toMatchObject({
+      data: {
+        SEGMENT: expect.arrayContaining([
+          expect.objectContaining({
+            classAttributes: expect.objectContaining({
+              frontObject: expect.objectContaining({
+                startSeconds: 0,
+                endSeconds: 4 / 24,
+              }),
+            }),
+          }),
+        ]),
+      },
+    });
+    send("SCENARIO_CURRENT_TIME", { type: "time", time: 0, fps: 1 });
+    await nextTick();
+    expect(root.textContent).toContain("0.000 – 0.167 s");
   } finally {
     app.unmount();
   }

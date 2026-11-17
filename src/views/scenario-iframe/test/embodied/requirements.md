@@ -16,6 +16,8 @@ config.ts 声明四个面板和 EmbodiedViewer，组件与场景目录平级。V
 
 ## 初始化与状态
 
+时间 Tab 提供视频 duration、totalFrameCount、avgFps 输入与同步按钮，不默认伪造视频信息。场景在面板 READY 及视频信息可用时经 onVideoMetadata 发送 SCENARIO_VIDEO_METADATA，再经 onTimeChange 同步 `{ type: time|fps, time, fps }`；fps 是当前 1 基帧号。片段及保存仍以秒为准，帧模式换算、边界和只读规则遵循正式面板需求。
+
 - 对象面板自主查询 FRAME（frameIds: [] 查询全部帧），发送 PLATFORM_STATE_CHANGE { annotations }，历史身份为 String(接口 id)，保留 annotation 完整字段与帧元信息。
 - 片段面板自主查询 SEGMENT，转换为 { segmentId: null, segmentList } 并发送 PLATFORM_STATE_CHANGE。属性面板继续通过片段中继获取表单，不重复查询。
 - 全局标签自主查询 GLOBAL，初始化不向场景发送 state，仅在收集时返回 GLOBAL。
@@ -24,6 +26,8 @@ config.ts 声明四个面板和 EmbodiedViewer，组件与场景目录平级。V
 - 查询失败不发布初始化成功、不允许有效收集，旧样本响应不覆盖新样本。不存在用空模拟结果替代失败请求的逻辑。
 
 ## 通信入口
+
+onTimeChange 必须接收完整 `{ type: "time" | "fps", time, fps }`，由 type 明确决定面板展示单位，不接受纯数字参数。fps 为当前 1 基帧号；接入示例直接发送该对象，不推测展示模式。
 
 scenario.js 按场景接入顺序展示五步：初始化 SDK；传入四个容器连续创建全部 iframe；片段新增/修改/激活及播放时间同步；标注增删改；暂存和提交。场景开发者只需阅读此文件，不依赖测试布局配置。createScenarioFrames 从 MessageHandler.params 读取 SDK 解析后的任务、样本、模式，地址和身份在文件中明确声明。重复调用复用窗口，关闭后只重建缺失窗口。
 
@@ -36,6 +40,8 @@ onSave、onSubmit 默认分别调用 SDK 真实暂存与提交，场景按业务
 startScenarioTracking(taskId, itemId, tick) 直接启动真实计时并返回销毁函数。开关、参数检查及句柄由 Viewer 管理，切换样本或销毁页面时调用一次。播放时间与活动统计时间独立。
 
 ## 交互规则与调用边界
+
+标注卡片帧号点击经 PLATFORM_FRAME_LOCATE { frameId } 进入 scenario.js 的 onFrameLocate handler。测试 Viewer 依赖已填写的视频信息换算秒数，回显并同步播放位置；真实场景实现播放器跳帧，不改变标注数据或编辑权限。
 
 标注/返修模式可在列表新增、修改、删除，质检和只读禁用修改。本地操作通过对应通信方法发送；平台删除与激活回调只更新回显，不重复发送同一删除消息。已有名称、标签跨侧编辑归属仍按用户要求暂缓。
 

@@ -17,6 +17,10 @@ export function initScenarioMessageHandler(handlers, context) {
     },
     onMessage(message) {
       switch (message.type) {
+        // 点击标注卡片帧号：场景播放器跳转对应的 1 基帧。
+        case "PLATFORM_FRAME_LOCATE":
+          handlers.onFrameLocate?.(message.payload);
+          break;
         // 面板完成查询与表单初始化；不是 iframe load。
         case "PLATFORM_READY":
           handlers.onReady?.(message.payload);
@@ -91,13 +95,13 @@ export function onUpdateActionSegment(state) {
 export function onSegmentAction(state) {
   return MessageHandler.post("SCENARIO_STATE_CHANGE", state);
 }
-/** 播放秒数同步到动作属性面板，与活动计时独立。 */
-export function onTimeChange(time) {
-  return MessageHandler.post(
-    "SCENARIO_CURRENT_TIME",
-    { time },
-    { target: "actionProperties" },
-  );
+/** 面板 READY 后由场景发送视频信息；avgFps 使用场景归一后的帧率。 */
+export function onVideoMetadata(metadata) {
+  return MessageHandler.post("SCENARIO_VIDEO_METADATA", metadata);
+}
+/** 同步播放位置；必须明确 type 决定时间或帧展示，fps 为当前 1 基帧号。 */
+export function onTimeChange({ type, time, fps }) {
+  return MessageHandler.post("SCENARIO_CURRENT_TIME", { type, time, fps });
 }
 
 /** 第四步：绘制完成后发送单条 { annotationId, annotation }，帧时间放在 labelAttributes._meta。 */

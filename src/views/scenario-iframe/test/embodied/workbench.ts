@@ -26,6 +26,7 @@ export function createEmbodiedConnection(
   initScenarioMessageHandler(
     {
       onReady: (payload) => forward("PLATFORM_READY", payload),
+      onFrameLocate: (payload) => forward("PLATFORM_FRAME_LOCATE", payload),
       onAnnotationToolClick: (payload) =>
         forward("PLATFORM_ANNOTATION_TOOL_CLICK", payload),
       onAnnotationSync: (payload) =>

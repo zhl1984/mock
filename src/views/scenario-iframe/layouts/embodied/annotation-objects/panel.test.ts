@@ -78,6 +78,7 @@ afterEach(() => {
 async function mountPanel() {
   let listener: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
   const collectors = new Map<ScenarioCollectPurpose, ScenarioCollectHandler>();
+  const frameLocate = vi.fn();
   const sync = vi.fn(),
     tool = vi.fn(),
     remove = vi.fn(),
@@ -108,6 +109,7 @@ async function mountPanel() {
     onRemove: remove,
     onReady: ready,
     onState: state,
+    onFrameLocate: frameLocate,
   }).use(i18n);
   app.mount(host);
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -119,6 +121,7 @@ async function mountPanel() {
     remove,
     ready,
     state,
+    frameLocate,
     confirm,
     collectors,
     send(type: string, payload: unknown) {
@@ -151,6 +154,19 @@ const state = {
   segmentId: "segment",
   segmentList: [{ id: "segment", start: 0, end: 1 }],
 };
+it.each(["annotation", "readonly"])(
+  "帧号点击向场景定位且不修改标注（%s）",
+  async (mode) => {
+    shared.route.query.mode = mode;
+    const panel = await mountPanel();
+    panel.send("SCENARIO_STATE_CHANGE", state);
+    await nextTick();
+    panel.host.querySelector<HTMLButtonElement>(".aoc-frame")?.click();
+    expect(panel.frameLocate).toHaveBeenCalledExactlyOnceWith({ frameId: 1 });
+    expect(panel.sync).not.toHaveBeenCalled();
+    expect(panel.remove).not.toHaveBeenCalled();
+  },
+);
 it("queries FRAME itself, publishes all annotations and preserves edits after scene echo", async () => {
   const panel = await mountPanel();
   expect(panel.ready).toHaveBeenCalledOnce();

@@ -37,7 +37,12 @@
       {
         "type": "SCENARIO_CURRENT_TIME",
         "handler": "registerMessageHandler",
-        "payload": "{ time: number }"
+        "payload": "{ type: 'time' | 'fps', time: number, fps: number }"
+      },
+      {
+        "type": "SCENARIO_VIDEO_METADATA",
+        "handler": "registerMessageHandler",
+        "payload": "{ duration: number, totalFrameCount: number, avgFps: number }"
       }
     ],
     "purposes": []

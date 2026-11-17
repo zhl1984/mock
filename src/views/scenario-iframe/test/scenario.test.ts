@@ -7,6 +7,7 @@ import {
   onUpdateActionSegment,
   onSegmentAction,
   onTimeChange,
+  onVideoMetadata,
   onAddAnnotation,
   onUpdateAnnotation,
   onRemoveAnnotation,
@@ -119,15 +120,21 @@ it("sends scene interactions and keeps collection-only actions separate from rea
   onCreateActionSegment(state);
   onUpdateActionSegment(state);
   onSegmentAction(state);
-  onTimeChange(1.25);
+  onTimeChange({ type: "time", time: 1.25, fps: 31 });
   expect(post.mock.calls.slice(0, 3)).toEqual(
     Array.from({ length: 3 }, () => ["SCENARIO_STATE_CHANGE", state]),
   );
-  expect(post).toHaveBeenLastCalledWith(
-    "SCENARIO_CURRENT_TIME",
-    { time: 1.25 },
-    { target: "actionProperties" },
-  );
+  expect(post).toHaveBeenLastCalledWith("SCENARIO_CURRENT_TIME", {
+    type: "time",
+    time: 1.25,
+    fps: 31,
+  });
+  const metadata = { duration: 10, totalFrameCount: 240, avgFps: 24 };
+  onVideoMetadata(metadata);
+  expect(post).toHaveBeenLastCalledWith("SCENARIO_VIDEO_METADATA", metadata);
+  const position = { type: "fps" as const, time: 1 / 24, fps: 2 };
+  onTimeChange(position);
+  expect(post).toHaveBeenLastCalledWith("SCENARIO_CURRENT_TIME", position);
   const annotation = { annotationId: "a", annotation: {} };
   onAddAnnotation(annotation);
   onUpdateAnnotation(annotation);

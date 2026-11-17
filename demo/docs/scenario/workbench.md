@@ -36,6 +36,18 @@ Viewer 占剩余宽度，右侧面板以 px 固定宽度排列，空间不足时
 
 ## 初始化与消息闭环
 
+点击标注对象卡片的帧号发送 `PLATFORM_FRAME_LOCATE { frameId }`，scenario.js 显式交给 `handlers.onFrameLocate`。场景实现对应播放器跳帧；测试 Viewer 在视频元信息就绪时换算并同步当前位置。此操作只定位，不修改标注，只读模式也可用。
+
+### 视频元信息与帧模式
+
+场景在操作片段、动作属性面板 READY 后调用 `onVideoMetadata({ duration, totalFrameCount, avgFps })`，发送 `SCENARIO_VIDEO_METADATA`。duration 为总秒数，totalFrameCount 为总帧数，avgFps 使用场景归一后的帧率；例如场景以总帧数除时长后就近吸附到 24、25、30、50、60，平台直接复用这个结果。动作属性 READY 通过操作片段转达给场景，场景补发元信息；视频信息异步就绪时也需要主动发送。
+
+当前位置必须调用 `onTimeChange({ type: "time" | "fps", time, fps })`，明确 type 后广播给面板；fps 仅指当前帧序号。1 基帧号为 `round(time * avgFps) + 1`，钳制到 `[1, totalFrameCount]`；反向时间为 `(frame - 1) / avgFps`，不超过视频时长。接入示例不再接受纯数字参数；面板仅为旧消息保留 `{ time }` 秒模式兼容。
+
+帧模式展示开始帧、结束帧，开始帧只读，结束帧仅支持视频范围内的正整数且晚于开始帧，列表显示如 `1-5 f`。元信息未就绪禁止帧编辑与定位。模式切换仅影响展示和输入，片段状态、中继及保存的 startSeconds/endSeconds 始终为秒；换算保持精度。时间模式有视频信息时也校验时长边界。切换样本清除元信息。
+
+测试 Viewer 的时间 Tab 提供视频总时长、总帧数、归一帧率输入及同步按钮，填写真实媒体信息后选择时间或帧模式并同步位置；计时仍独立。
+
 具身智能四个面板不再接收 `SCENARIO_DATA_INIT`，场景也不再查询并广播初始标注。持有数据的面板自行查询：
 
 | 面板     | 初始化查询                                       | 向场景同步                                               |
@@ -86,7 +98,7 @@ if (message.type === "PLATFORM_STATE_CHANGE") {
 
 `scenario.js` 私有维护 MessageHandler，不返回实例；客户端创建、面板地址、消息收发及保存提交均在此文件完成。`workbench.ts` 只是测试布局的挂载适配，场景开发者无需阅读。
 
-`onCreateActionSegment(state)`、`onUpdateActionSegment(state)`、`onSegmentAction(state)` 同步当前片段和完整概要；`onTimeChange(time)` 同步播放秒数。标注三个增删改函数发送单条 annotation；初始化数据由面板查询并一次性同步给场景绘制。
+`onCreateActionSegment(state)`、`onUpdateActionSegment(state)`、`onSegmentAction(state)` 同步当前片段和完整概要；`onTimeChange({ type, time, fps })` 同步展示模式与播放位置。标注三个增删改函数发送单条 annotation；初始化数据由面板查询并一次性同步给场景绘制。
 
 ```js
 initScenarioMessageHandler(
@@ -103,7 +115,7 @@ createScenarioFrames(
 onCreateActionSegment(state);
 onUpdateActionSegment(state);
 onSegmentAction(state);
-onTimeChange(1.25);
+onTimeChange({ type: "time", time: 1.25, fps: 31 });
 // 场景真实业务操作；测试 Header 使用 collectOnly:true，不发写入请求。
 await onSave();
 await onSubmit();

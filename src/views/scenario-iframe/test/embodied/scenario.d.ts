@@ -6,6 +6,7 @@ import type {
 
 /** 场景逐项处理平台业务，不存在通用消息转交。 */
 export interface ScenarioHandlers {
+  onFrameLocate?(payload: { frameId: number }): void;
   onReady?(payload: unknown): void;
   onAnnotationToolClick?(payload: unknown): void;
   onAnnotationSync?(payload: unknown): void;
@@ -40,9 +41,13 @@ export function onUpdateActionSegment(
 export function onSegmentAction(
   state: unknown,
 ): ReturnType<ScenarioMessageClient["post"]>;
-/** 同步播放秒数。 */
+/** 场景元信息就绪且面板 READY 后发送。 */
+export function onVideoMetadata(
+  metadata: import("@/views/scenario-iframe/layouts/embodied/videoPosition").VideoMetadata,
+): ReturnType<ScenarioMessageClient["post"]>;
+/** 必须传入展示模式与播放位置，fps 为当前帧号。 */
 export function onTimeChange(
-  time: number,
+  position: import("@/views/scenario-iframe/layouts/embodied/videoPosition").VideoPosition,
 ): ReturnType<ScenarioMessageClient["post"]>;
 /** 第四步：新增单条标注。 */
 export function onAddAnnotation(annotation: unknown): void;

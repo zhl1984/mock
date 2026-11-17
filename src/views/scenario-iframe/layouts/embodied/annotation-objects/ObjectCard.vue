@@ -30,6 +30,7 @@ const emit = defineEmits<{
   relation: [value: string | null];
   attributes: [changes: Record<string, unknown>];
   remove: [];
+  frameLocate: [value: { frameId: number }];
 }>();
 const { t } = useI18n();
 const themeStore = useThemeStore();
@@ -48,6 +49,16 @@ const frameText = computed(() =>
     ? t("annotationObjects.unknownFrame")
     : t("annotationObjects.frameValue", { frame: props.item.meta.frameId }),
 );
+const canLocateFrame = computed(
+  () =>
+    Number.isSafeInteger(props.item.meta.frameId) &&
+    (props.item.meta.frameId ?? 0) > 0,
+);
+/** 定位属于浏览行为，独立于标注编辑权限；未知帧不发送请求。 */
+function handleFrameLocate() {
+  if (canLocateFrame.value && props.item.meta.frameId !== undefined)
+    emit("frameLocate", { frameId: props.item.meta.frameId });
+}
 const theme = computed(() => (themeStore.isDark ? "dark" : "light"));
 const schema = computed(() =>
   objectSchema(
@@ -153,7 +164,14 @@ function handleRemove() {
         :help="metaError"
         :validate-status="metaStatus"
       >
-        <span class="aoc-frame">{{ frameText }}</span>
+        <button
+          type="button"
+          class="aoc-frame"
+          :disabled="!canLocateFrame"
+          @click="handleFrameLocate"
+        >
+          {{ frameText }}
+        </button>
       </a-form-item>
       <a-form-item
         :label="t('annotationObjects.relation')"
@@ -202,6 +220,15 @@ function handleRemove() {
 }
 .aoc-frame {
   color: var(--dm-primary);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.aoc-frame:disabled {
+  color: var(--dm-text-3);
+  cursor: default;
 }
 .annotation-object-card :deep(.ant-form-item-label > label) {
   width: 100%;

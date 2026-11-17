@@ -21,7 +21,14 @@ import {
   onCreateActionSegment,
   onUpdateActionSegment,
   onTimeChange,
+  onVideoMetadata,
 } from "./scenario.js";
+import {
+  frameToTime,
+  readVideoMetadata,
+  timeToFrame,
+  type VideoMetadata,
+} from "@/views/scenario-iframe/layouts/embodied/videoPosition";
 
 const props = defineProps<{
   context: WorkbenchContext;
@@ -63,6 +70,36 @@ const segments = shallowRef<ActionSegment[]>([]);
 const segmentId = ref<string | number | null>(null);
 const draft = ref(emptyAction());
 const currentTime = ref<number | null>(0);
+// 测试参数由开发者输入；真实场景从媒体元数据取得，不虚构业务数据。
+const video = ref<VideoMetadata>({
+  duration: 0,
+  totalFrameCount: 0,
+  avgFps: 0,
+});
+const positionType = ref<"time" | "fps">("time");
+// 控件按当前模式展示，通信同时携带秒数和帧号。
+const positionValue = computed({
+  get: () =>
+    positionType.value === "fps"
+      ? (timeToFrame(currentTime.value, readVideoMetadata(video.value)) ??
+        undefined)
+      : (currentTime.value ?? undefined),
+  set: (value: number | undefined) => {
+    currentTime.value =
+      value == null
+        ? null
+        : positionType.value === "fps"
+          ? frameToTime(value, readVideoMetadata(video.value))
+          : value;
+  },
+});
+/** 初次同步或面板重开时补发视频信息与当前展示模式。 */
+function handleSyncVideo() {
+  const metadata = readVideoMetadata(video.value);
+  if (!metadata) return;
+  onVideoMetadata(metadata);
+  handleSyncTime();
+}
 /** 激活片段并将完整概要同步给平台；四种模式均可查看。 */
 function handleActivateSegment(item: ActionSegment) {
   segmentId.value = item.id;
@@ -121,7 +158,11 @@ function handleSyncTime() {
     Number.isFinite(currentTime.value) &&
     currentTime.value >= 0
   )
-    onTimeChange(currentTime.value);
+    onTimeChange({
+      type: positionType.value,
+      time: currentTime.value,
+      fps: timeToFrame(currentTime.value, readVideoMetadata(video.value)) ?? 0,
+    });
 }
 const editable = computed(() =>
   ["annotation", "re"].includes(props.context.mode),
@@ -226,6 +267,9 @@ function applyPlatformState(payload: unknown) {
 const scene: SceneController = {
   onMessage: (event) => {
     lastMessage.value = event;
+    if (event.type === "PLATFORM_FRAME_LOCATE")
+      handleFrameLocate(event.payload);
+    if (event.type === "PLATFORM_READY") handleSyncVideo();
     if (event.type === "PLATFORM_STATE_CHANGE")
       applyPlatformState(event.payload);
   },
@@ -243,6 +287,20 @@ const scene: SceneController = {
   setTracking: handleTracking,
   destroy: handleDestroy,
 };
+/** 测试查看器回显跳帧；真实场景在对应 handler 中执行播放器 seek。 */
+function handleFrameLocate(payload: unknown) {
+  if (
+    !payload ||
+    typeof payload !== "object" ||
+    !("frameId" in payload) ||
+    typeof payload.frameId !== "number"
+  )
+    return;
+  const seconds = frameToTime(payload.frameId, readVideoMetadata(video.value));
+  if (seconds === null) return;
+  currentTime.value = seconds;
+  handleSyncTime();
+}
 /** 切换样本或销毁界面时结束计时，SDK 客户端由基座统一销毁。 */
 function handleDestroy() {
   handleStopTracking();
@@ -313,11 +371,48 @@ onBeforeUnmount(handleDestroy);
         </div>
       </a-tab-pane>
       <a-tab-pane key="time" :tab="t('scenarioWorkbench.timeTab')">
+        <a-space class="pd-8" wrap>
+          <a-input-number
+            v-model:value="video.duration"
+            :min="0"
+            :placeholder="t('scenarioWorkbench.duration')"
+            :aria-label="t('scenarioWorkbench.duration')"
+          />
+          <a-input-number
+            v-model:value="video.totalFrameCount"
+            :min="1"
+            :precision="0"
+            :placeholder="t('scenarioWorkbench.totalFrames')"
+            :aria-label="t('scenarioWorkbench.totalFrames')"
+          />
+          <a-input-number
+            v-model:value="video.avgFps"
+            :min="0"
+            :placeholder="t('scenarioWorkbench.frameRate')"
+            :aria-label="t('scenarioWorkbench.frameRate')"
+          />
+          <a-button @click="handleSyncVideo">{{
+            t("scenarioWorkbench.syncVideo")
+          }}</a-button>
+          <a-select
+            v-model:value="positionType"
+            :options="[
+              { value: 'time', label: t('scenarioWorkbench.timeTab') },
+              { value: 'fps', label: t('scenarioWorkbench.frameMode') },
+            ]"
+          />
+        </a-space>
         <a-space class="pd-8">
           <a-input-number
-            v-model:value="currentTime"
-            :min="0"
-            :precision="3"
+            v-model:value="positionValue"
+            :min="positionType === 'fps' ? 1 : 0"
+            :max="
+              positionType === 'fps'
+                ? video.totalFrameCount
+                : video.duration || undefined
+            "
+            :disabled="positionType === 'fps' && !readVideoMetadata(video)"
+            :precision="positionType === 'fps' ? 0 : 3"
             :aria-label="t('scenarioWorkbench.time')"
           />
           <a-button @click="handleSyncTime">{{

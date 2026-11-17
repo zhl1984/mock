@@ -32,6 +32,7 @@ const emit = defineEmits<{
   tool: [value: { labelId: number; tool: string }];
   sync: [value: DisplayUpdate];
   remove: [value: { annotationIds: string[] }];
+  frameLocate: [value: { frameId: number }];
 }>();
 const route = useRoute();
 const { t } = useI18n();
@@ -508,6 +509,7 @@ onBeforeUnmount(() => {
           @relation="handleRelation(row.item.key, $event)"
           @attributes="handleAttributes(row.item.key, $event)"
           @remove="handleRemove(row.item.key)"
+          @frame-locate="emit('frameLocate', $event)"
         />
       </div>
     </template>

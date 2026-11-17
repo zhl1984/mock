@@ -1,5 +1,13 @@
 # 具身智能全局标签面板
 
+## 视频位置与帧模式
+
+场景在操作片段、动作属性面板 READY 后发送 `SCENARIO_VIDEO_METADATA { duration, totalFrameCount, avgFps }`，单位分别为秒、总帧数、场景归一后的帧率。当前位置为 `SCENARIO_CURRENT_TIME { type: "time" | "fps", time, fps }`，fps 表示当前 1 基帧号，不表示帧率；旧 `{ time }` 保持秒模式兼容。
+
+帧号按 `round(time * avgFps) + 1` 限制在 `[1, totalFrameCount]`，反向按 `(frame - 1) / avgFps` 换算并限制到时长。帧模式开始帧只读，结束帧仅允许正整数且不超过总帧数，结束须晚于开始；列表展示 `1-5 f`。元信息未就绪时禁止帧编辑、定位与确认。时间模式保留秒输入，已提供时长时不可超出时长。
+
+内部状态、表单中继和后端 TIME_INTERVAL 的 startSeconds/endSeconds 始终为秒，切换模式不改写时间；帧换算不按三位小数截断，避免逐帧误差。切样本清除视频信息与位置。验收覆盖首尾帧、边界钳制、整数校验、模式切换、READY 补发和保存仍为秒。
+
 ## 面板通信身份（当前规则）
 
 片段列表前置 ID 最大显示宽度为 64px，超长使用单行省略号，通过原生 title 查看完整 ID，避免挤压片段名称和时段。

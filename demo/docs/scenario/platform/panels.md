@@ -122,7 +122,11 @@ annotation/re 模式可编辑；qc/readonly 禁用所有表单、绘图和删除
 
 ### 操作片段 object 面板联调
 
-当前 state 使用 `segmentList`，表单同步使用 `PLATFORM_PROPERTY_FORM_SYNC`。删除由 property 发 `PLATFORM_PROPERTY_DELETE`（target=object，无载荷），object 删除激活项并发送 `{ segmentId: null, segmentList }` 给场景。场景向 property 持续发送 `SCENARIO_CURRENT_TIME { time }`，结束时间定位按钮使用最新时间；开始时间只读，无定位按钮，不再发送取时请求。
+标注对象卡片的帧号点击发送 `PLATFORM_FRAME_LOCATE { frameId }`（target=scenario）。frameId 为 1 基正整数，未知帧不发消息；定位在只读和质检模式同样可用，不修改标注。场景在 scenario.js 的 onFrameLocate 分支执行播放器跳帧，测试 Viewer 用已配置的视频帧率换算并回显位置。
+
+当前 state 使用 `segmentList`，表单同步使用 `PLATFORM_PROPERTY_FORM_SYNC`。删除由 property 发 `PLATFORM_PROPERTY_DELETE`（target=actions，无载荷），actions 删除激活项并发送 `{ segmentId: null, segmentList }` 给场景。场景广播 `SCENARIO_CURRENT_TIME { type: "time" | "fps", time, fps }`，fps 为当前 1 基帧号；旧 `{ time }` 兼容秒模式。结束定位使用最新位置，开始只读，不再发送取时请求。
+
+两个面板 READY 后，场景主动广播 `SCENARIO_VIDEO_METADATA { duration, totalFrameCount, avgFps }`，视频异步就绪时也补发。属性 READY 经 actions 转达场景；avgFps 直接使用场景归一后的帧率。帧模式以 `round(time * avgFps) + 1` 钳制到 `[1, totalFrameCount]`，反向以 `(frame - 1) / avgFps` 换算且不超过总时长。开始帧只读，结束帧为范围内正整数并晚于开始帧，列表显示 `1-5 f`；元信息缺失禁止帧编辑、定位和确认。状态及保存始终使用秒数，保留逐帧换算精度。完整接入示例见[测试工作台视频元信息与帧模式](../workbench.md#视频元信息与帧模式)。
 
 片段 id 和激活 segmentId 支持 `number | string | null`，例如前端生成 `"draft-1"`；保持原类型匹配，不将数字和字符串互相转换。null 表示尚未分配身份或未激活。
 
