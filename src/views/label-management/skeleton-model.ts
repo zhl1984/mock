@@ -1,3 +1,5 @@
+import utils from "@/utils";
+
 /** 骨骼使用固定逻辑坐标，避免画布尺寸变化改写模板数据。 */
 export const SKELETON_WIDTH = 800;
 export const SKELETON_HEIGHT = 400;
@@ -54,7 +56,7 @@ export function appendSkeletonPoint(
   color = "#1677ff",
 ): SkeletonConfig {
   const point: SkeletonPoint = {
-    id: crypto.randomUUID(),
+    id: utils.createUUID(),
     ...clampSkeletonPosition(position),
     name,
     color,
@@ -130,7 +132,7 @@ export function appendSkeletonEdge(
     edges: [
       ...config.edges,
       {
-        id: crypto.randomUUID(),
+        id: utils.createUUID(),
         startId,
         endId,
         color: DEFAULT_SKELETON_EDGE_COLOR,
@@ -148,7 +150,7 @@ export function appendEmptySkeletonEdge(
     edges: [
       ...config.edges,
       {
-        id: crypto.randomUUID(),
+        id: utils.createUUID(),
         startId: "",
         endId: "",
         color: DEFAULT_SKELETON_EDGE_COLOR,

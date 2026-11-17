@@ -1,4 +1,5 @@
 import data from "./skeleton-preset-data.json";
+import utils from "@/utils";
 import {
   DEFAULT_SKELETON_EDGE_COLOR,
   type SkeletonConfig,
@@ -125,14 +126,14 @@ export function createSkeletonPreset(
   const preset = data.find((item) => item.name === name);
   if (!preset) return;
   const points = preset.points.map((name) => ({
-    id: crypto.randomUUID(),
+    id: utils.createUUID(),
     name,
     color,
     ...positions[name],
   }));
   const byName = new Map(points.map((point) => [point.name, point.id]));
   const edges = presetConnections(name).map(([start, end]) => ({
-    id: crypto.randomUUID(),
+    id: utils.createUUID(),
     startId: byName.get(start)!,
     endId: byName.get(end)!,
     color: DEFAULT_SKELETON_EDGE_COLOR,

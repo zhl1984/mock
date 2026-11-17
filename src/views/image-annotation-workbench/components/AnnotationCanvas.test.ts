@@ -605,6 +605,75 @@ describe("AnnotationCanvas", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["rectangle", "cuboid"] as const)(
+    "整体骨骼完成后切换%s，拖框不出现额外骨骼，切回后仍可绘制",
+    async (tool) => {
+      vi.mocked(getImageAnnotationSkeletonLabels).mockResolvedValueOnce([
+        skeletonTemplate,
+      ]);
+      const { container, state, stage, pointer, create } = mountEditable();
+      state.tool = "skeleton-point";
+      await nextTick();
+      await vi.waitFor(() =>
+        expect(container.querySelector('input[value="whole"]')).not.toBeNull(),
+      );
+      container
+        .querySelector<HTMLInputElement>('input[value="whole"]')!
+        .click();
+      await nextTick();
+      pointer(stage, "pointerdown", 90, 50);
+      pointer(stage, "pointerup", 150, 100);
+      expect(create).toHaveBeenCalledTimes(1);
+      state.results = [
+        { ...create.mock.calls[0][0], id: "skeleton-1", order: 1 },
+      ];
+      state.tool = tool;
+      await nextTick();
+      // 已完成的骨骼继续展示；新矩形草稿不得额外生成模板节点和连边。
+      const expectOnlyCompletedSkeleton = () => {
+        expect(container.querySelectorAll(".asl-point")).toHaveLength(3);
+        expect(container.querySelectorAll(".asl-lines line")).toHaveLength(3);
+      };
+      pointer(stage, "pointerdown", 70, 40);
+      pointer(stage, "pointermove", 110, 70);
+      await nextTick();
+      expectOnlyCompletedSkeleton();
+      pointer(stage, "pointerup", 110, 70);
+      if (tool === "cuboid") {
+        // 立体框第二面仍复用矩形拖拽，但不应复用骨骼的整体预览。
+        pointer(stage, "pointerdown", 150, 50);
+        pointer(stage, "pointermove", 210, 110);
+        await nextTick();
+        expectOnlyCompletedSkeleton();
+        pointer(stage, "pointerup", 210, 110);
+      }
+      await nextTick();
+      expect(create).toHaveBeenCalledTimes(2);
+      const created = create.mock.calls[1][0];
+      expect(created.skeleton).toBeUndefined();
+      if (tool === "cuboid") expect(created.shape).toBe("cuboid");
+      else expect(created.shape ?? "rectangle").toBe("rectangle");
+      // 工具配置保留，切回后整体骨骼预览和提交应继续生效。
+      vi.mocked(getImageAnnotationSkeletonLabels).mockResolvedValueOnce([
+        skeletonTemplate,
+      ]);
+      state.tool = "skeleton-point";
+      await nextTick();
+      await vi.waitFor(() =>
+        expect(
+          container.querySelector(".ant-select-selection-item")?.textContent,
+        ).toContain("人体"),
+      );
+      pointer(stage, "pointerdown", 90, 50);
+      pointer(stage, "pointermove", 150, 100);
+      await nextTick();
+      expect(container.querySelectorAll(".asl-point")).toHaveLength(6);
+      pointer(stage, "pointerup", 150, 100);
+      expect(create).toHaveBeenCalledTimes(3);
+      expect(create.mock.calls[2][0].shape).toBe("skeleton");
+    },
+  );
+
   it("骨骼点复用工具面板并显示模板色和绘制方式，空模板不可绘制", async () => {
     vi.mocked(getImageAnnotationSkeletonLabels).mockResolvedValueOnce([
       { id: "body", label: "人体", color: "#662af5" },
