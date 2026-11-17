@@ -18,7 +18,7 @@ import type {
 // Tests retain deterministic project fixtures; running pages use only the deployed real API.
 export const liveSearchEnabled = !import.meta.env.VITEST;
 export const liveSearchRoot =
-  "https://u619798-ys2v-7eafc909.weste.seetacloud.com:8443/api/platform";
+  "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform";
 /** 兼容尚未保存独立生成配置的历史设置，不改变向量服务地址。 */
 export const defaultGenerationSettings: GenerationSettings = {
   enabled: true,
