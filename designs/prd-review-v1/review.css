@@ -340,7 +340,7 @@ textarea:focus-visible,
   width: 44px;
   white-space: nowrap;
 }
-.pr-document .pr-revision-table td:last-child {
+.pr-document .pr-revision-table td:nth-child(3) {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }

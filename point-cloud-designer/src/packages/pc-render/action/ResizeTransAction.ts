@@ -46,7 +46,7 @@ export default class ResizeTransAction extends Action {
     constructor(renderView: SideRenderView) {
         super();
         this.renderView = renderView;
-        this.rectTool = new RectTool(renderView.container);
+        this.rectTool = new RectTool(renderView.container, { squareCorners: true });
         this.rectTool.setOption({
             lineStyle: {
                 stroke: '#ffffff',
@@ -197,6 +197,11 @@ export default class ResizeTransAction extends Action {
         }
 
         // size.set(Math.abs(leftBottom.x - rightTop.x), Math.abs(leftBottom.y - rightTop.y));
+        const color = `#${object.color.getHexString()}`;
+        this.rectTool.setOption({
+            lineStyle: { stroke: color, 'stroke-dasharray': 0 },
+            circleStyle: { fill: '#fff', stroke: color, 'stroke-width': 1, opacity: 1 },
+        });
         this.rectTool.show();
         this.rectTool.updateRect(size, center);
         // this.rectTool.setOption({ rotatable: this.rotatable });

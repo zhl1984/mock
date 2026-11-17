@@ -2,6 +2,11 @@ import { computed, ref, watch, type Ref } from "vue";
 import utils from "@/utils";
 import { createDefaultAnnotationAttributes } from "./annotationAttributes";
 import {
+  synchronizeTrackAttributes,
+  type AttributeSyncOptions,
+} from "./attributeSync";
+import { getLabelDisplayFields, type LabelDisplayField } from "./labelDisplay";
+import {
   normalizeSequenceMasks,
   overwriteSequenceMasks,
 } from "./maskComposition";
@@ -234,17 +239,24 @@ export function useAnnotationSequence(
         order,
       };
     });
-    commit({
-      ...sequence.value,
-      tracks: [
-        ...sequence.value.tracks,
-        ...created.map((result) => ({
-          id: result.id,
-          keyframes: { [frame.value]: result },
-          interpolated: {},
-        })),
-      ],
-    });
+    let next = sequence.value;
+    // 分割结果与画刷共用后画覆盖规则；整批只形成一次可撤销的修改。
+    for (const result of created) {
+      next = {
+        ...next,
+        tracks: [
+          ...next.tracks,
+          {
+            id: result.id,
+            keyframes: { [frame.value]: result },
+            interpolated: {},
+          },
+        ],
+      };
+      if (result.shape === "mask")
+        next = overwriteSequenceMasks(next, frame.value, result);
+    }
+    commit(next);
     selectedResultId.value = created[0]?.id;
     return created;
   }
@@ -352,7 +364,7 @@ export function useAnnotationSequence(
   }
 
   /**
-   * 属性和可见性是对象级数据，更新时同步现有帧但不生成新几何。
+   * 可见性等对象级状态同步现有帧；表单属性改用updateFrameAttributes。
    * 保留各帧独立坐标和稳定ID，详情编辑不会凭空增加关键帧。
    */
   function updateResult(
@@ -380,6 +392,95 @@ export function useAnnotationSequence(
           : track,
       ),
     });
+  }
+
+  /** 类型和名称保持轨迹共享；其余普通属性只写当前帧，插帧身份保持原样。 */
+  function updateFrameAttributes(
+    id: string,
+    patch: Partial<ImageAnnotationResult>,
+  ): boolean {
+    const global = sequence.value.globals.find((item) => item.id === id);
+    if (global) {
+      updateResult(id, patch);
+      return true;
+    }
+    const track = sequence.value.tracks.find((item) => item.id === id);
+    const current =
+      track?.keyframes[frame.value] ?? track?.interpolated[frame.value];
+    if (!track || !current) return false;
+    // 表单不能写入坐标或trackID；显式undefined保留以支持清空旧类别属性。
+    const fields = new Set([
+      ...getLabelDisplayFields(current.label),
+      ...getLabelDisplayFields(patch.label ?? current.label),
+    ]);
+    const attributes = Object.fromEntries(
+      Object.entries(patch).filter(([key]) =>
+        fields.has(key as LabelDisplayField),
+      ),
+    );
+    const identity = Object.fromEntries(
+      Object.entries(attributes).filter(
+        ([key]) => key === "label" || key === "labelName",
+      ),
+    );
+    // 切换类别时重置各帧旧类别属性；普通字段编辑不得泄漏到其他帧。
+    const updateFrames = (frames: Record<number, ImageAnnotationResult>) =>
+      Object.fromEntries(
+        Object.entries(frames).map(([key, result]) => {
+          const reset =
+            patch.label !== undefined && patch.label !== result.label
+              ? {
+                  ...Object.fromEntries(
+                    getLabelDisplayFields(result.label)
+                      .filter(
+                        (field) => field !== "label" && field !== "labelName",
+                      )
+                      .map((field) => [field, undefined]),
+                  ),
+                  ...createDefaultAnnotationAttributes(patch.label),
+                }
+              : {};
+          return [
+            key,
+            {
+              ...result,
+              ...identity,
+              ...reset,
+              ...(Number(key) === frame.value ? attributes : {}),
+            },
+          ];
+        }),
+      );
+    const nextTrack = {
+      ...track,
+      keyframes: updateFrames(track.keyframes),
+      interpolated: updateFrames(track.interpolated),
+    };
+    if (utils.isEqual(nextTrack, track)) return false;
+    commit({
+      ...sequence.value,
+      tracks: sequence.value.tracks.map((item) =>
+        item.id === id ? nextTrack : item,
+      ),
+    });
+    return true;
+  }
+
+  /** 一次批量同步仅提交一份完整轨迹快照，撤销/重做覆盖全部目标帧。 */
+  function syncAttributes(
+    id: string,
+    options: AttributeSyncOptions,
+    totalFrames: number,
+  ) {
+    const result = synchronizeTrackAttributes(
+      sequence.value,
+      id,
+      frame.value,
+      totalFrames,
+      options,
+    );
+    if (result.sequence !== sequence.value) commit(result.sequence);
+    return result;
   }
 
   /** 仅删除当前帧几何；其他关键帧及插值帧保持原样，空轨迹才移除。 */
@@ -537,6 +638,8 @@ export function useAnnotationSequence(
     addAiResults,
     pasteResult,
     updateResult,
+    updateFrameAttributes,
+    syncAttributes,
     deleteResult,
     deleteTrack,
     clearResults,

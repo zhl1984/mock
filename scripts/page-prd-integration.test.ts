@@ -39,6 +39,16 @@ describe("PRD附加资源不替换业务入口", () => {
         join(root, "index.html"),
         "<html><body><h1>业务入口保持</h1></body></html>",
       );
+      // 附件中的 .mjs 文字不是模块入口，发布必须逐字保留隔离文件。
+      const attachmentName = "a".repeat(64) + ".html";
+      const attachment =
+        '<meta http-equiv="Content-Security-Policy" content="script-src none"><iframe sandbox="" srcdoc="example.mjs"></iframe>';
+      const attachmentDirectory = join(
+        root,
+        "designs/prd-review-v1/documents/assets/html",
+      );
+      await mkdir(attachmentDirectory, { recursive: true });
+      await writeFile(join(attachmentDirectory, attachmentName), attachment);
       await build({
         root,
         base: "/review/",

@@ -70,5 +70,14 @@
     "modelMatch": "no",
     "createdBy": "系统管理员",
     "description": "具身配置评审样例：操作片段、画面对象、整段语义分别配置；每个动作独立维护属性与选项。尚未绑定项目或接入工作台片段字段。"
+  },
+  {
+    "id": "0009",
+    "name": "2D道路脸人机非模板",
+    "category": "image",
+    "dataType": "image-2d",
+    "modelMatch": "no",
+    "createdBy": "系统管理员",
+    "description": ""
   }
 ]

@@ -24,6 +24,8 @@ export type LabelEditorItem = {
   exportName: string;
   color: string;
   tool?: string;
+  /** 骨骼点模板配置；旧标签缺失时保持兼容，不自动写入空配置。 */
+  skeleton?: import("./skeleton-model").SkeletonConfig;
   exampleImageName?: string;
   attributes: LabelEditorAttribute[];
   keypointAttributes: LabelEditorAttribute[];

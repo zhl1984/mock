@@ -132,7 +132,7 @@ function getDefaultConfig(): IConfig {
         active3DBox: false,
         activeAnnotation: false,
         activeTranslate: false,
-        activeSelect: false,
+        activeSelect: true,
         activeTrack: false,
         circleRadius: 100,
         activeHelper2d: ['aux_line'],

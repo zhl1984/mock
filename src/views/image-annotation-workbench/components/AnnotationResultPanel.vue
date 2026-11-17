@@ -14,10 +14,16 @@ import {
   MessageOutlined,
   ScanOutlined,
   SearchOutlined,
+  WarningOutlined,
 } from "@ant-design/icons-vue";
+import {
+  type ImageValidationIssue,
+  validateAnnotationObjectNames,
+} from "../validation";
 import type { ImageAnnotationComment, ImageAnnotationResult } from "../types";
 import { createInitialImageAnnotationComments } from "../mock-data";
 import AnnotationDetailPanel from "./AnnotationDetailPanel.vue";
+import AnnotationValidationList from "./AnnotationValidationList.vue";
 import { useDraggableDetailPanel } from "../useDraggableDetailPanel";
 import {
   IMAGE_ANNOTATION_LABELS,
@@ -41,7 +47,11 @@ const props = defineProps<{
   activeReviewId?: string;
   currentReviewer?: string;
   storageBusy?: boolean;
+  showValidation?: boolean;
+  validationIssues?: ImageValidationIssue[];
   selectedResultId?: string;
+  showAttributeSync?: boolean;
+  attributeSyncDisabled?: boolean;
   qualityComment?: {
     reason: string;
     type: "must-fix" | "suggestion";
@@ -62,12 +72,52 @@ const emit = defineEmits<{
   visibilityChange: [resultId: string];
   groupVisibilityChange: [label: string];
   updateResult: [patch: Partial<ImageAnnotationResult>];
+  attributeSync: [];
 }>();
-const activeTab = ref<"results" | "comments">("results");
+type PanelTab = "results" | "comments" | "validation";
+const activeTab = ref<PanelTab>("results");
 const panelOpen = ref(true);
 // 属性面板的显隐独立于对象选择，关闭后仍可继续操作当前对象。
 const detailOpen = ref(false);
 const keyword = ref("");
+// 异常搜索独立保存，切换批注或对象页签不会互相影响。
+const validationKeyword = ref("");
+// 页面提供全样本校验结果；独立使用面板时从传入对象实时推导。
+const validationIssues = computed(() =>
+  props.showValidation
+    ? (props.validationIssues ?? validateAnnotationObjectNames(props.results))
+    : [],
+);
+// 角标始终显示全部异常数，搜索仅过滤下面的列表。
+const validationCount = computed(() => validationIssues.value.length);
+const validationCountDisplay = computed(() =>
+  validationCount.value > 99 ? "99+" : validationCount.value,
+);
+const searchKeyword = computed({
+  get: () =>
+    activeTab.value === "validation" ? validationKeyword.value : keyword.value,
+  set: (value: string) => {
+    if (activeTab.value === "validation") validationKeyword.value = value;
+    else keyword.value = value;
+  },
+});
+const searchLabel = computed(() => {
+  if (activeTab.value === "validation")
+    return t("imageAnnotationValidation.search");
+  return activeTab.value === "results" ? "搜索标签名称" : "搜索批注";
+});
+const searchPlaceholder = computed(() => {
+  if (activeTab.value === "validation")
+    return t("imageAnnotationValidation.placeholder");
+  return activeTab.value === "results"
+    ? "请输入对象名称"
+    : t("imageAnnotationWorkbench.commentPlaceholder");
+});
+const closeLabel = computed(() =>
+  activeTab.value === "validation"
+    ? t("imageAnnotationValidation.close")
+    : "关闭标注对象面板",
+);
 // 样本恢复和新增批注会整体替换父级数组；显式空数组不能回落到预置批注。
 const commentItems = computed(
   () => props.comments ?? createInitialImageAnnotationComments(),
@@ -98,9 +148,11 @@ const {
   dragging: detailDragging,
   start: startDetailDrag,
 } = useDraggableDetailPanel(() => props.canvasElement, detailSlot);
-const activeContentTitle = computed(() =>
-  activeTab.value === "results" ? "标注对象" : "审核批注",
-);
+const activeContentTitle = computed(() => {
+  if (activeTab.value === "validation")
+    return t("imageAnnotationValidation.title");
+  return activeTab.value === "results" ? "标注对象" : "审核批注";
+});
 const labels = computed(() => [
   ...new Set(
     props.results
@@ -183,8 +235,8 @@ function handleCommentDelete(commentId: string): void {
   emit("deleteComment", commentId);
 }
 
-/** 切换右侧竖向页签，批注首期仅提供明确的空状态。 */
-function handleTabChange(tab: "results" | "comments"): void {
+/** 三类内容共用右侧区域；切换只改变展示，不改标注与审核快照。 */
+function handleTabChange(tab: PanelTab): void {
   activeTab.value = tab;
   panelOpen.value = true;
   emit("panelOpenChange", true);
@@ -314,7 +366,10 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
   <aside
     ref="panelRoot"
     class="annotation-result-panel"
-    :class="{ 'annotation-result-panel--closed': !panelOpen }"
+    :class="{
+      'annotation-result-panel--closed': !panelOpen,
+      'annotation-result-panel--light': light,
+    }"
     aria-label="标注对象面板"
   >
     <div
@@ -333,6 +388,10 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
         :show-quality-comment-action="props.isQualityMode"
         :quality-comment="props.qualityComment"
         :storage-busy="props.storageBusy"
+        :required-object-name="props.showValidation"
+        :show-attribute-sync="props.showAttributeSync"
+        :attribute-sync-disabled="props.attributeSyncDisabled"
+        @attribute-sync="emit('attributeSync')"
         @drag-start="startDetailDrag"
         @close="handlePanelCloseDetail"
         @quality-comment="handleQualityCommentOpen"
@@ -362,7 +421,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
         <button
           type="button"
           class="arp-close-button"
-          aria-label="关闭标注对象面板"
+          :aria-label="closeLabel"
           title="关闭"
           @click="handlePanelClose"
         >
@@ -372,16 +431,13 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
       <div class="arp-search-row">
         <div class="arp-search">
           <SearchOutlined /><input
-            v-model="keyword"
-            :aria-label="activeTab === 'results' ? '搜索标签名称' : '搜索批注'"
-            :placeholder="
-              activeTab === 'results'
-                ? '请输入对象名称'
-                : t('imageAnnotationWorkbench.commentPlaceholder')
-            "
+            v-model="searchKeyword"
+            :aria-label="searchLabel"
+            :placeholder="searchPlaceholder"
           />
         </div>
         <button
+          v-if="activeTab !== 'validation'"
           type="button"
           class="arp-filter-button"
           aria-label="筛选"
@@ -528,6 +584,11 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
           </section>
         </div>
       </template>
+      <AnnotationValidationList
+        v-else-if="activeTab === 'validation'"
+        :keyword="validationKeyword"
+        :issues="validationIssues"
+      />
       <div v-else class="arp-comments-list">
         <a-empty
           v-if="!filteredReviewCards.length"
@@ -620,6 +681,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
         role="tab"
         aria-label="标注对象"
         title="标注对象"
+        :aria-selected="activeTab === 'results'"
         :class="{ 'arp-tab--active': activeTab === 'results' }"
         @click="handleTabChange('results')"
       >
@@ -630,10 +692,33 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
         role="tab"
         aria-label="审核批注"
         title="审核批注"
+        :aria-selected="activeTab === 'comments'"
         :class="{ 'arp-tab--active': activeTab === 'comments' }"
         @click="handleTabChange('comments')"
       >
         <MessageOutlined />
+      </button>
+      <button
+        v-if="showValidation"
+        type="button"
+        role="tab"
+        :aria-label="t('imageAnnotationValidation.title')"
+        :title="t('imageAnnotationValidation.title')"
+        :aria-selected="activeTab === 'validation'"
+        :class="{ 'arp-tab--active': activeTab === 'validation' }"
+        @click="handleTabChange('validation')"
+      >
+        <span class="arp-validation-icon">
+          <WarningOutlined />
+          <sup
+            v-if="validationCount"
+            class="arp-validation-count font-xxs"
+            :aria-label="
+              t('imageAnnotationValidation.count', { count: validationCount })
+            "
+            >{{ validationCountDisplay }}</sup
+          >
+        </span>
       </button>
     </nav>
   </aside>
@@ -650,6 +735,12 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
   }
 }
 .annotation-result-panel {
+  /* 独立变量覆盖新增内容，避免浅色皮肤只覆盖旧面板选择器而漏掉异常列表。 */
+  --avl-background: var(--iaw-card-bg, #0b1220);
+  --avl-border: var(--iaw-card-border, #20314a);
+  --avl-text: var(--iaw-text, #dce6f5);
+  --avl-text-secondary: var(--iaw-text-secondary, #b7c4d7);
+  --avl-text-muted: var(--iaw-text-muted, #8798b1);
   box-sizing: border-box;
   position: absolute;
   z-index: 10;
@@ -667,6 +758,39 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
 }
 .annotation-result-panel--closed {
   width: 48px;
+}
+.annotation-result-panel--light {
+  --avl-background: var(--iaw-light-card, #fff);
+  --avl-border: var(--iaw-light-border, #e5e7eb);
+  --avl-text: var(--iaw-light-text-primary, #111827);
+  --avl-text-secondary: var(--iaw-light-text-secondary, #4b5563);
+  --avl-text-muted: var(--iaw-light-text-muted, #6b7280);
+}
+/* 角标锚定图标右上角，不占用页签尺寸或改变图标间距。 */
+.arp-validation-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+.arp-validation-count {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  display: flex;
+  min-width: 14px;
+  height: 14px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--dm-error, #ff4d4f);
+  color: #fff;
+  line-height: 14px;
+  font-weight: 400;
+  box-shadow: 0 0 0 1px var(--avl-background);
 }
 .arp-detail-slot {
   position: absolute;

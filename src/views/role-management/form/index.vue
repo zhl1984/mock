@@ -360,9 +360,6 @@ watch(
               />
             </a-tabs>
             <div v-if="activeTab === 'feature'" class="rfp-permissions">
-              <div class="rfp-hint">
-                {{ t("roleManagement.createPage.permissionHint") }}
-              </div>
               <div class="rfp-tree-shell">
                 <div class="rfp-tree" role="tree">
                   <section
@@ -462,10 +459,6 @@ watch(
   flex-direction: column;
   gap: 16px;
   margin-bottom: 20px;
-}
-
-.rfp-hint {
-  color: var(--dm-text-3);
 }
 
 .rfp-tree-shell {

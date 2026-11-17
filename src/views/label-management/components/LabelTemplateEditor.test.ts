@@ -465,7 +465,7 @@ describe("label template editor", () => {
     )!;
 
     expect(section.textContent).toContain("匹配模型标签");
-    expect(section.textContent).toContain("对模型预标注提供标签对应关系");
+    expect(section.textContent).not.toContain("对模型预标注提供标签对应关系");
     expect(section.textContent).not.toContain("平台标签");
     expect(section.textContent).not.toContain("模型对应标签");
     expect(toggle.getAttribute("aria-checked")).toBe("false");
@@ -1017,6 +1017,46 @@ describe("label template editor", () => {
     },
   );
 
+  it("基本信息和属性信息独立收起，重新展开保留输入及属性实例", async () => {
+    const container = await mountEditor();
+    const input = container.querySelector<HTMLInputElement>(
+      ".label-editor-basic-name-input",
+    )!;
+    input.value = "保留折叠草稿";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const basic = container.querySelector<HTMLElement>(
+      "#label-editor-basic-content",
+    )!;
+    const attributes = container.querySelector<HTMLElement>(
+      "#label-editor-attributes-content",
+    )!;
+    const attributeInput = attributes.querySelector("input");
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="收起基本信息"]')!
+      .click();
+    await nextTick();
+    expect(basic.style.display).toBe("none");
+    expect(attributes.style.display).not.toBe("none");
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="收起属性信息"]')!
+      .click();
+    await nextTick();
+    expect(attributes.style.display).toBe("none");
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="展开基本信息"]')!
+      .click();
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="展开属性信息"]')!
+      .click();
+    await nextTick();
+    expect(basic.style.display).not.toBe("none");
+    expect(attributes.style.display).not.toBe("none");
+    expect(basic.querySelector("input")).toBe(input);
+    expect(input.value).toBe("保留折叠草稿");
+    expect(attributes.querySelector("input")).toBe(attributeInput);
+  });
+
   it("仅从底部新增属性，保留删除和展开收起类型配置", async () => {
     const container = await mountEditor();
     const attributeRows = () =>
@@ -1483,7 +1523,7 @@ describe("label template editor", () => {
     await nextTick();
     expect(
       container.querySelector(".label-editor-detail")?.textContent,
-    ).toContain("对整个资源进行分类与更详细的属性描述");
+    ).toContain("属性信息");
     expect(
       container.querySelector(".label-editor-detail")?.textContent,
     ).not.toContain("标注工具");

@@ -66,14 +66,14 @@
         '--pc-workspace-bottom': `${workspaceBottomInset.value}px`,
     }));
     let canvasObserver: ResizeObserver | undefined;
-    /** 以整个中央工作区为基准，同步半高尺寸和底边定位。 */
+    /** 以整个中央工作区为基准，同步75%高度上限和底边定位。 */
     function updateSettingsHeight(): void {
         const canvas = trigger.value
             ?.closest('.content-container')
             ?.querySelector('.main-container');
         if (canvas && trigger.value) {
             const bounds = canvas.getBoundingClientRect();
-            settingsHeight.value = bounds.height / 2;
+            settingsHeight.value = bounds.height * 0.75;
             workspaceBottomInset.value = window.innerHeight - bounds.bottom;
         }
     }
@@ -191,7 +191,7 @@
     .pc-workbench-settings-popover .ant-popover-inner {
         position: relative;
         box-sizing: border-box;
-        height: var(--pc-settings-height);
+        max-height: var(--pc-settings-height);
         border: 1px solid var(--pc-settings-border);
         border-radius: 8px;
         background: var(--pc-settings-bg);
@@ -203,7 +203,7 @@
     .pc-workbench-settings-popover .ant-popover-inner-content {
         box-sizing: border-box;
         // Popover内部另有包装层，直接以面板高度限位，不依赖百分比高度传递。
-        height: calc(var(--pc-settings-height) - 2px);
+        max-height: calc(var(--pc-settings-height) - 2px);
         padding: 16px;
         overflow-y: auto;
         overflow-x: hidden;

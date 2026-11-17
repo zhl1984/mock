@@ -81,6 +81,7 @@ export function createRectTag(
     return element;
 }
 export interface IRectOption {
+    squareCorners?: boolean;
     minSize: THREE.Vector2;
     moveAble: boolean;
     rotateAble: boolean;
@@ -252,8 +253,9 @@ export class RectTool extends BasicSvg<IRectEvent> {
     };
     center = new THREE.Vector2();
     size = new THREE.Vector2(1, 1);
-    constructor(container: HTMLDivElement) {
+    constructor(container: HTMLDivElement, option: Partial<IRectOption> = {}) {
         super(container);
+        Object.assign(this.option, option);
         this.rectWrap = createRectTag('g', 'wrap-4') as SVGGElement;
         this.init();
     }
@@ -268,7 +270,7 @@ export class RectTool extends BasicSvg<IRectEvent> {
         Object.assign(this.option, option);
         let { circleStyle, lineStyle, rotateStyle } = option;
         if (circleStyle) {
-            setStyle(this.rectWrap.querySelectorAll('circle'), circleStyle);
+            setStyle(this.rectWrap.querySelectorAll('.rect-dot'), circleStyle);
         }
         if (lineStyle) {
             const node = this.rectWrap.querySelector('rect.rect-bg') as SVGRectElement;
@@ -344,6 +346,16 @@ export class RectTool extends BasicSvg<IRectEvent> {
         }
 
         if (config.dot) {
+            if (this.option.squareCorners) {
+                // 仅点云三视图使用方形控制点，保留其他RectTool调用方的圆点。
+                (['lt', 'lb', 'rb', 'rt'] as Info[]).forEach((info) => {
+                    const dot = createRectTag('rect', info, { width: '7', height: '7' });
+                    dot.classList.remove('rect-line');
+                    dot.classList.add('rect-dot');
+                    rectWrap.appendChild(dot);
+                });
+                return;
+            }
             let dotLT = createRectTag('circle', 'lt', {
                 cx: '0',
                 cy: '0',
@@ -381,8 +393,8 @@ export class RectTool extends BasicSvg<IRectEvent> {
         let dir = get(THREE.Vector2, 0);
         let newPos = get(THREE.Vector2, 1);
         childNodes.forEach((node) => {
-            if (node.nodeName === 'circle') {
-                let circle = node as SVGCircleElement;
+            if ((node as Element).classList.contains('rect-dot')) {
+                let circle = node as SVGElement;
                 let info = circle.getAttributeNS(null, 'data-info') as Info;
                 getDotDir(info, dir);
                 dir.multiplyScalar(0.5);
@@ -390,8 +402,13 @@ export class RectTool extends BasicSvg<IRectEvent> {
                 newPos.add(this.padding);
 
                 // circle.style.transform = `translate(${newPos.x}px, ${newPos.y}px)`;
-                circle.setAttributeNS(null, 'cx', newPos.x.toFixed(2));
-                circle.setAttributeNS(null, 'cy', newPos.y.toFixed(2));
+                if (node.nodeName === 'rect') {
+                    circle.setAttributeNS(null, 'x', (newPos.x - 3.5).toFixed(2));
+                    circle.setAttributeNS(null, 'y', (newPos.y - 3.5).toFixed(2));
+                } else {
+                    circle.setAttributeNS(null, 'cx', newPos.x.toFixed(2));
+                    circle.setAttributeNS(null, 'cy', newPos.y.toFixed(2));
+                }
             } else {
                 let rect = node as SVGRectElement;
                 let info = rect.getAttributeNS(null, 'data-info') as Info;

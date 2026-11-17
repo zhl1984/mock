@@ -1,15 +1,69 @@
+/** 同轨迹跨帧同步使用独立文案，和对象属性字段名共用现有字典。 */
+export const imageAnnotationSync = {
+  title: "属性同步",
+  size: "尺寸",
+  data: "同步数据",
+  range: "同步帧范围",
+  startFrame: "起始帧",
+  endFrame: "结束帧",
+  to: "至",
+  allFrames: "全选",
+  frame: "帧",
+  rangeError: "请输入1至{total}之间的整数，起始帧不能大于结束帧",
+  selectionError: "请至少选择一项同步数据",
+  success: "已同步{count}帧",
+  noChanges: "所选范围内没有需要同步的变化",
+  skipped: "{count}帧因尺寸越界或几何异常已跳过，保留原数据",
+};
+
 /** 2D 工作台的时间轴及工具提示，统一供画布、播放控件和帮助面板使用。 */
+export const imageAnnotationValidation = {
+  title: "异常校验",
+  status: "异常",
+  count: "{count} 条异常",
+  search: "搜索异常信息",
+  placeholder: "请输入对象名称或异常内容",
+  filter: "筛选异常类型",
+  clearFilter: "清空筛选",
+  empty: "暂无匹配的异常信息",
+  noIssues: "暂无异常信息",
+  objectName: "对象名称",
+  submitFailed: "提交失败：存在必填属性缺失，请填写对象名称后再提交",
+  close: "关闭异常校验面板",
+  types: {
+    required: "必填属性缺失",
+  },
+};
+
 export const imageAnnotationAi = {
   title: "AI标注",
   model: "选择模型",
   modelPlaceholder: "请选择模型",
   confidence: "置信度",
+  tabs: { model: "模型标注", prompt: "交互分割", auto: "自动标注" },
+  label: "选择标签",
+  region: "标注区域",
+  regionFields: { x: "X坐标", y: "Y坐标", width: "宽度", height: "高度" },
+  pickRegion: "框选标注区域",
+  clear: "清除",
+  regionError: "请完整填写图片范围内的有效区域",
+  convertPolygon: "将掩膜转换为多边形",
+  startWithBox: "从矩形框开始",
+  addPrompts: "添加视觉提示",
+  cancelInput: "取消输入",
+  promptOutside: "请在标注区域内添加视觉提示",
+  mapping: "标签映射",
+  sourceLabel: "模型标签",
+  targetLabel: "目标标签",
+  targetFor: "{label}的目标标签",
+  deleteMapping: "删除{label}映射",
+  addMapping: "添加映射",
   reset: "重置",
   run: "运行",
   modelsFailed: "模型列表加载失败，请重新打开面板重试",
   runFailed: "AI标注运行失败，请重试",
   success: "已生成 {count} 个模拟标注对象",
-  empty: "当前置信度下没有模拟标注结果",
+  empty: "当前配置下没有模拟标注结果",
 };
 
 export const imageAnnotationSettings = {

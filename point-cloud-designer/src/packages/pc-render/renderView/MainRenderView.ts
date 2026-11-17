@@ -33,6 +33,10 @@ export default class MainRenderView extends Render {
     selectColor: THREE.Color = new THREE.Color(1, 0, 0);
     backgroundColor: THREE.Color = new THREE.Color(0, 0, 0);
     boxInvertMatrix: THREE.Matrix4 = new THREE.Matrix4();
+    private selectionBounds = new THREE.Box3(
+        new THREE.Vector3(-0.5, -0.5, -0.5),
+        new THREE.Vector3(0.5, 0.5, 0.5),
+    );
 
     constructor(container: HTMLDivElement, pointCloud: PointCloud, config: any = {}) {
         super(config.name || '');
@@ -192,7 +196,7 @@ export default class MainRenderView extends Render {
 
     renderFrame() {
         // let { scene, groupPoints } = this.pointCloud;
-        let { groupPoints, scene, selection, annotate3D, selectionMap } = this.pointCloud;
+        let { groupPoints, scene, selection, annotate3D } = this.pointCloud;
 
         this.updateSize();
 
@@ -200,14 +204,17 @@ export default class MainRenderView extends Render {
 
         let object3d = selection.find((item) => item instanceof Box);
 
-        if (object3d && object3d.visible) {
+        if (object3d && object3d.visible && groupPoints.children.length > 0) {
             // render points
             let groupPoint = groupPoints.children[0] as THREE.Points;
             let box = object3d as Box;
             box.updateMatrixWorld();
             // if (!box.geometry.boundingBox) box.geometry.computeBoundingBox();
 
-            let bbox = box.geometry.boundingBox as THREE.Box3;
+            // 朝向箭头属于线框几何，但不属于需要染色的框体内部。
+            let bbox = box.geometryKind === 'cuboid'
+                ? this.selectionBounds
+                : box.geometry.boundingBox as THREE.Box3;
             let material = groupPoint.material as PointsMaterial;
 
             let oldHasFilterBox = material.getUniforms('hasFilterBox');
@@ -218,7 +225,7 @@ export default class MainRenderView extends Render {
                     type: 0,
                     min: bbox.min,
                     max: bbox.max,
-                    color: this.selectColor,
+                    color: box.color,
                     matrix: this.boxInvertMatrix.copy(box.matrixWorld).invert(),
                 },
             });
@@ -236,19 +243,19 @@ export default class MainRenderView extends Render {
 
             // render select
             // let select = selection[0];
-            this.renderBox(box, this.selectColor);
+            this.renderBox(box);
         } else {
             annotate3D.visible = false;
             this.renderer.render(scene, this.camera);
             annotate3D.visible = true;
             annotate3D.children.forEach((box) => {
-                this.renderBox(box as Box, selectionMap[box.uuid] ? this.selectColor : undefined);
+                this.renderBox(box as Box);
             });
         }
     }
 
-    /** 轮廓沿用原有高亮规则，面填充始终使用对象标签色。 */
-    renderBox(box: Box, color?: THREE.Color) {
+    /** 选中和悬停时保持标签色轮廓，淡填充仍沿用现有交互。 */
+    renderBox(box: Box) {
         renderObjectFill(
             box,
             this.renderer,
@@ -259,13 +266,13 @@ export default class MainRenderView extends Render {
 
         if (box.dashed) {
             let dashedMaterial = box.dashedMaterial;
-            dashedMaterial.color = color || box.color;
+            dashedMaterial.color = box.color;
             box.material = dashedMaterial;
             this.renderer.render(box, this.camera);
             box.material = boxMaterial;
         } else {
             let oldColor = boxMaterial.color;
-            boxMaterial.color = color || box.color;
+            boxMaterial.color = box.color;
             this.renderer.render(box, this.camera);
             boxMaterial.color = oldColor;
         }

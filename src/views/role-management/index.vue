@@ -48,6 +48,7 @@ const columns = computed<DmTableColumn<RoleRow>[]>(() => [
     title: t("roleManagement.columns.name"),
     dataIndex: "name",
     key: "name",
+    className: "font-bold",
     width: 180,
   },
   {

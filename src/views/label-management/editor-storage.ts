@@ -1,6 +1,7 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import type { LabelTemplateEditorData } from "./editor-model";
 import { isLabelRuleBindings } from "./rule-bindings";
+import { isSkeletonConfig } from "./skeleton-model";
 
 const STORAGE_PREFIX = "label-template-editor:";
 
@@ -13,6 +14,9 @@ export function isEditorData(value: unknown): value is LabelTemplateEditorData {
     typeof data.name === "string" &&
     Array.isArray(data.labels) &&
     Array.isArray(data.globalLabels) &&
+    [...data.labels, ...data.globalLabels].every(
+      (item) => item?.skeleton === undefined || isSkeletonConfig(item.skeleton),
+    ) &&
     (data.labelRuleBindings === undefined ||
       isLabelRuleBindings(data.labelRuleBindings))
   );

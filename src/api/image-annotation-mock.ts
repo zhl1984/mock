@@ -242,14 +242,17 @@ function normalizeGlobalResult(
     return {
       ...result,
       label: "道路",
-      labelName: "道路",
+      // 仅迁移旧默认名，保留用户显式清空或自定义的对象名称草稿。
+      labelName:
+        result.labelName === "事件" ? "道路" : (result.labelName ?? "道路"),
       ...createDefaultRoadAttributes(result),
     };
   if (result.id === "global-weather")
     return {
       ...result,
       label: "环境",
-      labelName: "环境",
+      labelName:
+        result.labelName === "天气" ? "环境" : (result.labelName ?? "环境"),
       ...createDefaultEnvironmentAttributes(result),
     };
   return result;
