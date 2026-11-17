@@ -428,6 +428,8 @@ export type DatasetSample = {
   id: number;
   name: string | null;
   imagePath: string | null;
+  /** 列表缩略图地址；为空时由展示层回退原图。 */
+  thumbnailPath: string | null;
 };
 
 export type DatasetSampleListParams = {
@@ -446,6 +448,7 @@ export type DatasetSampleListResult = {
 type DatasetSampleDto = {
   itemId: number;
   imagePath?: string | null;
+  thumbnailPath?: string | null;
   name?: string | null;
 };
 
@@ -488,6 +491,7 @@ function toDatasetSample(dto: DatasetSampleDto): DatasetSample {
     id: dto.itemId,
     name: dto.name ?? null,
     imagePath: dto.imagePath ?? null,
+    thumbnailPath: dto.thumbnailPath ?? null,
   };
 }
 

@@ -55,7 +55,7 @@ describe("dataset sample request failures", () => {
       data: { list: [{ itemId: 132 }], total: 1, pageNo: 1, pageSize: 30 },
     });
     await expect(getDatasetSamplesApi({ datasetId: 101 })).resolves.toEqual({
-      list: [{ id: 132, name: null, imagePath: null }],
+      list: [{ id: 132, name: null, imagePath: null, thumbnailPath: null }],
       total: 1,
       page: 1,
       pageSize: 30,
@@ -73,6 +73,31 @@ describe("dataset sample request failures", () => {
 });
 
 describe("dataset multipart contract", () => {
+  it("preserves thumbnail and original image paths separately", async () => {
+    respondWith(200, {
+      code: "0",
+      data: {
+        list: [
+          {
+            itemId: 132,
+            imagePath: "/original.jpg",
+            thumbnailPath: "/thumb.jpg",
+          },
+        ],
+        total: 1,
+        pageNo: 1,
+        pageSize: 10,
+      },
+    });
+    const result = await getDatasetSamplesApi({ datasetId: 101 });
+    expect(result.list[0]).toEqual({
+      id: 132,
+      name: null,
+      imagePath: "/original.jpg",
+      thumbnailPath: "/thumb.jpg",
+    });
+  });
+
   it("keeps non-success datasets and their upload summary", async () => {
     respondWith(200, {
       code: "0",

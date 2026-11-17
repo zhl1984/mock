@@ -8,6 +8,7 @@ import type {
   ScenarioIframeLabelAttribute,
   ScenarioIframeLabelConfig,
   ScenarioIframeQualityRecord,
+  ScenarioIframeQualityReviewRecords,
 } from "@/views/scenario-iframe/api";
 
 import { formatDateTime } from "@/utils/format";
@@ -22,6 +23,7 @@ import type {
 
 /** 全局标签在公共面板中共用一个固定分组，负数避免与后端标签 ID 冲突。 */
 export const TWO_D_GLOBAL_LABEL_GROUP_ID = -1;
+const CURRENT_REVIEW_GROUP_KEY = "current";
 
 /** 将 JSON 对象收窄为可安全读取的键值结构。 */
 function toJsonObject(
@@ -226,4 +228,25 @@ export function toQualityHistoryItems(
       groupKey: record.createdByName?.trim() || `unknown-${record.id}`,
     };
   });
+}
+
+/** 新接口分别返回正在审核的问题和归档分组，沿用 2D 的展示及定位模型。 */
+export function toQualityReviewHistoryItems(
+  records: ScenarioIframeQualityReviewRecords,
+  translate: (key: string) => string,
+): QualityHistoryItem[] {
+  // current 可以为 null；空问题列表不能生成伪造的批注行。
+  const current = toQualityHistoryItems(
+    records.current?.issues ?? [],
+    translate,
+  ).map((item) => ({ ...item, groupKey: CURRENT_REVIEW_GROUP_KEY }));
+  const history = records.history.list.flatMap((group) =>
+    toQualityHistoryItems(group.issues, translate).map((item) => ({
+      ...item,
+      record: { ...item.record, reviewerName: group.reviewerName },
+      // 同一审核人的不同审核批次保持独立，问题 ID 仍用于对象定位。
+      groupKey: String(group.id),
+    })),
+  );
+  return [...current, ...history];
 }

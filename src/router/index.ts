@@ -956,7 +956,9 @@ async function redirectToLogin(toFullPath?: string): Promise<void> {
 
   const loginLocation = router.resolve({
     name: platform === "2" ? "admin-login" : "login",
-    query: { redirect: toFullPath || currentPath },
+    // 默认不会再跳转到之前过期的界面，除非严格指定
+    query: { redirect: toFullPath },
+    // query: { redirect: toFullPath || currentPath },
   });
 
   // 通过整页刷新重建 Vue/Pinia 实例，统一清理所有会话级 Store 缓存。

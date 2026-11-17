@@ -38,15 +38,19 @@ export function buildHumanSnapshot(
   original: ScenarioIframeAnnotationObject[],
   effective: ScenarioBusinessObjectDraft[],
   previous: ScenarioIframeAnnotationInput[] = [],
+  deletedOrigins: ReadonlySet<number> = new Set(),
 ): ScenarioIframeAnnotationInput[] {
   const frontIds = new Set<string>();
   const modelIds = new Set(
     original.filter((item) => item.source === "MODEL").map((item) => item.id),
   );
   const originalHuman = original.filter((item) => item.source === "HUMAN");
+  const deletedModels = new Set(deletedOrigins);
   // 某些结果查询只返回人工覆盖，仍需保留其指向模型的删除语义。
   for (const item of originalHuman) {
     if (item.originObjectId) modelIds.add(item.originObjectId);
+    if (item.reviewAction === "DELETE" && item.originObjectId)
+      deletedModels.add(item.originObjectId);
   }
   const humans: ScenarioIframeAnnotationInput[] = [];
   const visibleModels = new Set<number>();
@@ -54,11 +58,34 @@ export function buildHumanSnapshot(
     if (!item.frontId || frontIds.has(item.frontId))
       throw new Error("对象前端身份为空或重复");
     frontIds.add(item.frontId);
+    // 撤销命令可以携带保存前的 MODEL 身份，先用稳定前端身份找回人工覆盖。
+    const originHint =
+      item.originObjectId ?? (item.source === "MODEL" ? item.id : null);
+    const known =
+      originalHuman.find(
+        (entry) =>
+          entry.id === item.id || objectFrontId(entry) === item.frontId,
+      ) ??
+      originalHuman.find(
+        (entry) =>
+          originHint &&
+          deletedModels.has(originHint) &&
+          entry.originObjectId === originHint,
+      );
+    const origin =
+      item.originObjectId ??
+      known?.originObjectId ??
+      (item.id && (modelIds.has(item.id) || deletedModels.has(item.id))
+        ? item.id
+        : null);
     if (item.source === "MODEL") {
-      if (!item.id || !modelIds.has(item.id))
+      if (!origin || (!modelIds.has(origin) && !deletedModels.has(origin)))
         throw new Error("模型对象不属于已查询帧");
-      visibleModels.add(item.id);
-      continue;
+      // 未保存删除仍可取消墓碑；已提交删除必须以有效 MODIFY 显式恢复。
+      if (!deletedModels.has(origin)) {
+        visibleModels.add(origin);
+        continue;
+      }
     }
     if (
       !Number.isSafeInteger(item.labelId) ||
@@ -67,16 +94,10 @@ export function buildHumanSnapshot(
     )
       throw new Error("对象标签或几何缺失");
     // 撤销/重做可能仍携带旧快照，以已恢复的稳定前端身份补回后端主键。
-    const known = originalHuman.find(
-      (entry) => entry.id === item.id || objectFrontId(entry) === item.frontId,
-    );
     const prior = previous.find((entry) => entry.frontId === item.frontId);
-    const origin =
-      item.originObjectId ??
-      known?.originObjectId ??
-      (item.id && modelIds.has(item.id) ? item.id : null);
-    // 仅信任当前帧或已确认草稿的身份，撤销已保存删除后按新增恢复。
-    const id = known?.id ?? prior?.id;
+    // 不复用已过滤墓碑的旧 ID；恢复时由会话按需取得正式人工身份。
+    const id =
+      known?.id ?? (prior?.reviewAction !== "DELETE" ? prior?.id : undefined);
     if (
       humans.some(
         (entry) =>
@@ -85,7 +106,7 @@ export function buildHumanSnapshot(
       )
     )
       throw new Error("人工对象身份或模型覆盖重复");
-    if (origin && !modelIds.has(origin) && known?.originObjectId !== origin)
+    if (origin && !modelIds.has(origin) && !deletedModels.has(origin))
       throw new Error("人工覆盖引用了当前帧之外的模型");
     const content = {
       ...(id ? { id } : {}),

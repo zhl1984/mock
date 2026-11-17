@@ -623,6 +623,10 @@ watch(
     </header>
     <div class="dm-table__content">
       <ATable v-if="mergedTableProps.columns?.length" v-bind="mergedTableProps">
+        <!-- 复用原生过滤触发器的激活配色，并保留调用方自定义插槽优先级。 -->
+        <template v-if="!slots.customFilterIcon" #customFilterIcon>
+          <DmIconFont name="filter" />
+        </template>
         <template #emptyText>
           <slot name="emptyText">
             <AEmpty :description="t('components.table.empty')" />

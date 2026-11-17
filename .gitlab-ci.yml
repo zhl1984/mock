@@ -91,7 +91,7 @@ mr-protect-gitlab-ci:
       fi
       fail ".gitlab-ci.yml 与目标分支 ${TARGET} 不一致"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(test|master|main)$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(test|master|main)$|^feature\/.+$/'
       when: on_success
     - when: never
 
@@ -109,7 +109,7 @@ mr-validate:
     - yarn install --immutable
     - yarn type-check
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$|^feature\/.+$/'
 
 # CI 文件结构自检：不再检查 BRANCH_ROLE，三分支共用同一份配置
 validate-release-ci:
@@ -148,7 +148,7 @@ validate-release-ci:
       esac
       echo "validate-release-ci OK: unified three-environment configuration"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$|^feature\/.+$/'
       when: on_success
     - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
       when: on_success
