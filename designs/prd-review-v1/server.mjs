@@ -10,9 +10,6 @@ import { dirname, join, basename, resolve } from "node:path";
 import { TextDecoder } from "node:util";
 import { htmlLimit, htmlPolicy, staticHtml } from "./static-html.mjs";
 
-import { TextDecoder } from "node:util";
-import { htmlLimit, htmlPolicy, staticHtml } from "./static-html.mjs";
-
 import {
   readIterations,
   updateIterations,
