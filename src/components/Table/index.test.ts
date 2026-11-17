@@ -366,11 +366,11 @@ describe("表格 Excel 导出", () => {
   });
 });
 
-describe("固定列定宽策略集成", () => {
-  it("默认启用定宽策略，关闭后恢复原生配置", async () => {
+describe("列宽平分集成", () => {
+  it("默认平分剩余宽度，关闭后恢复列上的 width", async () => {
     const props = reactive({
       columnManager: false,
-      preserveFixedColumnWidth: true,
+      equalColumnWidth: true,
       columns: [
         { key: "a", fixed: "left", width: 100 },
         { key: "b", width: 200 },
@@ -380,17 +380,18 @@ describe("固定列定宽策略集成", () => {
     await mountTable(props);
     expect(renderState.mock.lastCall?.[0].tableLayout).toBe("fixed");
     expect(renderState.mock.lastCall?.[0].scroll).toMatchObject({
-      x: "max(100%, 300px)",
+      x: "max(100%, 220px)",
     });
     expect(renderColumns.mock.lastCall?.[0]?.[1]?.width).toBe(
-      "calc(100% - 100px)",
+      "calc((100% - 100px) / 1)",
     );
-    props.preserveFixedColumnWidth = false;
+    props.equalColumnWidth = false;
     await nextTick();
     expect(renderState.mock.lastCall?.[0].tableLayout).toBeUndefined();
     expect(renderColumns.mock.lastCall?.[0]?.[1]?.width).toBe(200);
     expect(renderState.mock.lastCall?.[0]).not.toHaveProperty(
-      "preserveFixedColumnWidth",
+      "equalColumnWidth",
     );
+    expect(renderState.mock.lastCall?.[0]).not.toHaveProperty("columnMinWidth");
   });
 });
