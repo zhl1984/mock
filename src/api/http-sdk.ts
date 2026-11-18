@@ -1,7 +1,4 @@
-import { toLogin } from "@/router/toLogin";
-
-// 同一页面的并发 401 只向顶层通知一次。
-let loginNotificationSent = false;
+import { requestLogin } from "@/router/toLogin";
 
 /** 请求前配置，重复请求取消默认关闭，函数策略可按请求生成 key。 */
 export interface SdkRequestConfig {
@@ -143,27 +140,7 @@ async function request<T>(
       };
       let cause: unknown = new Error("Request failed with status code 401");
       try {
-        // 嵌入页面的登录失效必须由 top 退出，避免某层 iframe 单独展示登录页。
-        if (window.top && window.top !== window) {
-          if (!loginNotificationSent) {
-            window.top.postMessage(
-              {
-                channel: "scenario-annotation",
-                protocolVersion: "1.0",
-                type: "TO_LOGIN",
-                target: "scenario",
-                source:
-                  window.frameElement?.getAttribute(
-                    "data-scenario-platform-type",
-                  ) || "platform",
-              },
-              window.location.origin,
-            );
-            loginNotificationSent = true;
-          }
-        } else {
-          await toLogin();
-        }
+        await requestLogin();
       } catch (error) {
         // 导航或响应体读取失败仍保留已确认的 HTTP 401。
         cause = error;

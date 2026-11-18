@@ -35,3 +35,30 @@ export async function toLogin(toFullPath?: string): Promise<void> {
     loginRedirectPromise = null;
   }
 }
+
+// 两个请求模块共享通知状态，避免同页重复 401 多次发送。
+let loginNotificationSent = false;
+
+/** 请求鉴权失败时通知顶层场景；已处于顶层则执行本地登录导航。 */
+export async function requestLogin(): Promise<void> {
+  // 嵌入页面的登录失效必须由 top 退出，避免某层 iframe 单独展示登录页。
+  if (window.top && window.top !== window) {
+    if (!loginNotificationSent) {
+      window.top.postMessage(
+        {
+          channel: "scenario-annotation",
+          protocolVersion: "1.0",
+          type: "TO_LOGIN",
+          target: "scenario",
+          source:
+            window.frameElement?.getAttribute("data-scenario-platform-type") ||
+            "platform",
+        },
+        window.location.origin,
+      );
+      loginNotificationSent = true;
+    }
+  } else {
+    await toLogin();
+  }
+}

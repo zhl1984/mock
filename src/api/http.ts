@@ -2,7 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { Modal } from "ant-design-vue";
 
 import { i18n } from "@/locales";
-import { toLogin } from "@/router";
+import { requestLogin } from "@/router/toLogin";
 
 export interface HttpError extends Error {
   code?: string;
@@ -189,7 +189,12 @@ http.interceptors.response.use(
 
       // 登录失效不弹窗，统一销毁当前会话并跳转至对应登录页。
       if (httpError.status === 401) {
-        await toLogin();
+        try {
+          await requestLogin();
+        } catch (cause) {
+          // 通知或导航失败仍向调用方保留已确认的 HTTP 401。
+          Object.assign(httpError, { cause });
+        }
         return Promise.reject(httpError);
       }
 

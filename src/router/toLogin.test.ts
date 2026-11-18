@@ -21,6 +21,32 @@ function setupWindow(pathname = "/workbench", platform = "1") {
 }
 
 describe("shared login redirect", () => {
+  it("notifies top once without navigating the embedded window", async () => {
+    const { currentWindow, replace } = setupWindow();
+    const postMessage = vi.fn();
+    vi.stubGlobal("window", { ...currentWindow, top: { postMessage } });
+    const { requestLogin } = await import("./toLogin");
+    await Promise.all([requestLogin(), requestLogin()]);
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        type: "TO_LOGIN",
+        source: "platform",
+        target: "scenario",
+      }),
+      "https://example.test",
+    );
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("navigates locally when the current window is top", async () => {
+    vi.stubEnv("BASE_URL", "/");
+    const { currentWindow, replace } = setupWindow();
+    Object.assign(currentWindow, { top: currentWindow });
+    const { requestLogin } = await import("./toLogin");
+    await requestLogin();
+    expect(replace).toHaveBeenCalledWith("/login");
+  });
+
   it.each([
     { platform: "1", base: "/", expected: "/login" },
     { platform: "2", base: "/console/", expected: "/console/admin/login" },

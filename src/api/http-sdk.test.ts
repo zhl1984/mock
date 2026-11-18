@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import http from "./http-sdk";
-import { toLogin } from "@/router/toLogin";
+import { requestLogin } from "@/router/toLogin";
 
-vi.mock("@/router/toLogin", () => ({ toLogin: vi.fn() }));
+vi.mock("@/router/toLogin", () => ({ requestLogin: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -60,7 +60,7 @@ describe("fetch SDK transport", () => {
       status: 401,
       message: "inner",
     });
-    expect(toLogin).toHaveBeenCalledOnce();
+    expect(requestLogin).toHaveBeenCalledOnce();
   });
 
   it.each(["navigation", "body"])(
@@ -69,7 +69,7 @@ describe("fetch SDK transport", () => {
       const cause = new Error("unavailable");
       const response = new Response("", { status: 401 });
       if (failure === "navigation")
-        vi.mocked(toLogin).mockRejectedValueOnce(cause);
+        vi.mocked(requestLogin).mockRejectedValueOnce(cause);
       else vi.spyOn(response, "text").mockRejectedValueOnce(cause);
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
       await expect(http.get("/private")).rejects.toMatchObject({
@@ -77,35 +77,9 @@ describe("fetch SDK transport", () => {
         code: "ERR_BAD_REQUEST",
         originalError: cause,
       });
-      expect(toLogin).toHaveBeenCalledOnce();
+      expect(requestLogin).toHaveBeenCalledOnce();
     },
   );
-
-  it("notifies top instead of parent and still rejects embedded 401", async () => {
-    const topPost = vi.fn();
-    const parentPost = vi.fn();
-    vi.stubGlobal("window", {
-      top: { postMessage: topPost },
-      parent: { postMessage: parentPost },
-      location: {
-        href: "https://example.test/panel",
-        origin: "https://example.test",
-      },
-      frameElement: null,
-    });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockImplementation(async () => new Response("", { status: 401 })),
-    );
-    await expect(http.get("/private")).rejects.toMatchObject({ status: 401 });
-    await expect(http.get("/private")).rejects.toMatchObject({ status: 401 });
-    expect(topPost).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ type: "TO_LOGIN", source: "platform" }),
-      "https://example.test",
-    );
-    expect(parentPost).not.toHaveBeenCalled();
-    expect(toLogin).not.toHaveBeenCalled();
-  });
 
   it("cancels the previous request with the same autoCancel key", async () => {
     vi.stubGlobal(
