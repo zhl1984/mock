@@ -1,0 +1,66 @@
+import {
+  inject,
+  provide,
+  shallowRef,
+  type InjectionKey,
+  type ShallowRef,
+} from "vue";
+import { getImageAnnotationTemplateColors } from "@/api/image-annotation-skeleton";
+import { getImageAnnotationLabelColor } from "./labelColors";
+import type { ImageAnnotationResult } from "./types";
+
+type LabelColor = { id: string; label: string; color: string };
+type ColorTarget =
+  | string
+  | LabelColor
+  | Pick<ImageAnnotationResult, "label" | "skeleton">;
+interface LabelColors {
+  labels: ShallowRef<LabelColor[]>;
+  refresh: () => Promise<void>;
+}
+const colorKey: InjectionKey<LabelColors> = Symbol("2d-template-label-colors");
+
+/** 工作台拥有配色会话，卸载后自然释放；不把颜色加载写进标注及撤销历史。 */
+export function provideAnnotationLabelColors() {
+  const labels = shallowRef<LabelColor[]>([]);
+  let requestVersion = 0;
+  const state: LabelColors = {
+    labels,
+    async refresh() {
+      const version = ++requestVersion;
+      try {
+        const next = await getImageAnnotationTemplateColors();
+        if (version === requestVersion) labels.value = next;
+      } catch (error) {
+        // 模板故障只保留已有颜色，独立骨骼面板继续负责展示模板加载错误。
+        console.warn("2D label colors could not be refreshed", error);
+      }
+    },
+  };
+  provide(colorKey, state);
+  return state;
+}
+
+/** ID优先，名称次之；旧骨骼快照兜底。独立/医疗调用不依赖模板上下文。 */
+export function useAnnotationLabelColors() {
+  const context = inject(colorKey, undefined);
+  /** 所有标签级展示共用此解析，骨骼点边自身配色不经过此入口。 */
+  function getColor(target: ColorTarget): string {
+    const item = typeof target === "string" ? undefined : target;
+    const option = item && "color" in item ? item : undefined;
+    const result = item && "skeleton" in item ? item : undefined;
+    const labelId = option?.id ?? result?.skeleton?.labelId;
+    const label = typeof target === "string" ? target : target.label;
+    const colors = context?.labels.value ?? [];
+    const template =
+      (labelId && colors.find((item) => item.id === labelId)) ||
+      colors.find((item) => item.label === label);
+    return (
+      template?.color ||
+      option?.color ||
+      result?.skeleton?.color ||
+      getImageAnnotationLabelColor(label)
+    );
+  }
+  return { getColor, refresh: context?.refresh };
+}

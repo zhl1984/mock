@@ -1,9 +1,12 @@
 import { watch } from 'vue';
-import { OPType, StatusType, type Editor } from 'pc-editor';
+import { Vector3 } from 'three';
+import { OPType, StatusType } from 'pc-editor';
+import type Editor from './Editor';
 import { Box, Event, ResizeTransAction, type SideRenderView } from 'pc-render';
 
 const ROTATION_STEP = Math.PI / 180;
 const ROTATION_INTERVAL = 40;
+const TRANSLATION_STEP = 0.02;
 const INPUT_SELECTOR =
     'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]';
 
@@ -23,7 +26,7 @@ function hasKeyboardOverlay(target: EventTarget | null): boolean {
     );
 }
 
-/** 为一个三视图绑定悬停旋转；返回清理函数，不改变三视图以外的Q/E快捷键。 */
+/** 为三视图绑定按屏幕方向微调和悬停旋转，不改变视图以外的快捷键。 */
 export function bindSideViewRotation(editor: Editor, view: SideRenderView): () => void {
     const region = view.container.parentElement || view.container;
     const action = view.getAction('resize-translate');
@@ -45,6 +48,8 @@ export function bindSideViewRotation(editor: Editor, view: SideRenderView): () =
             state.modeConfig.op === OPType.EXECUTE &&
             !!state.modeConfig.actions.rotationZLeft &&
             state.status === StatusType.Default &&
+            !editor.bsState.saving &&
+            !editor.bsState.submitting &&
             state.frames[state.frameIndex]?.loadState === 'complete' &&
             !state.config.showSingleImgView &&
             state.config.showSideView &&
@@ -64,14 +69,26 @@ export function bindSideViewRotation(editor: Editor, view: SideRenderView): () =
         if (timer !== undefined) clearInterval(timer);
         timer = undefined;
         if (!session) return;
+        const rotating = session.key === 'q' || session.key === 'e';
         session = undefined;
-        action.endRotation();
+        if (rotating) action.endRotation();
+        else action.updateEnd();
     }
 
     /** 键盘旋转持续让相机跟随框体，保持投影框固定，只呈现内部点云的转动。 */
     function rotate(): void {
         if (!session || !canRotate()) {
             stop();
+            return;
+        }
+        if ('wasd'.includes(session.key)) {
+            // 相机局部X/Y正方向就是屏幕右/上；无论框朝向如何都遵循当前视图。
+            const horizontal = session.key === 'd' ? 1 : session.key === 'a' ? -1 : 0;
+            const vertical = session.key === 'w' ? 1 : session.key === 's' ? -1 : 0;
+            const offset = new Vector3(horizontal, vertical, 0)
+                .applyQuaternion(view.camera.quaternion)
+                .multiplyScalar(TRANSLATION_STEP);
+            action.updateChange({ position: session.object.position.clone().add(offset) }, 'move');
             return;
         }
         session.angle += session.direction * ROTATION_STEP;
@@ -83,17 +100,25 @@ export function bindSideViewRotation(editor: Editor, view: SideRenderView): () =
         view.render();
     }
 
-    /** 捕获Q/E避免旧平移快捷键同时执行；重复事件交给固定频率定时器。 */
+    /** 捕获Q/E/WASD避免旧局部轴平移同时执行；长按由固定频率定时器处理。 */
     function handleKeyDown(event: KeyboardEvent): void {
         const key = event.key.toLowerCase();
-        if (session && (key !== session.key || event.ctrlKey || event.metaKey || event.altKey))
+        if (
+            session &&
+            (key !== session.key ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.altKey ||
+                event.shiftKey)
+        )
             stop();
         if (
             !hovered ||
-            (key !== 'q' && key !== 'e') ||
+            !['q', 'e', 'w', 'a', 's', 'd'].includes(key) ||
             event.ctrlKey ||
             event.metaKey ||
             event.altKey ||
+            event.shiftKey ||
             event.isComposing
         )
             return;
@@ -101,7 +126,15 @@ export function bindSideViewRotation(editor: Editor, view: SideRenderView): () =
         // 不阻止文本的默认输入，同时阻断背后的对象平移。
         if (hasKeyboardOverlay(event.target)) return;
         event.preventDefault();
-        if (event.repeat || session || !canRotate() || action.isRotating || !view.needFit) return;
+        if (
+            event.repeat ||
+            session ||
+            !canRotate() ||
+            action.isRotating ||
+            !view.needFit ||
+            ('wasd'.includes(key) && !action.editConfig.move)
+        )
+            return;
         session = {
             object: view.object as Box,
             frameIndex: editor.state.frameIndex,
@@ -110,7 +143,7 @@ export function bindSideViewRotation(editor: Editor, view: SideRenderView): () =
             // 相机跟随对象旋转后，点云在屏幕上呈现Q顺时针、E逆时针。
             direction: key === 'q' ? 1 : -1,
         };
-        action.beginRotation();
+        if (key === 'q' || key === 'e') action.beginRotation();
         rotate();
         timer = setInterval(rotate, ROTATION_INTERVAL);
     }
@@ -141,6 +174,8 @@ export function bindSideViewRotation(editor: Editor, view: SideRenderView): () =
             editor.state.modeConfig.op,
             editor.state.config.showSideView,
             editor.state.config.showSingleImgView,
+            editor.bsState.saving,
+            editor.bsState.submitting,
         ],
         stop,
         { flush: 'sync' },

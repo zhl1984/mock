@@ -326,6 +326,61 @@ describe("annotation track interpolation", () => {
 });
 
 describe("annotation sequence session", () => {
+  it("骨骼点状态只编辑当前帧，保留其他帧和拓扑，撤销恢复不串对象", () => {
+    const scope = effectScope();
+    scope.run(() => {
+      const frame = ref(1);
+      const model = useAnnotationSequence(ref("sample-1"), frame);
+      const source: ImageAnnotationResult = {
+        ...rectangle(),
+        shape: "skeleton",
+        skeleton: {
+          labelId: "body",
+          color: "#ff0000",
+          points: [{ id: "head", name: "头", color: "#ff0000" }],
+          edges: [],
+        },
+        skeletonPointStates: { head: "visible" },
+      };
+      model.restore({
+        globals: [],
+        tracks: [
+          {
+            id: source.id,
+            keyframes: { 1: source, 2: { ...source, x: 50 } },
+            interpolated: {},
+          },
+        ],
+      });
+      expect(
+        model.updateFrameAttributes(source.id, {
+          skeletonPointStates: { head: "occluded" },
+        }),
+      ).toBe(true);
+      const track = () => model.sequence.value.tracks[0];
+      expect(track().keyframes[1].skeletonPointStates).toEqual({
+        head: "occluded",
+      });
+      expect(track().keyframes[2].skeletonPointStates).toEqual({
+        head: "visible",
+      });
+      expect(track().keyframes[1].skeleton).toEqual(source.skeleton);
+      model.undo();
+      expect(track().keyframes[1].skeletonPointStates).toEqual({
+        head: "visible",
+      });
+      model.redo();
+      expect(track().keyframes[1].skeletonPointStates).toEqual({
+        head: "occluded",
+      });
+      frame.value = 2;
+      expect(
+        model.results.value.find((result) => result.id === source.id)
+          ?.skeletonPointStates,
+      ).toEqual({ head: "visible" });
+    });
+    scope.stop();
+  });
   it.each(["mask", "polygon"] as const)(
     "%s 连续帧重绘保留对象身份、独立几何和属性，不插帧，支持撤回保存及单帧删除",
     (shape) => {

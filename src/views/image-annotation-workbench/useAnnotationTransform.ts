@@ -10,7 +10,7 @@ import type {
 } from "./types";
 
 type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
-// 数字模式表示已选中多边形、线段或骨骼中的顶点索引。
+// 数字模式表示已选中多边形、线段、立体框或骨骼中的顶点索引。
 type TransformMode = ResizeHandle | "move" | number;
 interface TransformProps {
   tool: ImageAnnotationTool | null;
@@ -87,6 +87,20 @@ export function useAnnotationTransform(
         result.points?.length,
     ),
   );
+  // 旧四点快照只在编辑视图展开；选中和预览不改写已保存数据。
+  const selectedCuboid = computed(() => {
+    const result = results.value.find(
+      (item) =>
+        editable.value &&
+        item.id === props.selectedResultId &&
+        item.visible &&
+        !item.isGlobalTag &&
+        item.shape === "cuboid",
+    );
+    if (!result) return undefined;
+    const points = cuboidVertices(result);
+    return points.length === 8 ? { ...result, points } : undefined;
+  });
   // 角点双轴缩放，边缘单轴缩放；只为矩形提供这组控制，不改变多点拓扑。
   const modes: ResizeHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
   const handles = modes.map((mode) => ({
@@ -131,18 +145,24 @@ export function useAnnotationTransform(
       result.isGlobalTag
     )
       return;
-    // 未选中也可直接整体移动；缩放和单点编辑仅对已选中骨骼开放。
+    // 未选中也可直接整体移动；骨骼和立体框的单点编辑须先选中整体。
     if (
-      result.shape === "skeleton" &&
+      (result.shape === "skeleton" || result.shape === "cuboid") &&
       mode !== "move" &&
       result.id !== props.selectedResultId
     )
       return;
+    // 历史立体框在首次有效顶点拖拽时展开八点；其他图元保持原拓扑。
+    const vertexPoints =
+      result.shape === "cuboid" ? cuboidVertices(result) : result.points;
     // 顶点模式仅接受有效节点，避免过期控制点改变其他图元。
     if (
       typeof mode === "number" &&
-      (!["polygon", "line", "skeleton"].includes(result.shape ?? "") ||
-        !result.points?.[mode])
+      (!["polygon", "line", "skeleton", "cuboid"].includes(
+        result.shape ?? "",
+      ) ||
+        !vertexPoints?.[mode] ||
+        (result.shape === "cuboid" && vertexPoints.length !== 8))
     )
       return;
     const bounds = viewport.value?.getBoundingClientRect();
@@ -152,7 +172,10 @@ export function useAnnotationTransform(
       .closest<HTMLElement>(".annotation-canvas")
       ?.focus({ preventScroll: true });
     drag.value = {
-      result,
+      result:
+        result.shape === "cuboid" && typeof mode === "number"
+          ? { ...result, points: vertexPoints, depthOffset: undefined }
+          : result,
       mode,
       bounds,
       target,
@@ -187,6 +210,11 @@ export function useAnnotationTransform(
           ? { x: clamp(point.x + dx, 0, 100), y: clamp(point.y + dy, 0, 100) }
           : { ...point },
       );
+      // 原地点击、拖回起点或贴边无位移不修正旧包围框，也不生成空历史。
+      if (utils.isEqual(points, result.points)) {
+        preview.value = result;
+        return;
+      }
       const xs = points.map((point) => point.x);
       const ys = points.map((point) => point.y);
       const x = Math.min(...xs);
@@ -309,6 +337,7 @@ export function useAnnotationTransform(
     selectedRectangle,
     selectedPolygon,
     selectedSkeleton,
+    selectedCuboid,
     handles,
     edges,
     active,

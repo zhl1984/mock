@@ -4,10 +4,8 @@ import { Button, Select } from "ant-design-vue";
 import { DeleteOutlined, ArrowRightOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import type { AiLabelMapping } from "@/api/image-annotation-assistance";
-import {
-  IMAGE_ANNOTATION_LABELS,
-  getImageAnnotationLabelColor,
-} from "../labelColors";
+import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
+import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 
 const props = defineProps<{
   value: AiLabelMapping[];
@@ -16,13 +14,16 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ "update:value": [value: AiLabelMapping[]] }>();
 const { t } = useI18n();
+const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
 const source = ref<string>();
 const target = ref<string>();
-const targetOptions = IMAGE_ANNOTATION_LABELS.map((value) => ({
-  value,
-  label: value,
-  color: getImageAnnotationLabelColor(value),
-}));
+const targetOptions = computed(() =>
+  IMAGE_ANNOTATION_LABELS.map((value) => ({
+    value,
+    label: value,
+    color: getImageAnnotationLabelColor(value),
+  })),
+);
 const sourceOptions = computed(() =>
   props.sourceLabels
     .filter((label) => !props.value.some((item) => item.sourceLabel === label))

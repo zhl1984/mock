@@ -8,8 +8,6 @@ import {
   updateIterations,
   paintIterations,
   exportIterationMarkdown,
-  assignIteration,
-  requirementUnits,
 } from "./iterations.mjs";
 import { directoryFor, findPage, createFileSession } from "./state.mjs";
 import { mountComments } from "./comments.mjs";
@@ -109,7 +107,6 @@ async function write(id, content, version) {
       version,
       iteration: state.iteration,
       editSession: state.editSession,
-      assignUnits: pendingAssignments.map(([key]) => key),
     }),
   });
   const result = await response.json();
@@ -119,8 +116,6 @@ async function write(id, content, version) {
     });
   if (result.revisions)
     revisions[pages.find((page) => page.id === id)?.module] = result.revisions;
-  for (const [key, token] of pendingAssignments)
-    if (assignments.get(key) === token) assignments.delete(key);
   return result;
 }
 
@@ -189,7 +184,7 @@ function updateChrome() {
   $("revisions").innerHTML =
     "<h2>修订记录</h2>" +
     (history.length
-      ? '<table class="pr-revision-table"><thead><tr><th>日期</th><th>迭代</th><th>修改内容</th>' +
+      ? "<table><thead><tr><th>日期</th><th>迭代</th><th>修改内容</th>" +
         (!state.review ? "<th>操作</th>" : "") +
         "</tr></thead><tbody>" +
         history
@@ -216,15 +211,12 @@ function updateChrome() {
 
 /** 编辑时只收集内容，不重画正文以保留光标、原生撤销和输入法状态。 */
 function changed() {
-  // 选文后继续修改或删除正文时，丢弃已经失效的目标，避免阻断后续自动保存。
-  const body = htmlToMarkdown($("document"));
-  const validKeys = new Set(requirementUnits(body).map((unit) => unit.key));
-  for (const key of assignments.keys())
-    if (!validKeys.has(key)) assignments.delete(key);
   file.change(
-    state.iteration
-      ? updateIterations(file.content, body, state.iteration)
-      : body,
+    updateIterations(
+      file.content,
+      htmlToMarkdown($("document")),
+      state.iteration,
+    ),
   );
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => file.save(), 900);
@@ -419,6 +411,7 @@ $("revision-entry").addEventListener("click", async () => {
   hideFloating();
   updateChrome();
 });
+
 let revisionDraft = null;
 /** 弹窗保留原模块历史快照，服务器据此拒绝其他窗口的新变更被覆盖。 */
 $("revisions").addEventListener("click", (event) => {
@@ -528,11 +521,7 @@ $("source-apply").addEventListener("click", () => {
   const content = $("markdown-source").value;
   if (content !== readIterations(file.content).body) {
     state.editSession ||= newEditSession();
-    file.change(
-      state.iteration
-        ? updateIterations(file.content, content, state.iteration)
-        : content,
-    );
+    file.change(updateIterations(file.content, content, state.iteration));
     $("document").innerHTML = markdownToHtml(content);
     range = null;
     clearTimeout(saveTimer);
@@ -567,15 +556,10 @@ function updateIterationChrome() {
   picker.value = state.iteration;
   picker.disabled = !data.iterations.length;
   $("iteration-control").hidden =
-    !data.iterations.length ||
-    state.revisions ||
-    !pages.some((page) => page.id === state.actual);
-  // 未迁移页面没有迭代样式，继续沿用原正文的加粗与编辑行为。
-  const found = data.iterations.length
-    ? paintIterations($("document"), file.content, state.iteration)
-    : true;
-  $("iteration-empty").hidden =
-    found || state.revisions || !data.iterations.length;
+    state.revisions || !pages.some((page) => page.id === state.actual);
+  $("edit").disabled ||= !data.iterations.length;
+  $("source-open").disabled ||= !data.iterations.length;
+  paintIterations($("document"), file.content, state.iteration);
 }
 
 /** 切迭代先保存，失败保留原选择；编辑归属随后随当前单选变化。 */
@@ -590,10 +574,10 @@ $("iteration-select").addEventListener("change", async (event) => {
   updateIterationChrome();
 });
 
-/** 下载当前页完整正文及已有迭代，资源指向当前部署地址。 */
+/** 导出独立可读HTML，保留全部迭代单选；当前页面正文不带版本标签。 */
 $("export-html").addEventListener("click", () => {
   const data = readIterations(file.content);
-  const views = (data.iterations.length ? data.iterations : [""])
+  const views = data.iterations
     .map((version) => {
       const article = document.createElement("article");
       article.innerHTML = markdownToHtml(data.body);
@@ -613,13 +597,10 @@ $("export-html").addEventListener("click", () => {
       article.querySelectorAll("img").forEach((image) => {
         image.src = new URL(image.getAttribute("src"), location.href).href;
       });
-      article.querySelectorAll("a[href]").forEach((link) => {
-        link.href = new URL(link.getAttribute("href"), location.href).href;
-      });
       return `<section data-version="${esc(version)}"${version === state.iteration ? "" : " hidden"}>${article.outerHTML}</section>`;
     })
     .join("");
-  const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${esc($("document-title").textContent)}</title><style>body{font:16px/1.8 system-ui;margin:32px auto;padding:0 24px;max-width:1100px;color:#20252c}table{border-collapse:collapse;width:100%}td,th{border:1px solid #d9dde3;padding:8px;text-align:left}img{max-width:100%}[data-prd-iteration=selected],[data-prd-iteration=selected] *{font-weight:700!important}[data-prd-iteration=other],[data-prd-iteration=other] *{color:#8b9098!important;font-weight:400!important}@media(prefers-color-scheme:dark){body{background:#16191e;color:#e9edf3}[data-prd-iteration=other],[data-prd-iteration=other] *{color:#939ba7!important}}</style><h1>${esc($("document-title").textContent)}</h1><label${data.iterations.length ? "" : " hidden"}>迭代 <select aria-label="迭代版本">${data.iterations.map((version) => `<option${version === state.iteration ? " selected" : ""}>${esc(version)}</option>`).join("")}</select></label>${views}<script>document.querySelector('select').addEventListener('change',function(){document.querySelectorAll('section[data-version]').forEach(section=>{section.hidden=section.dataset.version!==this.value})})</script></html>`;
+  const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${esc($("document-title").textContent)}</title><style>body{font:16px/1.8 system-ui;margin:32px auto;padding:0 24px;max-width:1100px;color:#20252c}table{border-collapse:collapse;width:100%}td,th{border:1px solid #d9dde3;padding:8px;text-align:left}img{max-width:100%}[data-prd-iteration=selected],[data-prd-iteration=selected] *{font-weight:700!important}[data-prd-iteration=other],[data-prd-iteration=other] *{color:#8b9098!important;font-weight:400!important}@media(prefers-color-scheme:dark){body{background:#16191e;color:#e9edf3}[data-prd-iteration=other],[data-prd-iteration=other] *{color:#939ba7!important}}</style><h1>${esc($("document-title").textContent)}</h1><label>迭代 <select aria-label="迭代版本">${data.iterations.map((version) => `<option${version === state.iteration ? " selected" : ""}>${esc(version)}</option>`).join("")}</select></label>${views}<script>document.querySelector('select').addEventListener('change',function(){document.querySelectorAll('section[data-version]').forEach(section=>{section.hidden=section.dataset.version!==this.value})})</script></html>`;
   const url = URL.createObjectURL(
     new Blob([html], { type: "text/html;charset=utf-8" }),
   );
@@ -632,16 +613,9 @@ $("export-html").addEventListener("click", () => {
 
 $("export").addEventListener("click", () => {
   const url = URL.createObjectURL(
-    new Blob(
-      [
-        state.iteration
-          ? exportIterationMarkdown(file.content, state.iteration)
-          : file.content,
-      ],
-      {
-        type: "text/markdown;charset=utf-8",
-      },
-    ),
+    new Blob([exportIterationMarkdown(file.content, state.iteration)], {
+      type: "text/markdown;charset=utf-8",
+    }),
   );
   const link = document.createElement("a");
   link.href = url;

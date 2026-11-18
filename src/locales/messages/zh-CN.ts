@@ -36,6 +36,13 @@ export default {
     tabTitle: "顺昌4D点云标注设计器",
   },
   imageAnnotationWorkbench: {
+    skeletonInfo: {
+      title: "骨骼点信息",
+      predicted: "预测",
+      occluded: "遮挡",
+      visible: "可见",
+      stateFor: "{point}的状态",
+    },
     sampleNavigation: {
       previous: "上一样本",
       next: "下一样本",
@@ -105,6 +112,13 @@ export default {
       },
     },
     tabTitle: "顺昌2D图像标注设计器",
+    submission: {
+      pending: "未提交",
+      submitted: "已提交",
+      saved: "已保存",
+      unsaved: "未保存",
+      edit: "编辑",
+    },
     reviewDate: "审核日期",
     reviewInProgress: "审核中",
     deleteComment: "删除批注",
@@ -2434,6 +2448,7 @@ export default {
         dataTitle: "数据统计",
         dataTotal: "数据总量",
         dataDistribution: "数据状态分布",
+        percentage: "进度百分比",
         dataSegment: "{name}：{value}，占比 {percent}",
         incomplete: "未完成",
         progress: "整体生产进度",
@@ -2625,6 +2640,8 @@ export default {
       comingSoon: "即将开放",
       enterScene: "进入场景",
       enterCapability: "进入工作台",
+      enterExpertPlatform: "进入专家云平台",
+      capabilityUnavailable: "暂未开放",
     },
     messages: {
       capabilityEntered: "已进入{title}能力介绍",

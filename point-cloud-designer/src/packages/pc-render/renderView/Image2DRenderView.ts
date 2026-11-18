@@ -358,11 +358,11 @@ export default class Image2DRenderView extends Render {
     }
 
     get2DObject() {
-        return this.pointCloud.getAnnotate2D();
+        return this.pointCloud.getDisplayedAnnotate2D();
     }
 
     get3DObject() {
-        return this.pointCloud.getAnnotate3D();
+        return this.pointCloud.getDisplayedAnnotate3D();
     }
 
     showMask(obj: AnnotateObject) {
@@ -380,7 +380,7 @@ export default class Image2DRenderView extends Render {
             (this.renderRect && obj instanceof Rect) || (this.renderBox2D && obj instanceof Box2D);
         // (this.renderBox && obj instanceof Box);
 
-        return obj.visible && flag1 && flag2;
+        return this.pointCloud.isObjectDisplayed(obj) && flag1 && flag2;
     }
 
     imgToDom(imgPos: THREE.Vector2 | THREE.Vector3) {
@@ -486,12 +486,12 @@ export default class Image2DRenderView extends Render {
 
         let { groupPoints, selection } = this.pointCloud;
         let { renderer } = this.proxy;
-        let selection3Ds = selection.filter((e) => e instanceof THREE.Object3D);
         let object3Ds = this.get3DObject();
+        let selection3Ds = selection.filter((e) => object3Ds.includes(e as Box));
 
         if (this.renderBox && this.renderPoints && selection3Ds.length > 0) {
             let groupPoint = groupPoints.children[0] as THREE.Points;
-            let box = selection[0] as Box;
+            let box = selection3Ds[0] as Box;
             box.updateMatrixWorld();
             if (!box.geometry.boundingBox) box.geometry.computeBoundingBox();
 
@@ -552,6 +552,7 @@ export default class Image2DRenderView extends Render {
 
     /** 相机投影与主视图使用相同的选中/悬停淡填充。 */
     renderBoxData(box: Box, drawFill: boolean = true) {
+        if (!this.pointCloud.isObjectDisplayed(box)) return;
         if (drawFill)
             renderObjectFill(
                 box,

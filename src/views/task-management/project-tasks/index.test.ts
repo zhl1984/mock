@@ -333,25 +333,27 @@ describe("project tasks page", () => {
       [...container.querySelectorAll("[data-project-statistic] dd")].map(
         (element) => element.textContent,
       ),
-    ).toEqual(["0", "0", "0", "0", "0"]);
+    ).toEqual(["0", "0", "0", "0"]);
+    expect(container.querySelector(".pts-data-completion")?.textContent).toBe(
+      "0.0%",
+    );
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
     expect(
-      [...container.querySelectorAll(".pts-data-percentages span")].map(
-        (element) => element.textContent,
+      [...container.querySelectorAll(".pts-data-bar-segment")].map((segment) =>
+        segment.getAttribute("aria-label"),
       ),
-    ).toEqual(["0.0%", "0.0%"]);
+    ).toEqual([
+      "已完成：0，占比 0.0%",
+      "待开始：0，占比 0.0%",
+      "标注中：0，占比 0.0%",
+      "质检中：0，占比 0.0%",
+    ]);
     expect(
-      container
-        .querySelector('[role="progressbar"]')
-        ?.getAttribute("aria-valuenow"),
-    ).toBe("0");
-    expect(
-      container
-        .querySelector('[role="progressbar"]')
-        ?.getAttribute("aria-valuetext"),
-    ).toBe("0 / 0");
+      container.querySelector('[data-project-statistic="incomplete"]'),
+    ).toBeNull();
   });
 
-  it("未完成为三阶段之和，返修归入标注且数量变化保留两段进度", async () => {
+  it("返修归入标注，完成百分比随阶段数量变化且不修改原始数据", async () => {
     const data = reactive({
       pending: 240,
       annotation: 760,
@@ -368,32 +370,36 @@ describe("project tasks page", () => {
     mountedApps.push(() => app.unmount());
     const value = (key: string) =>
       Number(
-        container.querySelector(`[data-project-statistic="${key}"] dd`)
+        container.querySelector('[data-project-statistic="' + key + '"] dd')
           ?.textContent,
       );
     expect(value("annotation")).toBe(940);
-    expect(value("incomplete")).toBe(
-      value("pending") + value("annotation") + value("review"),
+    expect(container.querySelector(".pts-data-total")?.textContent).toBe(
+      "2140",
     );
-    expect(container.querySelectorAll('[role="progressbar"] i')).toHaveLength(
-      2,
+    expect(container.querySelector(".pts-data-completion")?.textContent).toBe(
+      "29.9%",
     );
     data.rework = 280;
     data.review = 420;
-    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
     expect(value("annotation")).toBe(1040);
-    expect(value("incomplete")).toBe(1700);
+    expect(container.querySelector(".pts-data-total")?.textContent).toBe(
+      "2340",
+    );
+    expect(container.querySelector(".pts-data-completion")?.textContent).toBe(
+      "27.4%",
+    );
     expect(
       container
-        .querySelector('[role="progressbar"]')
-        ?.getAttribute("aria-valuetext"),
-    ).toBe("640 / 2340");
+        .querySelectorAll(".pts-data-bar-segment")[2]
+        ?.getAttribute("aria-label"),
+    ).toBe("标注中：1040，占比 44.4%");
     expect(data.annotation).toBe(760);
     expect(data.rework).toBe(280);
   });
 
-  it("完成构成随数据变化，并正确展示全未完成和全完成", async () => {
+  it("完成进度正确展示全未完成和全完成", async () => {
     const data = reactive({
       pending: 200,
       annotation: 0,
@@ -408,41 +414,20 @@ describe("project tasks page", () => {
     app.use(i18n);
     app.mount(container);
     mountedApps.push(() => app.unmount());
-    expect(
-      [...container.querySelectorAll(".pts-data-percentages span")].map(
-        (element) => element.textContent,
-      ),
-    ).toEqual(["0.0%", "100.0%"]);
-    expect(
-      container
-        .querySelector('[role="progressbar"]')
-        ?.getAttribute("aria-valuetext"),
-    ).toBe("0 / 200");
-
+    expect(container.querySelector(".pts-data-completion")?.textContent).toBe(
+      "0.0%",
+    );
     data.pending = 0;
     data.completed = 200;
-    await new Promise((resolve) => setTimeout(resolve, 25));
     await nextTick();
     expect(
       [...container.querySelectorAll("[data-project-statistic] dd")].map(
         (element) => element.textContent,
       ),
-    ).toEqual(["200", "0", "0", "0", "0"]);
-    expect(
-      [...container.querySelectorAll(".pts-data-percentages span")].map(
-        (element) => element.textContent,
-      ),
-    ).toEqual(["100.0%", "0.0%"]);
-    expect(
-      container
-        .querySelector('[role="progressbar"]')
-        ?.getAttribute("aria-valuenow"),
-    ).toBe("100");
-    expect(
-      container
-        .querySelector('[role="progressbar"]')
-        ?.getAttribute("aria-valuetext"),
-    ).toBe("200 / 200");
+    ).toEqual(["200", "0", "0", "0"]);
+    expect(container.querySelector(".pts-data-completion")?.textContent).toBe(
+      "100.0%",
+    );
   });
 
   it("展示项目任务字段并按类型和状态控制操作", async () => {
@@ -485,27 +470,19 @@ describe("project tasks page", () => {
       [...container.querySelectorAll("[data-project-statistic] dd")].map(
         (element) => element.textContent,
       ),
-    ).toEqual(["640", "240", "940", "320", "1500"]);
+    ).toEqual(["640", "240", "940", "320"]);
     expect(
       [...container.querySelectorAll("[data-project-statistic] dt")].map(
         (element) => element.textContent,
       ),
-    ).toEqual(["已完成", "待开始", "标注中", "质检中", "未完成"]);
+    ).toEqual(["已完成", "待开始", "标注中", "质检中"]);
+    expect(container.querySelector(".pts-data-completion")?.textContent).toBe(
+      "29.9%",
+    );
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
     expect(
-      container
-        .querySelector('[role="progressbar"]')
-        ?.getAttribute("aria-valuetext"),
-    ).toBe("640 / 2140");
-    expect(
-      container
-        .querySelector('[data-project-statistic="incomplete"]')
-        ?.getAttribute("title"),
-    ).toContain("1500");
-    expect(
-      container
-        .querySelector('[data-project-statistic="incomplete"]')
-        ?.getAttribute("title"),
-    ).not.toContain("1500.0");
+      container.querySelector('[data-project-statistic="incomplete"]'),
+    ).toBeNull();
     expect(
       container.querySelector('.pts-legend [aria-label="待开始: 2"]'),
     ).not.toBeNull();
@@ -519,11 +496,6 @@ describe("project tasks page", () => {
         (element) => element.textContent,
       ),
     ).toEqual(["33.3%", "33.3%", "33.3%"]);
-    expect(
-      [...container.querySelectorAll(".pts-data-percentages span")].map(
-        (element) => element.textContent,
-      ),
-    ).toEqual(["29.9%", "70.1%"]);
     expect(
       container.querySelector(".project-task-table-title")?.textContent,
     ).toBe("任务列表");

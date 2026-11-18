@@ -28,6 +28,7 @@ interface MaskCanvasProps {
   imageHeight?: number;
 }
 interface MaskEvents {
+  canSelect?: (id: string) => boolean;
   select: (id: string) => void;
   create: (result: Omit<ImageAnnotationResult, "id" | "order">) => void;
   update: (id: string, geometry: ImageAnnotationGeometry) => void;
@@ -172,7 +173,12 @@ export function useMaskEditing(
       return false;
     const hit = [...results.value]
       .reverse()
-      .find((result) => maskContains(result.mask!, point));
+      // 视图隔离只限制像素命中，完整Mask集合仍参与后画覆盖。
+      .find(
+        (result) =>
+          events.canSelect?.(result.id) !== false &&
+          maskContains(result.mask!, point),
+      );
     const maskMode = props.tool === "mask" && !props.readonly;
     // 其他绘制工具仍可以在 Mask 上绘制；选择及审核模式使用像素选择。
     if (!maskMode && props.tool !== "move" && !props.readonly) return false;

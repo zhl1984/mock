@@ -658,7 +658,6 @@ function handleRefresh(): void {
       <ExecutiveProjectOverview
         :show-static-data="true"
         :show-health="false"
-        progress-mode="risk"
         title-key="projectOverview.title"
       />
     </template>

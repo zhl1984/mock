@@ -31,6 +31,7 @@ import {
 } from "./mock-data";
 import { useAnnotationFrames } from "./useAnnotationFrames";
 import { useAnnotationSequence } from "./useAnnotationSequence";
+import { provideAnnotationLabelColors } from "./useAnnotationLabelColors";
 import { createSequence } from "./sequence";
 import type {
   ImageAnnotationGeometry,
@@ -51,6 +52,7 @@ import {
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const labelColors = provideAnnotationLabelColors();
 // 页面及 Ant 控件共用点云字体；主题上下文同时覆盖挂载到 body 的浮层。
 const workbenchTheme = {
   token: { fontFamily: "Avenir, Helvetica, Arial, sans-serif" },
@@ -131,11 +133,26 @@ const existingCommentTargetNames = computed(() => [
   ),
 ]);
 const savedSnapshot = ref<ImageAnnotationSnapshot>();
+// 提交属于样本状态，不能由保存反馈、切帧或显示设置推导。
+const isSubmitted = computed(() => savedSnapshot.value?.status === "submitted");
+const annotationReadonly = computed(
+  () => isQualityMode.value || isSubmitted.value,
+);
 let loadedSampleId: string | undefined;
 let applyingSnapshot = false;
 let draftSaveFailed = false;
 const storageLoadFailed = ref(false);
-const storageBusy = ref(false);
+// 首次渲染也处于装载中，避免状态恢复前出现可点击的保存或提交入口。
+const storageBusy = ref(true);
+// 所有标注写入入口共用权限，持久化期间也不允许继续修改几何或属性。
+const editingDisabled = computed(
+  () =>
+    annotationReadonly.value ||
+    storageBusy.value ||
+    storageLoadFailed.value ||
+    loading.value ||
+    failed.value,
+);
 const attributeSyncOpen = ref(false);
 const qualityCommentOpen = ref(false);
 const sampleCommentOpen = ref(false);
@@ -146,11 +163,12 @@ const settingsOpen = ref(false);
 const aiOpen = ref(false);
 const aiRunning = ref(false);
 const aiContextKey = computed(
-  () => `${sampleId.value}:${currentFrame.value}:${isQualityMode.value}`,
+  () =>
+    `${sampleId.value}:${currentFrame.value}:${isQualityMode.value}:${isSubmitted.value}`,
 );
 const aiUnavailable = computed(
   () =>
-    isQualityMode.value ||
+    annotationReadonly.value ||
     storageBusy.value ||
     storageLoadFailed.value ||
     loading.value ||
@@ -163,6 +181,19 @@ watch(aiContextKey, () => {
 });
 const timelineVisible = ref(false);
 const overlayEnabled = ref(false);
+// 叠帧只投影所选轨迹；不改当前帧结果、手动显隐或跨帧标注数据。
+const selectedOverlays = computed(() => {
+  const result = selectedResult.value;
+  const id =
+    overlayEnabled.value && result?.visible && !result.isGlobalTag
+      ? result.id
+      : undefined;
+  return {
+    previous: id ? previousResults.value.filter((item) => item.id === id) : [],
+    next: id ? nextResults.value.filter((item) => item.id === id) : [],
+    paths: id ? motionPaths.value.filter((path) => path.id === id) : [],
+  };
+});
 const qualityCommentTargetId = ref<string>();
 const qualityOpinion = ref("");
 const qualityCommentType = ref<"must-fix" | "suggestion">("must-fix");
@@ -175,7 +206,7 @@ const workbenchRoot = ref<HTMLElement>();
 const copiedObject = ref<ImageAnnotationResult>();
 const clipboardEnabled = computed(
   () =>
-    !isQualityMode.value &&
+    !annotationReadonly.value &&
     !storageBusy.value &&
     !storageLoadFailed.value &&
     !loading.value &&
@@ -230,7 +261,8 @@ function cacheCurrentDraft(): void {
     return;
   const snapshot: ImageAnnotationSnapshot = utils.cloneDeep({
     ...savedSnapshot.value,
-    status: "draft",
+    // 显隐仅影响查看，不能解除已提交样本的锁定。
+    status: isSubmitted.value ? "submitted" : "draft",
     results: results.value,
     sequence: sequence.sequence.value,
     comments: comments.value,
@@ -253,6 +285,8 @@ function updateElapsedTime(): void {
 }
 
 onMounted(() => {
+  void labelColors.refresh();
+  window.addEventListener("focus", labelColors.refresh);
   // 模式是本次界面状态；从审核地址重新进入也先回到默认标注模式。
   if (isQualityMode.value)
     void router.replace({ name: "image-annotation-workbench" });
@@ -267,6 +301,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener("focus", labelColors.refresh);
   aiRequestVersion++;
   document.title = previousDocumentTitle;
   if (elapsedTimer !== undefined) window.clearInterval(elapsedTimer);
@@ -278,6 +313,11 @@ watch(isQualityMode, () => {
   activeTool.value = "move";
   clearObjectSelection();
   handleSampleCommentClose();
+});
+
+// 切回已提交样本时退出上个样本的绘制工具，仍可用选择工具查看对象。
+watch(annotationReadonly, (readonly) => {
+  if (readonly) activeTool.value = "move";
 });
 
 // 工具按钮、数字键和拖放共用工具状态；切到移动模式不沿用绘制后的选中对象。
@@ -310,7 +350,7 @@ watch(currentSampleIndex, (index) => {
 function handleCreateResult(
   result: Omit<ImageAnnotationResult, "id" | "order">,
 ): void {
-  if (isQualityMode.value || loading.value || failed.value) return;
+  if (editingDisabled.value) return;
   const createdResult = sequence.createResult(result);
   if (!createdResult) {
     message.warning(i18n.global.t("imageAnnotationTimeline.incompatible"));
@@ -328,7 +368,7 @@ function handleResultSelect(resultId: string, openDetail = false): void {
   if (result) void resultPanel.value?.focusResult(result, { openDetail });
 }
 
-/** 保留当前页签和面板显隐；审核批注定位时可显式打开属性。 */
+/** 保留当前页签和属性显隐；仅创建等显式入口请求打开属性。 */
 function handleCanvasResultSelect(resultId: string, openDetail = false): void {
   selectedResultId.value = resultId || undefined;
   syncQualityCommentDraft(resultId || undefined);
@@ -338,6 +378,29 @@ function handleCanvasResultSelect(resultId: string, openDetail = false): void {
       preserveTab: true,
       openDetail,
     });
+}
+
+/** 异常定位保持功能页签；跨帧对象先导航到最近的已有绘制帧。 */
+function handleValidationSelect(resultId: string): void {
+  if (!panelResults.value.some((result) => result.id === resultId)) {
+    const track = sequence.sequence.value.tracks.find(
+      (item) => item.id === resultId,
+    );
+    // 校验覆盖整个样本，不能把其他帧的几何当作当前帧对象展示。
+    if (!track) return;
+    const frames = [
+      ...Object.keys(track.keyframes),
+      ...Object.keys(track.interpolated),
+    ].map(Number);
+    frames.sort(
+      (a, b) =>
+        Math.abs(a - currentFrame.value) - Math.abs(b - currentFrame.value) ||
+        a - b,
+    );
+    if (!frames.length) return;
+    moveToFrame(frames[0]!);
+  }
+  handleCanvasResultSelect(resultId);
 }
 
 /** 从审核评论定位标注对象；对象不存在时保持当前焦点并给出提示。 */
@@ -351,7 +414,7 @@ function handleCommentSelect(labelName: string): void {
     message.warning("标签对象已被删除");
     return;
   }
-  handleCanvasResultSelect(result.id, true);
+  handleCanvasResultSelect(result.id);
 }
 
 /** 根据当前审核批次装载对象已有批注，切换对象时清空无关草稿。 */
@@ -392,27 +455,19 @@ function handleGroupVisibilityChange(label: string): void {
 
 /** 列表及快捷键仅删除当前帧，沿用自动暂存及撤销历史。 */
 function handleResultDelete(resultId: string): void {
-  if (isQualityMode.value || storageBusy.value) return;
+  if (editingDisabled.value) return;
   if (sequence.deleteResult(resultId)) isSaved.value = false;
 }
 
 /** 时间轴完成二次确认后删除指定对象全部帧，繁忙及审核期间保持只读。 */
 function handleTrackDelete(resultId: string): void {
-  if (
-    isQualityMode.value ||
-    storageBusy.value ||
-    storageLoadFailed.value ||
-    loading.value ||
-    failed.value
-  )
-    return;
+  if (editingDisabled.value) return;
   if (sequence.deleteTrack(resultId)) isSaved.value = false;
 }
 
 /** 写入对象属性面板的字段变化，并保留一次可撤销快照。 */
 function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
-  if (!selectedResultId.value || isQualityMode.value || storageBusy.value)
-    return;
+  if (!selectedResultId.value || editingDisabled.value) return;
   if (sequence.updateFrameAttributes(selectedResultId.value, patch))
     isSaved.value = false;
 }
@@ -425,7 +480,7 @@ const attributeSyncSource = computed(() =>
 );
 const attributeSyncDisabled = computed(
   () =>
-    isQualityMode.value ||
+    annotationReadonly.value ||
     storageBusy.value ||
     storageLoadFailed.value ||
     loading.value ||
@@ -480,7 +535,7 @@ function handleGeometryUpdate(
   geometry: ImageAnnotationGeometry,
 ): void {
   if (
-    isQualityMode.value ||
+    editingDisabled.value ||
     (activeTool.value !== "move" &&
       !(activeTool.value === "mask" && geometry.mask)) ||
     loading.value ||
@@ -492,14 +547,14 @@ function handleGeometryUpdate(
 
 /** 使用最近快照撤回一次编辑，空历史时不执行任何变化。 */
 function handleUndo(): void {
-  if (isQualityMode.value) return;
+  if (editingDisabled.value) return;
   sequence.undo();
   isSaved.value = false;
 }
 
 /** 恢复最近撤回的编辑，保持撤回与恢复之间的双向历史。 */
 function handleRedo(): void {
-  if (isQualityMode.value) return;
+  if (editingDisabled.value) return;
   sequence.redo();
   isSaved.value = false;
 }
@@ -574,25 +629,30 @@ async function persistCurrentSample(
 
 /** 显式保存当前样本标注结果、属性与批注，成功后反馈。 */
 async function handleSave(): Promise<void> {
+  if (editingDisabled.value) return;
   if (!(await persistCurrentSample({ status: "saved" }))) return;
   message.success("标注结果已保存");
 }
 
-/** 名称异常不影响保存草稿，但必须修复后才能提交及切换下一样本。 */
+/** 校验成功后停留本样本并锁定；失败时保留未提交状态供修复。 */
 async function handleSubmit(): Promise<void> {
-  if (storageBusy.value || storageLoadFailed.value) return;
+  if (editingDisabled.value || aiRunning.value) return;
   if (validationIssues.value.length) {
     message.error(t("imageAnnotationValidation.submitFailed"));
     return;
   }
   if (!(await persistCurrentSample({ status: "submitted" }))) return;
-  // 最后一个样本仍需保存提交状态，但不能循环回到首个样本。
-  if (!canGoNext.value) {
-    message.info("没有更多的题目了");
-    return;
-  }
+  activeTool.value = "move";
+  annotationCanvas.value?.cancelPaste();
   message.success("提交成功");
-  await handleSampleMove(1);
+}
+
+/** 只有显式编辑才能解除样本锁定，保存失败不提前开放编辑。 */
+async function handleEdit(): Promise<void> {
+  if (!isSubmitted.value || isQualityMode.value || storageBusy.value) return;
+  // 解锁不改变已保存的标注内容，刷新后也应维持已保存状态。
+  if (!(await persistCurrentSample({ status: "saved" }))) return;
+  activeTool.value = "move";
 }
 
 /** 审核模式先二次确认，忙碌时不重复打开驳回入口。 */
@@ -640,14 +700,14 @@ async function handlePass(): Promise<void> {
 
 /** 在有效范围内切换样本，不让下标越过首尾边界。 */
 function handleInterpolate(): void {
-  if (isQualityMode.value || storageBusy.value) return;
+  if (editingDisabled.value) return;
   sequence.interpolate();
   isSaved.value = false;
 }
 
 /** 显式标记关键帧并将变化留在待保存草稿中。 */
 function handleKeyframeChange(enabled: boolean): void {
-  if (isQualityMode.value || storageBusy.value) return;
+  if (editingDisabled.value) return;
   sequence.setKeyframe(enabled);
   isSaved.value = false;
 }
@@ -718,6 +778,7 @@ async function handleAiRun(
 
 /** 绘制工具再次点击时重开配置；其余工具继续沿用启用及取消规则。 */
 function handleToolChange(tool: ImageAnnotationTool): void {
+  if (tool !== "move" && annotationReadonly.value) return;
   if (
     tool !== "move" &&
     tool !== "rectangle" &&
@@ -748,6 +809,7 @@ function handleToolChange(tool: ImageAnnotationTool): void {
 
 /** 拖放仅启用当前开放的移动、矩形和多边形工具。 */
 function handleToolDrop(tool: ImageAnnotationTool): void {
+  if (tool !== "move" && annotationReadonly.value) return;
   if (tool === "move") clearObjectSelection();
   if (
     tool === "move" ||
@@ -876,12 +938,21 @@ function handleToolShortcut(event: KeyboardEvent): void {
     showCanvasLabels.value = !showCanvasLabels.value;
     return;
   }
+  if (event.key.toLowerCase() === "n") {
+    event.preventDefault();
+    // 与结果设置共用会话偏好，取消选择后由画布自动恢复全部对象。
+    displaySettings.value = {
+      ...displaySettings.value,
+      onlySelected: !displaySettings.value.onlySelected,
+    };
+    return;
+  }
   if (event.key.toLowerCase() === "y") {
     event.preventDefault();
     showMeasurement.value = !showMeasurement.value;
     return;
   }
-  if (isQualityMode.value) return;
+  if (annotationReadonly.value) return;
   // 共用行内删除入口，只删除当前帧，不删除全局标签或其他帧。
   if (event.key === "Backspace" || event.key === "Delete") {
     const result = selectedResult.value;
@@ -1094,7 +1165,7 @@ function handleQualityModeChange(enabled: boolean): void {
 
 /** 一并暂存空标注和初始审核批注，成功后应用，失败保留当前样本原数据。 */
 async function handleClearData(): Promise<void> {
-  if (storageBusy.value || storageLoadFailed.value) return;
+  if (isSubmitted.value || storageBusy.value || storageLoadFailed.value) return;
   const emptyResults = createInitialImageAnnotationResults();
   const saved = await persistCurrentSample({
     sequence: createSequence(emptyResults),
@@ -1120,6 +1191,10 @@ function handleToolDragStart(
   event: DragEvent,
   tool: ImageAnnotationTool,
 ): void {
+  if (tool !== "move" && annotationReadonly.value) {
+    event.preventDefault();
+    return;
+  }
   if (
     tool !== "move" &&
     tool !== "rectangle" &&
@@ -1150,13 +1225,14 @@ function handleToolDragStart(
       <AnnotationWorkbenchHeader
         v-model:input-sample="inputSample"
         :is-saved="isSaved"
+        :is-submitted="isSubmitted"
         :is-quality-mode="isQualityMode"
         :elapsed-time-text="elapsedTimeText"
         :can-go-previous="canGoPrevious"
         :can-go-next="canGoNext"
-        :storage-busy="storageBusy"
-        :can-undo="Boolean(history.length)"
-        :can-redo="Boolean(redoHistory.length)"
+        :storage-busy="storageBusy || aiRunning"
+        :can-undo="!editingDisabled && Boolean(history.length)"
+        :can-redo="!editingDisabled && Boolean(redoHistory.length)"
         :total-samples="totalSamples"
         :sample-name="currentSample.name"
         :is-light-theme="isLightTheme"
@@ -1166,6 +1242,7 @@ function handleToolDragStart(
         @redo="handleRedo"
         @save="handleSave"
         @submit="handleSubmit"
+        @edit="handleEdit"
         @reject="handleReject"
         @pass="handlePass"
         @theme-change="isLightTheme = !isLightTheme"
@@ -1190,6 +1267,7 @@ function handleToolDragStart(
           <template v-if="!isQualityMode">
             <button
               type="button"
+              :disabled="isSubmitted"
               draggable="true"
               title="矩形工具（2）"
               aria-label="矩形工具"
@@ -1204,6 +1282,7 @@ function handleToolDragStart(
             </button>
             <button
               type="button"
+              :disabled="isSubmitted"
               draggable="true"
               title="立体框工具（5）"
               aria-label="立体框工具"
@@ -1218,6 +1297,7 @@ function handleToolDragStart(
             </button>
             <button
               type="button"
+              :disabled="isSubmitted"
               draggable="true"
               title="多边形工具（3）"
               aria-label="多边形工具"
@@ -1232,6 +1312,7 @@ function handleToolDragStart(
             </button>
             <button
               type="button"
+              :disabled="isSubmitted"
               draggable="true"
               title="线段工具（4）"
               aria-label="线段工具"
@@ -1246,6 +1327,7 @@ function handleToolDragStart(
             </button>
             <button
               type="button"
+              :disabled="isSubmitted"
               draggable="false"
               title="骨骼点工具（6）"
               aria-label="骨骼点工具"
@@ -1260,6 +1342,7 @@ function handleToolDragStart(
             </button>
             <button
               type="button"
+              :disabled="isSubmitted"
               draggable="true"
               title="点工具（7）"
               aria-label="点工具"
@@ -1274,6 +1357,7 @@ function handleToolDragStart(
             </button>
             <button
               type="button"
+              :disabled="isSubmitted"
               draggable="true"
               :title="t('imageAnnotationWorkbench.mask.tool')"
               :aria-label="t('imageAnnotationWorkbench.mask.tool')"
@@ -1301,6 +1385,7 @@ function handleToolDragStart(
             @run="handleAiRun"
           />
           <AnnotationWorkbenchSettings
+            :clear-disabled="isSubmitted"
             :light="isLightTheme"
             :display-settings="displaySettings"
             :show-labels="showCanvasLabels"
@@ -1328,9 +1413,9 @@ function handleToolDragStart(
             :tools-element="drawingTools"
             :tool="activeTool"
             :results="results"
-            :ghost-results="overlayEnabled ? previousResults : []"
-            :next-ghost-results="overlayEnabled ? nextResults : []"
-            :motion-paths="overlayEnabled ? motionPaths : []"
+            :ghost-results="selectedOverlays.previous"
+            :next-ghost-results="selectedOverlays.next"
+            :motion-paths="selectedOverlays.paths"
             :frame="currentFrame"
             :scene-offset="resource?.sceneOffset ?? 0"
             :image-url="resource?.imageUrl"
@@ -1340,7 +1425,7 @@ function handleToolDragStart(
             :loading="loading"
             :load-failed="failed"
             :selected-result-id="selectedResultId"
-            :readonly="isQualityMode"
+            :readonly="editingDisabled"
             :result-panel-open="isResultPanelOpen"
             @retry="moveToFrame(currentFrame)"
             @create="handleCreateResult"
@@ -1373,7 +1458,7 @@ function handleToolDragStart(
             :loading="loading"
             :load-failed="failed"
             :overlay="overlayEnabled"
-            :readonly="isQualityMode"
+            :readonly="editingDisabled"
             :result-panel-open="isResultPanelOpen"
             @frame-change="moveToFrame"
             @auto-load-change="autoLoad = $event"
@@ -1393,6 +1478,7 @@ function handleToolDragStart(
           :comments="comments"
           :existing-result-names="existingCommentTargetNames"
           :is-quality-mode="isQualityMode"
+          :readonly="editingDisabled"
           :active-review-id="savedSnapshot?.activeReview?.id"
           :current-reviewer="currentReviewer"
           :storage-busy="storageBusy"
@@ -1411,6 +1497,7 @@ function handleToolDragStart(
           @quality-comment-save="handleQualityCommentSave"
           @sample-comment="handleSampleCommentOpen"
           @comment-select="handleCommentSelect"
+          @validation-select="handleValidationSelect"
           @delete-comment="handleCommentDelete"
           @delete-result="handleResultDelete"
           @visibility-change="handleVisibilityChange"

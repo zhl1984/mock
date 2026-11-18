@@ -7,6 +7,7 @@ const props = defineProps<{
   keyword: string;
   issues: ImageValidationIssue[];
 }>();
+const emit = defineEmits<{ select: [resultId: string] }>();
 const { t } = useI18n();
 // 异常由真实对象属性推导；搜索只改变可见列表，不改变总数。
 const filteredIssues = computed(() => {
@@ -34,7 +35,17 @@ const filteredIssues = computed(() => {
       "
     />
     <template v-else>
-      <article v-for="issue in filteredIssues" :key="issue.id" class="avl-card">
+      <article
+        v-for="issue in filteredIssues"
+        :key="issue.id"
+        class="avl-card"
+        role="button"
+        tabindex="0"
+        :data-result-id="issue.resultId"
+        @click="emit('select', issue.resultId)"
+        @keydown.enter.prevent="emit('select', issue.resultId)"
+        @keydown.space.prevent="emit('select', issue.resultId)"
+      >
         <div class="avl-header">
           <h3 class="avl-name font-base">{{ issue.objectName }}</h3>
           <span class="avl-status font-xs">{{
@@ -63,10 +74,15 @@ const filteredIssues = computed(() => {
   display: none;
 }
 .avl-card {
+  cursor: pointer;
   padding: 14px 12px;
   border: 1px solid var(--avl-border, #20314a);
   border-radius: 6px;
   background: var(--avl-background, #0b1220);
+}
+.avl-card:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
 }
 .avl-card + .avl-card {
   margin-top: 12px;

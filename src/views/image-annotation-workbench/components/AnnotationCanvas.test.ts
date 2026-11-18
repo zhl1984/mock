@@ -10,6 +10,10 @@ vi.mock("@/api/image-annotation-skeleton", () => ({
 
 import AnnotationCanvas from "./AnnotationCanvas.vue";
 import { i18n } from "@/locales";
+import {
+  createAnnotationDisplaySettings,
+  type AnnotationDisplaySettings,
+} from "../displaySettings";
 import type {
   AnnotationMotionPath,
   ImageAnnotationResult,
@@ -67,6 +71,7 @@ function mountEditable() {
     motionPaths: [] as AnnotationMotionPath[],
     showLabels: true,
     showMeasurement: false,
+    displaySettings: undefined as AnnotationDisplaySettings | undefined,
     medicalNavigation: false,
     wheelNavigation: false,
   });
@@ -131,6 +136,126 @@ function mountEditable() {
 }
 
 describe("AnnotationCanvas", () => {
+  it.each([false, true])(
+    "仅显示选中隔离全部图元，取消和重选恢复且不改显隐数据，审核=%s",
+    async (readonly) => {
+      const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+      context.mockReturnValue({
+        createImageData: (width: number, height: number) => ({
+          data: new Uint8ClampedArray(width * height * 4),
+        }),
+        putImageData: vi.fn(),
+      } as unknown as CanvasRenderingContext2D);
+      try {
+        const { container, state, stage, pointer, select } = mountEditable();
+        const base = state.results[0];
+        const points = [
+          { x: 50, y: 50 },
+          { x: 80, y: 50 },
+          { x: 65, y: 80 },
+        ];
+        const results: ImageAnnotationResult[] = [
+          { ...base, shape: "rectangle" },
+          { ...base, id: "polygon", shape: "polygon", points },
+          { ...base, id: "line", shape: "line", points },
+          { ...base, id: "point", shape: "point", points: [points[0]] },
+          {
+            ...base,
+            id: "cuboid",
+            shape: "cuboid",
+            depthOffset: { x: 5, y: 5 },
+          },
+          {
+            ...base,
+            id: "skeleton",
+            shape: "skeleton",
+            points,
+            skeleton: {
+              labelId: "body",
+              color: skeletonTemplate.color,
+              points: skeletonTemplate.skeleton.points,
+              edges: skeletonTemplate.skeleton.edges,
+            },
+          },
+          {
+            ...base,
+            id: "mask",
+            shape: "mask",
+            mask: { width: 2, height: 2, runs: [0, 4] },
+          },
+          { ...base, id: "hidden", visible: false },
+          { ...base, id: "global", isGlobalTag: true },
+        ];
+        state.results = results.map((result, index) => ({
+          ...result,
+          order: index + 1,
+          labelName: result.id,
+        }));
+        const original = JSON.stringify(state.results);
+        state.readonly = readonly;
+        state.displaySettings = createAnnotationDisplaySettings();
+        state.ghostResults = state.results
+          .slice(0, 2)
+          .map((result) => ({ ...result }));
+        state.motionPaths = state.results.slice(0, 2).map((result) => ({
+          id: result.id,
+          points: [
+            { frame: 1, x: 10, y: 10 },
+            { frame: 2, x: 20, y: 20 },
+          ],
+        }));
+        await nextTick();
+        expect(container.querySelectorAll(".ac-result")).toHaveLength(7);
+        state.displaySettings.onlySelected = true;
+        for (const result of state.results.slice(0, 7)) {
+          state.selectedResultId = result.id;
+          await nextTick();
+          expect(container.querySelectorAll(".ac-result")).toHaveLength(1);
+          expect(container.querySelector(".ac-result-label")?.textContent).toBe(
+            result.id,
+          );
+          expect(container.querySelectorAll(".asl-point")).toHaveLength(
+            result.shape === "skeleton" ? 3 : 0,
+          );
+          expect(
+            container.querySelectorAll(".annotation-mask-layer"),
+          ).toHaveLength(result.shape === "mask" ? 1 : 0);
+          expect(container.querySelectorAll(".ac-geometry-ghost")).toHaveLength(
+            result.id === base.id || result.id === "polygon" ? 1 : 0,
+          );
+          expect(container.querySelectorAll(".ac-motion-path")).toHaveLength(
+            result.id === base.id || result.id === "polygon" ? 1 : 0,
+          );
+        }
+        state.selectedResultId = base.id;
+        await nextTick();
+        // 隐藏的Mask像素不能从捕获阶段选中，覆盖计算仍保留完整数据。
+        select.mockClear();
+        pointer(stage, "pointerdown", 180, 100);
+        pointer(stage, "pointerup", 180, 100);
+        expect(select).not.toHaveBeenCalled();
+        for (const id of ["", "global", "missing-track"]) {
+          state.selectedResultId = id;
+          await nextTick();
+          expect(container.querySelectorAll(".ac-result")).toHaveLength(7);
+          expect(container.querySelectorAll(".asl-point")).toHaveLength(3);
+          expect(
+            container.querySelectorAll(".annotation-mask-layer"),
+          ).toHaveLength(1);
+        }
+        state.selectedResultId = "skeleton";
+        await nextTick();
+        expect(container.querySelectorAll(".ac-result")).toHaveLength(1);
+        state.displaySettings.onlySelected = false;
+        await nextTick();
+        expect(container.querySelectorAll(".ac-result")).toHaveLength(7);
+        expect(JSON.stringify(state.results)).toBe(original);
+      } finally {
+        context.mockRestore();
+      }
+    },
+  );
+
   it.each(["Enter", " "])("线段逐点绘制，%s完成后保持开放折线", async (key) => {
     const { container, state, stage, pointer, create } = mountEditable();
     state.tool = "line";
@@ -350,6 +475,55 @@ describe("AnnotationCanvas", () => {
     pointer(stage, "pointerdown", 90, 50);
     expect(create).toHaveBeenCalledTimes(3);
   });
+  it("骨骼点预测显示白斜线，遮挡显示白色叉，可见及旧数据无标记", async () => {
+    const { container, state } = mountEditable();
+    state.results = [
+      {
+        ...state.results[0]!,
+        shape: "skeleton",
+        points: [
+          { x: 20, y: 20 },
+          { x: 30, y: 60 },
+          { x: 50, y: 40 },
+        ],
+        skeleton: {
+          labelId: "body",
+          color: skeletonTemplate.color,
+          points: skeletonTemplate.skeleton.points,
+          edges: skeletonTemplate.skeleton.edges,
+        },
+        skeletonPointStates: { head: "predicted", wrist: "occluded" },
+      },
+    ];
+    await nextTick();
+    const markers = () => [...container.querySelectorAll(".asl-point")];
+    expect(
+      markers().map((node) => node.querySelectorAll("line").length),
+    ).toEqual([1, 2, 0]);
+    expect(
+      container.querySelectorAll('.asl-point-state[stroke="#fff"]'),
+    ).toHaveLength(2);
+    // 取消选择及只读查看仍展示状态；恢复可见后移除旧标记。
+    state.selectedResultId = "";
+    state.readonly = true;
+    await nextTick();
+    expect(
+      markers().map((node) => node.querySelectorAll("line").length),
+    ).toEqual([1, 2, 0]);
+    state.results[0]!.skeletonPointStates = {
+      head: "visible",
+      wrist: "predicted",
+      shoulder: "occluded",
+    };
+    await nextTick();
+    expect(
+      markers().map((node) => node.querySelectorAll("line").length),
+    ).toEqual([0, 1, 2]);
+    state.results[0]!.skeletonPointStates = undefined;
+    await nextTick();
+    expect(container.querySelectorAll(".asl-point-state")).toHaveLength(0);
+  });
+
   it("未选中骨骼可直接移动整体，选中后才可单点调整", async () => {
     const { container, state, stage, pointer, transform, select } =
       mountEditable();
@@ -1430,6 +1604,162 @@ describe("AnnotationCanvas", () => {
         })),
       }),
     );
+  });
+
+  it.each(Array.from({ length: 8 }, (_, index) => index))(
+    "选中立体框独立拖动顶点%s，面和连接线实时更新且其余七点不动",
+    async (index) => {
+      const { container, stage, state, pointer, transform } = mountEditable();
+      const points = [
+        { x: 10, y: 10 },
+        { x: 40, y: 10 },
+        { x: 40, y: 50 },
+        { x: 10, y: 50 },
+        { x: 25, y: 20 },
+        { x: 60, y: 20 },
+        { x: 60, y: 70 },
+        { x: 25, y: 70 },
+      ];
+      state.results = [{ ...state.results[0], shape: "cuboid", points }];
+      await nextTick();
+      const vertices = container.querySelectorAll(".ac-polygon-vertex");
+      expect(vertices).toHaveLength(8);
+      pointer(vertices[index], "pointerdown", 90, 50);
+      pointer(stage, "pointermove", 80, 45);
+      await nextTick();
+      const next = points.map((point, i) =>
+        i === index ? { x: point.x - 5, y: point.y - 5 } : point,
+      );
+      const faces = container.querySelectorAll(".ac-geometry--cuboid polygon");
+      expect(faces).toHaveLength(6);
+      expect(faces[0].getAttribute("points")).toBe(
+        next
+          .slice(0, 4)
+          .map((p) => `${p.x},${p.y}`)
+          .join(" "),
+      );
+      expect(faces[1].getAttribute("points")).toBe(
+        next
+          .slice(4)
+          .map((p) => `${p.x},${p.y}`)
+          .join(" "),
+      );
+      const edge = container.querySelectorAll(".ac-geometry--cuboid line")[
+        index % 4
+      ];
+      expect(edge.getAttribute(index < 4 ? "x1" : "x2")).toBe(
+        String(next[index].x),
+      );
+      expect(edge.getAttribute(index < 4 ? "y1" : "y2")).toBe(
+        String(next[index].y),
+      );
+      expect(state.results[0].points).toEqual(points);
+      expect(transform).not.toHaveBeenCalled();
+      pointer(stage, "pointerup", 80, 45);
+      expect(transform).toHaveBeenCalledExactlyOnceWith(
+        "result-1",
+        expect.objectContaining({
+          points: next,
+          x: Math.min(...next.map((p) => p.x)),
+          y: Math.min(...next.map((p) => p.y)),
+          width:
+            Math.max(...next.map((p) => p.x)) -
+            Math.min(...next.map((p) => p.x)),
+          height:
+            Math.max(...next.map((p) => p.y)) -
+            Math.min(...next.map((p) => p.y)),
+        }),
+      );
+    },
+  );
+
+  it("历史立体框八点编辑按缩放坐标计算，越界限制、取消和只读保护生效", async () => {
+    const { container, viewport, stage, state, pointer, transform } =
+      mountEditable();
+    const front = [
+      { x: 10, y: 10 },
+      { x: 30, y: 10 },
+      { x: 30, y: 30 },
+      { x: 10, y: 30 },
+    ];
+    state.results = [
+      {
+        ...state.results[0],
+        shape: "cuboid",
+        points: front,
+        depthOffset: { x: 10, y: 10 },
+      },
+    ];
+    await nextTick();
+    const vertex = container.querySelectorAll(".ac-polygon-vertex")[6];
+    // 点击不把历史四点数据转存为八点；取消仍恢复原始快照。
+    pointer(vertex, "pointerdown");
+    pointer(stage, "pointerup");
+    expect(transform).not.toHaveBeenCalled();
+    vi.mocked(viewport.getBoundingClientRect).mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 200,
+    } as DOMRect);
+    pointer(vertex, "pointerdown", 160, 80);
+    pointer(stage, "pointerup", 180, 100);
+    expect(transform).toHaveBeenLastCalledWith(
+      "result-1",
+      expect.objectContaining({
+        points: [
+          ...front,
+          { x: 20, y: 20 },
+          { x: 40, y: 20 },
+          { x: 45, y: 50 },
+          { x: 20, y: 40 },
+        ],
+        depthOffset: undefined,
+      }),
+    );
+    transform.mockClear();
+    pointer(vertex, "pointerdown", 160, 80);
+    pointer(stage, "pointerup", 999, -999);
+    expect(transform).toHaveBeenLastCalledWith(
+      "result-1",
+      expect.objectContaining({
+        points: [
+          ...front,
+          { x: 20, y: 20 },
+          { x: 40, y: 20 },
+          { x: 100, y: 0 },
+          { x: 20, y: 40 },
+        ],
+      }),
+    );
+    transform.mockClear();
+    pointer(vertex, "pointerdown");
+    pointer(stage, "pointermove", 110, 60);
+    pointer(stage, "pointercancel");
+    pointer(stage, "pointerup", 110, 60);
+    expect(transform).not.toHaveBeenCalled();
+    expect(state.results[0].points).toEqual(front);
+    for (const update of [
+      () => {
+        state.selectedResultId = "";
+      },
+      () => {
+        state.selectedResultId = "result-1";
+        state.readonly = true;
+      },
+      () => {
+        state.readonly = false;
+        state.tool = "rectangle";
+      },
+      () => {
+        state.tool = "move";
+        state.results[0].visible = false;
+      },
+    ]) {
+      update();
+      await nextTick();
+      expect(container.querySelectorAll(".ac-polygon-vertex")).toHaveLength(0);
+    }
   });
 
   it("立体框两面均限制在图片内，第二面单击不提交或丢弃第一面", async () => {

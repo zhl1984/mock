@@ -70,11 +70,6 @@ watch(
   { immediate: true },
 );
 
-/** 一键选择全序列，仍允许用户随后手工缩小范围。 */
-function handleAllFrames(): void {
-  startFrame.value = 1;
-  endFrame.value = props.totalFrames;
-}
 /** 校验通过才发出配置；由页面一次提交全部目标帧并记录撤销历史。 */
 function handleConfirm(): void {
   attempted.value = true;
@@ -164,9 +159,6 @@ function handleConfirm(): void {
               :controls="false"
             />
             <span>{{ t("imageAnnotationSync.frame") }}</span>
-            <a-button type="link" :disabled="busy" @click="handleAllFrames">
-              {{ t("imageAnnotationSync.allFrames") }}
-            </a-button>
           </div>
         </a-form-item>
       </a-form>
@@ -208,13 +200,6 @@ function handleConfirm(): void {
       min-width: 0;
       width: 90px;
       flex: 1;
-    }
-    .ant-btn-link {
-      min-width: 0;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--wdm-primary);
     }
   }
 }

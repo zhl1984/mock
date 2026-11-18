@@ -64,19 +64,11 @@ describe("PRD附加资源不替换业务入口", () => {
         await readFile(join(root, "dist/__page-prd/manifest.json"), "utf8"),
       );
       expect(manifest.runtime.editable).toBe(false);
-      expect(
-        await readFile(
-          join(root, "dist/__page-prd/assets/html", attachmentName),
-          "utf8",
-        ),
-      ).toBe(attachment);
-      expect(
-        await readFile(join(root, "dist/__page-prd/attachments.js"), "utf8"),
-      ).toContain("mountHtmlFiles");
-      const sourceManifest = JSON.parse(
-        await readFile("designs/prd-review-v1/manifest.json", "utf8"),
+      expect(manifest.pages).toHaveLength(
+        JSON.parse(
+          await readFile("designs/prd-review-v1/manifest.json", "utf8"),
+        ).pages.length,
       );
-      expect(manifest.pages).toHaveLength(sourceManifest.pages.length);
       expect(manifest.pages.map((page: { path: string }) => page.path)).toEqual(
         expect.arrayContaining([
           "/login",

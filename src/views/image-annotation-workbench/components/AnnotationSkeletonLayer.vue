@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { AnnotationSkeleton, ImageAnnotationPoint } from "../types";
+import type {
+  AnnotationSkeleton,
+  ImageAnnotationPoint,
+  SkeletonPointState,
+} from "../types";
 
 const props = defineProps<{
   definition: AnnotationSkeleton;
   points: ImageAnnotationPoint[];
+  pointStates?: Record<string, SkeletonPointState>;
   zoom: number;
   active?: boolean;
   ghost?: boolean;
@@ -23,7 +28,16 @@ function handlePointPointerDown(event: PointerEvent, index: number): void {
 const nodes = computed(() =>
   props.points.flatMap((position, index) => {
     const definition = props.definition.points[index];
-    return definition ? [{ ...definition, ...position }] : [];
+    // 旧对象及绘制草稿缺少状态时按可见展示，不补写业务数据。
+    return definition
+      ? [
+          {
+            ...definition,
+            ...position,
+            state: props.pointStates?.[definition.id] ?? "visible",
+          },
+        ]
+      : [];
   }),
 );
 const edges = computed(() =>
@@ -85,9 +99,23 @@ function nodeStyle(point: (typeof nodes.value)[number]) {
       class="asl-point"
       :class="{ 'asl-point--editable': editable }"
       :data-point-name="point.name"
+      :data-point-state="point.state"
       :style="nodeStyle(point)"
       @pointerdown="handlePointPointerDown($event, index)"
-    />
+    >
+      <svg
+        v-if="point.state !== 'visible'"
+        class="asl-point-state"
+        viewBox="0 0 10 10"
+        fill="none"
+        stroke="#fff"
+        stroke-width="1.5"
+        stroke-linecap="round"
+      >
+        <line x1="2" y1="2" x2="8" y2="8" />
+        <line v-if="point.state === 'occluded'" x1="8" y1="2" x2="2" y2="8" />
+      </svg>
+    </span>
   </div>
 </template>
 
@@ -117,6 +145,16 @@ function nodeStyle(point: (typeof nodes.value)[number]) {
   border: 0;
   border-radius: 50%;
   box-sizing: border-box;
+}
+/* 标记随固定直径的圆点缩放，居中覆盖且不干扰节点拖拽。 */
+.asl-point-state {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 /* 只有已选中且可编辑的节点显示白边，悬停和审核状态保持实心无边框。 */
 .asl-point--editable {

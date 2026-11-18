@@ -2,12 +2,13 @@
 import { computed } from "vue";
 import AnnotationMaskLayer from "./AnnotationMaskLayer.vue";
 import AnnotationPointMarker from "./AnnotationPointMarker.vue";
-import { getImageAnnotationLabelColor } from "../labelColors";
+import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 import type { ImageAnnotationResult } from "../types";
 import { cuboidFaces } from "../cuboid";
 
 const props = defineProps<{ result: ImageAnnotationResult; zoom?: number }>();
-const color = computed(() => getImageAnnotationLabelColor(props.result.label));
+const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
+const color = computed(() => getImageAnnotationLabelColor(props.result));
 const points = computed(
   () => props.result.points?.map((p) => `${p.x},${p.y}`).join(" ") ?? "",
 );

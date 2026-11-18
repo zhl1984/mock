@@ -31,6 +31,108 @@ afterEach(() => {
 });
 
 describe("AnnotationResultPanel", () => {
+  it("异常定位普通对象及全局标签只选中，属性由手动入口打开并保持显隐", async () => {
+    const results = createImageAnnotationTestResults().map((result) => ({
+      ...result,
+      labelName: "",
+    }));
+    const selectedResultId = ref<string>();
+    const panel = ref<ResultPanelExpose>();
+    // 模拟页面定位回调，覆盖卡片选择到属性面板的完整组件协作。
+    const onValidationSelect = (id: string) => {
+      selectedResultId.value = id;
+      const result = results.find((item) => item.id === id)!;
+      void panel.value?.focusResult(result, { preserveTab: true });
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(() =>
+      h(AnnotationResultPanel, {
+        ref: panel,
+        results,
+        selectedResultId: selectedResultId.value,
+        showValidation: true,
+        onValidationSelect,
+      }),
+    );
+    app.use(i18n).use(Antd).mount(container);
+    mountedApps.push(() => app.unmount());
+    container
+      .querySelector<HTMLElement>('[role="tab"][aria-label="异常校验"]')!
+      .click();
+    await nextTick();
+    for (const result of results) {
+      container
+        .querySelector<HTMLElement>(`.avl-card[data-result-id="${result.id}"]`)!
+        .click();
+      await nextTick();
+      expect(selectedResultId.value).toBe(result.id);
+      expect(container.querySelector(".arp-detail-slot")).toBeNull();
+    }
+    panel.value?.toggleObjectDetail();
+    await nextTick();
+    expect(container.querySelector(".arp-detail-slot")).not.toBeNull();
+    onValidationSelect(results[0]!.id);
+    await nextTick();
+    expect(container.querySelector(".arp-detail-slot")).not.toBeNull();
+    panel.value?.toggleObjectDetail();
+    await nextTick();
+    onValidationSelect(results[1]!.id);
+    await nextTick();
+    expect(container.querySelector(".arp-detail-slot")).toBeNull();
+    expect(
+      container
+        .querySelector('[role="tab"][aria-label="异常校验"]')
+        ?.getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
+  it("异常卡片点击及回车、空格按对象ID定位，保留异常校验内容", async () => {
+    const onValidationSelect = vi.fn();
+    const onSelect = vi.fn();
+    const results = createImageAnnotationTestResults().map((result) => ({
+      ...result,
+      labelName: "",
+    }));
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(() =>
+      h(AnnotationResultPanel, {
+        results,
+        showValidation: true,
+        onValidationSelect,
+        onSelect,
+      }),
+    );
+    app.use(i18n).use(Antd).mount(container);
+    mountedApps.push(() => app.unmount());
+    container
+      .querySelector<HTMLElement>('[role="tab"][aria-label="异常校验"]')!
+      .click();
+    await nextTick();
+    const cards = [...container.querySelectorAll<HTMLElement>(".avl-card")];
+    expect(cards.length).toBeGreaterThan(1);
+    cards[0]!.click();
+    expect(onValidationSelect).toHaveBeenLastCalledWith(results[0]!.id);
+    cards[1]!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    expect(onValidationSelect).toHaveBeenLastCalledWith(results[1]!.id);
+    cards[0]!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: " ", bubbles: true }),
+    );
+    expect(onValidationSelect).toHaveBeenCalledTimes(3);
+    expect(onValidationSelect).toHaveBeenLastCalledWith(results[0]!.id);
+    expect(onSelect).not.toHaveBeenCalled();
+    await nextTick();
+    expect(container.querySelectorAll(".avl-card")).toHaveLength(cards.length);
+    expect(
+      container
+        .querySelector('[role="tab"][aria-label="异常校验"]')
+        ?.getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
   it("对象删除后所有关联批注置灰，撤回恢复；隐藏对象、样本批注和其他帧对象不误置灰", async () => {
     const results = ref(createImageAnnotationTestResults());
     const allNames = ref<string[] | undefined>();

@@ -12,6 +12,7 @@ const zh: ILocale = {
     ai_run_failed: '预标注失败，请重试',
     ai_empty: '未识别到符合条件的对象',
     ai_success: '已生成{count}个标注对象',
+    setting_only_selected: '仅显示选中',
     setting_results: '结果',
     setting_image_hover_guide: '相机图像指示线',
     setting_show_labels: '显示标签',
@@ -110,7 +111,7 @@ const zh: ILocale = {
     info_pointvisible: '可见',
 
     utility: '辅助工具',
-    measure: '辅助线(N)',
+    measure: '辅助线',
     measure_add: '添加一条辅助线',
     measure_radius: '半径(m)',
 

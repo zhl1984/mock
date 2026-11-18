@@ -86,6 +86,10 @@
                 { id: 'redo', keys: [['Ctrl/⌘', 'Shift', 'Z']] },
                 { id: 'rotateClockwise', keys: [['Q']] },
                 { id: 'rotateCounterclockwise', keys: [['E']] },
+                { id: 'nudgeUp', keys: [['W']] },
+                { id: 'nudgeDown', keys: [['S']] },
+                { id: 'nudgeLeft', keys: [['A']] },
+                { id: 'nudgeRight', keys: [['D']] },
             ],
         },
         {
@@ -93,7 +97,7 @@
             titleKey: 'help-group-tools',
             shortcuts: [
                 { id: 'selection', keys: [['1']] },
-                { id: 'cuboid', keys: [['2']] },
+                { id: 'move', keys: [['2']] },
             ],
         },
         {
@@ -110,6 +114,7 @@
             id: 'other',
             titleKey: 'help-group-other',
             shortcuts: [
+                { id: 'onlySelected', keys: [['N']] },
                 { id: 'toggleLabels', keys: [['M']] },
                 { id: 'toggleImageHoverGuide', keys: [['Y']] },
                 { id: 'toggleObjectDetail', keys: [['B']] },

@@ -152,8 +152,7 @@ export function pagePrdIntegrationPlugin(): Plugin {
         "vendor",
         /\.m?js$/,
       );
-
-      // HTML附件原样发布，不改写附件中的模块或链接文字。
+      // HTML附件按保存后的隔离文件原样发布，不改写用户文档中的模块或链接文字。
       for (const folder of ["uploads", "html"]) {
         try {
           await collect(

@@ -117,7 +117,7 @@ export default class SelectAction extends Action {
     checkMainView(event: MouseEvent) {
         let pos = get(THREE.Vector2, 0);
         this.getProjectPos(event, pos);
-        let annotate3D = this.renderView.pointCloud.getAnnotate3D();
+        let annotate3D = this.renderView.pointCloud.getDisplayedAnnotate3D();
 
         this.raycaster.setFromCamera(pos, this.renderView.camera);
         const intersects = this.raycaster.intersectObjects(annotate3D);

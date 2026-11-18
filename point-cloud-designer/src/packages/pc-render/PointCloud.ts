@@ -24,6 +24,7 @@ export default class PointCloud extends THREE.EventDispatcher {
     hoveredObject?: AnnotateObject;
     /** 共享相机指示线开关，避免六个视角各自保留不同状态。 */
     showImageHoverGuide = true;
+    onlySelected = false;
     renderViews: RenderView[];
     ground: THREE.PlaneHelper;
     trimBox: THREE.Box3Helper;
@@ -271,6 +272,28 @@ export default class PointCloud extends THREE.EventDispatcher {
 
     getAnnotate2D() {
         return this.annotate2D;
+    }
+
+    /** Display filtering never changes annotation visibility or persisted data. */
+    getIsolatedObject(): AnnotateObject | undefined {
+        if (!this.onlySelected) return;
+        const objects = [...this.getAnnotate3D(), ...this.getAnnotate2D()];
+        return this.selection.find((object) => objects.includes(object));
+    }
+
+    isObjectDisplayed(object: AnnotateObject): boolean {
+        if (!object.visible) return false;
+        const selected = this.getIsolatedObject();
+        return !selected || object === selected ||
+            (!!selected.userData.trackId && object.userData.trackId === selected.userData.trackId);
+    }
+
+    getDisplayedAnnotate3D() {
+        return this.getAnnotate3D().filter((object) => this.isObjectDisplayed(object));
+    }
+
+    getDisplayedAnnotate2D() {
+        return this.getAnnotate2D().filter((object) => this.isObjectDisplayed(object));
     }
 
     clearData() {

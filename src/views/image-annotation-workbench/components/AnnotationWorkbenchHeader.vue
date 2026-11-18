@@ -9,6 +9,7 @@ import {
   RollbackOutlined,
   RedoOutlined,
   SaveOutlined,
+  EditOutlined,
   SendOutlined,
   UndoOutlined,
 } from "@ant-design/icons-vue";
@@ -27,6 +28,7 @@ const props = defineProps<{
   sampleName: string;
   isLightTheme: boolean;
   medical?: boolean;
+  isSubmitted?: boolean;
 }>();
 const inputSample = defineModel<string | number>("inputSample", {
   required: true,
@@ -38,6 +40,7 @@ const emit = defineEmits<{
   redo: [];
   save: [];
   submit: [];
+  edit: [];
   reject: [];
   pass: [];
   themeChange: [];
@@ -47,17 +50,30 @@ const { t } = useI18n();
 const modeLabel = computed(() =>
   props.isQualityMode ? "审核模式" : "标注模式",
 );
+// 2D提交状态优先于保存状态；未提交及医疗继续反映是否已保存。
+const statusComplete = computed(
+  () => props.isSaved || (!props.medical && props.isSubmitted),
+);
+const statusLabel = computed(() =>
+  t(
+    `imageAnnotationWorkbench.submission.${
+      !props.medical && props.isSubmitted
+        ? "submitted"
+        : props.isSaved
+          ? "saved"
+          : "unsaved"
+    }`,
+  ),
+);
 </script>
 <template>
   <header class="iaw-header" :class="{ 'iaw-header--light': isLightTheme }">
     <div class="iaw-actions">
       <div class="iaw-status">
         <span
-          :class="{ 'iaw-status-dot--saved': isSaved }"
+          :class="{ 'iaw-status-dot--saved': statusComplete }"
           class="iaw-status-dot"
-        /><span class="iaw-status-label">{{
-          isSaved ? "已保存" : "未保存"
-        }}</span>
+        /><span class="iaw-status-label">{{ statusLabel }}</span>
       </div>
       <span class="iaw-divider" />
       <span class="iaw-mode" :class="{ 'iaw-mode--review': isQualityMode }">
@@ -126,6 +142,7 @@ const modeLabel = computed(() =>
       </button>
       <template v-if="!isQualityMode">
         <button
+          v-if="!isSubmitted"
           type="button"
           class="iaw-header-icon"
           :disabled="storageBusy"
@@ -136,6 +153,7 @@ const modeLabel = computed(() =>
           <SaveOutlined />
         </button>
         <button
+          v-if="!isSubmitted"
           type="button"
           class="iaw-header-icon"
           :disabled="storageBusy"
@@ -144,6 +162,17 @@ const modeLabel = computed(() =>
           @click="emit('submit')"
         >
           <SendOutlined />
+        </button>
+        <button
+          v-else
+          type="button"
+          class="iaw-header-icon"
+          :disabled="storageBusy"
+          :aria-label="t('imageAnnotationWorkbench.submission.edit')"
+          :title="t('imageAnnotationWorkbench.submission.edit')"
+          @click="emit('edit')"
+        >
+          <EditOutlined />
         </button>
       </template>
       <template v-else>

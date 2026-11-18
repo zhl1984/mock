@@ -7,7 +7,6 @@ import console from "node:console";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join, basename, resolve } from "node:path";
-
 import { TextDecoder } from "node:util";
 import { htmlLimit, htmlPolicy, staticHtml } from "./static-html.mjs";
 
@@ -15,7 +14,6 @@ import {
   readIterations,
   updateIterations,
   requirementUnits,
-  assignIteration,
 } from "./iterations.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -63,49 +61,7 @@ function revisionUnits(content) {
       },
     ];
   });
-  return [...units, ...headings].filter((unit) => revisionText(unit.text));
-}
-
-/** 修订使用可读文字；图片只保留名称，不能把 Markdown 源码或资源地址抄入摘要。 */
-function revisionText(text) {
-  return text
-    .replace(
-      /!\[([^\]]*)\]\([^)]*\)/g,
-      (_, name) => `图片“${name || "未命名"}”`,
-    )
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/^#{1,6}\s*/gm, "")
-    .replace(/^(?:[-*>]\s+|\d+\.\s+)/gm, "")
-    .replace(/[*`]/g, "")
-    .replace(/\s*\|\s*/g, " / ")
-    .replace(/\s+/g, " ")
-    .replace(/^\s*\/|\/\s*$/g, "")
-    .trim();
-}
-
-/** 自动保存合并的是本轮功能摘要，而非整篇正文差异；删除仍保留可追溯的文字。 */
-function summarizeRevision(added, deleted) {
-  const summarize = (label, units) => {
-    const entries = [
-      ...new Set(units.map((unit) => revisionText(unit.text))),
-    ].filter(Boolean);
-    if (!entries.length) return "";
-    const excerpts = entries.slice(0, 3).map((entry) => {
-      if (entry.length <= 100) return entry;
-      const sentence = entry.slice(0, 100).lastIndexOf("。");
-      return entry.slice(0, sentence >= 40 ? sentence + 1 : 100) + "…";
-    });
-    const remaining = entries.length > 3 ? `；另 ${entries.length - 3} 项` : "";
-    return `${label}：${excerpts.join("；")}${remaining}`;
-  };
-  return [
-    added.length && deleted.length ? "修改需求：" : "",
-    summarize("新增", added),
-    summarize("删除", deleted),
-  ]
-    .filter(Boolean)
-    .join("\n");
+  return [...units, ...headings];
 }
 
 /** 同一文件串行处理版本校验和写入，旧浏览器不能覆盖较新的文档。 */
@@ -152,7 +108,6 @@ export function createReviewServer(
           typeof data.date !== "string" ||
           !/^\d{4}-\d{2}-\d{2}$/.test(data.date) ||
           Number.isNaN(Date.parse(data.date)) ||
-          new Date(data.date).toISOString().slice(0, 10) !== data.date ||
           typeof data.version !== "string" ||
           typeof data.content !== "string" ||
           !data.content.trim()
@@ -336,11 +291,8 @@ export function createReviewServer(
                   "文件已由其他窗口或本地工具修改，请先复制当前修改再重新加载",
               });
             let content = data.content;
-            // 未迁移文档仍按原样保存；读取时补出的基线不代表已建立迭代元数据。
-            if (
-              !options.manifestPath ||
-              !current.startsWith("<!-- page-prd-iterations ")
-            ) {
+            // 旧临时文档调用方没有 manifest，继续只保存正文。
+            if (!options.manifestPath) {
               await writeFile(path, content, "utf8");
               return send(200, { version: hash(content), content });
             }
@@ -352,6 +304,12 @@ export function createReviewServer(
               data.editSession.length > 200
             )
               return send(400, { message: "请选择文档已有迭代并提供编辑会话" });
+            // 客户端仅提交正文；归属必须从磁盘当前元数据重新推导。
+            content = updateIterations(
+              current,
+              readIterations(data.content).body,
+              data.iteration,
+            );
             const manifest = JSON.parse(
               await readFile(options.manifestPath, "utf8"),
             );
@@ -374,25 +332,12 @@ export function createReviewServer(
             )
               return send(409, { message: "编辑会话已过期，请重新开始编辑" });
             const baseline = session?.baseline ?? current;
-            // 归属只从磁盘推导；保留本轮主动加粗结果，基线仅恢复已删除的旧条目。
+            // 恢复本轮删除的条目时，也恢复其原始迭代归属。
             content = updateIterations(
-              current,
+              baseline,
               readIterations(data.content).body,
               data.iteration,
-              baseline,
             );
-            // 仅接受明确的选文操作，忽略客户端提交的owners元数据。
-            if (data.assignUnits !== undefined) {
-              try {
-                content = assignIteration(
-                  content,
-                  data.assignUnits,
-                  data.iteration,
-                );
-              } catch (error) {
-                return send(400, { message: error.message });
-              }
-            }
             const before = revisionUnits(baseline);
             const after = revisionUnits(content);
             const beforeKeys = new Set(before.map((unit) => unit.key));
@@ -418,7 +363,16 @@ export function createReviewServer(
                   month: "2-digit",
                   day: "2-digit",
                 }).format(new Date()),
-                content: summarizeRevision(added, deleted),
+                content: [
+                  added.length
+                    ? "新增：" + added.map((unit) => unit.text).join("；")
+                    : "",
+                  deleted.length
+                    ? "删除：" + deleted.map((unit) => unit.text).join("；")
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
               };
               if (index < 0) records.push(record);
               else records[index] = record;

@@ -14,10 +14,8 @@ import type {
   AiVisualPrompt,
   ImageAnnotationAssistanceRequest,
 } from "@/api/image-annotation-assistance";
-import {
-  IMAGE_ANNOTATION_LABELS,
-  getImageAnnotationLabelColor,
-} from "./labelColors";
+import { IMAGE_ANNOTATION_LABELS } from "./labelColors";
+import { useAnnotationLabelColors } from "./useAnnotationLabelColors";
 
 export interface AiAnnotationPanelProps {
   light: boolean;
@@ -36,6 +34,7 @@ export function useAiAnnotationPanel(
   onRun: (request: ImageAnnotationAssistanceRequest) => void,
 ) {
   const { t } = useI18n();
+  const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
   const open = ref(false);
   const tab = ref<AiAnnotationMode>("model");
   const models = ref<ImageAnnotationAiModel[]>([]);
@@ -71,11 +70,13 @@ export function useAiAnnotationPanel(
   const promptOptions = computed(() =>
     promptModels.value.map((model) => ({ label: model.name, value: model.id })),
   );
-  const labelOptions = IMAGE_ANNOTATION_LABELS.map((value) => ({
-    label: value,
-    value,
-    color: getImageAnnotationLabelColor(value),
-  }));
+  const labelOptions = computed(() =>
+    IMAGE_ANNOTATION_LABELS.map((value) => ({
+      label: value,
+      value,
+      color: getImageAnnotationLabelColor(value),
+    })),
+  );
   const sourceLabels = computed(
     () =>
       models.value.find((model) => model.id === autoModelId.value)?.labels ??

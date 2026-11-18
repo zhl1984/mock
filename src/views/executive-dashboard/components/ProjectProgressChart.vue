@@ -4,7 +4,6 @@ import { useI18n } from "vue-i18n";
 import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
-import { useThemeStore } from "@/stores/theme";
 
 const props = withDefaults(
   defineProps<{
@@ -14,7 +13,6 @@ const props = withDefaults(
   { mode: "range" },
 );
 const { t } = useI18n();
-const themeStore = useThemeStore();
 
 type ProgressBucketKey =
   | "r0"
@@ -41,7 +39,7 @@ const riskBucketKeys: ProgressBucketKey[] = [
   "dueSoon",
   "stale",
 ];
-/** 进度区间 mock 计数，柱顶依次为 0 / 0 / 1 / 0 / 0。 */
+/** 进度区间 mock 计数，悬停面板与柱形共用同一份数据。 */
 const progressMock: Record<ProgressBucketKey, number> = {
   r0: 0,
   r25: 0,
@@ -54,24 +52,8 @@ const progressMock: Record<ProgressBucketKey, number> = {
   stale: 1,
 };
 
-/** 按主题读取坐标轴、分割线与柱顶文字颜色。 */
-function resolveChartColors() {
-  const muted = themeStore.isDark
-    ? "rgb(255 255 255 / 45%)"
-    : "rgb(0 0 0 / 45%)";
-  const strong = themeStore.isDark
-    ? "rgb(255 255 255 / 85%)"
-    : "rgb(0 0 0 / 88%)";
-  return {
-    label: muted,
-    value: strong,
-    split: themeStore.isDark ? "rgb(255 255 255 / 12%)" : "#e8edf3",
-  };
-}
-
-/** 组装进度分布柱状图：Y 轴从 0 起自适应，柱顶展示各区间项目数。 */
+/** 组装进度分布柱状图：Y 轴从 0 起自适应，数量仅通过悬停面板展示。 */
 const chartOption = computed<EChartsOption>(() => {
-  const colors = resolveChartColors();
   const keys = props.mode === "risk" ? riskBucketKeys : rangeBucketKeys;
   const labels = keys.map((key) =>
     t(
@@ -86,8 +68,9 @@ const chartOption = computed<EChartsOption>(() => {
 
   return {
     tooltip: {
+      trigger: "axis",
       axisPointer: { type: "shadow" },
-      // 提示区间与项目数，避免仅依赖柱顶数字在窄屏被裁切。
+      // 按分类触发，零值柱也能通过悬停面板查看数量。
       formatter: (params) => {
         const items = Array.isArray(params) ? params : [params];
         const item = items[0];
@@ -109,12 +92,7 @@ const chartOption = computed<EChartsOption>(() => {
         name: t("executiveDashboard.projectOverview.progressTitle"),
         data: values,
         itemStyle: { color: BAR_COLOR, borderRadius: [3, 3, 0, 0] },
-        label: {
-          show: true,
-          position: "top",
-          color: colors.value,
-          fontSize: 12,
-        },
+        label: { show: false },
       },
     ],
   };

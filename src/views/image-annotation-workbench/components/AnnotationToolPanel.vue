@@ -8,10 +8,8 @@ import {
   Select,
   SelectOption,
 } from "ant-design-vue";
-import {
-  IMAGE_ANNOTATION_LABELS,
-  getImageAnnotationLabelColor,
-} from "../labelColors";
+import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
+import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 import type { MaskTool, SkeletonDrawingMethod } from "../types";
 import AnnotationToolPanelShell from "./AnnotationToolPanelShell.vue";
 
@@ -48,12 +46,16 @@ const emit = defineEmits<{
   skeletonMethodChange: [method: SkeletonDrawingMethod];
 }>();
 const { t } = useI18n();
+const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
 const title = computed(() =>
   t(`imageAnnotationWorkbench.toolPanel.${props.tool}`),
 );
 const choices = computed(
   () =>
-    props.labelOptions ??
+    props.labelOptions?.map((option) => ({
+      ...option,
+      color: getImageAnnotationLabelColor(option),
+    })) ??
     (props.labels ?? IMAGE_ANNOTATION_LABELS).map((label) => ({
       id: label,
       label,

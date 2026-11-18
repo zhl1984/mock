@@ -414,8 +414,11 @@ export function useAnnotationSequence(
       ...getLabelDisplayFields(patch.label ?? current.label),
     ]);
     const attributes = Object.fromEntries(
-      Object.entries(patch).filter(([key]) =>
-        fields.has(key as LabelDisplayField),
+      Object.entries(patch).filter(
+        ([key]) =>
+          // 骨骼点状态是当前帧固定属性，不作为画布标签字段或轨迹共享身份。
+          fields.has(key as LabelDisplayField) ||
+          (key === "skeletonPointStates" && current.shape === "skeleton"),
       ),
     );
     const identity = Object.fromEntries(

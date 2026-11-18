@@ -70,57 +70,30 @@ const chartOption = computed<EChartsOption>(() => ({
 
 // 数据分布独立于任务数量，数量显示无分隔符整数，不参与总量或占比计算。
 const distribution = computed(() => getProjectDataDistribution(props.data));
-// 标题总数与进度条分母共用原始合计，避免重复累加未完成明细。
+// 总数与完成进度共用原始合计，避免展示汇总影响统计口径。
 const totalDisplay = computed(() =>
   utils.formatDecimal(distribution.value.total, 0),
 );
-// 返修并入标注中，仅作展示汇总；未完成为三个阶段之和，不重复加入总量。
+// 返修并入标注中，仅作展示汇总，不修改原始阶段数据。
 const dataStages = computed(() => [
-  { key: "pending", value: props.data.pending },
-  { key: "annotation", value: props.data.annotation + props.data.rework },
-  { key: "review", value: props.data.review },
+  { key: "pending", value: props.data.pending, color: "#bfbfbf" },
+  {
+    key: "annotation",
+    value: props.data.annotation + props.data.rework,
+    color: "#1677ff",
+  },
+  { key: "review", value: props.data.review, color: "#722ed1" },
 ]);
-// 进度条保持已完成/未完成两段，不因增加明细而拆分颜色。
-const dataSegments = computed(() => {
-  const total = distribution.value.total;
-  return [
-    { key: "completed", value: props.data.completed, color: "#1677ff" },
-    {
-      key: "incomplete",
-      value: dataStages.value.reduce((sum, stage) => sum + stage.value, 0),
-      color: "#bfbfbf",
-    },
-  ].map((segment) => {
-    const name = t(`taskManagement.projectTasks.statistics.${segment.key}`);
-    const valueDisplay = utils.formatDecimal(segment.value, 0);
-    // 空总量的两侧占比均为零，轨道保持空白，不绘制虚假的均分色段。
-    const ratio = total > 0 ? segment.value / total : 0;
-    const percentDisplay = utils.formatPercent(ratio, 1);
-    return {
-      ...segment,
-      name,
-      valueDisplay,
-      percentDisplay,
-      width: `${ratio * 100}%`,
-      description: t("taskManagement.projectTasks.statistics.dataSegment", {
-        name,
-        value: valueDisplay,
-        percent: percentDisplay,
-      }),
-    };
-  });
-});
-// 五项图例与两段进度分别渲染，明细名称和数量均使用普通主题文字。
+// 四项状态覆盖全部数据，不再单独展示汇总性质的未完成指标。
 const dataLegend = computed(() => {
   return [
-    { key: "completed", value: props.data.completed },
+    { key: "completed", value: props.data.completed, color: "#22b983" },
     ...dataStages.value,
-    {
-      key: "incomplete",
-      value: dataStages.value.reduce((sum, stage) => sum + stage.value, 0),
-    },
   ].map((item) => ({
     key: item.key,
+    color: item.color,
+    // 空总量保留图例，色段宽度为零，不绘制虚假的均分状态。
+    width: `${distribution.value.total > 0 ? (item.value / distribution.value.total) * 100 : 0}%`,
     name: t(`taskManagement.projectTasks.statistics.${item.key}`),
     valueDisplay: utils.formatDecimal(item.value, 0),
     description: t("taskManagement.projectTasks.statistics.dataSegment", {
@@ -135,15 +108,14 @@ const dataLegend = computed(() => {
     }),
   }));
 });
-// 进度条上方统一显示完整整数，保留原始合计用于比例计算。
-const progressDisplay = computed(
-  () =>
-    `${utils.formatDecimal(props.data.completed, 0)} / ${utils.formatDecimal(distribution.value.total, 0)}`,
-);
-const completionPercent = computed(() =>
-  distribution.value.total > 0
-    ? (props.data.completed / distribution.value.total) * 100
-    : 0,
+// 完成百分比与总量分组展示；空总量保持零占比。
+const completionPercentDisplay = computed(() =>
+  utils.formatPercent(
+    distribution.value.total > 0
+      ? props.data.completed / distribution.value.total
+      : 0,
+    1,
+  ),
 );
 </script>
 
@@ -192,50 +164,64 @@ const completionPercent = computed(() =>
     class="pts-data-section"
     aria-labelledby="project-data-statistics-title"
   >
-    <h2 id="project-data-statistics-title" class="pts-title font-md">
-      {{ t("taskManagement.projectTasks.statistics.dataTotal") }}
-    </h2>
-    <p class="pts-data-total font-xxxl">{{ totalDisplay }}</p>
-    <dl class="pts-data-legend">
-      <div
-        v-for="segment in dataLegend"
-        :key="segment.key"
-        class="pts-data-item"
-        :data-project-statistic="segment.key"
-        :title="segment.description"
-      >
-        <dt class="font-xs">{{ segment.name }}</dt>
-        <dd class="font-xxl">{{ segment.valueDisplay }}</dd>
+    <div class="pts-data-summary">
+      <div>
+        <h2 id="project-data-statistics-title" class="pts-title font-md">
+          {{ t("taskManagement.projectTasks.statistics.dataTotal") }}
+        </h2>
+        <p class="pts-data-total font-xxxl">{{ totalDisplay }}</p>
       </div>
-    </dl>
-    <div class="pts-data-progress-label font-xs flex-between">
-      <span>{{ t("taskManagement.projectTasks.statistics.progress") }}</span>
-      <span>{{ progressDisplay }}</span>
+      <div class="pts-data-progress">
+        <h3 class="pts-title font-md">
+          {{ t("taskManagement.projectTasks.statistics.percentage") }}
+        </h3>
+        <p
+          class="pts-data-completion pts-data-total font-xxxl"
+          :aria-label="t('taskManagement.projectTasks.statistics.progress')"
+        >
+          {{ completionPercentDisplay }}
+        </p>
+      </div>
     </div>
-    <div
-      class="pts-data-bar"
-      role="progressbar"
-      :aria-label="t('taskManagement.projectTasks.statistics.progress')"
-      :aria-valuenow="completionPercent"
-      :aria-valuemin="0"
-      :aria-valuemax="100"
-      :aria-valuetext="progressDisplay"
-    >
-      <i
-        v-for="segment in dataSegments"
-        :key="segment.key"
-        :style="{ width: segment.width, backgroundColor: segment.color }"
-        :title="segment.description"
-        aria-hidden="true"
-      />
-    </div>
-    <div class="pts-data-percentages font-xs flex-between">
-      <span
-        v-for="segment in dataSegments"
-        :key="segment.key"
-        :title="segment.description"
-        >{{ segment.percentDisplay }}</span
+    <div class="pts-data-visualization">
+      <dl class="pts-data-legend font-md">
+        <div
+          v-for="segment in dataLegend"
+          :key="segment.key"
+          class="pts-data-item"
+          :data-project-statistic="segment.key"
+          :title="segment.description"
+        >
+          <dt>
+            <i
+              class="pts-data-swatch"
+              :style="{ backgroundColor: segment.color }"
+              aria-hidden="true"
+            />
+            {{ segment.name }}
+          </dt>
+          <dd class="font-xxl font-bold">{{ segment.valueDisplay }}</dd>
+        </div>
+      </dl>
+      <div
+        class="pts-data-bar"
+        role="img"
+        :aria-label="
+          t('taskManagement.projectTasks.statistics.dataDistribution')
+        "
       >
+        <a-tooltip
+          v-for="segment in dataLegend"
+          :key="segment.key"
+          :title="segment.description"
+        >
+          <span
+            class="pts-data-bar-segment"
+            :style="{ width: segment.width, backgroundColor: segment.color }"
+            :aria-label="segment.description"
+          />
+        </a-tooltip>
+      </div>
     </div>
   </section>
 </template>
@@ -322,13 +308,16 @@ const completionPercent = computed(() =>
   font-weight: 400;
 }
 .pts-data-legend {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 32px;
   padding: 0;
-  margin: 22px 0 28px;
-  /* 仅移动状态明细，保留总数与下方进度区域的布局位置。 */
-  transform: translateY(6px);
+  margin: 0 0 16px;
+}
+.pts-data-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
 }
 .pts-data-total {
   margin: 8px 0 0;
@@ -336,50 +325,61 @@ const completionPercent = computed(() =>
   font-weight: 700;
   line-height: 40px;
 }
+.pts-data-progress {
+  text-align: right;
+}
 .pts-data-item {
   display: flex;
-  flex: 0 0 auto;
   flex-direction: column;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 4px;
   min-width: 0;
 }
 .pts-data-item dd {
   margin: 0;
   color: var(--dm-text);
-  font-weight: 700;
-  line-height: 29px;
+  line-height: 32px;
 }
 .pts-data-item dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   color: var(--dm-text-2);
   white-space: nowrap;
-  line-height: 18px;
+  line-height: 24px;
 }
-.pts-data-progress-label,
-.pts-data-percentages {
-  color: var(--dm-text-2);
-  line-height: 18px;
+.pts-data-visualization {
+  /* 图例与条形图共用留白，整体向下偏移10px。 */
+  margin-top: 72px;
+}
+.pts-data-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  flex: 0 0 12px;
 }
 .pts-data-bar {
   display: flex;
-  height: 16px;
-  margin: 12px 0;
-  border-radius: 3px;
+  height: 20px;
   overflow: hidden;
-  background: #d9e2ef;
+  border-radius: 3px;
+  background: var(--dm-fill);
 }
-.pts-data-bar i {
-  display: block;
+.pts-data-bar-segment {
+  height: 100%;
+  flex-shrink: 0;
+}
+@container (max-width: 440px) {
+  .pts-data-legend {
+    gap: 8px 24px;
+  }
 }
 @container (max-width: 350px) {
   .pts-data-legend {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    margin-top: 24px;
-    margin-bottom: 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .pts-data-item {
-    gap: 4px;
+  .pts-data-visualization {
+    margin-top: 34px;
   }
 }
 @container (max-width: 440px) {

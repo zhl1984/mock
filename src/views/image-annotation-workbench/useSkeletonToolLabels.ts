@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref, shallowRef } from "vue";
+import { useAnnotationLabelColors } from "./useAnnotationLabelColors";
 import {
   getImageAnnotationSkeletonLabels,
   type SkeletonLabelOption,
@@ -6,6 +7,7 @@ import {
 
 /** 骨骼选择独立于其他绘制标签，只在配置打开时读取已保存的模板。 */
 export function useSkeletonToolLabels() {
+  const { refresh: refreshColors } = useAnnotationLabelColors();
   const options = shallowRef<SkeletonLabelOption[]>([]);
   const selected = ref("");
   const loading = ref(false);
@@ -17,6 +19,8 @@ export function useSkeletonToolLabels() {
   }
   /** 每次重开同步最新模板；选中项被移除时才回到第一项。 */
   async function refresh(): Promise<void> {
+    // 重开面板也刷新各展示区，避免其他标签页修改模板后只更新下拉色点。
+    void refreshColors?.();
     const request = ++version;
     loading.value = true;
     message.value = "";

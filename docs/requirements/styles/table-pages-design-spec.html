@@ -1,0 +1,1130 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>表格页设计规范 · 顺昌平台</title>
+    <style>
+      :root {
+        font-family:
+          Inter,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          "Microsoft YaHei",
+          sans-serif;
+        color: #1f2937;
+        background: #f5f7fb;
+        font-size: 14px;
+        line-height: 1.85;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      aside {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 260px;
+        padding: 32px 20px;
+        background: #fff;
+        border-right: 1px solid #e7ecf3;
+        overflow: auto;
+      }
+      .brand {
+        color: #1677ff;
+        font-size: 12px;
+        letter-spacing: 2px;
+        font-weight: 700;
+      }
+      .nav-title {
+        font-size: 20px;
+        font-weight: 650;
+        margin: 8px 0 24px;
+      }
+      nav a {
+        display: block;
+        color: #566377;
+        text-decoration: none;
+        font-size: 13px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        line-height: 1.6;
+      }
+      nav a:hover {
+        background: #eaf3ff;
+        color: #1677ff;
+      }
+      .side-note {
+        font-size: 12px;
+        color: #94a3b8;
+        margin: 28px 10px;
+      }
+      main {
+        margin-left: 260px;
+        padding: 48px 48px 80px;
+        max-width: 1560px;
+      }
+      .document {
+        background: white;
+        border: 1px solid #e7ecf3;
+        border-radius: 16px;
+        padding: 40px 44px;
+        box-shadow: 0 5px 24px #1d355706;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.5;
+        letter-spacing: -0.6px;
+        margin: 0 0 20px;
+      }
+      h2 {
+        font-size: 22px;
+        line-height: 1.5;
+        color: #16243b;
+        margin: 52px 0 20px;
+        padding-top: 8px;
+        border-top: 2px solid #eaf1fa;
+        scroll-margin-top: 24px;
+      }
+      p {
+        margin: 14px 0;
+        color: #435168;
+      }
+      code {
+        font-family: Consolas, monospace;
+        font-size: 0.9em;
+        color: #195bbd;
+        background: #f0f6ff;
+        padding: 2px 5px;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+      }
+      .table-wrap {
+        overflow: auto;
+        border: 1px solid #e5eaf1;
+        border-radius: 9px;
+        margin: 20px 0 24px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 640px;
+        font-size: 13px;
+        line-height: 1.75;
+      }
+      th {
+        background: #f6f8fc;
+        text-align: left;
+        font-weight: 600;
+        color: #21334e;
+        padding: 12px 14px;
+        white-space: nowrap;
+      }
+      td {
+        padding: 12px 14px;
+        vertical-align: top;
+        border-top: 1px solid #edf0f5;
+      }
+      td:first-child {
+        font-weight: 550;
+        color: #253b58;
+      }
+      tbody tr:hover {
+        background: #f9fbff;
+      }
+      figure {
+        margin: 24px 0;
+        overflow: auto;
+        background: #f5f7fb;
+        border: 1px solid #e5eaf1;
+        border-radius: 12px;
+        padding: 8px;
+      }
+      figure svg {
+        display: block;
+        width: 100%;
+        min-width: 860px;
+        height: auto;
+      }
+      figcaption {
+        text-align: center;
+        font-size: 12px;
+        color: #77849a;
+        padding: 8px;
+      }
+      ul {
+        padding-left: 22px;
+        color: #435168;
+      }
+      li {
+        padding: 5px 0;
+      }
+      footer {
+        color: #8a97a9;
+        font-size: 12px;
+        margin-top: 32px;
+      }
+      .tools {
+        display: flex;
+        gap: 12px;
+        margin: 0 0 20px;
+        justify-content: flex-end;
+      }
+      button {
+        font: inherit;
+        font-size: 13px;
+        background: white;
+        color: #35506c;
+        border: 1px solid #d9e2ec;
+        border-radius: 6px;
+        padding: 6px 12px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #1677ff;
+        color: #1677ff;
+      }
+      @media (max-width: 1050px) {
+        aside {
+          width: 210px;
+        }
+        main {
+          margin-left: 210px;
+          padding: 24px;
+        }
+        .document {
+          padding: 28px 24px;
+        }
+      }
+      @media (max-width: 760px) {
+        aside {
+          position: relative;
+          width: auto;
+          border: 0;
+          padding: 20px;
+        }
+        nav {
+          display: none;
+        }
+        .nav-title {
+          margin: 4px 0;
+        }
+        .side-note {
+          display: none;
+        }
+        main {
+          margin: 0;
+          padding: 16px;
+        }
+        .document {
+          padding: 24px 18px;
+        }
+        h1 {
+          font-size: 24px;
+        }
+        h2 {
+          font-size: 20px;
+        }
+      }
+      @media print {
+        aside,
+        .tools {
+          display: none;
+        }
+        main {
+          margin: 0;
+          padding: 0;
+          max-width: none;
+        }
+        .document {
+          border: 0;
+          box-shadow: none;
+          padding: 0;
+        }
+        h2 {
+          break-after: avoid;
+        }
+        tr,
+        figure {
+          break-inside: avoid;
+        }
+        table {
+          min-width: 0;
+          font-size: 10px;
+        }
+        th,
+        td {
+          padding: 6px;
+        }
+        body {
+          background: white;
+        }
+        figure svg {
+          min-width: 0;
+        }
+        code {
+          font-size: 0.85em;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">SHUNCHANG · DESIGN</div>
+      <div class="nav-title">表格页设计规范</div>
+      <nav>
+        <a href="#section-1">01 · 适用范围与关键尺寸</a
+        ><a href="#section-2">02 · 布局与面板标注</a
+        ><a href="#section-3">03 · 字体、字号和文字层级</a
+        ><a href="#section-4">04 · 颜色、背景、边框和状态</a
+        ><a href="#section-5">05 · 搜索框和工具栏按钮</a
+        ><a href="#section-6">06 · 表头与数据行</a
+        ><a href="#section-7">07 · 每类列的展示与对齐</a
+        ><a href="#section-8">08 · 列宽、剩余宽度和横向滚动</a
+        ><a href="#section-9">09 · 长文本、换行、空值与数字</a
+        ><a href="#section-10">10 · 行内操作与字段管理</a
+        ><a href="#section-11">11 · 分页、加载和响应式</a
+        ><a href="#section-12">12 · 设计与开发交付检查</a
+        ><a href="#section-13">13 · 核对依据与验证范围</a>
+      </nav>
+      <div class="side-note">
+        当前原型 · 2026.11.18<br />以代码与浏览器测量为依据<br />基准：质检方案
+        / 方案列表
+      </div>
+    </aside>
+    <main>
+      <div class="tools">
+        <button onclick="window.print()">打印 / 保存为 PDF</button>
+      </div>
+      <article class="document">
+        <h1>顺昌高质量数据生产平台 · 表格页设计规范</h1>
+        <p>
+          整理日期：2026-11-18。范围：管理端表格列表页。基准页面：质检方案／方案列表。
+        </p>
+        <p>
+          本文以当前原型代码、公共表格组件和浏览器实测为依据，供设计标注、页面复用及开发验收使用。尺寸单位为
+          CSS
+          px，浏览器缩放100%；截图中的像素不直接作为尺寸标准。本文是设计规范整理，不新增产品版本修订记录。
+        </p>
+        <h2 id="section-1">01 · 适用范围与关键尺寸</h2>
+        <p>
+          适用于采用公共 <code>DmAppTable</code> 和
+          <code>management-list-card</code>
+          的项目、任务、数据集、标签模板、规则、质检方案、成员、分组、角色、商户及模型管理列表。统计图表、设计器、详情页、弹窗内紧凑表格不直接套用全部尺寸。
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>项目</th>
+                <th>当前基准值</th>
+                <th>使用说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>页面内容区外边距</td>
+                <td>24</td>
+                <td>一级列表由主布局提供，不在列表页重复叠加</td>
+              </tr>
+              <tr>
+                <td>白色面板圆角</td>
+                <td>8</td>
+                <td>无外边框；面板随可用空间伸展</td>
+              </tr>
+              <tr>
+                <td>面板内容内边距</td>
+                <td>20</td>
+                <td>上、右、下、左一致</td>
+              </tr>
+              <tr>
+                <td>标题工具栏</td>
+                <td>高40</td>
+                <td>标题左置、工具右置，垂直居中</td>
+              </tr>
+              <tr>
+                <td>面板标题</td>
+                <td>20／600／行高29</td>
+                <td>字号／字重／行高</td>
+              </tr>
+              <tr>
+                <td>工具栏至表格</td>
+                <td>16</td>
+                <td>以工具栏外框底边到表头顶边计</td>
+              </tr>
+              <tr>
+                <td>搜索框</td>
+                <td>240 × 40</td>
+                <td>当前公共样式宽度；空间不足时可收缩</td>
+              </tr>
+              <tr>
+                <td>主要按钮</td>
+                <td>高40</td>
+                <td>宽度按图标和文案自适应；“＋ 新建方案”实测120</td>
+              </tr>
+              <tr>
+                <td>字段管理按钮</td>
+                <td>40 × 40</td>
+                <td>圆角6，仅显示图标</td>
+              </tr>
+              <tr>
+                <td>工具栏控件间距</td>
+                <td>12</td>
+                <td>搜索框、主要按钮、字段管理之间</td>
+              </tr>
+              <tr>
+                <td>标题与右侧工具区最小间距</td>
+                <td>16</td>
+                <td>内容不足时换行，不重叠</td>
+              </tr>
+              <tr>
+                <td>单行表头高度</td>
+                <td>43</td>
+                <td>22行高＋上下各10内边距＋1底边框</td>
+              </tr>
+              <tr>
+                <td>标准数据行高度</td>
+                <td>57</td>
+                <td>可被多行内容撑高，不是强制裁切高度</td>
+              </tr>
+              <tr>
+                <td>表头单元格内边距</td>
+                <td>上下10、左右16</td>
+                <td>相邻列内容起点由各自内边距决定</td>
+              </tr>
+              <tr>
+                <td>数据单元格内边距</td>
+                <td>上下12、左右16</td>
+                <td>文本和按钮垂直居中</td>
+              </tr>
+              <tr>
+                <td>行内文字按钮</td>
+                <td>高24</td>
+                <td>不等同于工具栏的40高按钮</td>
+              </tr>
+              <tr>
+                <td>行内操作间距</td>
+                <td>8</td>
+                <td>按钮外框之间的距离</td>
+              </tr>
+              <tr>
+                <td>分页页码按钮</td>
+                <td>32 × 32</td>
+                <td>当前页描边高亮，圆角6</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="section-2">02 · 布局与面板标注</h2>
+        <figure>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="1240"
+            height="465"
+            viewBox="0 0 1240 465"
+          >
+            <defs>
+              <marker
+                id="arrow"
+                markerWidth="5"
+                markerHeight="5"
+                refX="2.5"
+                refY="2.5"
+                orient="auto-start-reverse"
+              >
+                <path d="M0 0L5 2.5L0 5" fill="none" stroke="#1677ff" />
+              </marker>
+            </defs>
+            <rect width="1240" height="465" fill="#f5f7fb" />
+            <g font-family="Segoe UI,Microsoft YaHei,sans-serif" fill="#1f1f1f">
+              <rect
+                x="50"
+                y="48"
+                width="1140"
+                height="365"
+                rx="8"
+                fill="white"
+              />
+              <text x="70" y="95" font-size="20" font-weight="600">
+                方案列表
+              </text>
+              <rect
+                x="734"
+                y="68"
+                width="240"
+                height="40"
+                rx="8"
+                fill="white"
+                stroke="#d9d9d9"
+              />
+              <text x="750" y="94" font-size="16" fill="#999">
+                ⌕ 搜索质检方案
+              </text>
+              <rect
+                x="986"
+                y="68"
+                width="132"
+                height="40"
+                rx="8"
+                fill="#1677ff"
+              />
+              <text x="1000" y="94" font-size="16" fill="white">
+                ＋ 新建方案
+              </text>
+              <rect
+                x="1130"
+                y="68"
+                width="40"
+                height="40"
+                rx="6"
+                fill="white"
+                stroke="#d9d9d9"
+              />
+              <text x="1142" y="94" font-size="20">☷</text>
+              <rect
+                x="70"
+                y="124"
+                width="1100"
+                height="43"
+                rx="6"
+                fill="#fafafa"
+              />
+              <g font-size="14" font-weight="600">
+                <text x="86" y="151">方案名称</text>
+                <text x="366" y="151">节点层级</text>
+                <text x="526" y="151">数据流转</text>
+                <text x="706" y="151">描述</text>
+                <text x="1038" y="151">操作</text>
+              </g>
+              <g font-size="14">
+                <text x="86" y="202" font-weight="700">2D图像质检方案1级</text>
+                <text x="366" y="202">1 级</text>
+                <text x="526" y="202">原人复审</text>
+                <text x="706" y="202" fill="#8c8c8c">-</text>
+                <text x="1038" y="202" fill="#1677ff">查看　编辑</text>
+                <text x="1122" y="202" fill="#ff4d4f">删除</text>
+                <text x="86" y="259" font-weight="700">
+                  医学影像质检方案2级
+                </text>
+                <text x="366" y="259">2 级</text>
+                <text x="526" y="259">原人复审</text>
+                <text x="706" y="259" fill="#8c8c8c">-</text>
+                <text x="1038" y="259" fill="#1677ff">查看　编辑</text>
+                <text x="1122" y="259" fill="#ff4d4f">删除</text>
+              </g>
+              <path d="M70 167H1170M70 224H1170M70 281H1170" stroke="#f0f0f0" />
+              <text x="858" y="381" font-size="14">第 1–2 条，共 2 条</text>
+              <rect
+                x="1000"
+                y="361"
+                width="32"
+                height="32"
+                rx="6"
+                fill="white"
+                stroke="#1677ff"
+              />
+              <text x="1012" y="383" font-size="14" fill="#1677ff">1</text>
+              <rect
+                x="1050"
+                y="361"
+                width="120"
+                height="32"
+                rx="6"
+                fill="white"
+                stroke="#d9d9d9"
+              />
+              <text x="1073" y="383" font-size="14">20 条/页⌄</text>
+            </g>
+            <g
+              stroke="#1677ff"
+              stroke-width="1"
+              fill="none"
+              marker-start="url(#arrow)"
+              marker-end="url(#arrow)"
+            >
+              <path d="M50 35H70" />
+              <path d="M1208 68V108" />
+              <path d="M1208 124V167" />
+              <path d="M1208 167V224" />
+              <path d="M720 108V124" />
+              <path d="M734 49H974" />
+              <path d="M35 48V68" />
+              <path d="M1208 393V413" />
+            </g>
+            <g
+              fill="#1677ff"
+              font-size="12"
+              font-family="Segoe UI,Microsoft YaHei,sans-serif"
+            >
+              <text x="43" y="25">20</text>
+              <text x="1175" y="92">40</text>
+              <text x="1215" y="150">43</text>
+              <text x="1215" y="200">57</text>
+              <text x="697" y="119">16</text>
+              <text x="820" y="39">搜索框宽240</text>
+              <text x="7" y="63">20</text>
+              <text x="1215" y="408">20</text>
+              <text x="70" y="443">
+                标题20px / 600　·　表头14px / 600　·　名称14px /
+                700　·　正文14px / 400　·　工具栏控件间距12px
+              </text>
+            </g>
+          </svg>
+          <figcaption>管理列表布局与尺寸示意 · 单位 px</figcaption>
+        </figure>
+        <p>以上示意图表达布局关系；准确尺寸以表格标注和本节计算为准。</p>
+        <p>以白色面板左上角为原点：</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>对象</th>
+                <th>横向位置</th>
+                <th>纵向位置</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>标题工具栏外框</td>
+                <td>距左20、距右20</td>
+                <td>距上20，高40</td>
+              </tr>
+              <tr>
+                <td>标题文字布局框</td>
+                <td>距左20</td>
+                <td>距上25.5，高29；实际字形墨迹位置由字体决定</td>
+              </tr>
+              <tr>
+                <td>搜索框、按钮</td>
+                <td>最后一个按钮距右20，向左按12间距排列</td>
+                <td>距上20，高40</td>
+              </tr>
+              <tr>
+                <td>表头外框</td>
+                <td>距左20、距右20</td>
+                <td>距上76，即20＋40＋16</td>
+              </tr>
+              <tr>
+                <td>首列表头文字起点</td>
+                <td>距左36，即20＋16</td>
+                <td>在43高表头内垂直居中</td>
+              </tr>
+              <tr>
+                <td>第一条数据行</td>
+                <td>与表头左、右边界一致</td>
+                <td>距上119，即76＋43</td>
+              </tr>
+              <tr>
+                <td>分页外框</td>
+                <td>整体右对齐，末端距右20</td>
+                <td>底边距面板底部20</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          表格数据区占据面板剩余高度，表头保持可见，分页固定在组件底部；数据较少时不把每行拉高来填满面板。表格主体与分页之间通常保留16的上间距。横向滚动条位于表体底部、分页上方。
+        </p>
+        <p>
+          1920 ×
+          945桌面基准下，左侧导航展开宽224、顶部栏高56、主内容内边距24时，示例面板位置为x248／y80，宽1648／高841；这些整页坐标随窗口和导航宽度改变，不作为固定画布尺寸。
+        </p>
+        <h2 id="section-3">03 · 字体、字号和文字层级</h2>
+        <p>
+          管理表格实际继承 Ant Design Vue 的系统无衬线字体栈：<code
+            >-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto,
+            &quot;Helvetica Neue&quot;, Arial, &quot;Noto Sans&quot;,
+            sans-serif</code
+          >，后接系统表情字体。中文由系统可用字体回退，不指定宋体，也不把“微软雅黑”视为所有系统必定使用的字体。
+        </p>
+        <p>
+          应用根节点另有包含 Inter 和 Microsoft YaHei
+          的通用字体栈；Ant组件会使用自己的字体令牌。当前
+          <code>App.vue</code> 未统一覆盖
+          <code>fontFamily</code>，复刻列表时应继承组件字体，不单独换字体。
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>元素</th>
+                <th>字号</th>
+                <th>字重</th>
+                <th>行高</th>
+                <th>浅色字色</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>面板标题</td>
+                <td>20</td>
+                <td>600，半粗</td>
+                <td>29</td>
+                <td>黑88%，约#1F1F1F</td>
+              </tr>
+              <tr>
+                <td>搜索输入／占位</td>
+                <td>16</td>
+                <td>400</td>
+                <td>24</td>
+                <td>输入黑88%；占位黑25%</td>
+              </tr>
+              <tr>
+                <td>工具栏主要按钮</td>
+                <td>16</td>
+                <td>400</td>
+                <td>组件居中</td>
+                <td>白色#FFFFFF</td>
+              </tr>
+              <tr>
+                <td>表头文字</td>
+                <td>14</td>
+                <td>600，半粗</td>
+                <td>22</td>
+                <td>黑88%</td>
+              </tr>
+              <tr>
+                <td>关键名称列</td>
+                <td>14</td>
+                <td>700，加粗</td>
+                <td>22</td>
+                <td>黑88%</td>
+              </tr>
+              <tr>
+                <td>普通文本、数量、时间、状态</td>
+                <td>14</td>
+                <td>400</td>
+                <td>22</td>
+                <td>黑88%，有单页覆盖时按单页设置</td>
+              </tr>
+              <tr>
+                <td>描述列（质检方案）</td>
+                <td>14</td>
+                <td>400</td>
+                <td>21，即1.5倍字号</td>
+                <td>黑45%，约#8C8C8C</td>
+              </tr>
+              <tr>
+                <td>行内查看／编辑</td>
+                <td>14</td>
+                <td>400</td>
+                <td>22</td>
+                <td>#1677FF</td>
+              </tr>
+              <tr>
+                <td>行内删除</td>
+                <td>14</td>
+                <td>400</td>
+                <td>22</td>
+                <td>#FF4D4F</td>
+              </tr>
+              <tr>
+                <td>分页说明、页大小</td>
+                <td>14</td>
+                <td>400</td>
+                <td>22</td>
+                <td>黑88%</td>
+              </tr>
+              <tr>
+                <td>当前页页码</td>
+                <td>14</td>
+                <td>600</td>
+                <td>30</td>
+                <td>主蓝色</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          名称加粗用于突出记录身份：方案名称、成员姓名、分组名称、角色名称等。不是所有列都加粗，也不是所有第一列都自动加粗；页面需明确配置。序号、ID、层级、描述、状态、时间、普通数量默认不加粗。
+        </p>
+        <h2 id="section-4">04 · 颜色、背景、边框和状态</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>用途</th>
+                <th>浅色主题</th>
+                <th>深色主题</th>
+                <th>说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>页面底色</td>
+                <td>#F5F7FB</td>
+                <td>#000000</td>
+                <td>主布局背景</td>
+              </tr>
+              <tr>
+                <td>面板／表体底色</td>
+                <td>#FFFFFF</td>
+                <td>#141414</td>
+                <td>不使用额外灰底卡片嵌套</td>
+              </tr>
+              <tr>
+                <td>表头底色</td>
+                <td>#FAFAFA</td>
+                <td>#1D1D1D</td>
+                <td>当前组件默认值</td>
+              </tr>
+              <tr>
+                <td>标题与正文</td>
+                <td>rgba(0,0,0,.88)</td>
+                <td>rgba(255,255,255,.85)</td>
+                <td><code>--dm-text</code></td>
+              </tr>
+              <tr>
+                <td>次要文字</td>
+                <td>rgba(0,0,0,.65)</td>
+                <td>rgba(255,255,255,.65)</td>
+                <td><code>--dm-text-2</code></td>
+              </tr>
+              <tr>
+                <td>描述／辅助文字</td>
+                <td>rgba(0,0,0,.45)</td>
+                <td>rgba(255,255,255,.45)</td>
+                <td><code>--dm-text-3</code></td>
+              </tr>
+              <tr>
+                <td>占位／禁用文字</td>
+                <td>rgba(0,0,0,.25)</td>
+                <td>rgba(255,255,255,.25)</td>
+                <td>禁用时不可点击</td>
+              </tr>
+              <tr>
+                <td>输入／普通按钮边框</td>
+                <td>#D9D9D9</td>
+                <td>#424242</td>
+                <td>1实线</td>
+              </tr>
+              <tr>
+                <td>表格行分隔线</td>
+                <td>#F0F0F0</td>
+                <td>#303030</td>
+                <td>1实线</td>
+              </tr>
+              <tr>
+                <td>行悬停底色</td>
+                <td>#FAFAFA</td>
+                <td>#1D1D1D</td>
+                <td>整行轻微反馈，无默认斑马纹</td>
+              </tr>
+              <tr>
+                <td>主要按钮／行内链接</td>
+                <td>#1677FF</td>
+                <td>#1668DC</td>
+                <td>深色值由组件算法生成</td>
+              </tr>
+              <tr>
+                <td>删除文字</td>
+                <td>#FF4D4F</td>
+                <td>#DC4446</td>
+                <td>危险操作使用危险色</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          透明度颜色的近似十六进制值仅适用于白底，实际实现优先引用主题令牌。列表普通状态默认使用文本；成员的角色、所属分组使用普通文本，不增加胶囊。业务明确需要的状态色或标签按该页面既有规则保留，不把所有状态都统一变成彩色标签。
+        </p>
+        <h2 id="section-5">05 · 搜索框和工具栏按钮</h2>
+        <p>
+          搜索框采用大号输入框：外框240 ×
+          40、圆角8、1边框、内边距上下7／左右11；左侧搜索图标、右侧按需显示清空图标。输入框实际文本区宽度需要扣除图标和内边距，240是整个控件宽度。
+        </p>
+        <p>
+          主要按钮采用大号主按钮，高40、圆角8、文字16；有图标时图标与文案通常间隔8。按钮宽度随文案自适应，例如“＋
+          新建方案”为120，不将所有主按钮固定成120宽。
+        </p>
+        <p>
+          字段管理为40 ×
+          40普通描边图标按钮，圆角6，提供悬停说明和可访问名称；位于工具栏最右端。工具栏默认排列为“搜索
+          → 页面主要操作 → 字段管理”，按业务可加入其他操作，控件间距仍为12。
+        </p>
+        <p>
+          质检方案搜索使用Enter或失焦提交，清空后立即恢复；其他列表的搜索触发方式可能不同，视觉规范不改变各页面已有交互。搜索框有内容、无内容、清空、聚焦、禁用及加载中均使用组件状态，不用常驻说明文字补充布局。
+        </p>
+        <h2 id="section-6">06 · 表头与数据行</h2>
+        <p>
+          单行表头43高，表头文字14／600／22，表头底色#FAFAFA。表头与表体使用相同列宽和对齐规则，不手工错位。表头不是固定44或48高；长标题自然换行时，高度可以增加，43仅表示当前单行基准。
+        </p>
+        <p>
+          数据行以57高为基准，单元格上下12／左右16，文字14／22；全行内容垂直居中。表格默认不显示完整竖向网格，使用行底部分隔线；表头列分隔短线沿用组件默认行为。
+        </p>
+        <p>
+          筛选图标的容器在标题后保留6间距，容器还有左右各4内边距，因此“6”不是标题字形到漏斗字形的精确距离。排序图标同样紧跟标题，不推到单元格最右端。图标未激活为灰色、激活使用主色。
+        </p>
+        <h2 id="section-7">07 · 每类列的展示与对齐</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>列类型</th>
+                <th>字体设置</th>
+                <th>横向对齐</th>
+                <th>换行／省略规则</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>方案名、成员姓名、分组名、角色名</td>
+                <td>14／700／正文色</td>
+                <td>左对齐</td>
+                <td>以具体列配置为准，不能仅因名称较长就无条件裁切</td>
+              </tr>
+              <tr>
+                <td>普通名称、类型、枚举、层级</td>
+                <td>14／400／正文色</td>
+                <td>默认左对齐</td>
+                <td>默认可自然换行；短枚举优先保证完整单行</td>
+              </tr>
+              <tr>
+                <td>描述</td>
+                <td>14／400／辅助色，质检方案行高21</td>
+                <td>左对齐</td>
+                <td>质检方案当前允许自然换行并撑高行，不默认省略</td>
+              </tr>
+              <tr>
+                <td>数量、金额、进度数值</td>
+                <td>14／400／正文色</td>
+                <td>需纵向比较的数值列使用右对齐配置</td>
+                <td>
+                  任务的样本总数、已提交当前右对齐；层级和部分数量列仍左对齐，并无全局强制右对齐
+                </td>
+              </tr>
+              <tr>
+                <td>日期、时间</td>
+                <td>14／400</td>
+                <td>当前管理列表通常左对齐</td>
+                <td>
+                  按字段预留宽度；弱化颜色由页面决定，不是所有时间自动置灰
+                </td>
+              </tr>
+              <tr>
+                <td>状态、角色、所属分组</td>
+                <td>14／400</td>
+                <td>默认左对齐</td>
+                <td>使用文本；已有业务特殊状态按原配置</td>
+              </tr>
+              <tr>
+                <td>操作</td>
+                <td>14／400，主色／危险色／禁用色</td>
+                <td>左对齐，垂直居中</td>
+                <td>按钮横排，禁止换行</td>
+              </tr>
+              <tr>
+                <td>勾选、序号、纯图标</td>
+                <td>沿用组件</td>
+                <td>需在列配置中明确居中时才居中</td>
+                <td>不将全文本表格改成居中排列</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          同一列的表头和内容保持对齐。数字不是加粗依据，能否点击也不是加粗依据；强调名称靠字重，可点击操作靠主色和交互反馈。
+        </p>
+        <h2 id="section-8">08 · 列宽、剩余宽度和横向滚动</h2>
+        <p>
+          列宽按字段内容及操作数量配置，不使用所有列等宽。固定身份列和操作列，保留描述等弹性列接收剩余空间；显示空间不足时在表格内部横向滚动，不将整页撑宽。
+        </p>
+        <p>质检方案当前列配置及桌面实测：</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>列</th>
+                <th>配置宽度</th>
+                <th>1920桌面实测</th>
+                <th>字重／颜色</th>
+                <th>固定与弹性规则</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>方案名称</td>
+                <td>280</td>
+                <td>280</td>
+                <td>700／正文色</td>
+                <td>固定左侧</td>
+              </tr>
+              <tr>
+                <td>节点层级</td>
+                <td>160</td>
+                <td>160</td>
+                <td>400／正文色</td>
+                <td>常规列</td>
+              </tr>
+              <tr>
+                <td>数据流转</td>
+                <td>180</td>
+                <td>180</td>
+                <td>400／正文色</td>
+                <td>常规列</td>
+              </tr>
+              <tr>
+                <td>描述</td>
+                <td><code>minWidth: 320</code>，未设width</td>
+                <td>840</td>
+                <td>400／辅助色</td>
+                <td>接收剩余宽度</td>
+              </tr>
+              <tr>
+                <td>操作</td>
+                <td>148</td>
+                <td>148</td>
+                <td>400／主色和危险色</td>
+                <td>固定右侧</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          上述实测表头宽度合计1608，等于面板1648减左右20内边距。每列宽度包含单元格左右内边距，方案名称280的可用文字宽度约为248。
+        </p>
+        <p>
+          当前该页设置横向滚动宽度1040；<code>minWidth: 320</code
+          >未在当前固定表布局中形成硬性下限，窄容器实测描述列可缩至272。因此应把320记录为配置意图，不宣称当前已强制实现。后续若要把某列最小宽度做成验收要求，需同时校准显式列宽、布局方式与横向滚动宽度。
+        </p>
+        <p>
+          其他现有页面的宽度例子：项目名称240、成员姓名140、分组名称220、角色名称180；这些是页面具体配置，不是可套用于所有业务列的全局宽度。操作列必须为整组按钮保留足够宽度，不能依赖文字溢出到相邻列。
+        </p>
+        <h2 id="section-9">09 · 长文本、换行、空值与数字</h2>
+        <p>
+          默认文本没有统一开启省略，允许随内容自然换行。长描述可撑高行，57只是标准高度；本次长描述样例实际将一行撑到114，其他行保持57。不能一边要求多行完整展示，一边强制所有行57高并裁切。
+        </p>
+        <p>
+          显式设置
+          <code>ellipsis: true</code>
+          的列采用单行省略，例如项目管理的部分描述／场景列、标签模板的部分长文本列。需要查看完整内容时，沿用该列现有提示或详情入口，不把当前没有的浮层写成已经实现的能力。连续英文、URL或长编码需单独验收换行或溢出，普通中文换行通过不代表这些内容也一定正常。
+        </p>
+        <p>
+          未填写的文本统一显示单个半角短横线
+          <code>-</code
+          >：包括null、undefined、空字符串、纯空白。有效的0和false不作为空值；操作、复选框、图标及状态组件不被空值规则替换。整表无数据使用空状态，不填一整行短横线。
+        </p>
+        <p>
+          数字格式由业务口径确定，不能全平台机械统一为千分位或一位小数；列表显示值不覆盖原始数据，排序和筛选仍使用原始字段。日期格式、单位和百分比精度按具体字段规定，单位优先放到列名，保证同列格式一致。
+        </p>
+        <h2 id="section-10">10 · 行内操作与字段管理</h2>
+        <p>
+          当前方案列表使用“查看／编辑／删除”文字链接，高24、字号14、左右padding为0，按钮间距8；查看和编辑为蓝色，删除为红色。两个汉字的按钮外框实测约30宽，三项操作总宽约106，放入148宽操作列后左右仍保留16内边距。
+        </p>
+        <p>
+          字段管理支持列显隐、拖动排序和恢复默认；固定列不能取消显示。管理器开关默认开启，页面显式关闭时不保留空按钮。固定操作列在横向滚动时保持右侧可见。
+        </p>
+        <p>
+          需要明确的现存差异：仓库旧版《表格操作列UI规范》要求普通描边按钮，但当前方案、分组、角色等管理列表实际采用文字链接。本文按当前原型记录为文字链接基准，不宣称旧文档已同步更新；本次不修改页面样式或覆盖旧规范。纯图标操作仍需Tooltip和可访问名称，危险操作仍需业务确认流程。
+        </p>
+        <h2 id="section-11">11 · 分页、加载和响应式</h2>
+        <p>
+          分页位于卡片底部右侧，按“记录范围／总条数 → 上一页 → 页码 → 下一页 →
+          每页条数”排列，文字14。页码32 ×
+          32、圆角6，页大小选择框高32；不要为追求与顶部一致而改成40高。当前默认20条／页，选项10、20、50；按钮和条数按总数及页面配置显示。
+        </p>
+        <p>
+          默认分页顶部间距16、底部margin为0，卡片底部仍由20内边距留白。表头固定、表体在剩余高度滚动，分页不随数据滚出卡片；固定表头模式可能保留纵向滚动条占位，不能保证所有浏览器无数据时都完全隐藏该轨道。
+        </p>
+        <p>
+          窄屏宽度不超过768时，公共工具栏允许标题、搜索及操作区自然换行；换行后工具栏和表头的纵向位置随内容增长，不再套用“表头距上76”的单行坐标。搜索可以收缩，按钮保持可点击尺寸。表体内部横向滚动，列的固定关系保持；分页面板使用组件响应式，不用绝对定位覆盖数据。
+        </p>
+        <p>
+          加载使用表格loading状态；无记录展示空态，搜索无结果使用相应空态文案；真实加载失败展示错误及重试入口。空态、错误态和加载态分别表达，不用静态假数据掩盖接口失败。
+        </p>
+        <h2 id="section-12">12 · 设计与开发交付检查</h2>
+        <ul>
+          <li>标题20／600／29；工具栏高40、控件间距12；面板内边距20。</li>
+          <li>表头单行43高、14／600；普通数据14／400，身份名称14／700。</li>
+          <li>搜索240 × 40；新建按钮高40；字段管理40 × 40；页码32 × 32。</li>
+          <li>表体标准行57，长文本按本列规则换行或省略，操作列不换行。</li>
+          <li>
+            明确每列宽度、固定方向、对齐、字重、文本色及空值展示；不依靠截图猜测。
+          </li>
+          <li>
+            检查长名称、长描述、连续英文、空值、零值、大数量、无数据和加载失败。
+          </li>
+          <li>
+            桌面、窄屏、浅色和深色均检查表头／内容对齐，固定列可达，分页不遮挡滚动条。
+          </li>
+          <li>
+            列表页沿用公共组件；页面特例需在对应需求中注明，不复制一套近似表格样式。
+          </li>
+        </ul>
+        <h2 id="section-13">13 · 核对依据与验证范围</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>来源</th>
+                <th>用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>src/components/Table/index.vue</code></td>
+                <td>标题、工具栏、表头内边距、固定表头、分页、名称加粗</td>
+              </tr>
+              <tr>
+                <td><code>src/styles/ant-design/table.less</code></td>
+                <td>
+                  面板内边距、搜索宽度、行高、单元格内边距、操作及字段按钮
+                </td>
+              </tr>
+              <tr>
+                <td><code>src/styles/ant-design/button.less</code></td>
+                <td>行内链接按钮取消横向内边距</td>
+              </tr>
+              <tr>
+                <td><code>src/styles/components/font.css</code></td>
+                <td>20px等字号工具类及粗体</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>src/styles/theme.css</code>、<code>src/App.vue</code>
+                </td>
+                <td>浅色／深色令牌与主色算法</td>
+              </tr>
+              <tr>
+                <td><code>src/views/quality-plan/index.vue</code></td>
+                <td>五列配置、描述样式、搜索及操作按钮</td>
+              </tr>
+              <tr>
+                <td><code>src/views/member-management/index.vue</code>等</td>
+                <td>姓名、分组名称及角色名称加粗</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>src/views/task-management/project-tasks/index.vue</code>
+                </td>
+                <td>数量列右对齐的现有例子</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>docs/requirements/styles/management-lists.md</code>
+                </td>
+                <td>管理列表公共布局约定</td>
+              </tr>
+              <tr>
+                <td><code>docs/requirements/styles/table-actions.md</code></td>
+                <td>行内操作旧约定及本文指出的差异</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          验证方式：使用当前质检方案页、真实公共表格组件、平台主题及样式，在浏览器标准模式下测量DOM与计算样式；列表接口仅在测量会话内提供六条样例，包含一条长描述，用于验证换行。测量不改动登录、生产接口、业务数据或页面代码。浅色、深色、宽屏与窄容器均完成样式核对，无页面脚本异常。
+        </p>
+        <p>
+          本文不把页面具体列宽、旧规范目标值、尚未强制生效的minWidth或截图比例当成全平台已实现的硬规则。
+        </p>
+        <footer>
+          顺昌高质量数据生产平台 · 表格列表页设计规范 · 2026-11-18
+        </footer>
+      </article>
+    </main>
+  </body>
+</html>

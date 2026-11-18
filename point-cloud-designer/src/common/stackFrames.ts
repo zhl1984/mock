@@ -49,7 +49,7 @@ function clearTrajectories(editor: Editor) {
 }
 
 /**
- * Connect actual 3D box centers without projecting trajectories onto the ground.
+ * Connect only the selected current-frame track without projecting it onto the ground.
  * Neighbor wireframes retain label colors and vary only in opacity.
  */
 function applyTrackTrajectories(editor: Editor) {
@@ -61,6 +61,14 @@ function applyTrackTrajectories(editor: Editor) {
 
     type Sample = { index: number; pos: THREE.Vector3; box: Box; color: THREE.Color };
     const byTrack: Record<string, Sample[]> = {};
+    // Stacking follows selection independently of the only-selected display preference.
+    const selected = editor.pc.selection.find(
+        (object) =>
+            object instanceof Box && object.visible && editor.pc.getAnnotate3D().includes(object)
+    );
+    const selectedTrackId = selected?.userData.trackId;
+    // A stale selection from another frame must never leave an old track visible.
+    if (!selectedTrackId) return 0;
 
     frames.forEach((frame, index) => {
         const objs = editor.dataManager.getFrameObject(frame.id) || [];
@@ -69,6 +77,7 @@ function applyTrackTrajectories(editor: Editor) {
             if (!(obj instanceof Box)) return;
             const trackId = obj.userData?.trackId;
             if (!trackId || !obj.position) return;
+            if (trackId !== selectedTrackId) return;
             if (!byTrack[trackId]) byTrack[trackId] = [];
             // Resolve the same label palette as the main box, without selection highlights.
             const classConfig = editor.getClassType(obj.userData);
@@ -106,9 +115,10 @@ function applyTrackTrajectories(editor: Editor) {
                     opacity: 0.95,
                     depthWrite: false,
                     toneMapped: false,
-                }),
+                })
             );
             line.userData.demoStackTraj = true;
+            line.userData.trackId = trackId;
             group.add(line);
 
             // Box positions are their geometric centers; preserve all three coordinates.
@@ -122,10 +132,11 @@ function applyTrackTrajectories(editor: Editor) {
                         opacity: s.index === frameIndex ? 1 : 0.55,
                         depthWrite: false,
                         toneMapped: false,
-                    }),
+                    })
                 );
                 dot.position.copy(s.pos);
                 dot.userData.demoStackTraj = true;
+                dot.userData.trackId = trackId;
                 group.add(dot);
             });
         }

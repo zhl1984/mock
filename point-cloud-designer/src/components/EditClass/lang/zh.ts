@@ -1,6 +1,21 @@
 import { ILocale } from './type';
 
 const zh: ILocale = {
+    'sync-title': '多帧同步',
+    'sync-data': '同步数据范围',
+    'sync-size': '对象大小',
+    'sync-range': '同步帧数范围',
+    'sync-start': '起始帧',
+    'sync-end': '结束帧',
+    'sync-to': '至',
+    'sync-frame': '帧',
+    'sync-selection-error': '请至少选择一项同步数据',
+    'sync-range-error': '请输入1至{{n}}之间的整数，起始帧不能大于结束帧',
+    'sync-success': '已同步{{n}}帧',
+    'sync-unchanged': '没有需要同步的帧',
+    'sync-skipped': '已跳过{{n}}个尺寸异常帧',
+    'sync-expired': '来源对象或模式已变化，请重新打开多帧同步',
+    'sync-load-error': '帧标注加载失败，请重试',
     'track-title': '追踪对象',
     'frame-object': '第{{n}}帧对象',
     'mark-all-true': '全标记为人工标注',

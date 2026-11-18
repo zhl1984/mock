@@ -26,6 +26,8 @@ export default class Editor extends BaseEditor {
         this.dataManager = new DataManager(this);
         this.addEventListener(Event.ANNOTATE_CHANGE, this.onAnnotateChangeForKeyframe);
         this.addEventListener(Event.FRAME_CHANGE, this.refreshStackOverlay);
+        this.addEventListener(Event.ANNOTATE_LOAD, this.refreshStackOverlay);
+        this.addEventListener(Event.ANNOTATE_SELECT, this.refreshStackOverlay);
         this.addEventListener(Event.ANNOTATE_CHANGE, this.refreshStackOverlay);
         this.addEventListener(Event.ANNOTATE_TRANSFORM_CHANGE, this.refreshStackOverlay);
     }

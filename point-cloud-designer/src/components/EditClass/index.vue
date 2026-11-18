@@ -3,6 +3,14 @@
         <div class="edit-class-header" @pointerdown="handleHeaderPointerDown">
             <div class="edit-class-title">
                 <span>{{ $$('object-properties-title') }}</span>
+                <button v-if="!isQcMode && canEdit()" type="button" class="pc-property-sync"
+                    :title="$$('sync-title')" :aria-label="$$('sync-title')"
+                    :disabled="attributeSync.disabled.value" @pointerdown.stop @click="attributeSync.handleOpen">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none"
+                        stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 5h8M8 10h8M8 15h8M8 20h8M4 19C1 14 1 9 5 4M2 5l3-1 .5 3M20 5c3 5 3 10-1 15M22 19l-3 1-.5-3" />
+                    </svg>
+                </button>
             </div>
             <CloseCircleOutlined v-show="showClose" @click="onClose" class="close" />
         </div>
@@ -88,6 +96,9 @@
                 >{{ qc$('save') }}</button
             >
         </footer>
+        <AttributeSyncModal :open="attributeSync.open.value" :busy="attributeSync.busy.value"
+            :current-frame="attributeSync.currentFrame.value" :total-frames="attributeSync.totalFrames.value"
+            @cancel="attributeSync.handleCancel" @confirm="attributeSync.handleConfirm" />
     </div>
 </template>
 
@@ -141,6 +152,8 @@
 
     import useUI from '../../hook/useUI';
     import useEditClass from './useEditClass';
+    import AttributeSyncModal from './AttributeSyncModal.vue';
+    import useAttributeSync from './useAttributeSync';
     import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 
     interface IProps {
@@ -208,6 +221,7 @@
 
     let { state, update, control, onClassChange, onCustomPropertyChange, onObjectNameChange } =
         useEditClass();
+    const attributeSync = useAttributeSync(() => state.objectId);
 
     /** 标签选择沿用现有轨迹类别命令和颜色更新。 */
     function handleLabelChange(value: string) {
@@ -314,10 +328,30 @@
         touch-action: none;
     }
     .edit-class-common .edit-class-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         color: var(--pc-property-text, #dce6f5);
         font-size: 16px;
         font-weight: 700;
     }
+    .edit-class-common .pc-property-sync {
+        display: grid;
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        place-items: center;
+        border: 1px solid var(--pc-property-control-border, #2a405d);
+        border-radius: 4px;
+        background: transparent;
+        color: var(--pc-property-text, #dce6f5);
+        cursor: pointer;
+    }
+    .edit-class-common .pc-property-sync:hover:not(:disabled) {
+        color: #1677ff;
+        border-color: #1677ff;
+    }
+    .edit-class-common .pc-property-sync:disabled { opacity: 0.4; cursor: not-allowed; }
     .edit-class-common .close {
         color: #9aacbf;
         font-size: 18px;

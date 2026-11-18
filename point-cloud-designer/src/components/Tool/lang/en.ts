@@ -11,6 +11,7 @@ const en = {
     ai_run_failed: 'Preannotation failed. Please retry.',
     ai_empty: 'No matching objects',
     ai_success: 'Added {count} annotations',
+    setting_only_selected: 'Only show selected',
     setting_results: 'Results',
     setting_show_labels: 'Show Labels',
     setting_label_settings: 'Label Display Settings',
@@ -108,7 +109,7 @@ const en = {
     info_pointvisible: 'Visible Points',
 
     utility: 'Utility',
-    measure: 'Distance Measure(N)',
+    measure: 'Distance Measure',
     measure_add: 'Add a Measure',
     measure_radius: 'Radius(m)',
 
