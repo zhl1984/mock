@@ -54,9 +54,6 @@ const mode = computed(() =>
 );
 const readOnly = computed(() => mode.value === "view");
 const title = computed(() => t(`merchantManagement.modal.title.${mode.value}`));
-const subtitle = computed(() =>
-  t(`merchantManagement.modal.subtitle.${mode.value}`),
-);
 /** 字段校验随语言变化更新；唯一性以服务端返回的业务错误为准。 */
 const rules = computed<Record<string, Rule[]>>(() => {
   const required = (field: string): Rule => ({
@@ -189,10 +186,6 @@ onBeforeUnmount(() => {
 <template>
   <main class="merchant-detail-page secondary-form-page flex-column w-full">
     <div class="md-body secondary-form-body flex-column gap-24">
-      <header class="flex-column gap-4">
-        <h1 class="md-title font-lg m-0">{{ title }}</h1>
-        <p class="md-subtitle font-sm m-0">{{ subtitle }}</p>
-      </header>
       <a-spin :spinning="loading" class="md-content">
         <a-alert v-if="error" type="error" show-icon :message="error">
           <template #action
@@ -219,7 +212,7 @@ onBeforeUnmount(() => {
             <a-input
               v-model:value="form.merchantName"
               :maxlength="50"
-              size="large"
+              size="middle"
             />
           </a-form-item>
           <a-form-item
@@ -232,7 +225,7 @@ onBeforeUnmount(() => {
               :maxlength="50"
               :disabled="mode !== 'create' || submitting"
               autocomplete="off"
-              size="large"
+              size="middle"
             />
           </a-form-item>
           <a-form-item
@@ -243,7 +236,7 @@ onBeforeUnmount(() => {
             <a-input
               v-model:value="form.contact"
               :maxlength="50"
-              size="large"
+              size="middle"
             />
           </a-form-item>
           <a-form-item
@@ -255,7 +248,7 @@ onBeforeUnmount(() => {
               v-model:value="form.contactWay"
               :maxlength="11"
               inputmode="tel"
-              size="large"
+              size="middle"
             />
           </a-form-item>
           <a-form-item
@@ -268,7 +261,7 @@ onBeforeUnmount(() => {
               value-format="YYYY-MM-DD"
               format="YYYY-MM-DD"
               class="md-date"
-              size="large"
+              size="middle"
             />
           </a-form-item>
         </a-form>
@@ -300,27 +293,22 @@ onBeforeUnmount(() => {
 .md-body {
   flex: 1;
   min-height: 0;
-  padding-top: 24px;
-  padding-bottom: 24px;
   overflow: hidden;
 }
 .md-content {
   flex: 1;
   overflow: auto;
 }
-.md-title {
-  font-weight: 600;
-}
-.md-subtitle {
-  color: var(--dm-text-3);
-}
 .md-date {
   width: 100%;
 }
 .md-footer {
   flex: 0 0 auto;
-  padding-top: 16px;
-  padding-bottom: 16px;
   border-top: 1px solid var(--dm-border);
+}
+/* 商户页面按本次视觉要求覆盖公共二级表单的默认内边距。 */
+.merchant-detail-page .md-body,
+.merchant-detail-page .md-footer {
+  padding: 20px;
 }
 </style>

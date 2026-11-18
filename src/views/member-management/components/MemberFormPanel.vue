@@ -284,7 +284,12 @@ watch(
 }
 
 .mfp-form :deep(.ant-form-item) {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
+}
+
+/* 所有控件沿用相同标签间距，输入、选择和备注字段保持一致。 */
+.mfp-form :deep(.ant-form-item-label) {
+  padding-bottom: 5px;
 }
 
 .mfp-form :deep(.ant-form-item-label > label) {

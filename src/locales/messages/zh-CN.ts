@@ -979,6 +979,7 @@ export default {
       description: "创建分组并管理成员归属。",
       fields: {
         name: "分组名称",
+        members: "分组成员",
       },
       placeholders: {
         name: "请输入分组名称",
@@ -1036,11 +1037,11 @@ export default {
       description: "填写角色基础信息并配置功能权限。",
       fields: {
         name: "角色名称",
-        remark: "备注",
+        remark: "描述",
       },
       placeholders: {
         name: "请输入角色名称",
-        remark: "请输入备注",
+        remark: "请输入描述",
       },
       permissions: {
         function: "功能权限",
