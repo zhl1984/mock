@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import http from "./http-sdk";
+import { requestLogin } from "@/router/toLogin";
 
-afterEach(() => vi.unstubAllGlobals());
+vi.mock("@/router/toLogin", () => ({ requestLogin: vi.fn() }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
 
 describe("fetch SDK transport", () => {
   it("sends PUT data and DELETE config.data using the requested methods", async () => {
@@ -54,7 +60,26 @@ describe("fetch SDK transport", () => {
       status: 401,
       message: "inner",
     });
+    expect(requestLogin).toHaveBeenCalledOnce();
   });
+
+  it.each(["navigation", "body"])(
+    "preserves 401 when %s fails",
+    async (failure) => {
+      const cause = new Error("unavailable");
+      const response = new Response("", { status: 401 });
+      if (failure === "navigation")
+        vi.mocked(requestLogin).mockRejectedValueOnce(cause);
+      else vi.spyOn(response, "text").mockRejectedValueOnce(cause);
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+      await expect(http.get("/private")).rejects.toMatchObject({
+        status: 401,
+        code: "ERR_BAD_REQUEST",
+        originalError: cause,
+      });
+      expect(requestLogin).toHaveBeenCalledOnce();
+    },
+  );
 
   it("cancels the previous request with the same autoCancel key", async () => {
     vi.stubGlobal(

@@ -1,3 +1,5 @@
+import { requestLogin } from "@/router/toLogin";
+
 /** 请求前配置，重复请求取消默认关闭，函数策略可按请求生成 key。 */
 export interface SdkRequestConfig {
   url?: string;
@@ -62,7 +64,19 @@ function createError(
   );
 }
 
-/** 复现请求/响应拦截规则：Cookie、重复取消、400 放行和错误转换，无 UI 副作用。 */
+/** 保留空响应及非 JSON 文本，兼容现有 API 转换规则。 */
+async function readResponseData(raw: Response): Promise<unknown> {
+  const text = await raw.text();
+  if (!text) return text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    // 非 JSON 响应沿用原始文本，由业务层判断其内容。
+    return text;
+  }
+}
+
+/** 复现 Cookie、取消、400 放行与错误转换；401 共用登录入口，不依赖平台 UI。 */
 async function request<T>(
   method: string,
   path: string,
@@ -115,16 +129,31 @@ async function request<T>(
       signal: controller.signal,
       body: data === undefined ? undefined : JSON.stringify(data),
     });
-    const text = await raw.text();
-    let body: unknown = text;
-    // 默认 JSON 转换失败时返回原始文本，兼容空响应和非 JSON 响应。
-    if (text) {
+    // 收到状态立即处理，即使失效响应体为空或不可读取也不能漏掉登录通知。
+    if (raw.status === 401) {
+      const response: SdkResponse<unknown> = {
+        data: undefined,
+        status: raw.status,
+        statusText: raw.statusText,
+        headers: raw.headers,
+        config,
+      };
+      let cause: unknown = new Error("Request failed with status code 401");
       try {
-        body = JSON.parse(text);
-      } catch {
-        body = text;
+        await requestLogin();
+      } catch (error) {
+        // 导航或响应体读取失败仍保留已确认的 HTTP 401。
+        cause = error;
       }
+      try {
+        response.data = await readResponseData(raw);
+      } catch (error) {
+        // 导航或响应体读取失败仍保留已确认的 HTTP 401。
+        cause = error;
+      }
+      throw createError("ERR_BAD_REQUEST", cause, response);
     }
+    const body = await readResponseData(raw);
     const response: SdkResponse<T> = {
       data: body as T,
       status: raw.status,
@@ -140,8 +169,9 @@ async function request<T>(
       );
     return response;
   } catch (error) {
-    if (controller.signal.aborted) throw createError("ERR_CANCELED", error);
+    // 已确认的 HTTP 错误优先保留，避免响应读取期间的取消覆盖 401。
     if (error instanceof Error && error.name === "SdkHttpError") throw error;
+    if (controller.signal.aborted) throw createError("ERR_CANCELED", error);
     throw createError("ERR_NETWORK", error);
   } finally {
     config.signal?.removeEventListener("abort", abort);

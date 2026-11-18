@@ -1,3 +1,4 @@
+import { toLogin } from "@/router/toLogin";
 import { MessageHost } from "./message";
 import { logPostMessage, parseScenarioParams } from "../utils";
 import { BaseMessageClient } from "./base";
@@ -288,6 +289,11 @@ export class ScenarioMessageClient extends BaseMessageClient {
   onMessage(message, event) {
     const sender = this.findPlatformSource(event);
     if (!sender || message.source !== sender.type) return;
+    // 登录消息仅由顶层场景消费，不参与平台中继或业务回调。
+    if (message.type === "TO_LOGIN") {
+      if (message.target === "scenario") void toLogin();
+      return;
+    }
     if (message.target !== "scenario") {
       this.sendToRecipients(
         message,

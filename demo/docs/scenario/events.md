@@ -126,3 +126,7 @@ onBeforeUnmount(() => stop?.());
 先约定发送方、目标、type、字段、时机和失败处理，再分别实现两侧代码。payload 传递可结构化克隆的数据快照，不传函数、DOM 或 Vue Proxy。平台管理器会克隆布局事件数据；场景发送时自行准备普通数据。
 
 平台卸载时调用监听注册返回的 stop；场景关闭面板使用 removeIframe，离开时调用 destroy。只接受同源且已登记的窗口，不改变原有权限边界。需要回执时按[消息通信](./messaging.md)设计请求与响应，单向日志不能视为业务成功。
+
+## 登录失效（TO_LOGIN）
+
+TO_LOGIN 为 SDK 内置消息，嵌入页面直接通知 top，由顶层统一登录；不进入业务 onMessage。无需添加自定义处理，详见[登录失效](./context.md#登录失效to_login)。
