@@ -17,6 +17,9 @@ describe("数据集图片地址", () => {
     expect(resolveSampleImageUrl("/files/a.jpg", "/api")).toBe(
       "/api/files/a.jpg",
     );
+    expect(resolveSampleImageUrl("/api/files/a.jpg", "/api")).toBe(
+      "/api/files/a.jpg",
+    );
     expect(resolveSampleImageUrl("https://images.example/a.jpg", "/api")).toBe(
       "https://images.example/a.jpg",
     );

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAnnotationFrame } from "@/api/image-annotation-workbench";
 import { getLlmProject, getLlmWorkbenchContext } from "@/api/llm-image-project";
 import type { LlmWorkbenchContext } from "@/api/llm-image-project/types";
@@ -9,6 +9,7 @@ vi.mock("@/api/llm-image-project", () => ({
 }));
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("VITE_API_BASE_URL", "/api");
   // 仅隔离图片解码，API仍需解析任务及真实样本身份。
   vi.stubGlobal(
     "Image",
@@ -19,6 +20,10 @@ beforeEach(() => {
       }
     },
   );
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("LLM frame resources", () => {
@@ -41,7 +46,7 @@ describe("LLM frame resources", () => {
     });
     expect(resource).toMatchObject({
       sampleId: "actual-frame-17",
-      imageUrl: "/dataset/frame17.png",
+      imageUrl: "/api/dataset/frame17.png",
       imageWidth: 1920,
       imageHeight: 1080,
       imageName: "video-17.png",

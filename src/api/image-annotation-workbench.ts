@@ -1,4 +1,5 @@
 import type { AnnotationFrameResource } from "@/views/image-annotation-workbench/types";
+import { resolveSampleImageUrl } from "./dataset-image-url";
 import { IMAGE_ANNOTATION_SAMPLES } from "./image-annotation-samples";
 import { getLlmProject, getLlmWorkbenchContext } from "./llm-image-project";
 
@@ -45,12 +46,14 @@ export async function loadAnnotationFrame(
       context.taskId,
       sampleId,
     );
-    await loadSampleImage(sample.imageUrl);
+    const imageUrl = resolveSampleImageUrl(sample.imageUrl);
+    if (!imageUrl) throw new Error("Sample image address is missing");
+    await loadSampleImage(imageUrl);
     return {
       sampleId: sample.id,
       frame,
       sceneOffset: 0,
-      imageUrl: sample.imageUrl,
+      imageUrl,
       imageName: sample.name,
       imageWidth: sample.imageWidth,
       imageHeight: sample.imageHeight,
