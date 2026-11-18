@@ -7,9 +7,9 @@
   const label = root.querySelector("span");
   // 启动文案不能依赖尚未下载完成的应用语言包。
   const messages = [
+    "正在准备页面…",
     "正在准备环境…",
     "正在初始化应用…",
-    "正在准备页面…",
     "加载时间稍长，请稍候…",
   ];
   const start = performance.now();

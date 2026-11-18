@@ -194,12 +194,12 @@ watch(
 
 <template>
   <div class="global-label-panel">
-    <a-spin v-if="loading || !initialized" class="glp-state" />
-    <a-empty
-      v-else-if="!groups.length"
-      class="glp-state"
-      :description="t('scenarioIframeLayout.noData')"
-    />
+    <div v-if="loading || !initialized" class="glp-state">
+      <a-spin />
+    </div>
+    <div v-else-if="!groups.length" class="glp-state">
+      <a-empty :description="t('scenarioIframeLayout.noData')" />
+    </div>
     <section v-for="group in groups" v-else :key="group.id" class="glp-group">
       <h2 class="glp-title font-md">{{ group.name }}</h2>
       <PropertyForm
@@ -223,8 +223,11 @@ watch(
   background: var(--dm-bg-container);
 }
 .glp-state {
-  display: block;
-  margin: 40px auto;
+  /* 原生容器提供完整可用高度，不依赖 Spin 内部结构撑高或外边距定位。 */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100%;
 }
 .glp-group + .glp-group {
   border-top: 1px solid var(--dm-border);
