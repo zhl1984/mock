@@ -20,6 +20,7 @@ export interface DmFilterConfig {
   type: DmTableFilterType;
   strict?: boolean;
   options?: DmFilterOption[];
+  /** 枚举默认多选，仅 false 启用单选。 */
   multiple?: boolean;
 }
 
@@ -101,8 +102,10 @@ export interface DmAppTableProps<
   pagination?: boolean | TablePaginationConfig;
   tableTitle?: string | false;
   columnManager?: boolean | DmTableColumnManagerConfig;
-  /** 固定列保持像素宽度，普通列按原始宽度比例缩放。 */
-  preserveFixedColumnWidth?: boolean;
+  /** 固定列保持像素宽度，其余列平分剩余空间。关闭后使用列上的 width。 */
+  equalColumnWidth?: boolean;
+  /** 平分宽度时每个非固定列的最小像素宽度。 */
+  columnMinWidth?: number;
   exportExcel?: DmTableExportExcel<RecordType>;
   /** 刷新入口回调，接收当前查询快照；未提供时隐藏刷新按钮。 */
   onRefresh?: (query: DmTableQuery) => void | Promise<void>;

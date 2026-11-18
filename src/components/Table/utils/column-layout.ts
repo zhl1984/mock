@@ -1,12 +1,15 @@
 ﻿import type { TableProps } from "ant-design-vue";
 import type { DmTableRuntimeColumn } from "../types";
+
 interface LayoutOptions {
-  enabled?: boolean;
+  equalColumnWidth?: boolean;
+  columnMinWidth?: number;
   tableLayout?: TableProps["tableLayout"];
   scrollX?: number | string | boolean;
   auxiliaryColumns?: boolean;
 }
-/** 解析正数或 px 像素宽度，其他单位保留原生布局。 */
+
+/** 解析正数或 px 像素宽度，其他单位不参与固定列预算。 */
 function pixelWidth(value: unknown): number | undefined {
   const width =
     typeof value === "number"
@@ -16,6 +19,7 @@ function pixelWidth(value: unknown): number | undefined {
         : NaN;
   return Number.isFinite(width) && width > 0 ? width : undefined;
 }
+
 /** 递归读取分组叶子列，并继承父级固定列设置。 */
 function leaves(
   columns: DmTableRuntimeColumn[],
@@ -33,7 +37,8 @@ function leaves(
       : [{ column, fixed }];
   });
 }
-/** 固定列保留像素宽度，普通列通过 CSS 按比例分配剩余空间，不测量 DOM。 */
+
+/** 固定列保留像素宽度，其余列平分剩余空间；宽度不足时由 scroll.x 触发横向滚动。 */
 export function resolveColumnLayout(
   columns: DmTableRuntimeColumn[],
   options: LayoutOptions,
@@ -43,46 +48,43 @@ export function resolveColumnLayout(
     scrollX: options.scrollX,
     tableLayout: options.tableLayout,
   };
-  // 辅助列宽度未知或使用内容自适应宽度时，无法建立可靠的像素预算，保留原生布局。
+  const minWidth = options.columnMinWidth;
   if (
-    options.enabled === false ||
+    options.equalColumnWidth === false ||
     options.tableLayout === "auto" ||
     options.auxiliaryColumns ||
-    (options.scrollX !== undefined &&
-      (typeof options.scrollX !== "number" ||
-        !Number.isFinite(options.scrollX) ||
-        options.scrollX <= 0))
+    typeof minWidth !== "number" ||
+    !Number.isFinite(minWidth) ||
+    minWidth <= 0
   )
     return fallback;
+
   const entries = leaves(columns);
   const fixed = entries.filter((entry) => entry.fixed);
   const ordinary = entries.filter((entry) => !entry.fixed);
-  // 必须同时存在固定列与普通列，且所有叶子列均具有有效的正数像素宽度。
   if (
-    !fixed.length ||
-    !ordinary.length ||
-    entries.some((entry) => pixelWidth(entry.column.width) === undefined)
+    !entries.length ||
+    fixed.some((entry) => pixelWidth(entry.column.width) === undefined)
   )
     return fallback;
+
   const fixedWidth = fixed.reduce(
     (sum, entry) => sum + pixelWidth(entry.column.width)!,
     0,
   );
-  const ordinaryWidth = ordinary.reduce(
-    (sum, entry) => sum + pixelWidth(entry.column.width)!,
-    0,
-  );
+  const ordinaryWidth = ordinary.length
+    ? fixedWidth
+      ? `calc((100% - ${fixedWidth}px) / ${ordinary.length})`
+      : `calc(100% / ${ordinary.length})`
+    : undefined;
   const widths = new Map(
-    entries.map((entry) => {
-      const width = pixelWidth(entry.column.width)!;
-      const ratio = width / ordinaryWidth;
-      return [
-        entry.column,
-        entry.fixed ? width : `calc(${ratio * 100}% - ${ratio * fixedWidth}px)`,
-      ] as const;
-    }),
+    entries.map((entry) => [
+      entry.column,
+      entry.fixed ? pixelWidth(entry.column.width)! : ordinaryWidth,
+    ]),
   );
-  /** 仅复制展示列配置，保留导出和字段管理重置使用的原始宽度。 */
+
+  /** 仅复制展示列配置，保留字段管理重置使用的原始宽度。 */
   function transform(items: DmTableRuntimeColumn[]): DmTableRuntimeColumn[] {
     return items.map((column) =>
       column.children?.length
@@ -90,9 +92,16 @@ export function resolveColumnLayout(
         : { ...column, width: widths.get(column) },
     );
   }
+
+  const declaredScroll =
+    typeof options.scrollX === "number" &&
+    Number.isFinite(options.scrollX) &&
+    options.scrollX > 0
+      ? options.scrollX
+      : 0;
   const minimum = Math.max(
-    fixedWidth + ordinaryWidth,
-    typeof options.scrollX === "number" ? options.scrollX : 0,
+    fixedWidth + ordinary.length * minWidth,
+    declaredScroll,
   );
   return {
     columns: transform(columns),

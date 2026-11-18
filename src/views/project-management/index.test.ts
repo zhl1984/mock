@@ -18,7 +18,7 @@ vi.mock("@/components/Table/index.vue", async () => {
   return {
     default: defineComponent({
       emits: ["filter"],
-      template: `<button class="paginate" @click="$emit('filter', { filters: {}, sorter: {}, pagination: { current: 2, pageSize: 20 } })" /><button class="sort-deadline" @click="$emit('filter', { filters: {}, sorter: { field: 'deadline', order: 'ascend' }, pagination: { current: 2, pageSize: 20 } })" />`,
+      template: `<button class="paginate" @click="$emit('filter', { filters: {}, sorter: {}, pagination: { current: 2, pageSize: 20 } })" /><button class="sort-deadline" @click="$emit('filter', { filters: {}, sorter: { field: 'deadline', order: 'ascend' }, pagination: { current: 2, pageSize: 20 } })" /><button class="filter-status" @click="$emit('filter', { filters: { projectStatus: [['RUNNING']], iterationEnabled: [['false']] }, sorter: {}, pagination: { current: 3, pageSize: 20 } })" />`,
     }),
   };
 });
@@ -86,6 +86,20 @@ describe("ProjectManagement", () => {
     expect(getProjectListApi).toHaveBeenCalledTimes(2);
     expect(getProjectListApi).toHaveBeenLastCalledWith({
       pageNo: 2,
+      pageSize: 20,
+    });
+  });
+
+  it("maps wrapped enum filters to single status and iteration query params", async () => {
+    const { container } = await mountPage();
+
+    container.querySelector<HTMLButtonElement>(".filter-status")?.click();
+    await nextTick();
+    await Promise.resolve();
+    expect(getProjectListApi).toHaveBeenLastCalledWith({
+      status: "RUNNING",
+      iterationEnabled: false,
+      pageNo: 1,
       pageSize: 20,
     });
   });

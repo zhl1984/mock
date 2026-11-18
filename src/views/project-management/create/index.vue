@@ -678,10 +678,11 @@ onMounted(() => {
   font-weight: 600;
 }
 
+/* textarea 使用公共样式的 40px 最小高度，不套用单行控件的 32px。 */
 .project-create-page :deep(.ant-select-selector),
 .project-create-page :deep(.ant-picker),
 .project-create-page :deep(.ant-input-number),
-.project-create-page :deep(.ant-input),
+.project-create-page :deep(.ant-input:not(textarea)),
 .project-create-page :deep(.ant-input-affix-wrapper) {
   min-height: 32px;
 }

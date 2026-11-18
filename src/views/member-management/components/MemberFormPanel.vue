@@ -229,9 +229,9 @@ watch(
         <a-form-item :label="t('memberManagement.form.fields.remark')">
           <a-textarea
             v-model:value="form.remark"
-            :auto-size="{ minRows: 1, maxRows: 3 }"
             :maxlength="500"
             :placeholder="t('memberManagement.form.placeholders.remark')"
+            :rows="1"
             size="middle"
           />
         </a-form-item>
@@ -284,7 +284,12 @@ watch(
 }
 
 .mfp-form :deep(.ant-form-item) {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
+}
+
+/* 所有控件沿用相同标签间距，输入、选择和备注字段保持一致。 */
+.mfp-form :deep(.ant-form-item-label) {
+  padding-bottom: 5px;
 }
 
 .mfp-form :deep(.ant-form-item-label > label) {

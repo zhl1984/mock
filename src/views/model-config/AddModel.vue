@@ -117,15 +117,17 @@ onMounted(() => {
   width: 100%;
   max-width: none;
   margin: 0;
-  padding-top: 24px;
-  padding-bottom: 24px;
   background: transparent;
 }
 .model-form-actions {
   flex: 0 0 auto;
   gap: 12px;
-  padding: 16px 24px;
   border-top: 1px solid var(--dm-border);
   background: var(--dm-bg-container);
+}
+/* 接入页与修改、详情页使用相同留白，保持正文和页脚左侧对齐。 */
+.model-form-page .model-form-section,
+.model-form-page .model-form-actions {
+  padding: 20px;
 }
 </style>

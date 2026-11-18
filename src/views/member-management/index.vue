@@ -82,7 +82,6 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
     width: 120,
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: roleFilterOptions.value,
     },
   },
@@ -93,7 +92,6 @@ const columns = computed<DmTableColumn<MemberRecordDto>[]>(() => [
     width: 160,
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: groupFilterOptions.value,
     },
   },

@@ -14,6 +14,12 @@ client.syncAnnotations({ action: "sync", annotations: currentAnnotations });
 
 医疗等多帧工作台在全量同步之外，向 `label` 另发自定义消息 `ACTIVE_FRAMEID_SYNC`，载荷只有 `{ frameId }`。`frameId` 为安全整数或非空字符串。标签面板保留最近一次全量 `annotations`，只展示 `annotation.frameId` 与当前帧相同的普通对象；底部全局标签不参与过滤。两条消息谁先到都保留，之后的全量同步沿用已收到的帧号。标注没有 `frameId` 时不进入当前帧列表。当前选中框被帧过滤掉时只清除面板高亮，不发送 `annotation-activate`。从未收到该消息时仍展示全量，2D 等单帧场景不用发送。无效帧号被忽略，不清除已经生效的帧。它不进入 `syncAnnotations`，由场景 `post` 发送。完整入站契约见[已支持的面板](./platform/panels.md)中的 `health/label-panel`。
 
+### 医疗保存后刷新
+
+新增框保存成功后，fe-health 通过 `ANNOTATION_RESULTS_REFRESH` 请求标签面板重新查询以回填后端 ID。刷新全局标签时，公共面板使用缓存的完整标注及当前帧重建普通对象，再校验选择；全局标签为空也不会清掉普通对象。只有宿主明确同步空 `annotations` 才清除普通对象，无须通过额外同步消息恢复列表。消息及保存格式不变。
+
+联调时，在当前帧新增并选中一个框，保存后等待查询返回，确认对象数量、框关联及选中属性保持一致，同时全局属性和 ID 正常回填。分别验证有/无全局标签、其他帧存在对象，以及明确同步空快照后再次刷新不恢复已删除对象。
+
 ## 单条动作
 
 ```js

@@ -74,22 +74,26 @@ const columns = computed<DmTableColumn<QualityPlanTableItem>[]>(() => [
     dataIndex: "levelCount",
     key: "levels",
     width: 160,
-    filters: ([1, 2, 3] as const).map((value) => ({
-      value,
-      text: t("qualityPlan.levelCount", { count: value }),
-    })),
-    filterMultiple: true,
+    dmFilter: {
+      type: "enum",
+      options: ([1, 2, 3] as const).map((value) => ({
+        value,
+        label: t("qualityPlan.levelCount", { count: value }),
+      })),
+    },
   },
   {
     title: t("qualityPlan.table.dataFlow"),
     dataIndex: "dataFlow",
     key: "dataFlow",
     width: 180,
-    filters: (["teamReview", "selfReview"] as const).map((value) => ({
-      value,
-      text: t(`qualityPlan.dataFlow.${value}`),
-    })),
-    filterMultiple: true,
+    dmFilter: {
+      type: "enum",
+      options: (["teamReview", "selfReview"] as const).map((value) => ({
+        value,
+        label: t(`qualityPlan.dataFlow.${value}`),
+      })),
+    },
   },
   {
     title: t("qualityPlan.table.description"),
@@ -192,8 +196,14 @@ function handleSearchInputChange(event: Event) {
 
 /** 响应 DmAppTable 的分页和内置筛选，分页仍由真实接口处理。 */
 function handleTableFilter(query: DmTableQuery) {
-  const nextLevelFilter = parseLevelFilter(query.filters.levels);
-  const nextDataFlowFilter = parseDataFlowFilter(query.filters.dataFlow);
+  const nextLevelFilter = parseLevelFilter(
+    Array.isArray(query.filters.levels) ? query.filters.levels[0] : undefined,
+  );
+  const nextDataFlowFilter = parseDataFlowFilter(
+    Array.isArray(query.filters.dataFlow)
+      ? query.filters.dataFlow[0]
+      : undefined,
+  );
   const filterChanged =
     JSON.stringify(nextLevelFilter) !== JSON.stringify(levelFilter.value) ||
     JSON.stringify(nextDataFlowFilter) !== JSON.stringify(dataFlowFilter.value);

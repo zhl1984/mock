@@ -54,7 +54,6 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
     width: 180,
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: iterationFilterOptions.value,
     },
   },
@@ -187,7 +186,7 @@ function handleDeleteModel(model: ModelRecord): void {
 .model-list-table-card {
   height: 100%;
   min-height: 0;
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--dm-bg-container);
 }
 .model-list-table-card :deep(.ant-card-body) {

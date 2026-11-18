@@ -15,16 +15,19 @@ const store = useScenarioStore();
 const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
 /**
  * 表单草稿独立于共享缓存，仅在提交时生成清理后的输入。
- * 不限制未经约定的长度，不关联旧标签、规则和质量方案。
+ * 名称和描述长度遵循后端约定，不关联旧标签、规则和质量方案。
  */
-const draft = reactive<ScenarioInput>({ name: "", description: "" });
+const draft = reactive<ScenarioInput & { description: string }>({
+  sceneName: "",
+  description: "",
+});
 const submitting = ref(false);
 // 创建成功是终态，即使缓存刷新或路由切换未完成也不再提交。
 const created = ref(false);
 const locked = computed(() => submitting.value || created.value);
 // whitespace 拦截纯空白，实际提交仍统一去除首尾空格。
 const rules = computed<Record<string, Rule[]>>(() => ({
-  name: [
+  sceneName: [
     {
       required: true,
       whitespace: true,
@@ -49,11 +52,11 @@ function handleCancel(): void {
  * 写入失败保留草稿，成功后整体刷新共享配置集合。
  */
 async function handleSubmit(): Promise<void> {
-  if (locked.value || !draft.name.trim()) return;
+  if (locked.value || !draft.sceneName.trim()) return;
   submitting.value = true;
   try {
     await createScenarioApi({
-      name: draft.name.trim(),
+      sceneName: draft.sceneName.trim(),
       description: draft.description.trim(),
     });
     created.value = true;
@@ -91,11 +94,12 @@ async function handleSubmit(): Promise<void> {
       >
         <a-form-item
           class="secondary-form-field"
-          name="name"
+          name="sceneName"
           :label="t('scenarioConfig.form.name')"
         >
           <a-input
-            v-model:value="draft.name"
+            v-model:value="draft.sceneName"
+            :maxlength="50"
             size="middle"
             :placeholder="t('scenarioConfig.form.namePlaceholder')"
           />
@@ -107,8 +111,9 @@ async function handleSubmit(): Promise<void> {
         >
           <a-textarea
             v-model:value="draft.description"
-            :auto-size="{ minRows: 1, maxRows: 3 }"
+            :maxlength="200"
             :placeholder="t('scenarioConfig.form.descriptionPlaceholder')"
+            :rows="1"
           />
         </a-form-item>
       </a-form>

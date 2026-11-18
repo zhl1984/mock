@@ -37,7 +37,8 @@ const props = withDefaults(defineProps<DmTableProps<RecordType>>(), {
   tableTitle: false,
   pagination: true,
   columnManager: true,
-  preserveFixedColumnWidth: true,
+  equalColumnWidth: true,
+  columnMinWidth: 120,
   exportExcel: false,
   // Vue 会把缺省 Boolean Prop 解析为 false，这里恢复 a-table 的原生默认值。
   showHeader: true,
@@ -57,7 +58,8 @@ const appTablePropsKeys = [
   "pagination",
   "tableTitle",
   "columnManager",
-  "preserveFixedColumnWidth",
+  "equalColumnWidth",
+  "columnMinWidth",
   "exportExcel",
   "onRefresh",
 ] as const satisfies ReadonlyArray<keyof DmAppTableProps>;
@@ -296,7 +298,8 @@ const mergedTableProps = computed<Partial<TableProps>>(() => {
       props.columnManager ? currentColumns.value : resolvedColumns.value,
     ),
     {
-      enabled: props.preserveFixedColumnWidth,
+      equalColumnWidth: props.equalColumnWidth,
+      columnMinWidth: props.columnMinWidth,
       tableLayout: forwarded.tableLayout,
       scrollX: props.scroll?.x,
       // Antdv 会在后续插入辅助列，其宽度预算未知时保留原生布局。

@@ -299,6 +299,7 @@ export default {
         numberMinPlaceholder: "最小值",
         numberMaxPlaceholder: "最大值",
         enumPlaceholder: "请选择",
+        enumSearchPlaceholder: "搜索选项",
         datePlaceholder: "请选择日期",
         dateStartPlaceholder: "开始日期",
         dateEndPlaceholder: "结束日期",
@@ -979,6 +980,7 @@ export default {
       description: "创建分组并管理成员归属。",
       fields: {
         name: "分组名称",
+        members: "分组成员",
       },
       placeholders: {
         name: "请输入分组名称",
@@ -1036,11 +1038,11 @@ export default {
       description: "填写角色基础信息并配置功能权限。",
       fields: {
         name: "角色名称",
-        remark: "备注",
+        remark: "描述",
       },
       placeholders: {
         name: "请输入角色名称",
-        remark: "请输入备注",
+        remark: "请输入描述",
       },
       permissions: {
         function: "功能权限",
@@ -2144,7 +2146,6 @@ export default {
       assets: "数据资产",
       projects: "场景项目",
       tasks: "生成任务",
-      models: "生成模型",
       description: "描述",
       actions: "操作",
     },

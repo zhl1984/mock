@@ -113,8 +113,8 @@ defineExpose({ submit });
       >
         <a-textarea
           v-model:value="form.purpose"
-          :rows="2"
           :placeholder="t('modelConfig.connectModal.purposePlaceholder')"
+          :rows="1"
         />
       </a-form-item>
     </a-form>

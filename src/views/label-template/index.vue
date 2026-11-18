@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { message, Modal } from "ant-design-vue";
@@ -74,12 +74,14 @@ const columns = computed<DmTableColumn<(typeof tableData.value)[number]>[]>(
       dataIndex: "categoryId",
       width: 140,
       customRender: ({ record }) => record.categoryNameDisplay,
-      // 直接复用表格原生复选筛选，确认后一次提交全部选中的类型。
-      filterMultiple: true,
-      filters: groups.value.map((group) => ({
-        text: group.name,
-        value: group.id,
-      })),
+      // 统一使用枚举筛选，确认后提交全部已选类型。
+      dmFilter: {
+        type: "enum",
+        options: groups.value.map((group) => ({
+          label: group.name,
+          value: group.id,
+        })),
+      },
     },
     {
       title: t("labelTemplate.table.modelMatched"),
@@ -87,11 +89,13 @@ const columns = computed<DmTableColumn<(typeof tableData.value)[number]>[]>(
       dataIndex: "modelMatched",
       width: 120,
       customRender: ({ record }) => record.modelMatchedDisplay,
-      filterMultiple: true,
-      filters: [
-        { text: t("labelTemplate.matched"), value: "true" },
-        { text: t("labelTemplate.unmatched"), value: "false" },
-      ],
+      dmFilter: {
+        type: "enum",
+        options: [
+          { label: t("labelTemplate.matched"), value: "true" },
+          { label: t("labelTemplate.unmatched"), value: "false" },
+        ],
+      },
     },
     {
       title: t("labelTemplate.table.creator"),

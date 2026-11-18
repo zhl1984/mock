@@ -4,6 +4,7 @@ import { message } from "ant-design-vue";
 const requests = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
+  put: vi.fn(),
   delete: vi.fn(),
 }));
 vi.mock("@/api/http", async (importOriginal) => ({
@@ -15,6 +16,8 @@ import {
   createScenarioApi,
   deleteScenarioApi,
   getScenarioListApi,
+  updateScenarioApi,
+  getScenarioOptionsApi,
 } from "@/api/scenario";
 
 const sceneDto = {
@@ -22,6 +25,10 @@ const sceneDto = {
   sceneName: "医学影像",
   description: null,
   createdAt: "2026-11-03T09:00:00+08:00",
+  updatedAt: "2026-11-17T09:00:00+08:00",
+  datasetCount: 2,
+  projectCount: 3,
+  taskCount: 16,
 };
 
 /** 模拟 Axios 外壳和后端业务包装，不省略业务码。 */
@@ -32,22 +39,49 @@ function success(data: unknown) {
 beforeEach(() => vi.resetAllMocks());
 
 describe("业务场景接口", () => {
-  it("将新列表协议转换为稳定业务模型，不附加页面统计字段", async () => {
+  it("服务尚未返回统计及更新时间时仍展示场景，不伪造零值", async () => {
+    const scene = {
+      id: 12,
+      sceneName: "医疗test01",
+      description: "some text...",
+      createdAt: "2026-11-18T10:44:16.837+08:00",
+    };
+    requests.get.mockResolvedValueOnce(
+      success({
+        pageNo: 1,
+        pageSize: 1000,
+        total: 1,
+        list: [scene],
+      }),
+    );
+    const result = await getScenarioListApi();
+    expect(result.list).toHaveLength(1);
+    expect(result.list[0]).toMatchObject(scene);
+    expect(result.list[0]?.datasetCount).toBeUndefined();
+    expect(result.list[0]?.projectCount).toBeUndefined();
+    expect(result.list[0]?.taskCount).toBeUndefined();
+  });
+
+  it("将新列表协议转换为稳定业务模型，保留后端真实统计字段", async () => {
     requests.get.mockResolvedValueOnce(
       success({ pageNo: 1, pageSize: 1000, total: 1, list: [sceneDto] }),
     );
     await expect(
-      getScenarioListApi({ page: 1, pageSize: 1000 }),
+      getScenarioListApi({ pageNo: 1, pageSize: 1000 }),
     ).resolves.toEqual({
-      page: 1,
+      pageNo: 1,
       pageSize: 1000,
       total: 1,
       list: [
         {
           id: 7,
-          name: "医学影像",
+          sceneName: "医学影像",
           description: "",
           createdAt: "2026-11-03T09:00:00+08:00",
+          updatedAt: "2026-11-17T09:00:00+08:00",
+          datasetCount: 2,
+          projectCount: 3,
+          taskCount: 16,
         },
       ],
     });
@@ -58,12 +92,10 @@ describe("业务场景接口", () => {
   });
 
   it("转换新增参数并清理首尾空白", async () => {
-    requests.post.mockResolvedValueOnce(
-      success({ ...sceneDto, description: "CT" }),
-    );
+    requests.post.mockResolvedValueOnce(success(null));
     await expect(
-      createScenarioApi({ name: " 医学影像 ", description: " CT " }),
-    ).resolves.toMatchObject({ id: 7, name: "医学影像", description: "CT" });
+      createScenarioApi({ sceneName: " 医学影像 ", description: " CT " }),
+    ).resolves.toBeUndefined();
     expect(requests.post).toHaveBeenCalledWith(
       "/business-scenes",
       { sceneName: "医学影像", description: "CT" },
@@ -73,7 +105,7 @@ describe("业务场景接口", () => {
 
   it("空白名称不得发送创建请求", async () => {
     await expect(
-      createScenarioApi({ name: "  ", description: "" }),
+      createScenarioApi({ sceneName: "  ", description: "" }),
     ).rejects.toThrow();
     expect(requests.post).not.toHaveBeenCalled();
   });
@@ -108,8 +140,8 @@ describe("业务场景接口", () => {
     async (data) => {
       requests.get.mockResolvedValueOnce(success(data));
       await expect(
-        getScenarioListApi({ page: 1, pageSize: 1000 }),
-      ).resolves.toEqual({ page: 1, pageSize: 1000, total: 0, list: [] });
+        getScenarioListApi({ pageNo: 1, pageSize: 1000 }),
+      ).resolves.toEqual({ pageNo: 1, pageSize: 1000, total: 0, list: [] });
     },
   );
 
@@ -134,4 +166,38 @@ it("业务失败提示响应消息一次，HTTP rejected 不重复提示", async
   await expect(getScenarioListApi()).rejects.toThrow("network");
   expect(showError).toHaveBeenCalledTimes(1);
   showError.mockRestore();
+});
+
+// 覆盖新协议的空成功响应，避免写入已成功却被前端判定失败。
+it.each([undefined, null, "   "])(
+  "编辑允许清空描述并接受空成功响应",
+  async (description) => {
+    requests.put.mockResolvedValueOnce(success(null));
+    await expect(
+      updateScenarioApi(7, { sceneName: " 医学影像 ", description }),
+    ).resolves.toBeUndefined();
+    expect(requests.put).toHaveBeenCalledWith(
+      "/business-scenes/7",
+      { sceneName: "医学影像", description: null },
+      { redirectOnNotFound: false },
+    );
+  },
+);
+it("下拉选项保留场景名称和 ID", async () => {
+  const options = [{ id: 7, sceneName: "医学影像" }];
+  requests.get.mockResolvedValueOnce(success(options));
+  await expect(getScenarioOptionsApi()).resolves.toEqual(options);
+  expect(requests.get).toHaveBeenCalledWith("/business-scenes/options", {
+    redirectOnNotFound: false,
+  });
+});
+it("分页查询传递页码和清理后的关键词", async () => {
+  requests.get.mockResolvedValueOnce(
+    success({ pageNo: 2, pageSize: 10, total: 0, list: [] }),
+  );
+  await getScenarioListApi({ pageNo: 2, pageSize: 10, keyword: " 医学 " });
+  expect(requests.get).toHaveBeenCalledWith("/business-scenes", {
+    params: { pageNo: 2, pageSize: 10, keyword: "医学" },
+    redirectOnNotFound: false,
+  });
 });

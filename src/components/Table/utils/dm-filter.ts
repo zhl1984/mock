@@ -9,6 +9,16 @@ export type DmFilterValue =
   | { min?: number; max?: number; strict?: boolean }
   | { start?: string; end?: string; strict?: boolean };
 
+/**
+ * 从表格回传的枚举筛选值中取出单个选项。
+ * 单选 selectedKeys 为 [值]，多选为 [值数组]；空选择返回 undefined。
+ * 服务端单值参数只消费一个选项，多选集合取第一项，避免把数组当成查询值丢掉条件。
+ */
+export function readEnumFilterValue(value: unknown): unknown {
+  const selected = Array.isArray(value) ? value[0] : value;
+  return Array.isArray(selected) ? selected[0] : selected;
+}
+
 /** 判断单条记录是否符合 dmFilter 产生的过滤条件。 */
 export function matchesDmFilter(
   value: unknown,

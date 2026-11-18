@@ -246,7 +246,7 @@ onMounted(() => void loadEditor());
               v-model:value="form.remark"
               :maxlength="500"
               :placeholder="t('roleManagement.editor.placeholders.remark')"
-              :rows="3"
+              :rows="1"
               size="middle"
             />
           </a-form-item>
@@ -254,19 +254,21 @@ onMounted(() => void loadEditor());
           <section class="re-permissions">
             <div class="re-tabs" role="tablist">
               <button
-                class="re-tab re-tab--active font-md"
+                class="re-tab re-tab--active font-base"
                 role="tab"
                 type="button"
               >
                 {{ t("roleManagement.editor.permissions.function") }}
               </button>
-              <button class="re-tab font-md" disabled role="tab" type="button">
+              <button
+                class="re-tab font-base"
+                disabled
+                role="tab"
+                type="button"
+              >
                 {{ t("roleManagement.editor.permissions.data") }}
               </button>
             </div>
-            <p class="re-permission-hint font-base">
-              {{ t("roleManagement.editor.permissions.hint") }}
-            </p>
             <a-checkbox-group class="re-groups" :value="form.menuIds">
               <div
                 v-for="group in permissionGroupViews"
@@ -355,7 +357,6 @@ onMounted(() => void loadEditor());
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding: 20px 24px;
 }
 
 .re-scroll :deep(.ant-spin-nested-loading),
@@ -365,7 +366,7 @@ onMounted(() => void loadEditor());
 
 .re-form {
   width: 100%;
-  max-width: 900px;
+  max-width: 400px;
 }
 
 .re-form > .re-field {
@@ -385,13 +386,14 @@ onMounted(() => void loadEditor());
 
 .re-tabs {
   display: flex;
-  gap: 48px;
-  border-bottom: 1px solid var(--dm-border-secondary);
+  height: 48px;
+  border-bottom: 1px solid var(--dm-border-2);
 }
 
 .re-tab {
   position: relative;
-  padding: 0 0 12px;
+  flex: 1;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--dm-text-4);
@@ -403,7 +405,7 @@ onMounted(() => void loadEditor());
 
 .re-tab--active {
   color: var(--dm-primary);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .re-tab--active::after {
@@ -411,28 +413,25 @@ onMounted(() => void loadEditor());
   right: 0;
   bottom: -1px;
   left: 0;
-  height: 3px;
+  height: 2px;
   background: var(--dm-primary);
   content: "";
 }
 
-.re-permission-hint {
-  margin: 16px 0 12px;
-  color: var(--dm-text-3);
-}
-
 .re-groups {
   display: block;
-  width: min(900px, 100%);
+  width: 100%;
+  margin-top: 16px;
 }
 
 .re-group {
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 /* 分组行：行首三角折叠开关与分组勾选框同行排列。 */
 .re-group-header {
   display: flex;
+  min-height: 36px;
   align-items: center;
   gap: 8px;
 }
@@ -440,6 +439,8 @@ onMounted(() => void loadEditor());
 /* 三角折叠开关：透明无边框按钮，承载点击与无障碍状态。 */
 .re-group-toggle {
   display: inline-flex;
+  width: 16px;
+  flex: 0 0 16px;
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -451,6 +452,7 @@ onMounted(() => void loadEditor());
 
 /* 三角图标：折叠时逆时针旋转 90° 指向右侧，过渡保持平滑。 */
 .re-group-caret {
+  color: var(--dm-text-3);
   font-size: 12px;
   transition: transform 0.18s ease;
 }
@@ -461,15 +463,16 @@ onMounted(() => void loadEditor());
 
 .re-group-children {
   display: grid;
-  margin-top: 8px;
-  padding-left: 48px;
-  gap: 8px 16px;
+  padding-left: 36px;
+  gap: 0 12px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .re-group-parent,
 .re-permission-item {
   min-width: 0;
+  min-height: 36px;
+  align-items: center;
 }
 
 .re-group-parent :deep(.ant-checkbox + span),
@@ -481,12 +484,30 @@ onMounted(() => void loadEditor());
   display: flex;
   flex: 0 0 auto;
   gap: 12px;
-  padding: 20px 24px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
 }
 
-@media (width <= 900px) {
+/* 页面留白与描述高度按本模块设计稿覆盖公共表单默认值。 */
+.role-editor .re-scroll,
+.role-editor .re-footer {
+  padding: 20px;
+}
+
+.re-form :deep(.ant-form-item-label) {
+  padding-bottom: 5px;
+}
+
+.role-editor :deep(textarea.ant-input.ant-input) {
+  height: 32px;
+  min-height: 32px;
+}
+
+.re-group-parent {
+  font-weight: 600;
+}
+
+@media (width <= 520px) {
   .re-form {
     width: 100%;
   }
@@ -496,7 +517,7 @@ onMounted(() => void loadEditor());
   }
 }
 
-@media (width <= 520px) {
+@media (width <= 380px) {
   .re-group-children {
     padding-left: 32px;
     grid-template-columns: minmax(0, 1fr);

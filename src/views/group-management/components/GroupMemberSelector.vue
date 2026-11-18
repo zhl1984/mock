@@ -108,7 +108,7 @@ function handleClearMembers(): void {
           v-model:value="keyword"
           allow-clear
           :placeholder="t('groupManagement.editor.placeholders.member')"
-          size="large"
+          size="middle"
         >
           <template #prefix><SearchOutlined /></template>
         </a-input>
@@ -143,7 +143,7 @@ function handleClearMembers(): void {
         </strong>
       </header>
       <div class="gms-selected-title">
-        <strong>{{ t("groupManagement.editor.members.selectedTitle") }}</strong>
+        <span>{{ t("groupManagement.editor.members.selectedTitle") }}</span>
         <a-button type="link" @click="handleClearMembers">
           {{ t("groupManagement.editor.members.clear") }}
         </a-button>
@@ -156,11 +156,6 @@ function handleClearMembers(): void {
         >
           {{ member.userName }}
         </div>
-        <a-empty
-          v-if="selectedMembers.length === 0"
-          :description="t('groupManagement.editor.members.noneSelected')"
-          :image="false"
-        />
       </div>
     </section>
   </div>
@@ -174,24 +169,26 @@ function handleClearMembers(): void {
 }
 
 .gms-panel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  height: 500px;
+  height: 540px;
   overflow: hidden;
-  border: 1px solid var(--dm-border);
-  border-radius: 6px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
   background: var(--dm-bg-container);
 }
 
 .gms-header,
 .gms-selected-title {
   display: flex;
-  min-height: 56px;
+  flex: 0 0 48px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 0 16px;
-  border-bottom: 1px solid var(--dm-border-secondary);
-  color: var(--dm-text-2);
+  border-bottom: 1px solid var(--dm-border-2);
+  color: var(--dm-text);
 }
 
 .gms-actions {
@@ -207,7 +204,8 @@ function handleClearMembers(): void {
 
 .gms-toolbar {
   display: flex;
-  min-height: 72px;
+  flex: 0 0 64px;
+  box-sizing: border-box;
   flex-direction: column;
   justify-content: center;
   gap: 12px;
@@ -216,34 +214,35 @@ function handleClearMembers(): void {
 
 .gms-list,
 .gms-selected-list {
-  height: calc(100% - 128px);
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 0 16px 12px;
 }
 
 .gms-selected-title {
-  margin: 10px 16px 8px 16px;
+  flex: 0 0 38px;
+  margin: 12px 16px 14px;
   border: 0;
   background: var(--dm-fill-4);
+  border-radius: 4px;
 }
 
 .gms-selected-list {
-  height: calc(100% - 128px);
   padding-top: 0;
 }
 
-/* 与已选成员行同高、同分隔线，两列成员数据逐行横向对齐。 */
+/* 两列均使用紧凑的无分隔线成员行，与设计稿的列表密度一致。 */
 .gms-option {
   display: flex;
   width: 100%;
-  min-height: 48px;
+  min-height: 36px;
   align-items: center;
-  gap: 10px;
-  padding: 0;
+  gap: 8px;
+  padding: 0 8px;
   border: 0;
-  border-bottom: 1px solid var(--dm-border-secondary);
   background: transparent;
-  color: var(--dm-text-2);
+  color: var(--dm-text);
   text-align: left;
   cursor: pointer;
 }
@@ -252,13 +251,13 @@ function handleClearMembers(): void {
   color: var(--dm-link);
 }
 
-/* 行高与分隔线和左侧候选行保持一致，保证逐行横向对齐。 */
+/* 右侧成员行与左侧候选行同高，选择后仍逐行对齐。 */
 .gms-selected-member {
   display: flex;
-  min-height: 48px;
+  min-height: 36px;
   align-items: center;
-  border-bottom: 1px solid var(--dm-border-secondary);
-  color: var(--dm-text-2);
+  padding: 0 8px;
+  color: var(--dm-text);
 }
 
 .gms-list :deep(.ant-empty),
