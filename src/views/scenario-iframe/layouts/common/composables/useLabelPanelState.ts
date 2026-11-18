@@ -191,6 +191,12 @@ export function useLabelPanelState(
         annotations: [...item.annotations],
         form: { ...item.form },
       }));
+      // 保存后外部只刷新全局条目；先合并宿主快照，避免普通对象及选择被中途清空。
+      if (fullAnnotations !== null) {
+        publishFrameObjects();
+        return;
+      }
+      // 尚无宿主快照时仍以外部对象初始化；空快照则必须走上面的重建分支。
       syncSelection();
     },
     { immediate: true },
