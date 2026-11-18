@@ -678,7 +678,7 @@ onMounted(() => {
   font-weight: 600;
 }
 
-/* textarea 使用公共样式的 40px 最小高度，不套用单行控件的 32px。 */
+/* 单行控件固定 32px；textarea 沿用公共样式的 32px 最小高度，不在这里重复设置。 */
 .project-create-page :deep(.ant-select-selector),
 .project-create-page :deep(.ant-picker),
 .project-create-page :deep(.ant-input-number),

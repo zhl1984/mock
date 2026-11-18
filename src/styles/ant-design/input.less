@@ -5,8 +5,8 @@
   max-width: 400px;
 }
 
-// 组件样式在运行时注入，重复类名才能压过 textarea.ant-input 的默认 32px 最小高度。
+// 重复类名压过组件运行时样式，单行文本域与 middle 控件同为 32px。
 textarea.ant-input.ant-input {
   padding: 4px 11px;
-  min-height: 40px;
+  min-height: 32px;
 }

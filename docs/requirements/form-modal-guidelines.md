@@ -73,7 +73,7 @@
 - 统一使用 Ant Design 原生组件。
 - 控件统一使用 `size="middle"`，默认高度 `32px`、圆角 `6px`。
 - `Textarea` 默认展示一行高度；用户输入换行时，最多自动展开至三行。
-- 公共 textarea 样式维护在 `src/styles/ant-design/input.less`：`padding: 4px 11px`，`min-height: 40px`。该高度高于组件默认 32px，用于单行文本域与表单对齐。
+- 公共 textarea 样式维护在 `src/styles/ant-design/input.less`：`padding: 4px 11px`，`min-height: 32px`。与 `size="middle"` 控件高度一致。
 - 必填项统一显示必填标识。
 - 错误提示显示在字段下方。
 - 需要联动的字段必须有明确的禁用逻辑和说明 TODO。
