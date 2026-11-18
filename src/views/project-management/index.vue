@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readEnumFilterValues } from "@/components/Table/utils/enum-values";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -19,7 +20,6 @@ import type {
   DmTableColumn,
   DmTableQuery,
 } from "@/components/Table/types";
-import { readEnumFilterValue } from "@/components/Table/utils/dm-filter";
 import { formatThousands } from "@/utils/format";
 import {
   getProjectListApi,
@@ -157,7 +157,6 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     // 列表接口 status 只接受一个状态，不能用默认多选。
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: statusFilterOptions.value,
     },
   },
@@ -169,7 +168,6 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     // iterationEnabled 同样是单个布尔查询参数。
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: iterationFilterOptions.value,
     },
   },
@@ -245,8 +243,8 @@ async function loadProjectList() {
   try {
     const list = await getProjectListApi({
       keyword: keyword.value || undefined,
-      ...(selectedStatus.value ? { status: selectedStatus.value } : {}),
-      ...(selectedIterationEnabled.value === undefined
+      ...(selectedStatus.value.length ? { status: selectedStatus.value } : {}),
+      ...(!selectedIterationEnabled.value.length
         ? {}
         : { iterationEnabled: selectedIterationEnabled.value }),
       ...(deadlineSortOrder.value
@@ -271,8 +269,8 @@ async function loadProjectList() {
   }
 }
 
-const selectedStatus = ref<ProjectStatus>();
-const selectedIterationEnabled = ref<boolean>();
+const selectedStatus = ref<ProjectStatus[]>([]);
+const selectedIterationEnabled = ref<boolean[]>([]);
 
 /** 页面初始化时加载一次项目统计信息。 */
 async function loadProjectStatistics() {
@@ -299,25 +297,22 @@ function handleSearch() {
 
 /** 响应服务端表格查询变化；分页信息由统一 DmTableQuery 直接提供。 */
 function handleTableFilter(payload: DmTableQuery) {
-  // 单选值为标量，多选包装为值数组；统一取出后再映射到单值查询参数。
-  const statusValue = readEnumFilterValue(payload.filters.projectStatus);
-  const iterationValue = readEnumFilterValue(payload.filters.iterationEnabled);
-  const nextStatus =
-    typeof statusValue === "string" && statusValue in statusMap.value
-      ? (statusValue as ProjectStatus)
-      : undefined;
-  // 枚举筛选项只能使用 SelectValue，布尔条件用 "true"/"false" 往返转换。
-  const nextIterationEnabled =
-    iterationValue === "true"
-      ? true
-      : iterationValue === "false"
-        ? false
-        : undefined;
+  // 完整读取多选值，按候选顺序归一化，避免勾选顺序导致重复查询。
+  const nextStatus = readEnumFilterValues(
+    payload.filters.projectStatus,
+    Object.keys(statusMap.value) as ProjectStatus[],
+  );
+  // 字符串枚举转换为布尔数组，false 和双选均完整保留。
+  const nextIterationEnabled = readEnumFilterValues(
+    payload.filters.iterationEnabled,
+    ["true", "false"],
+  ).map((value) => value === "true");
   const nextSortOrder =
     payload.sorter?.field === "deadline" ? payload.sorter.order : undefined;
   const filterChanged =
-    nextStatus !== selectedStatus.value ||
-    nextIterationEnabled !== selectedIterationEnabled.value;
+    JSON.stringify(nextStatus) !== JSON.stringify(selectedStatus.value) ||
+    JSON.stringify(nextIterationEnabled) !==
+      JSON.stringify(selectedIterationEnabled.value);
   const sortChanged = nextSortOrder !== deadlineSortOrder.value;
   selectedStatus.value = nextStatus;
   selectedIterationEnabled.value = nextIterationEnabled;

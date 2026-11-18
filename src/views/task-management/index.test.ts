@@ -23,7 +23,7 @@ vi.mock("@/components/Table/index.vue", async () => {
   return {
     default: defineComponent({
       emits: ["filter"],
-      template: `<button class="filter-status" @click="$emit('filter', { filters: { projectStatus: [['RUNNING']], projectTypeCategory: [['图像']] }, sorter: {}, pagination: { current: 4, pageSize: 20 } })" />`,
+      template: `<button class="filter-status" @click="$emit('filter', { filters: { projectStatus: [['RUNNING', 'FAILED']], projectTypeCategory: [['图像', '文本']] }, sorter: {}, pagination: { current: 4, pageSize: 20 } })" />`,
     }),
   };
 });
@@ -67,14 +67,14 @@ describe("TaskManagement filters", () => {
   });
   afterEach(() => mountedApps.splice(0).forEach((unmount) => unmount()));
 
-  it("maps wrapped enum filters to single status and category query params", async () => {
+  it("preserves all selected statuses and categories", async () => {
     const container = await mountPage();
     container.querySelector<HTMLButtonElement>(".filter-status")?.click();
     await nextTick();
     await Promise.resolve();
     expect(getParticipatingProjectsApi).toHaveBeenLastCalledWith({
-      status: "RUNNING",
-      projectTypeCategory: "图像",
+      status: ["RUNNING", "FAILED"],
+      projectTypeCategory: ["图像", "文本"],
       pageNo: 1,
       pageSize: 20,
     });

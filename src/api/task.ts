@@ -402,9 +402,9 @@ export const PROJECT_TYPE_CATEGORIES: ProjectTypeCategory[] = [
 /** 任务管理项目列表查询参数；分页与搜索筛选排序均由服务端执行。 */
 export interface ParticipatingProjectQuery {
   keyword?: string;
-  status?: ProjectStatus;
+  status?: ProjectStatus | ProjectStatus[];
   /** 类型筛选；值为一级分类中文名，与服务端 `projectTypeCategory` 参数对齐。 */
-  projectTypeCategory?: ProjectTypeCategory;
+  projectTypeCategory?: ProjectTypeCategory | ProjectTypeCategory[];
   pageNo: number;
   pageSize: number;
   sortField?: "deadline";
@@ -464,9 +464,20 @@ export async function getParticipatingProjectsApi(
         pageNo: query.pageNo,
         pageSize: query.pageSize,
         ...(query.keyword ? { keyword: query.keyword } : {}),
-        ...(query.status ? { status: query.status } : {}),
+        // 多选字段转为英文逗号分隔值，空数组按未筛选处理。
+        ...(query.status
+          ? {
+              status: Array.isArray(query.status)
+                ? query.status.join(",") || undefined
+                : query.status,
+            }
+          : {}),
         ...(query.projectTypeCategory
-          ? { projectTypeCategory: query.projectTypeCategory }
+          ? {
+              projectTypeCategory: Array.isArray(query.projectTypeCategory)
+                ? query.projectTypeCategory.join(",") || undefined
+                : query.projectTypeCategory,
+            }
           : {}),
         // 排序参数成对传递：仅在指定排序字段时携带升/降序标记。
         ...(query.sortField

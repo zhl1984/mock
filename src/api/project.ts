@@ -25,8 +25,8 @@ export interface ProjectListItem {
 export interface ProjectListQuery {
   ascSort?: boolean;
   keyword?: string;
-  status?: ProjectStatus;
-  iterationEnabled?: boolean;
+  status?: ProjectStatus | ProjectStatus[];
+  iterationEnabled?: boolean | boolean[];
   pageNo: number;
   pageSize: number;
   sortField?: "deadline";
@@ -202,7 +202,16 @@ export async function getProjectListApi(
   query: ProjectListQuery,
 ): Promise<ProjectListResult> {
   const response = await http.get<ApiResponse<ProjectListResult>>("/projects", {
-    params: query,
+    // 多选字段使用英文逗号分隔，单值与布尔 false 保持兼容。
+    params: {
+      ...query,
+      status: Array.isArray(query.status)
+        ? query.status.join(",") || undefined
+        : query.status,
+      iterationEnabled: Array.isArray(query.iterationEnabled)
+        ? query.iterationEnabled.join(",") || undefined
+        : query.iterationEnabled,
+    },
   });
   if (String(response.data.code) !== "0" || !response.data.data)
     throw new Error(

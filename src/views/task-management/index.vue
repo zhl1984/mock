@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readEnumFilterValues } from "@/components/Table/utils/enum-values";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
@@ -17,7 +18,6 @@ import type {
   DmTableColumn,
   DmTableQuery,
 } from "@/components/Table/types";
-import { readEnumFilterValue } from "@/components/Table/utils/dm-filter";
 import { formatThousands } from "@/utils/format";
 import {
   getParticipatingProjectStatisticsApi,
@@ -35,8 +35,8 @@ const router = useRouter();
 const loading = ref(false);
 const keyword = ref("");
 const tableData = ref<ParticipatingProjectItem[]>([]);
-const selectedStatus = ref<ProjectStatus>();
-const selectedCategory = ref<ProjectTypeCategory>();
+const selectedStatus = ref<ProjectStatus[]>([]);
+const selectedCategory = ref<ProjectTypeCategory[]>([]);
 const deadlineSortOrder = ref<"ascend" | "descend">();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const stats = ref<ParticipatingProjectStatistics>({
@@ -140,7 +140,6 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     // 类型查询参数是单个分类名，默认多选会把选项包进数组导致条件丢失。
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: typeFilterOptions.value,
     },
   },
@@ -152,7 +151,6 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     // status 同样只接受一个项目状态。
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: statusFilterOptions.value,
     },
   },
@@ -223,8 +221,8 @@ async function loadProjectList() {
     // 任务管理专用参与项目列表接口，参数结构与项目管理列表保持一致。
     const list = await getParticipatingProjectsApi({
       keyword: keyword.value || undefined,
-      ...(selectedStatus.value ? { status: selectedStatus.value } : {}),
-      ...(selectedCategory.value
+      ...(selectedStatus.value.length ? { status: selectedStatus.value } : {}),
+      ...(selectedCategory.value.length
         ? { projectTypeCategory: selectedCategory.value }
         : {}),
       ...(deadlineSortOrder.value
@@ -279,26 +277,20 @@ function handleSearch() {
 
 /** 响应服务端表格查询变化；类型/状态筛选、排序条件变化时回到第一页。 */
 function handleTableFilter(payload: DmTableQuery) {
-  // 单选值为标量，多选包装为值数组；统一取出后再映射到单值查询参数。
-  const statusValue = readEnumFilterValue(payload.filters.projectStatus);
-  const nextStatus =
-    typeof statusValue === "string" && statusValue in statusMap.value
-      ? (statusValue as ProjectStatus)
-      : undefined;
-  // 类型筛选值为后端约定的中文分类名，仅接受候选集合内的值，其余按未筛选处理。
-  const categoryValue = readEnumFilterValue(
-    payload.filters.projectTypeCategory,
+  // 完整读取多选值，按候选顺序归一化，避免勾选顺序导致重复查询。
+  const nextStatus = readEnumFilterValues(
+    payload.filters.projectStatus,
+    Object.keys(statusMap.value) as ProjectStatus[],
   );
-  const nextCategory =
-    typeof categoryValue === "string" &&
-    (PROJECT_TYPE_CATEGORIES as string[]).includes(categoryValue)
-      ? (categoryValue as ProjectTypeCategory)
-      : undefined;
+  const nextCategory = readEnumFilterValues(
+    payload.filters.projectTypeCategory,
+    PROJECT_TYPE_CATEGORIES,
+  );
   const nextSortOrder =
     payload.sorter?.field === "deadline" ? payload.sorter.order : undefined;
   const filterChanged =
-    nextStatus !== selectedStatus.value ||
-    nextCategory !== selectedCategory.value;
+    JSON.stringify(nextStatus) !== JSON.stringify(selectedStatus.value) ||
+    JSON.stringify(nextCategory) !== JSON.stringify(selectedCategory.value);
   const sortChanged = nextSortOrder !== deadlineSortOrder.value;
   selectedStatus.value = nextStatus;
   selectedCategory.value = nextCategory;
