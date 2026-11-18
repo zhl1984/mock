@@ -38,6 +38,14 @@ html.theme-dark .app-startup {
   border-radius: 3px;
   background: rgb(128 128 128 / 18%);
 }
+/* 提示共享进度条宽度，预留两行空间，避免文案切换时居中位置跳动。 */
+.app-startup > span {
+  width: min(200px, 60vw);
+  height: 42px;
+  line-height: 21px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .app-startup-progress {
   width: 100%;
   height: 100%;
