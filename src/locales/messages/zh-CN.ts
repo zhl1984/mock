@@ -299,6 +299,7 @@ export default {
         numberMinPlaceholder: "最小值",
         numberMaxPlaceholder: "最大值",
         enumPlaceholder: "请选择",
+        enumSearchPlaceholder: "搜索选项",
         datePlaceholder: "请选择日期",
         dateStartPlaceholder: "开始日期",
         dateEndPlaceholder: "结束日期",

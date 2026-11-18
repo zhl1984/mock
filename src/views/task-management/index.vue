@@ -17,6 +17,7 @@ import type {
   DmTableColumn,
   DmTableQuery,
 } from "@/components/Table/types";
+import { readEnumFilterValue } from "@/components/Table/utils/dm-filter";
 import { formatThousands } from "@/utils/format";
 import {
   getParticipatingProjectStatisticsApi,
@@ -136,7 +137,7 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     width: 130,
     customRender: ({ record }) =>
       record.projectTypeCategory ?? DEFAULT_EMPTY_TEXT,
-    // 类型服务端单选筛选：候选为六个一级分类，选项值即查询参数值。
+    // 类型查询参数是单个分类名，默认多选会把选项包进数组导致条件丢失。
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -148,6 +149,7 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     dataIndex: "projectStatus",
     key: "projectStatus",
     width: 100,
+    // status 同样只接受一个项目状态。
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -277,17 +279,16 @@ function handleSearch() {
 
 /** 响应服务端表格查询变化；类型/状态筛选、排序条件变化时回到第一页。 */
 function handleTableFilter(payload: DmTableQuery) {
-  const statusValue = Array.isArray(payload.filters.projectStatus)
-    ? payload.filters.projectStatus[0]
-    : payload.filters.projectStatus;
+  // 单选值为标量，多选包装为值数组；统一取出后再映射到单值查询参数。
+  const statusValue = readEnumFilterValue(payload.filters.projectStatus);
   const nextStatus =
     typeof statusValue === "string" && statusValue in statusMap.value
       ? (statusValue as ProjectStatus)
       : undefined;
   // 类型筛选值为后端约定的中文分类名，仅接受候选集合内的值，其余按未筛选处理。
-  const categoryValue = Array.isArray(payload.filters.projectTypeCategory)
-    ? payload.filters.projectTypeCategory[0]
-    : payload.filters.projectTypeCategory;
+  const categoryValue = readEnumFilterValue(
+    payload.filters.projectTypeCategory,
+  );
   const nextCategory =
     typeof categoryValue === "string" &&
     (PROJECT_TYPE_CATEGORIES as string[]).includes(categoryValue)

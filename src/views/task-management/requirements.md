@@ -29,7 +29,7 @@
 
 - 列表查询、筛选、排序、分页均由服务端作用于完整结果集：`keyword`、`status`、`projectTypeCategory`（值为一级分类中文名：图像/点云/文本/大模型/音视频/数据采集）、`sortField=deadline` + `ascSort`、`pageNo`/`pageSize`；条件变化回到第一页，翻页保留条件。
 - 搜索框按回车或清除后触发服务端查询。
-- 类型与状态筛选均使用表格枚举筛选器（`dmFilter`，单选）：类型候选为六个一级分类，选项值直接作为 `projectTypeCategory` 查询参数值；状态选项与状态标签共用同一套文案，不含「系统处理中」。
+- 类型与状态筛选均使用表格枚举筛选器（`dmFilter`，单选，列上显式 `multiple: false`）：类型候选为六个一级分类，选项值直接作为 `projectTypeCategory` 查询参数值；状态选项与状态标签共用同一套文案，不含「系统处理中」。表格枚举默认多选，确认值是选中值数组；这两列对应的查询参数仍是单个 `status` / `projectTypeCategory`，必须保持单选，否则筛选条件无法写入请求。
 - 行操作「进入项目」：`COMPLETED`（无需继续处理）与 `PENDING`（尚不可进入）状态置灰禁用，其余状态按项目业务编码进入 `/task-management/:id`（`id` 为 `projectCode`）。
 - 项目任务页由公共组件 `ProjectTaskView`（`src/components/ProjectTaskView/`）承载：页面按路由中的项目业务编码调用真实接口（统计 `GET /task/statistics`、列表 `GET /task` 服务端分页，支持 `keyword`/`status`/`taskType` 服务端搜索与单选筛选），并开启 `checkPermissions`（组件 `check-permissions`），任务列表按当前用户返回操作权限；统计面板与任务列表的展示和交互详见 `src/components/ProjectTaskView/requirements.md`。
 - 项目任务页统计区域固定纵向布局：任务统计环形图、数据总量（含整体生产进度与已完成/未完成比例）、日生产量三块面板，任务列表卡片自动铺满页面剩余空白；列表内容超过可用高度时仅表体滚动，分页保持在卡片底部。

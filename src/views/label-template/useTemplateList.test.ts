@@ -52,7 +52,7 @@ describe("模板列表服务查询", () => {
     state.pagination.current = 3;
     state.keyword.value = "尚未提交";
     state.handleTableFilter({
-      filters: { categoryId: ["image", "text"], modelMatched: ["false"] },
+      filters: { categoryId: [["image", "text"]], modelMatched: [["false"]] },
       pagination: { current: 3, pageSize: 20 },
     });
     expect(listApi).toHaveBeenLastCalledWith({
@@ -83,7 +83,7 @@ describe("模板列表服务查询", () => {
     const state = mountList();
     const select = (categoryId: string[] | null, current = 1) =>
       state.handleTableFilter({
-        filters: { categoryId },
+        filters: { categoryId: categoryId === null ? null : [categoryId] },
         pagination: { current, pageSize: 10 },
       });
     select(["image", "text"]);
@@ -113,7 +113,10 @@ describe("模板列表服务查询", () => {
     const state = mountList();
     const select = (modelMatched: string[] | null, current = 1) =>
       state.handleTableFilter({
-        filters: { categoryId: ["image", "text"], modelMatched },
+        filters: {
+          categoryId: [["image", "text"]],
+          modelMatched: modelMatched === null ? null : [modelMatched],
+        },
         pagination: { current, pageSize: 10 },
       });
     select(["true"]);

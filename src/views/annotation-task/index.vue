@@ -119,7 +119,7 @@ const columns = computed<DmTableColumn<AnnotationTask>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 150,
-    dmFilter: { type: "enum", multiple: false, options: statusOptions.value },
+    dmFilter: { type: "enum", options: statusOptions.value },
   },
   {
     title: t("annotationTask.table.assignee"),

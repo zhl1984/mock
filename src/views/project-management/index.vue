@@ -19,6 +19,7 @@ import type {
   DmTableColumn,
   DmTableQuery,
 } from "@/components/Table/types";
+import { readEnumFilterValue } from "@/components/Table/utils/dm-filter";
 import { formatThousands } from "@/utils/format";
 import {
   getProjectListApi,
@@ -153,6 +154,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "projectStatus",
     key: "projectStatus",
     width: 140,
+    // 列表接口 status 只接受一个状态，不能用默认多选。
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -164,6 +166,7 @@ const columns = computed<DmTableColumn<ProjectListItem>[]>(() => [
     dataIndex: "iterationEnabled",
     key: "iterationEnabled",
     width: 120,
+    // iterationEnabled 同样是单个布尔查询参数。
     dmFilter: {
       type: "enum",
       multiple: false,
@@ -296,12 +299,9 @@ function handleSearch() {
 
 /** 响应服务端表格查询变化；分页信息由统一 DmTableQuery 直接提供。 */
 function handleTableFilter(payload: DmTableQuery) {
-  const statusValue = Array.isArray(payload.filters.projectStatus)
-    ? payload.filters.projectStatus[0]
-    : payload.filters.projectStatus;
-  const iterationValue = Array.isArray(payload.filters.iterationEnabled)
-    ? payload.filters.iterationEnabled[0]
-    : payload.filters.iterationEnabled;
+  // 单选值为标量，多选包装为值数组；统一取出后再映射到单值查询参数。
+  const statusValue = readEnumFilterValue(payload.filters.projectStatus);
+  const iterationValue = readEnumFilterValue(payload.filters.iterationEnabled);
   const nextStatus =
     typeof statusValue === "string" && statusValue in statusMap.value
       ? (statusValue as ProjectStatus)

@@ -70,6 +70,7 @@ const columnManagerTitle = computed(() => {
   return t("components.table.columnManager.title");
 });
 
+/** 将当前字段树同步到表格，包括异步加载后更新的筛选选项和渲染函数。 */
 function onColumnsChange(): void {
   // 三棵树按固定左、普通、固定右的区域顺序合并，确保输出列顺序稳定。
   const columns = treeSections.value.flatMap((section) =>
@@ -211,9 +212,9 @@ watch(
         ...column,
       }));
       initialTreeData.value = cloneTree(treeData.value);
-      // 初始化触发一次同步
-      onColumnsChange();
     }
+    // column filter 配置也能异步传入，每次列配置更新都需同步，不能让表格继续使用初始化时的空选项快照。
+    onColumnsChange();
   },
   { immediate: true },
 );

@@ -20,6 +20,7 @@ export interface DmFilterConfig {
   type: DmTableFilterType;
   strict?: boolean;
   options?: DmFilterOption[];
+  /** 枚举默认多选，仅 false 启用单选。 */
   multiple?: boolean;
 }
 

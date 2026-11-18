@@ -66,8 +66,10 @@ export function useTemplateList() {
   }
   /** 筛选及页大小变化均回到第一页，页大小变化本身必须触发加载。 */
   function handleTableFilter(payload: DmTableQuery) {
-    const category = payload.filters.categoryId;
-    // 原生 checkbox 返回 ID 数组；排序去重后比较，避免勾选顺序触发重复请求。
+    const category = Array.isArray(payload.filters.categoryId)
+      ? payload.filters.categoryId[0]
+      : undefined;
+    // dmFilter 多选的首项为 ID 数组；排序去重后比较，避免勾选顺序触发重复请求。
     const nextCategories = Array.isArray(category)
       ? [
           ...new Set(
@@ -75,7 +77,9 @@ export function useTemplateList() {
           ),
         ].sort()
       : [];
-    const matched = payload.filters.modelMatched;
+    const matched = Array.isArray(payload.filters.modelMatched)
+      ? payload.filters.modelMatched[0]
+      : undefined;
     const includesTrue = Array.isArray(matched) && matched.includes("true");
     const includesFalse = Array.isArray(matched) && matched.includes("false");
     // 全选和清空都不限制匹配状态，仅单独勾选时传对应布尔值。

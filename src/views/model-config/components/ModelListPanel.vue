@@ -54,7 +54,6 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
     width: 180,
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: iterationFilterOptions.value,
     },
   },

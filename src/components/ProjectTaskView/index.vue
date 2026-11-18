@@ -328,7 +328,6 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     align: "center",
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: typeFilterOptions.value,
     },
   },
@@ -340,7 +339,6 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     align: "center",
     dmFilter: {
       type: "enum",
-      multiple: false,
       options: statusFilterOptions.value,
     },
   },

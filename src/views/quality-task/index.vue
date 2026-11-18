@@ -87,7 +87,7 @@ const columns = computed<DmTableColumn<QualityTask>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 160,
-    dmFilter: { type: "enum", multiple: false, options: statusOptions.value },
+    dmFilter: { type: "enum", options: statusOptions.value },
   },
   {
     title: t("qualityTask.table.inspector"),
