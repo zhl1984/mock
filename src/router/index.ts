@@ -23,7 +23,10 @@ import {
   TagsOutlined,
   TeamOutlined,
 } from "@ant-design/icons-vue";
-import { LOGIN_PLATFORM } from "@/constants/storage";
+import { toLogin } from "@/router/toLogin";
+
+// 兼容既有业务导入；SDK 直接引用轻量模块，避免带入完整 Router 及页面依赖。
+export { toLogin } from "@/router/toLogin";
 
 export type MenuRoute = RouteRecordRaw | RouteRecordNormalized;
 
@@ -926,44 +929,6 @@ export const router: Router = createRouter({
     // },
   ],
 });
-
-let loginRedirectPromise: Promise<void> | null = null;
-
-/** 跳转到对应平台的登录页，并保留安全的站内返回地址。 */
-export async function toLogin(toFullPath?: string): Promise<void> {
-  if (loginRedirectPromise) {
-    await loginRedirectPromise;
-    return;
-  }
-
-  loginRedirectPromise = redirectToLogin(toFullPath);
-  try {
-    await loginRedirectPromise;
-  } finally {
-    loginRedirectPromise = null;
-  }
-}
-
-/** 执行单次登录页整页跳转，供并发失效请求共享并销毁内存状态。 */
-async function redirectToLogin(toFullPath?: string): Promise<void> {
-  const platform = window.sessionStorage.getItem(LOGIN_PLATFORM);
-  const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  const currentRoute = router.resolve(currentPath);
-
-  if (currentRoute.name === "login" || currentRoute.name === "admin-login") {
-    return;
-  }
-
-  const loginLocation = router.resolve({
-    name: platform === "2" ? "admin-login" : "login",
-    // 默认不会再跳转到之前过期的界面，除非严格指定
-    query: { redirect: toFullPath },
-    // query: { redirect: toFullPath || currentPath },
-  });
-
-  // 通过整页刷新重建 Vue/Pinia 实例，统一清理所有会话级 Store 缓存。
-  window.location.replace(loginLocation.href);
-}
 
 export function getPermissionKeys(
   route: Pick<MenuRoute | RouteLocationNormalizedLoaded, "meta" | "name">,

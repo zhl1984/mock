@@ -498,6 +498,7 @@
      按需收集：{ purpose }；purpose 由业务约定，不是消息 type。
 
    【SDK 内置：platform → scenario】
+   TO_LOGIN：HTTP 401 直接通知 top，顶层 SDK 验证同源后代后执行登录；不进入 onMessage。
    ANNOTATION_ACTIVATE
      激活或取消标注：{ annotationId }，null 表示取消。
    ANNOTATION_REMOVE

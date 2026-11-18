@@ -1,14 +1,72 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScenarioMessageClient } from "./scenario";
 
+vi.mock("@/router/toLogin", () => ({ toLogin: vi.fn() }));
+import { toLogin } from "@/router/toLogin";
+
 const clients: ScenarioMessageClient[] = [];
 
 afterEach(() => {
   clients.splice(0).forEach((client) => client.destroy());
   vi.restoreAllMocks();
+  vi.clearAllMocks();
 });
 
 describe("ScenarioMessageClient annotation state", () => {
+  it("does not forward TO_LOGIN to business callbacks", () => {
+    const onMessage = vi.fn();
+    const client = new ScenarioMessageClient({ log: false, onMessage });
+    clients.push(client);
+    const frames = ["label", "qc"].map((type) =>
+      client.createIframe(location.href, { type }),
+    );
+    for (const frame of frames) {
+      client.handleMessage(
+        new MessageEvent("message", {
+          origin: location.origin,
+          source: frame.contentWindow,
+          data: {
+            channel: "scenario-annotation",
+            protocolVersion: "1.0",
+            type: "TO_LOGIN",
+            source: frame.dataset.scenarioPlatformType,
+            target: "scenario",
+          },
+        }),
+      );
+    }
+
+    expect(toLogin).toHaveBeenCalledTimes(2);
+    expect(onMessage).not.toHaveBeenCalled();
+  });
+
+  it.each(["origin", "window", "identity", "target"])(
+    "rejects TO_LOGIN with an invalid %s",
+    (invalid) => {
+      const client = new ScenarioMessageClient({ log: false });
+      clients.push(client);
+      const frame = client.createIframe(location.href, { type: "label" });
+      const send = vi.spyOn(frame.contentWindow!, "postMessage");
+      client.handleMessage(
+        new MessageEvent("message", {
+          origin:
+            invalid === "origin" ? "https://untrusted.test" : location.origin,
+          source: invalid === "window" ? window : frame.contentWindow,
+          data: {
+            channel: "scenario-annotation",
+            protocolVersion: "1.0",
+            type: "TO_LOGIN",
+            source: invalid === "identity" ? "qc" : "label",
+            target: invalid === "target" ? "platform" : "scenario",
+          },
+        }),
+      );
+
+      expect(toLogin).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
   it("routes custom endpoints independently and retains platform broadcast", async () => {
     const client = new ScenarioMessageClient({ log: false });
     clients.push(client);

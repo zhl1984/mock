@@ -140,3 +140,24 @@ destroyScenario();
 3. 核对历史名称、帧、时间、片段区间和动态属性；切换样本确认旧响应不覆盖新样本。
 4. 标注列表增删改、片段切换和属性编辑按各自协议联调。已有对象名称/标签的跨侧编辑归属仍暂缓调整，不宣称完全一致。
 5. 收集核对所有分区，确认通用按钮没有保存、提交、审核请求；开启计时另行核对真实心跳及退出清理。
+
+## 登录失效（TO_LOGIN）
+
+让面板业务请求返回 HTTP 401，确认只有 top 跳转，请求仍 reject。通过场景创建的平台 iframe 验证；错误 origin、身份和非后代窗口应无效。分别验证 IIFE、ESM、管理员登录与非根部署。
+
+也可在面板控制台执行（source 必须匹配该窗口身份，未设置时用 platform）：
+
+```js
+window.top.postMessage(
+  {
+    channel: "scenario-annotation",
+    protocolVersion: "1.0",
+    type: "TO_LOGIN",
+    target: "scenario",
+    source: "label",
+  },
+  window.location.origin,
+);
+```
+
+顶层须创建 ScenarioMessageClient，使用现有消息监听处理。完整规则见[登录失效](./context.md#登录失效to_login)。

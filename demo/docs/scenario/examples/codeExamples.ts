@@ -25,6 +25,7 @@ const { ScenarioMessageClient } = window.ScenarioSDK;
 // 全部构造选项：renderer、selection、handlePlatformBusinessMessage 由场景实现。
 // Vite 项目建议开发时开启；其他构建工具使用对应的开发环境判断。
 const enableMessageLog = import.meta.env.DEV;
+// TO_LOGIN 由顶层 SDK 内置处理，无需业务回调。
 const scenarioMessageClient = new ScenarioMessageClient({
   // 默认从当前 URL 的 ?taskId=...&itemId=...&mode=... 初始化 client.params。
   // 路径参数或业务状态可显式覆盖：params: { taskId, itemId, mode: "quality" },
