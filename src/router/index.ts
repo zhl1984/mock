@@ -387,7 +387,7 @@ const businessRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/model-config/EditModel.vue"),
         meta: {
           layout: "main",
-          contentClass: "",
+          contentClass: "pd-24",
           menu: false,
           permissionKeys: ["model-config"],
           requiresAuth: true,
@@ -758,6 +758,8 @@ const businessRoutes: RouteRecordRaw[] = [
       menu: true,
       requiresAuth: true,
       titleKey: "navigation.menus.merchantManagement",
+      // 子路由继承内容留白，使商户列表与表单页面保持一致。
+      contentClass: "pd-24",
       groupKey: "navigation.groups.merchant",
       groupOrder: 50,
       order: 10,

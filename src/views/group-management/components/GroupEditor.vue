@@ -194,11 +194,14 @@ onMounted(() => void loadEditor());
               v-model:value="form.name"
               :maxlength="100"
               :placeholder="t('groupManagement.editor.placeholders.name')"
-              size="large"
+              size="middle"
               @input="handleNameInput"
             />
           </a-form-item>
 
+          <h2 class="ge-members-title font-base font-bold m-0">
+            {{ t("groupManagement.editor.fields.members") }}
+          </h2>
           <GroupMemberSelector
             v-model="form.memberIds"
             :members="candidateMembers"
@@ -239,7 +242,6 @@ onMounted(() => void loadEditor());
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding: 20px 24px;
 }
 
 .ge-scroll :deep(.ant-spin-nested-loading),
@@ -263,16 +265,30 @@ onMounted(() => void loadEditor());
 }
 
 .ge-name-item {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
+}
+
+/* 名称字段与成员选择区均采用 5px 的标签到控件间距。 */
+.ge-form :deep(.ant-form-item-label) {
+  padding-bottom: 5px;
+}
+
+.ge-members-title {
+  margin-bottom: 5px;
 }
 
 .ge-footer {
   display: flex;
   flex: 0 0 auto;
   gap: 12px;
-  padding: 20px 24px;
   border-top: 1px solid var(--dm-border-2);
   background: var(--dm-bg-container);
+}
+
+/* 覆盖公共二级表单横向留白，保证正文与页脚四周均为 20px。 */
+.group-editor .ge-scroll,
+.group-editor .ge-footer {
+  padding: 20px;
 }
 
 @media (width <= 900px) {
