@@ -39,7 +39,8 @@ export default defineConfig(({ mode }) => {
     build: {
       target: "es2015",
       minify: "terser",
-      sourcemap: true,
+      // 发布产物不包含源码映射，避免线上还原原始源码。
+      sourcemap: false,
       emptyOutDir: true,
       terserOptions: {
         compress: {

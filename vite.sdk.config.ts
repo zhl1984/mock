@@ -52,7 +52,8 @@ export default defineConfig(({ mode }) => {
       target: "es2020",
       minify: "terser",
       terserOptions: { compress: { drop_console: false } },
-      sourcemap: true,
+      // scenario/tracking 是 SDK 类型而非环境，两个发布模式均关闭源码映射。
+      sourcemap: false,
       lib: {
         entry: fileURLToPath(new URL(definition.entry, import.meta.url)),
         name: definition.globalName,
