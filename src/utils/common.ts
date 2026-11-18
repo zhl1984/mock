@@ -72,7 +72,7 @@ export interface ScenarioWorkbenchParams {
 /** 生成兼容 Vite base 配置的 public/images 静态资源地址。 */
 export function getPublicImageUrl(path: string): string {
   const imageUrl = `${import.meta.env.BASE_URL}images/${path.replace(/^\/+/, "")}`;
-  return `${imageUrl}?v=${encodeURIComponent(__ASSET_VERSION__)}`;
+  return `${imageUrl}?v=${encodeURIComponent(import.meta.env.VITE_PUBLIC_VERSION)}`;
 }
 
 /** HTTP 层已弹窗的错误不再重复提示，避免遮挡工作台跳转失败原因。 */

@@ -1,4 +1,4 @@
-import { createApp } from "vue";
+import { createApp, nextTick } from "vue";
 
 import { createPinia } from "pinia";
 
@@ -19,3 +19,9 @@ app.use(createPinia());
 app.use(router);
 app.use(i18n);
 app.mount("#app");
+
+// 初次路由（含异步页面）渲染后交接给业务 loading，不等待业务接口完成。
+void router.isReady().then(async () => {
+  await nextTick();
+  requestAnimationFrame(() => window.dispatchEvent(new Event("app:ready")));
+});

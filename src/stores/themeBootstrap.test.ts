@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 
-const bootstrapScriptPath = resolve("public/theme-init.js");
+const bootstrapScriptPath = resolve("public/init/theme.js");
 
 /** 运行入口主题脚本，返回初始化后的根节点状态。 */
 function initializeTheme(
@@ -17,6 +17,10 @@ function initializeTheme(
     runScripts: "outside-only",
   });
   const { window } = dom;
+  // JSDOM 不自动请求外链样式，显式加载与入口一致的初始化 CSS。
+  const bootstrapStyle = window.document.createElement("style");
+  bootstrapStyle.textContent = readFileSync("public/init/base.css", "utf8");
+  window.document.head.appendChild(bootstrapStyle);
   if (savedTheme) window.localStorage.setItem("shuqing-theme-mode", savedTheme);
   window.matchMedia = () => ({ matches: systemDark }) as MediaQueryList;
   window.eval(readFileSync(bootstrapScriptPath, "utf8"));

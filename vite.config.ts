@@ -11,11 +11,7 @@ export default defineConfig(({ mode }) => {
   // 设置第三个参数为 '' 来加载所有环境变量，而不管是否有
   // `VITE_` 前缀。
   const env = loadEnv(mode, process.cwd(), "");
-  const assetVersion = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   return {
-    define: {
-      __ASSET_VERSION__: JSON.stringify(assetVersion),
-    },
     plugins: [
       vue(),
       Components({

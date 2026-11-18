@@ -2,23 +2,15 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <style>
-      /* 在主题脚本前提供首屏样式，颜色与 theme.css 的布局背景保持一致。 */
-      html.theme-light {
-        color-scheme: light;
-        background-color: #f5f7fb;
-      }
-
-      html.theme-dark {
-        color-scheme: dark;
-        background-color: #000;
-      }
-    </style>
-    <script src="%BASE_URL%theme-init.js"></script>
+    <link
+      rel="stylesheet"
+      href="%BASE_URL%init/base.css?v=%VITE_PUBLIC_VERSION%"
+    />
+    <script src="%BASE_URL%init/theme.js?v=%VITE_PUBLIC_VERSION%"></script>
     <link
       rel="icon"
       type="image/png"
-      href="%BASE_URL%images/logo/Logo128.png"
+      href="%BASE_URL%images/logo/Logo128.png?v=%VITE_PUBLIC_VERSION%"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#1677ff" />
@@ -26,6 +18,13 @@
   </head>
   <body>
     <div id="app"></div>
+    <div class="app-startup" id="app-startup" role="status" aria-live="polite">
+      <div class="app-startup-track" aria-hidden="true">
+        <div class="app-startup-progress"></div>
+      </div>
+      <span></span>
+    </div>
+    <script src="%BASE_URL%init/startup.js?v=%VITE_PUBLIC_VERSION%"></script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
