@@ -95,6 +95,10 @@ const plainLabel = computed(() => isPlainLabelTab(activeTab.value));
 const embodied = computed(() =>
   isEmbodiedIntelligenceScene(draft.value?.typeId),
 );
+/** 具身动作类别不展示名称前的色块，已有颜色仍保留在草稿中。 */
+const showLabelColor = computed(
+  () => !(embodied.value && activeTab.value === "actionSegments"),
+);
 const tabIcons: Record<EditorTabKey, Component> = {
   actionSegments: ClockCircleOutlined,
   labels: TagOutlined,
@@ -354,7 +358,7 @@ async function handleSave() {
                     @click="handleSelect(label.id)"
                   >
                     <span
-                      v-if="label.color"
+                      v-if="showLabelColor && label.color"
                       class="lte-color"
                       :style="{ backgroundColor: label.color }"
                     />
