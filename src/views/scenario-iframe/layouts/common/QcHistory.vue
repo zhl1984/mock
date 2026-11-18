@@ -84,7 +84,12 @@
         </div>
 
         <div class="qch-content">
-          <a-spin v-if="queryLoading || reviewLoading" class="qch-loading" />
+          <div
+            v-if="queryLoading || reviewLoading"
+            class="qch-loading flex-center h-full"
+          >
+            <a-spin />
+          </div>
           <ScenarioQcHistory
             v-else-if="reviewEnabled"
             review-mode
@@ -679,9 +684,5 @@ function handleSampleComment() {
 }
 .qch-pagination {
   padding: 12px;
-}
-.qch-loading {
-  display: block;
-  padding: 32px;
 }
 </style>

@@ -10,6 +10,8 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 <ClientOnly><PanelCatalog /></ClientOnly>
 
+公共质检历史面板的查询与审核记录加载图标在列表可用区域水平、垂直居中，首次整面板加载沿用统一加载组件。接入参数和消息契约不变；联调时延迟历史请求，检查普通与 compact 模式下搜索、分页等待及调整面板高度后的居中效果。
+
 平台演示采用隔离的协议演练，不复制需鉴权的真实业务页面。具体业务校验与 API 请求仍由原 layout 维护。
 
 医疗 `health/label-panel` 向宿主 fe-health 发送 `LABEL_CATALOG`，载荷为 `{ labels: [{ id, name }] }`。面板在发送前仅保留配置中 `labelType === "NORMAL"` 的项，并保持原顺序；GLOBAL、ACTION_SEGMENT 及缺失或未知类型不发送。联调时可使用混合类型标签配置，确认宿主的类型选项仅含普通标签；没有普通标签时收到 `{ labels: [] }`。
