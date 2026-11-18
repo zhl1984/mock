@@ -51,7 +51,9 @@ interface Result<T> {
 }
 /** 专用本地设计服务可经同源代理转发；缺省保持已有远端请求。 */
 export interface RemoteRequestTransport {
-  baseURL: string;
+  baseURL?: string;
+  /** 仅长推理调用显式覆盖，普通检索和配置读取沿用客户端默认超时。 */
+  timeout?: number;
 }
 
 /** API层统一适配业务响应；本地代理仅覆盖传输地址，不提供mock回退。 */
@@ -66,7 +68,10 @@ export async function remoteRequest<T>(
       method,
       url: path,
       data,
-      ...(transport ? { baseURL: transport.baseURL } : {}),
+      ...(transport?.baseURL ? { baseURL: transport.baseURL } : {}),
+      ...(transport?.timeout !== undefined
+        ? { timeout: transport.timeout }
+        : {}),
       ...(data instanceof Blob
         ? { headers: { "Content-Type": "application/octet-stream" } }
         : {}),

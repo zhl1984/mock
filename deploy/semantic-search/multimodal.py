@@ -105,7 +105,7 @@ class MultimodalClient:
         if len(payload) > MAX_BODY: raise ValueError('多模态请求过大')
         request = urllib.request.Request(LOCAL_ROOT + '/v1/chat/completions', payload, {'Content-Type': 'application/json'})
         try:
-            with urllib.request.urlopen(request, timeout=float(os.environ.get('ANNOTATION_MULTIMODAL_TIMEOUT', '100'))) as response:
+            with urllib.request.urlopen(request, timeout=float(os.environ.get('ANNOTATION_MULTIMODAL_TIMEOUT', '600'))) as response:
                 raw = response.read(1024 * 1024 + 1)
             if len(raw) > 1024 * 1024: raise ValueError('多模态响应过大')
             data = json.loads(raw)
@@ -113,8 +113,23 @@ class MultimodalClient:
             if data.get('model') != MODEL or data.get('revision') != REVISION or not isinstance(text, str) or not text.strip():
                 raise ValueError('多模态模型身份或返回内容无效')
             return data
+        except urllib.error.HTTPError as exc:
+            # HTTPError也是URLError，先读取受控worker的原因，避免校验错误冒充连接失败。
+            detail = ''
+            try:
+                error = json.loads(exc.read(8192))
+                if isinstance(error, dict) and isinstance(error.get('message'), str):
+                    detail = error['message'].strip()
+            except (ValueError, OSError):
+                detail = ''
+            if exc.code in (429, 503):
+                raise ValueError('多模态模型繁忙或推理失败：' + (detail or '请稍后重试')) from exc
+            raise ValueError(f'多模态请求失败（HTTP {exc.code}）：' + (detail or '模型服务未返回具体原因')) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
-            raise ValueError('多模态服务不可用、繁忙或超时，请稍后重试') from exc
+            # 连接拒绝和等待耗尽的处置不同，不能再合并为同一提示。
+            if isinstance(exc, TimeoutError) or isinstance(getattr(exc, 'reason', None), TimeoutError):
+                raise ValueError('多模态生成超时，请稍后重试；本次未返回完整结果') from exc
+            raise ValueError('无法连接多模态模型服务，请联系管理员检查进程') from exc
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise ValueError('多模态服务响应格式无效') from exc
 

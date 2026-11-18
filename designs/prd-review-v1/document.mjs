@@ -30,6 +30,7 @@ function inline(value) {
         `<a href="${safeUrl(url)}" target="_blank" rel="noopener">${label}</a>`,
     )
     .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/~~([^~]+)~~/g, "<del>$1</del>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/ {2}\n/g, "<br>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>")
@@ -135,6 +136,7 @@ function inlineMarkdown(node) {
   const tag = node.tagName;
   if (tag === "BR") return "  \n";
   const text = Array.from(node.childNodes).map(inlineMarkdown).join("");
+  if (tag === "DEL" || tag === "S" || tag === "STRIKE") return `~~${text}~~`;
   if (tag === "STRONG" || tag === "B") return `**${text}**`;
   if (tag === "EM" || tag === "I") return `*${text}*`;
   if (tag === "CODE") return "`" + text + "`";

@@ -110,6 +110,7 @@ describe("复用已部署多模态聊天服务生成结构", () => {
     expect(request).toMatchObject({
       method: "POST",
       url: "/multimodal/v1/chat/completions",
+      timeout: 660000,
       data: { model, max_tokens: 4096, temperature: 0 },
     });
     expect(request.data.messages).toHaveLength(1);
@@ -134,6 +135,15 @@ describe("复用已部署多模态聊天服务生成结构", () => {
     expect(transport.request).toHaveBeenCalledTimes(2);
     for (const [request] of transport.request.mock.calls)
       expect(request.baseURL).toBe("/__multimodal-preview-api");
+  });
+
+  it("模型因输出长度结束时明确失败，不将碰巧闭合的JSON视为完整结构", async () => {
+    const truncated = response();
+    truncated.choices[0]!.finish_reason = "length";
+    completion = truncated;
+    await expect(
+      generatePromptStructureWithMultimodal("提取完整结构", 1),
+    ).rejects.toThrow(tr("previewIncompleteStructure"));
   });
 
   it.each(["", "/"])("兼容保存的8443服务地址及尾斜杠：%s", async (suffix) => {

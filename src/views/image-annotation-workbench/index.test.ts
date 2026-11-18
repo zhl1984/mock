@@ -52,9 +52,17 @@ vi.mock("vue-router", async (importOriginal) => ({
 }));
 vi.mock("./components/AnnotationCanvas.vue", () => ({
   default: {
-    props: ["loading", "showLabels", "showMeasurement", "readonly"],
+    props: [
+      "loading",
+      "showLabels",
+      "showMeasurement",
+      "readonly",
+      "imageUrl",
+      "results",
+    ],
+    setup: () => ({ startPaste, cancelPaste }),
     emits: ["create", "toolDrop", "transform"],
-    template: `<div :data-readonly="readonly" :data-show-labels="showLabels" :data-show-measurement="showMeasurement"><button :disabled="loading" @click="$emit('create', {label:'小轿车', x:10,y:10,width:20,height:20,visible:true,isAiSuggestion:false,shape:'rectangle'})">绘制测试矩形</button><button @click="$emit('transform', 'object-1', {x:20,y:10,width:30,height:20})">移动模型目标</button><button @click="$emit('toolDrop', 'move')">拖入移动工具</button></div>`,
+    template: `<div :data-image-url="imageUrl" :data-target-count="results?.length" :data-readonly="readonly" :data-show-labels="showLabels" :data-show-measurement="showMeasurement"><button :disabled="loading" @click="$emit('create', {label:'小轿车', x:10,y:10,width:20,height:20,visible:true,isAiSuggestion:false,shape:'rectangle'})">绘制测试矩形</button><button @click="$emit('transform', 'object-1', {x:20,y:10,width:30,height:20})">移动模型目标</button><button @click="$emit('toolDrop', 'move')">拖入移动工具</button></div>`,
   },
 }));
 vi.mock("./components/AnnotationTimeline.vue", () => ({
@@ -1666,6 +1674,120 @@ describe("图像标注保存操作", () => {
 
 // 真实LLM上下文复用原画布事件和保存按钮，传统用例继续使用同一页面。
 describe("大模型工作台接入", () => {
+  it("试标标注新标签页定位指定样本并只读展示图片和原标注，切图不混入演示结果", async () => {
+    const fixture = createLlmWorkbenchContext();
+    fixture.reviewLevel = undefined;
+    fixture.canEdit = false;
+    const second = structuredClone(fixture.sample);
+    second.id = "dataset-real-10";
+    second.name = "第二张试标图片";
+    second.imageUrl = "/second-trial.jpg";
+    second.result!.current = {
+      data: { targets: [], tags: { road: "郊区" }, caption: "第二张标注描述" },
+    };
+    second.result!.objects = [];
+    second.result!.tags = { road: "郊区" };
+    second.result!.caption = "第二张标注描述";
+    fixture.task.samples.push(second);
+    const frameApi = await import("@/api/image-annotation-workbench");
+    // 真实资源经任务上下文读取，不能只在标题中换样本而保留演示底图。
+    const frame = vi
+      .spyOn(frameApi, "loadAnnotationFrame")
+      .mockImplementation(async (id, frame) => {
+        const sample = fixture.task.samples.find((sample) => sample.id === id)!;
+        return {
+          sampleId: id,
+          frame,
+          sceneOffset: 0,
+          imageUrl: sample?.imageUrl,
+          imageWidth: sample?.imageWidth,
+          imageHeight: sample?.imageHeight,
+        };
+      });
+    vi.spyOn(llmApi, "getLlmProject").mockResolvedValue(fixture.project);
+    const load = vi
+      .spyOn(llmApi, "getLlmWorkbenchContext")
+      .mockImplementation(async (_project, _task, id) => ({
+        ...fixture,
+        sample:
+          fixture.task.samples.find((sample) => sample.id === id) ??
+          fixture.sample,
+      }));
+    testRoute.query = {
+      projectId: "PJ-LLM",
+      taskId: "ann-1",
+      itemId: second.id,
+    };
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    expect(load).toHaveBeenCalledWith("PJ-LLM", "ann-1", second.id);
+    expect(
+      page.querySelector('[aria-label="当前样本序号"]')?.getAttribute("title"),
+    ).toBe(second.name);
+    expect(
+      page.querySelector("[data-readonly]")?.getAttribute("data-readonly"),
+    ).toBe("true");
+    expect(page.textContent).toContain("第二张标注描述");
+    expect(page.textContent).toContain("郊区");
+    expect(frame).toHaveBeenCalledWith(second.id, 1, {
+      projectId: "PJ-LLM",
+      taskId: "ann-1",
+    });
+    await vi.waitFor(() =>
+      expect(
+        page.querySelector("[data-image-url]")?.getAttribute("data-image-url"),
+      ).toBe(second.imageUrl),
+    );
+    expect(
+      page
+        .querySelector("[data-target-count]")
+        ?.getAttribute("data-target-count"),
+    ).toBe("0");
+    expect(
+      page.querySelector('[aria-label="保存修订"]')?.hasAttribute("disabled"),
+    ).toBe(true);
+    click(page, "切换到夜间主题");
+    await nextTick();
+    expect(
+      page
+        .querySelector("main")
+        ?.classList.contains("annotation-workbench--light"),
+    ).toBe(false);
+    expect(page.textContent).toContain("第二张标注描述");
+    click(page, "切换到日间主题");
+    await nextTick();
+    expect(
+      page
+        .querySelector("main")
+        ?.classList.contains("annotation-workbench--light"),
+    ).toBe(true);
+    click(page, "上一样本");
+    await vi.waitFor(() =>
+      expect(
+        page
+          .querySelector('[aria-label="当前样本序号"]')
+          ?.getAttribute("title"),
+      ).toBe(fixture.sample.name),
+    );
+    await vi.waitFor(() => expect(page.textContent).toContain("原描述"));
+    await vi.waitFor(() =>
+      expect(
+        page.querySelector("[data-image-url]")?.getAttribute("data-image-url"),
+      ).toBe(fixture.sample.imageUrl),
+    );
+    expect(
+      page
+        .querySelector("[data-target-count]")
+        ?.getAttribute("data-target-count"),
+    ).toBe("1");
+    expect(page.textContent).not.toContain("第二张标注描述");
+    expect(message.error).not.toHaveBeenCalled();
+  });
+
   it("审核入口锁定真实任务模式，允许修订像素坐标并带版本保存", async () => {
     const fixture = createLlmWorkbenchContext();
     vi.spyOn(llmApi, "getLlmProject").mockResolvedValue(fixture.project);

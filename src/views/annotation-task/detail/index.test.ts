@@ -187,7 +187,7 @@ describe("project annotation task detail", () => {
           ".annotation-task-sample-filters > button",
         ),
       ].map((button) => button.textContent?.trim()),
-    ).toEqual(["全部", "已提交", "未提交", "待返修", "AI标注"]);
+    ).toEqual(["全部", "已提交", "未提交/待返修", "AI标注"]);
     expect(
       container.querySelector(".annotation-task-sample-search"),
     ).not.toBeNull();
@@ -316,37 +316,58 @@ describe("project annotation task detail", () => {
   it.each([
     "project-task-annotation-detail",
     "project-management-task-annotation-detail",
-  ])("%s 的医疗任务及样本入口在新标签页打开独立医疗工作台", async (routeName) => {
-    routeState.name = routeName;
-    routeState.params = {
-      projectId: "PJ202610210001",
-      taskId: "medical-task-3",
-    };
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
-    const container = document.createElement("div");
-    const app = createApp(AnnotationTaskDetail).use(i18n);
-    app.mount(container);
-    mountedApps.push(() => app.unmount());
-    await vi.waitFor(() =>
-      expect(container.textContent).toContain("肺部CT影像标注任务"),
-    );
-    expect(container.textContent).toContain("样本数量160 个");
-    expect(container.textContent).toContain("胸部CT检查 001");
-    expect(
-      container.querySelectorAll(".project-task-sample-card"),
-    ).toHaveLength(30);
-    [...container.querySelectorAll<HTMLButtonElement>("button")]
-      .find((button) => button.textContent?.includes("进入工作台"))
-      ?.click();
-    expect(routerResolve).toHaveBeenLastCalledWith({name: "medical-annotation-workbench", query: { projectId: "PJ202610210001", taskId: "medical-task-3", itemId: "medical-task-3-sample-1" }});
-    container
-      .querySelector<HTMLElement>('[aria-label="胸部CT检查 002"]')
-      ?.click();
-    expect(routerResolve).toHaveBeenLastCalledWith({name: "medical-annotation-workbench", query: { projectId: "PJ202610210001", taskId: "medical-task-3", itemId: "medical-task-3-sample-2" }});
-    expect(infoMessage).not.toHaveBeenCalled();
-    expect(open).toHaveBeenCalledTimes(2);
-    expect(open).toHaveBeenLastCalledWith("/resolved-2d-workbench", "_blank", "noopener,noreferrer");
-  });
+  ])(
+    "%s 的医疗任务及样本入口在新标签页打开独立医疗工作台",
+    async (routeName) => {
+      routeState.name = routeName;
+      routeState.params = {
+        projectId: "PJ202610210001",
+        taskId: "medical-task-3",
+      };
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      const container = document.createElement("div");
+      const app = createApp(AnnotationTaskDetail).use(i18n);
+      app.mount(container);
+      mountedApps.push(() => app.unmount());
+      await vi.waitFor(() =>
+        expect(container.textContent).toContain("肺部CT影像标注任务"),
+      );
+      expect(container.textContent).toContain("样本数量160 个");
+      expect(container.textContent).toContain("胸部CT检查 001");
+      expect(
+        container.querySelectorAll(".project-task-sample-card"),
+      ).toHaveLength(30);
+      [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.includes("进入工作台"))
+        ?.click();
+      expect(routerResolve).toHaveBeenLastCalledWith({
+        name: "medical-annotation-workbench",
+        query: {
+          projectId: "PJ202610210001",
+          taskId: "medical-task-3",
+          itemId: "medical-task-3-sample-1",
+        },
+      });
+      container
+        .querySelector<HTMLElement>('[aria-label="胸部CT检查 002"]')
+        ?.click();
+      expect(routerResolve).toHaveBeenLastCalledWith({
+        name: "medical-annotation-workbench",
+        query: {
+          projectId: "PJ202610210001",
+          taskId: "medical-task-3",
+          itemId: "medical-task-3-sample-2",
+        },
+      });
+      expect(infoMessage).not.toHaveBeenCalled();
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(open).toHaveBeenLastCalledWith(
+        "/resolved-2d-workbench",
+        "_blank",
+        "noopener,noreferrer",
+      );
+    },
+  );
 
   it("医疗项目无效任务显示错误而不回填道路任务", async () => {
     routeState.params = {
@@ -383,7 +404,7 @@ describe("project annotation task detail", () => {
         ".annotation-task-sample-filters button",
       ),
     ]
-      .find((button) => button.textContent === "未提交")
+      .find((button) => button.textContent === "未提交/待返修")
       ?.click();
     await nextTick();
     expect(container.textContent).toContain("道路点云 081.pcd");
@@ -548,7 +569,7 @@ describe("project annotation task detail", () => {
           ".annotation-task-sample-filters > button",
         ),
       ].map((button) => button.textContent?.trim()),
-    ).toEqual(["全部", "已审核", "未审核", "返修审核"]);
+    ).toEqual(["全部", "已审核", "未审核/复审"]);
     const sampleStatuses = [
       ...container.querySelectorAll(
         ".project-task-sample-card .project-task-sample-tags .ant-tag:first-child",
@@ -1048,7 +1069,108 @@ describe("具身智能工作台新标签页入口", () => {
 });
 
 describe("大模型任务样本筛选", () => {
-  it("AI筛选显示生成结果，返修匹配驳回样本，搜索空态位于样本区内", async () => {
+  it.each([
+    "project-task-annotation-detail",
+    "project-management-task-annotation-detail",
+    "project-task-review-detail",
+    "project-management-task-review-detail",
+  ])(
+    "%s将返修或复审与未处理合并，排除已处理且保留卡片状态",
+    async (routeName) => {
+      const context = createLlmWorkbenchContext();
+      const review = routeName.includes("review");
+      context.reviewLevel = review ? 1 : undefined;
+      const completed = context.sample;
+      const rejected = {
+        ...completed,
+        id: "rejected-sample",
+        name: "待处理返修图片",
+      };
+      const waiting = {
+        ...completed,
+        id: "waiting-sample",
+        name: "待处理初次图片",
+        status: "waiting" as const,
+        result: undefined,
+      };
+      context.task.samples = [completed, rejected, waiting];
+      context.task.reviewedSampleIds = [completed.id];
+      context.task.rejectedSampleIds = [rejected.id];
+      vi.spyOn(llmProjectApi, "getLlmProject").mockResolvedValue(
+        context.project,
+      );
+      vi.spyOn(llmProjectApi, "getLlmWorkbenchContext").mockResolvedValue(
+        context,
+      );
+      routeState.name = routeName;
+      routeState.params = {
+        projectId: context.project.projectCode,
+        taskId: review
+          ? context.task.reviewTaskIds[0]!
+          : context.task.annotationTaskId,
+      };
+      const container = document.createElement("div");
+      const app = createApp(AnnotationTaskDetail).use(i18n);
+      app.mount(container);
+      mountedApps.push(() => app.unmount());
+      await vi.waitFor(() =>
+        expect(
+          container.querySelectorAll(".project-task-sample-card"),
+        ).toHaveLength(3),
+      );
+      const filters = [
+        ...container.querySelectorAll<HTMLButtonElement>(
+          ".annotation-task-sample-filters > button",
+        ),
+      ];
+      expect(filters.map((button) => button.textContent?.trim())).toEqual(
+        review
+          ? ["全部", "已审核", "未审核/复审"]
+          : ["全部", "已提交", "未提交/待返修", "AI标注"],
+      );
+      filters[2]!.click();
+      await nextTick();
+      const cards = [
+        ...container.querySelectorAll(".project-task-sample-card"),
+      ];
+      expect(
+        cards.map((card) => card.querySelector("strong")?.textContent),
+      ).toEqual([rejected.name, waiting.name]);
+      expect(cards[0]!.textContent).toContain(review ? "复审" : "待返修");
+      expect(cards[1]!.textContent).toContain(review ? "未审核" : "未提交");
+      filters[1]!.click();
+      await nextTick();
+      expect(
+        [...container.querySelectorAll(".project-task-sample-card strong")].map(
+          (item) => item.textContent,
+        ),
+      ).toEqual([completed.name]);
+      // 返修仍是模型生成来源，AI标签与提交状态不是互斥分类。
+      if (!review) {
+        filters[3]!.click();
+        await nextTick();
+        expect(
+          container.querySelectorAll(".project-task-sample-card"),
+        ).toHaveLength(2);
+      }
+      filters[2]!.click();
+      const search = container.querySelector<HTMLInputElement>(
+        ".annotation-task-sample-search input",
+      )!;
+      search.value = "返修";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      await nextTick();
+      expect(
+        container.querySelectorAll(".project-task-sample-card"),
+      ).toHaveLength(1);
+      expect(
+        container.querySelector(".project-task-sample-card strong")
+          ?.textContent,
+      ).toBe(rejected.name);
+    },
+  );
+
+  it("AI筛选显示生成结果，待处理合并失败与返修样本，搜索空态位于样本区内", async () => {
     const context = createLlmWorkbenchContext();
     context.reviewLevel = undefined;
     const generated = context.task.samples[0]!;
@@ -1112,11 +1234,13 @@ describe("大模型任务样本筛选", () => {
     expect(container.querySelector(".project-task-sample-grid")).toBeNull();
     search.value = "";
     search.dispatchEvent(new Event("input", { bubbles: true }));
-    filters.find((button) => button.textContent?.trim() === "待返修")?.click();
+    filters
+      .find((button) => button.textContent?.trim() === "未提交/待返修")
+      ?.click();
     await nextTick();
     expect(
       container.querySelectorAll(".project-task-sample-card"),
-    ).toHaveLength(1);
+    ).toHaveLength(3);
     expect(container.querySelector(".ant-empty")).toBeNull();
   });
 });
@@ -1167,6 +1291,28 @@ describe("任务详情不展示样本追溯", () => {
     expect(
       container.querySelector(".annotation-task-workbench-button"),
     ).not.toBeNull();
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    container
+      .querySelector<HTMLButtonElement>(".annotation-task-workbench-button")!
+      .click();
+    expect(routerResolve).toHaveBeenLastCalledWith({
+      name: isReview
+        ? "image-annotation-quality"
+        : "image-annotation-workbench",
+      query: {
+        projectId: context.project.projectCode,
+        taskId: routeState.params.taskId,
+        itemId: context.sample.id,
+      },
+    });
+    container.querySelector<HTMLElement>(".project-task-sample-card")!.click();
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenLastCalledWith(
+      "/resolved-2d-workbench",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    expect(routerPush).not.toHaveBeenCalled();
     const submit = container.querySelector<HTMLButtonElement>(
       ".annotation-task-submit-button",
     );

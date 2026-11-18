@@ -144,7 +144,7 @@ const sampleTotal = ref(0);
 const qualityRecords = ref<AnnotationTaskQualityRecord[]>([]);
 const qualityRecordTotal = ref(0);
 const sampleSearch = ref("");
-type SampleFilter = "all" | "labeled" | "unlabeled" | "rework" | "ai";
+type SampleFilter = "all" | "labeled" | "unlabeled" | "ai";
 const sampleFilter = ref<SampleFilter>("all");
 const loading = ref(true);
 const loadFailed = ref(false);
@@ -396,16 +396,8 @@ const sampleFilters = computed(() => [
     key: "unlabeled" as const,
     label: t(
       isReviewTaskDetail.value
-        ? "annotationTask.detail.sampleFilters.unreviewed"
-        : "annotationTask.detail.sampleFilters.unlabeled",
-    ),
-  },
-  {
-    key: "rework" as const,
-    label: t(
-      isReviewTaskDetail.value
-        ? "annotationTask.detail.sampleFilters.reviewRework"
-        : "annotationTask.detail.sampleFilters.rework",
+        ? "annotationTask.detail.sampleFilters.unreviewedOrRecheck"
+        : "annotationTask.detail.sampleFilters.unsubmittedOrRework",
     ),
   },
   ...(isReviewTaskDetail.value
@@ -417,6 +409,16 @@ const sampleFilters = computed(() => [
         },
       ]),
 ]);
+
+/** 返修或复审仍属待处理；有独立进度的任务用样本状态，其余保留旧演示映射。 */
+function isSampleProcessed(sample: AnnotationTaskSample): boolean {
+  if (sample.issueLevel === "mustFix") return false;
+  if (designTask.value || isVlaDemoTask.value || embodiedTool.value)
+    return sample.status === "completed";
+  return isReviewTaskDetail.value
+    ? sample.issueLevel === "none"
+    : sample.issueLevel !== "none";
+}
 
 const filteredSamples = computed(() => {
   const keyword = sampleSearch.value.trim().toLowerCase();
@@ -432,30 +434,18 @@ const filteredSamples = computed(() => {
   return source.filter((sample) => {
     const matchesKeyword =
       !keyword || sample.name.toLowerCase().includes(keyword);
+    const processed = isSampleProcessed(sample);
+    // AI标注是生成来源，返修不会丢失来源；未生成项不能冒充已有AI结果。
+    const aiGenerated = llmContext.value
+      ? generatedSampleIds.has(sample.id)
+      : !designTask.value &&
+        !isVlaDemoTask.value &&
+        sample.issueLevel === "suggestion";
     const matchesFilter =
       sampleFilter.value === "all" ||
-      (sampleFilter.value === "labeled" &&
-        (isReviewTaskDetail.value
-          ? sample.issueLevel === "none"
-          : sample.issueLevel !== "none")) ||
-      (sampleFilter.value === "unlabeled" &&
-        (isReviewTaskDetail.value
-          ? sample.issueLevel !== "none"
-          : sample.issueLevel === "none")) ||
-      (sampleFilter.value === "rework" && sample.issueLevel === "mustFix") ||
-      (sampleFilter.value === "ai" && sample.issueLevel === "suggestion");
-    // 独立项目样例按实际进度区分已提交与未提交，不借用问题标签表示完成。
-    if (designTask.value || isVlaDemoTask.value) {
-      const matchesDesignFilter =
-        sampleFilter.value === "all" ||
-        (sampleFilter.value === "labeled" && sample.status === "completed") ||
-        (sampleFilter.value === "unlabeled" && sample.status !== "completed") ||
-        (Boolean(llmContext.value) &&
-          ((sampleFilter.value === "ai" && generatedSampleIds.has(sample.id)) ||
-            (sampleFilter.value === "rework" &&
-              sample.issueLevel === "mustFix")));
-      return matchesKeyword && matchesDesignFilter;
-    }
+      (sampleFilter.value === "labeled" && processed) ||
+      (sampleFilter.value === "unlabeled" && !processed) ||
+      (sampleFilter.value === "ai" && aiGenerated);
     return matchesKeyword && matchesFilter;
   });
 });
@@ -742,7 +732,14 @@ function handleOpenProjectSample(sample: AnnotationTaskSample) {
 
 /** 独立项目样本标签按任务类型与实际提交进度显示。 */
 function getDesignSampleStatusText(sample: AnnotationTaskSample): string {
-  const submitted = sample.status === "completed";
+  // 合并筛选不合并样本状态，返修／复审仍在卡片中单独识别。
+  if (sample.issueLevel === "mustFix")
+    return t(
+      isReviewTaskDetail.value
+        ? "annotationTask.detail.sampleFilters.reviewRework"
+        : "annotationTask.detail.sampleFilters.rework",
+    );
+  const submitted = isSampleProcessed(sample);
   const key = isReviewTaskDetail.value
     ? submitted
       ? "reviewed"
@@ -1269,7 +1266,7 @@ watch([taskId, () => route.params.projectId], () => {
                     <template v-if="designTask || embodiedTool">
                       <a-tag
                         :color="
-                          sample.status === 'completed' ? 'success' : 'default'
+                          isSampleProcessed(sample) ? 'success' : 'default'
                         "
                       >
                         {{ getDesignSampleStatusText(sample) }}

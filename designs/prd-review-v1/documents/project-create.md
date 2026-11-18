@@ -1,4 +1,4 @@
-<!-- page-prd-iterations {"iterations":["v0.8","v0.9","v1.0"],"owners":{"c6hjd0-9yl4v8-56:0":"v0.8","p1k5hg-13abmts-19:0":"v0.8","c1msh3-1mrvssr-169:0":"v0.8","16njdfk-17jbfn0-30:0":"v0.8","1p1le5k-ba095k-17:0":"v0.8","1db3ki-4ns4so-107:0":"v1.0","1huz0fg-19anhci-17:0":"v0.8","19weymc-xingj8-23:0":"v0.8","b0p4vi-ku5laq-26:0":"v0.8","1eso8rq-13othfa-85:0":"v1.0","xvledy-1obq8sm-26:0":"v0.8","1kgldtn-1rbgdg3-23:0":"v0.8","yumkhb-1c3fn5t-14:0":"v0.8","xuxn1r-1ml6aql-27:0":"v0.8","16sqf2b-19svo3x-26:0":"v0.8","qi41tl-veq725-19:0":"v0.8","1tnwtcv-hk9crn-14:0":"v0.8","1069r3t-f9iwuz-22:0":"v0.8","1hxfza9-1olih7z-29:0":"v0.8","1ndioc7-1td34pr-35:0":"v1.0","143l0tx-1evnkfh-45:0":"v1.0","1gxahw1-1yjzpc9-32:0":"v0.8","l6y93j-16wtac9-16:0":"v0.8","1ozy2ze-vllvqm-31:0":"v0.8","1vdq997-ufh7th-21:0":"v0.8","prjowo-1bjy4f2-25:0":"v0.8","1s28cem-72mgnq-15:0":"v0.8","1ipw8mv-1qdl0j7-50:0":"v1.0","1qtq5id-jejf93-152:0":"v1.0","1109z0s-gv15i2-92:0":"v1.0","x0gi4j-obq4wz-121:0":"v1.0","608epc-2ysm2o-122:0":"v1.0","1d5yfrq-jkco0s-79:0":"v1.0","1xliifw-18vplj4-26:0":"v1.0","hsmubz-nx4yr-45:0":"v0.8","w9g29c-agoyi8-39:0":"v0.8","8lexkm-oj8mga-26:0":"v0.8","18bjnhn-1o8u34b-65:0":"v0.8","jwlihm-1ivgjiw-79:0":"v0.9","qw47xc-1yitp16-50:0":"v0.8","s2zp3-1h7uk5-75:0":"v0.8","16djbvx-jxz1jv-45:0":"v1.0","8jl73i-10en9te-57:0":"v0.8","1z13pf1-1xth2rt-54:0":"v0.8","16rfhd3-1hp2l61-69:0":"v0.8","75fk4h-1y3he4p-56:0":"v0.8","h91i28-sm7cj8-21:0":"v0.8","84k3cg-cepw5c-39:0":"v0.8","g4hogo-1us09um-62:0":"v0.8","1dh1bkq-1kjxy9w-38:0":"v0.8","fejhg4-18vrusq-21:0":"v0.8","ot1p5m-1xyqpz0-37:0":"v0.8","1c7bn2r-99lvo3-25:0":"v0.8","1unc6jw-15ro9dq-68:0":"v1.0","icgiyt-1y41yqz-48:0":"v0.8","zjwz8o-pu2h2s-44:0":"v0.8","1ofao73-18brtyv-40:0":"v0.8","12fxdsb-1wx8tm1-44:0":"v0.8","14y922o-4znvrc-42:0":"v0.8","161rcrz-1vwocdp-36:0":"v0.8","1m5gnkk-abipim-68:0":"v0.8","15e3pcj-lv87gz-71:0":"v0.8","1jkm4uy-j6uwpk-41:0":"v0.8","wn3lk8-p3ipqa-17:0":"v0.8","1aotfyu-1ggdkgq-99:0":"v0.8","dbh246-upnsli-59:0":"v0.9","4kjg3g-1so2tya-105:0":"v0.8","1ekchaz-1m7djb9-111:0":"v0.8","1sjkcy0-abg2bw-27:0":"v1.0","1wxp0hn-1j7o7q3-31:0":"v1.0","23siuc-1ah4er8-38:0":"v1.0"}} -->
+<!-- page-prd-iterations {"iterations":["v0.8","v0.9","v1.0"],"owners":{"c6hjd0-9yl4v8-56:0":"v0.8","p1k5hg-13abmts-19:0":"v0.8","c1msh3-1mrvssr-169:0":"v0.8","16njdfk-17jbfn0-30:0":"v0.8","1p1le5k-ba095k-17:0":"v0.8","1db3ki-4ns4so-107:0":"v1.0","1huz0fg-19anhci-17:0":"v0.8","19weymc-xingj8-23:0":"v0.8","b0p4vi-ku5laq-26:0":"v0.8","1eso8rq-13othfa-85:0":"v1.0","xvledy-1obq8sm-26:0":"v0.8","1kgldtn-1rbgdg3-23:0":"v0.8","yumkhb-1c3fn5t-14:0":"v0.8","xuxn1r-1ml6aql-27:0":"v0.8","16sqf2b-19svo3x-26:0":"v0.8","qi41tl-veq725-19:0":"v0.8","1tnwtcv-hk9crn-14:0":"v0.8","1069r3t-f9iwuz-22:0":"v0.8","1hxfza9-1olih7z-29:0":"v0.8","1ndioc7-1td34pr-35:0":"v1.0","143l0tx-1evnkfh-45:0":"v1.0","1gxahw1-1yjzpc9-32:0":"v0.8","l6y93j-16wtac9-16:0":"v0.8","1ozy2ze-vllvqm-31:0":"v0.8","1vdq997-ufh7th-21:0":"v0.8","prjowo-1bjy4f2-25:0":"v0.8","1s28cem-72mgnq-15:0":"v0.8","1ipw8mv-1qdl0j7-50:0":"v1.0","1qtq5id-jejf93-152:0":"v1.0","1109z0s-gv15i2-92:0":"v1.0","x0gi4j-obq4wz-121:0":"v1.0","608epc-2ysm2o-122:0":"v1.0","1d5yfrq-jkco0s-79:0":"v1.0","1xliifw-18vplj4-26:0":"v1.0","hsmubz-nx4yr-45:0":"v0.8","w9g29c-agoyi8-39:0":"v0.8","8lexkm-oj8mga-26:0":"v0.8","18bjnhn-1o8u34b-65:0":"v0.8","jwlihm-1ivgjiw-79:0":"v0.9","qw47xc-1yitp16-50:0":"v0.8","s2zp3-1h7uk5-75:0":"v0.8","16djbvx-jxz1jv-45:0":"v1.0","8jl73i-10en9te-57:0":"v0.8","1z13pf1-1xth2rt-54:0":"v0.8","16rfhd3-1hp2l61-69:0":"v0.8","75fk4h-1y3he4p-56:0":"v0.8","h91i28-sm7cj8-21:0":"v0.8","84k3cg-cepw5c-39:0":"v0.8","g4hogo-1us09um-62:0":"v0.8","1dh1bkq-1kjxy9w-38:0":"v0.8","fejhg4-18vrusq-21:0":"v0.8","ot1p5m-1xyqpz0-37:0":"v0.8","1c7bn2r-99lvo3-25:0":"v0.8","1unc6jw-15ro9dq-68:0":"v1.0","icgiyt-1y41yqz-48:0":"v0.8","zjwz8o-pu2h2s-44:0":"v0.8","1ofao73-18brtyv-40:0":"v0.8","12fxdsb-1wx8tm1-44:0":"v0.8","14y922o-4znvrc-42:0":"v0.8","161rcrz-1vwocdp-36:0":"v0.8","1m5gnkk-abipim-68:0":"v0.8","15e3pcj-lv87gz-71:0":"v0.8","1jkm4uy-j6uwpk-41:0":"v0.8","wn3lk8-p3ipqa-17:0":"v0.8","dbh246-upnsli-59:0":"v0.9","4kjg3g-1so2tya-105:0":"v0.8","1ekchaz-1m7djb9-111:0":"v0.8","1sjkcy0-abg2bw-27:0":"v1.0","1wxp0hn-1j7o7q3-31:0":"v1.0","23siuc-1ah4er8-38:0":"v1.0"}} -->
 
 # 新建项目 PRD
 
@@ -129,8 +129,6 @@
 
 专家平台对接，项目发布任务流程图：
 
-![image.png](./assets/uploads/9facd0b3889d8c50b73dfde3bf72a50d8de6a211c8bfcf00fb2c434571020b65.png)
-
 ### 具身智能项目配置
 
 - 项目类型在图像分类中增加“具身智能”，使用 `image / embodied-ai`，保持六个一级分类和原单选交互。
@@ -139,8 +137,8 @@
 
 ### 大模型字段与服务边界
 
-| 字段／状态         | 默认值及规则                                           |
-| ------------------ | ------------------------------------------------------ |
-| 提示词             | 必填、默认空，保存完整原文；查看时只读回显             |
-| 开启试标／试标数量 | 默认开启、10；开启时数量为大于0的整                    |
-| 结构预览配置无效   | 已保存的多模态模型地址或名称无效，请联系管理员检查配置 |
+| 字段／状态           | 默认值及规则                                               |
+| -------------------- | ---------------------------------------------------------- |
+| 提示词               | 必填、默认空，保存完整原文；查看时只读回显                 |
+| 开启试标／试标数量   | 默认开启、10；开启时数量为大于0的整                        |
+| **结构预览配置无效** | **已保存的多模态模型地址或名称无效，请联系管理员检查配置** |

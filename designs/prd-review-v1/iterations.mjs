@@ -35,10 +35,15 @@ function fingerprint(text) {
     : text.trim().startsWith("|")
       ? text
           .replace(/\*\*/g, "")
+          .replace(/~~/g, "")
           .split(/(?<!\\)\|/)
           .map((cell) => cell.trim().replace(/[ \t]+/g, " "))
           .join("|")
-      : text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+      : text
+          .replace(/\*\*/g, "")
+          .replace(/~~/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
   let a = 2166136261,
     b = 5381;
   for (const char of normalized) {

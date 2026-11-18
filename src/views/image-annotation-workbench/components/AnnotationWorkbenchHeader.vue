@@ -102,72 +102,75 @@ const modeLabel = computed(() =>
       </button>
     </div>
     <div class="iaw-header-tools">
-      <button
-        v-if="!isQualityMode"
-        type="button"
-        class="iaw-header-icon"
-        :disabled="!canUndo"
-        aria-label="撤回"
-        title="撤回"
-        @click="emit('undo')"
-      >
-        <UndoOutlined />
-      </button>
-      <button
-        v-if="!isQualityMode"
-        type="button"
-        class="iaw-header-icon"
-        :disabled="!canRedo"
-        aria-label="恢复"
-        title="恢复"
-        @click="emit('redo')"
-      >
-        <RedoOutlined />
-      </button>
-      <template v-if="!isQualityMode">
+      <!-- 任务工作台按已有流程提供操作，未提供时沿用普通2D和医疗按钮。 -->
+      <slot name="actions">
         <button
+          v-if="!isQualityMode"
           type="button"
           class="iaw-header-icon"
-          :disabled="storageBusy"
-          aria-label="保存"
-          title="保存"
-          @click="emit('save')"
+          :disabled="!canUndo"
+          aria-label="撤回"
+          title="撤回"
+          @click="emit('undo')"
         >
-          <SaveOutlined />
+          <UndoOutlined />
         </button>
         <button
+          v-if="!isQualityMode"
           type="button"
           class="iaw-header-icon"
-          :disabled="storageBusy"
-          aria-label="提交"
-          title="提交"
-          @click="emit('submit')"
+          :disabled="!canRedo"
+          aria-label="恢复"
+          title="恢复"
+          @click="emit('redo')"
         >
-          <SendOutlined />
+          <RedoOutlined />
         </button>
-      </template>
-      <template v-else>
-        <button
-          type="button"
-          class="iaw-header-icon"
-          :disabled="storageBusy"
-          aria-label="驳回"
-          title="驳回"
-          @click="emit('reject')"
-        >
-          <RollbackOutlined />
-        </button>
-        <button
-          type="button"
-          class="iaw-header-icon"
-          :disabled="storageBusy"
-          aria-label="通过"
-          title="通过"
-          @click="emit('pass')"
-        >
-          <CheckCircleOutlined />
-        </button>
-      </template>
+        <template v-if="!isQualityMode">
+          <button
+            type="button"
+            class="iaw-header-icon"
+            :disabled="storageBusy"
+            aria-label="保存"
+            title="保存"
+            @click="emit('save')"
+          >
+            <SaveOutlined />
+          </button>
+          <button
+            type="button"
+            class="iaw-header-icon"
+            :disabled="storageBusy"
+            aria-label="提交"
+            title="提交"
+            @click="emit('submit')"
+          >
+            <SendOutlined />
+          </button>
+        </template>
+        <template v-else>
+          <button
+            type="button"
+            class="iaw-header-icon"
+            :disabled="storageBusy"
+            aria-label="驳回"
+            title="驳回"
+            @click="emit('reject')"
+          >
+            <RollbackOutlined />
+          </button>
+          <button
+            type="button"
+            class="iaw-header-icon"
+            :disabled="storageBusy"
+            aria-label="通过"
+            title="通过"
+            @click="emit('pass')"
+          >
+            <CheckCircleOutlined />
+          </button>
+        </template>
+      </slot>
       <button
         type="button"
         class="iaw-theme-switch"

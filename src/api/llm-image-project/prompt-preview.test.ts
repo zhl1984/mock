@@ -134,7 +134,7 @@ describe("后端模型生成提示词结构", () => {
     const prompt = `  你是人体图像标注专家。\n只根据可见人体证据标注：\n性别枚举：男、女、不确定。\n年龄段枚举：儿童、青年、中年、老年、不确定。\n上衣颜色枚举：黑、白、红、黄、蓝、绿、其他、不确定。\n头部朝向枚举：正面、背面、左侧、右侧、不确定。\n姿态枚举：站立、行走、坐姿、蹲姿、其他、不确定。\n遮挡比例为0到1；无法判定的属性使用null。\n多个人逐个记录，禁止补充被遮挡的事实。  \n`;
     const result = await getLlmPromptStructurePreview(prompt);
     expect(requests).toEqual([
-      { url: endpoint, data: { prompt }, timeout: 120000, skipError: true },
+      { url: endpoint, data: { prompt }, timeout: 660000, skipError: true },
     ]);
     expect(result).toEqual(preview());
     expect(result.sections[0]!.fields[0]!.children![1]!.example).toBeNull();

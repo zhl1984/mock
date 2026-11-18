@@ -14,6 +14,7 @@ const STRUCTURE_INSTRUCTION = [
   "sections按原文类别或字段分组，完整列出每组字段；不同类别的属性不得合并。字段name保留原文键名，type写实际类型。字段可附path、description、required、children；只在原文明示时填写。可选项不确定就省略，不能空字符串。",
   "逐项完整提取每类属性的所有枚举到enumValues，不添加、不删减。嵌套字段放children；数组说明元素字段及坐标要求，不编造示例坐标。未限制的业务字段名和分组都允许，不套用固定标注模板。",
   "先输出字段及枚举，再输出简短rules和真实issues，不复制大段原文，不编造问题。没有问题issues为[]。输出前自查：原文只要列了字段，sections及对应fields不得为空。",
+  "以原文最终输出格式为准，完整覆盖所有顶层字段及嵌套字段，描述和目标坐标也不能遗漏。格式示例中的值仅写example，不是枚举约束；数值范围写description，不能把上下限写成enumValues。只有原文明示的可选值才写enumValues。",
 ].join("\n");
 
 /** 返回对象必须可安全检查，空值和数组不能冒充聊天消息。 */
@@ -60,6 +61,9 @@ function completionContent(value: unknown, model: string): string | undefined {
     return undefined;
   const choice = record(response.choices[0]),
     message = record(choice?.message);
+  // 长度截断即使留下可解析JSON，也不能冒充全部需求已提取。
+  if (choice?.finish_reason === "length")
+    throw new Error(i18n.global.t("llmImageForm.previewIncompleteStructure"));
   if (
     choice?.index !== 0 ||
     message?.role !== "assistant" ||
@@ -109,7 +113,7 @@ export async function generatePromptStructureWithMultimodal(
       max_tokens: 4096,
       temperature: 0,
     },
-    transport,
+    { ...transport, timeout: 660000 },
   );
   const answer = completionContent(response, config.model);
   if (!answer) throw new Error(t("previewInvalidResponse"));

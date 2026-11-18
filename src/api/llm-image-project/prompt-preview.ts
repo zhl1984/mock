@@ -66,7 +66,7 @@ export async function getLlmPromptStructurePreview(
     response = await http.post<unknown>(
       config.promptStructureEndpoint,
       { prompt },
-      { timeout: 120000, skipError: true },
+      { timeout: 660000, skipError: true },
     );
   } catch (error: unknown) {
     // 通用HTTP封装可能保留原始响应或只保留data，两种情况均安全读取。

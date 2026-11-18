@@ -3,7 +3,15 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { ConfigProvider, message } from "ant-design-vue";
-import { CloseCircleOutlined } from "@ant-design/icons-vue";
+import {
+  CloseCircleOutlined,
+  SaveOutlined,
+  RollbackOutlined,
+  CheckCircleOutlined,
+  UndoOutlined,
+  RedoOutlined,
+  SendOutlined,
+} from "@ant-design/icons-vue";
 import "@/styles/components/designer-modal.less";
 import { i18n } from "@/locales";
 import utils from "@/utils";
@@ -11,6 +19,10 @@ import { useUserStore } from "@/stores/user";
 
 import AnnotationCanvas from "./components/AnnotationCanvas.vue";
 import AnnotationResultPanel from "./components/AnnotationResultPanel.vue";
+import LlmResultDetails from "./components/LlmResultDetails.vue";
+import { useLlmWorkbench } from "./useLlmWorkbench";
+import { loadAnnotationFrame } from "@/api/image-annotation-workbench";
+import type { JsonValue } from "@/api/llm-image-project/types";
 import AnnotationTimeline from "./components/AnnotationTimeline.vue";
 import AnnotationWorkbenchHeader from "./components/AnnotationWorkbenchHeader.vue";
 import AnnotationWorkbenchSettings from "./components/AnnotationWorkbenchSettings.vue";
@@ -162,7 +174,8 @@ let loadedSampleId: string | undefined;
 let applyingSnapshot = false;
 let draftSaveFailed = false;
 const storageLoadFailed = ref(false);
-const storageBusy = ref(false);
+// 初始化完成前不暴露普通演示结果或可操作状态。
+const storageBusy = ref(true);
 const attributeSyncOpen = ref(false);
 const qualityCommentOpen = ref(false);
 const sampleCommentOpen = ref(false);
@@ -194,6 +207,7 @@ const qualityCommentTargetId = ref<string>();
 const qualityOpinion = ref("");
 const qualityCommentType = ref<"must-fix" | "suggestion">("must-fix");
 const rejectModalOpen = ref(false);
+const rejectReason = ref("");
 const isSaved = ref(false);
 const isResultPanelOpen = ref(true);
 const resultPanel = ref<InstanceType<typeof AnnotationResultPanel>>();
@@ -223,6 +237,57 @@ const elapsedSeconds = ref(0);
 let elapsedStartedAt = 0;
 let elapsedTimer: number | undefined;
 let previousDocumentTitle = "";
+// 编辑器始终展示包含当前几何草稿的完整JSON，语义编辑不会丢失刚拖动的框。
+const llmCurrentJson = computed<JsonValue>((previous) => {
+  const next = llmContext.value?.sample.result
+    ? llm.withCanvas(results.value)
+    : null;
+  // 显隐等纯界面操作不替换语义编辑器的草稿，防止无效JSON输入被重置。
+  return JSON.stringify(next) === JSON.stringify(previous) ? previous! : next;
+});
+const selectedLlmObject = computed(() => {
+  const index = results.value.findIndex(
+    (result) => result.id === selectedResultId.value,
+  );
+  const object = llm.mapped.value.objects.find(
+    (item) => item.id === selectedResultId.value,
+  );
+  // 删除目标后JSON数组已压缩，编辑字段必须使用当前数组位置。
+  return object && index >= 0
+    ? { ...object, id: `object-${index + 1}` }
+    : undefined;
+});
+/** 帧资源也携带实际任务上下文，不以固定演示样本替代LLM样本。 */
+function loadWorkbenchFrame(id: string, frame: number) {
+  const projectId = route.query?.projectId;
+  const taskId = route.query?.taskId;
+  return loadAnnotationFrame(
+    id,
+    frame,
+    typeof projectId === "string" && typeof taskId === "string"
+      ? { projectId, taskId }
+      : undefined,
+  );
+}
+
+/** 应用已校验JSON，重绘同一画布；原始输出由API快照继续保留。 */
+function handleLlmJsonChange(value: JsonValue): void {
+  llm.setCurrent(value);
+  isSaved.value = false;
+}
+
+// 装载及应用JSON统一恢复现有轨迹模型，避免给LLM任务加入演示全局标签。
+watch(
+  llm.canvasVersion,
+  () => {
+    applyingSnapshot = true;
+    sequence.restore(createSequence(llm.canvasResults.value));
+    applyingSnapshot = false;
+    comments.value = [];
+    savedSnapshot.value = undefined;
+  },
+  { flush: "sync" },
+);
 const elapsedTimeText = computed(() =>
   formatWorkbenchElapsedTime(elapsedSeconds.value),
 );
@@ -486,7 +551,7 @@ function handleTrackDelete(resultId: string): void {
 
 /** 写入对象属性面板的字段变化，并保留一次可撤销快照。 */
 function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
-  if (!selectedResultId.value || isQualityMode.value || storageBusy.value)
+  if (!selectedResultId.value || !canEditAnnotations.value || storageBusy.value)
     return;
   if (sequence.updateFrameAttributes(selectedResultId.value, patch))
     isSaved.value = false;
@@ -549,13 +614,14 @@ function handleAttributeSyncConfirm(options: AttributeSyncOptions): void {
     );
 }
 
-/** 画布释放拖拽后只提交当前帧的几何，审核及未就绪资源不允许编辑。 */
+/** 画布释放拖拽后只提交当前帧的几何，按当前任务权限编辑，未就绪资源保持只读。 */
 function handleGeometryUpdate(
   id: string,
   geometry: ImageAnnotationGeometry,
 ): void {
   if (
-    isQualityMode.value ||
+    !canEditAnnotations.value ||
+    storageBusy.value ||
     (activeTool.value !== "move" &&
       !(activeTool.value === "mask" && geometry.mask)) ||
     loading.value ||
@@ -675,6 +741,11 @@ async function handleSubmit(): Promise<void> {
     message.error(t("imageAnnotationValidation.submitFailed"));
     return;
   }
+  // 大模型提交整项任务，不把普通样本提交当作质检放行。
+  if (isLlm.value) {
+    await handleLlmTaskPass();
+    return;
+  }
   if (!(await persistCurrentSample({ status: "submitted" }))) return;
   // 最后一个样本仍需保存提交状态，但不能循环回到首个样本。
   if (!canGoNext.value) {
@@ -695,12 +766,33 @@ function handleReject(): void {
 function handleRejectClose(): void {
   if (storageBusy.value) return;
   rejectModalOpen.value = false;
+  rejectReason.value = "";
 }
 
-/** 无需填写原因即可驳回；失败保留确认框和原审核批注以便重试。 */
+/** 大模型样本必须填写驳回原因；普通审核保留原确认规则，失败保留草稿。 */
 async function handleRejectConfirm(): Promise<void> {
   if (!rejectModalOpen.value || !isQualityMode.value || storageBusy.value)
     return;
+  // 只有当前大模型样本写入独立审核结论，不改普通2D审核数据。
+  if (isLlm.value) {
+    if (!rejectReason.value.trim()) {
+      message.warning(t("llmImageWorkbench.reasonRequired"));
+      return;
+    }
+    if (!(await persistLlmSample())) return;
+    storageBusy.value = true;
+    try {
+      await llm.review("reject", rejectReason.value.trim());
+      message.success(t("llmImageWorkbench.sampleSaved"));
+      rejectModalOpen.value = false;
+      rejectReason.value = "";
+    } catch (failure) {
+      showLlmFailure(failure);
+    } finally {
+      storageBusy.value = false;
+    }
+    return;
+  }
   if (
     !(await persistCurrentSample({
       activeReview: undefined,
@@ -1318,7 +1410,87 @@ async function handleLlmTaskPass(): Promise<void> {
         @pass="handlePass"
         @theme-change="isLightTheme = !isLightTheme"
         @help-open-change="helpOpen = $event"
-      />
+      >
+        <template v-if="isLlm" #actions>
+          <button
+            type="button"
+            class="iaw-header-icon"
+            :disabled="storageBusy || !llmCanEdit"
+            :title="t('llmImageWorkbench.save')"
+            :aria-label="t('llmImageWorkbench.save')"
+            @click="handleSave"
+          >
+            <SaveOutlined />
+          </button>
+          <template v-if="isQualityMode">
+            <button
+              type="button"
+              class="iaw-header-icon"
+              :disabled="storageBusy || !llmCanEdit || !llmSampleRequired"
+              :title="t('llmImageWorkbench.sampleReject')"
+              :aria-label="t('llmImageWorkbench.sampleReject')"
+              @click="handleReject"
+            >
+              <RollbackOutlined />
+            </button>
+            <button
+              type="button"
+              class="iaw-header-icon"
+              :disabled="storageBusy || !llmCanEdit || !llmSampleRequired"
+              :title="t('llmImageWorkbench.samplePass')"
+              :aria-label="t('llmImageWorkbench.samplePass')"
+              @click="handlePass"
+            >
+              <CheckCircleOutlined />
+            </button>
+          </template>
+          <template v-if="canEditAnnotations">
+            <button
+              type="button"
+              class="iaw-header-icon"
+              :disabled="!history.length || storageBusy"
+              aria-label="撤回"
+              title="撤回"
+              @click="handleUndo"
+            >
+              <UndoOutlined />
+            </button>
+            <button
+              type="button"
+              class="iaw-header-icon"
+              :disabled="!redoHistory.length || storageBusy"
+              aria-label="恢复"
+              title="恢复"
+              @click="handleRedo"
+            >
+              <RedoOutlined />
+            </button>
+          </template>
+          <button
+            type="button"
+            class="iaw-header-icon"
+            :disabled="storageBusy || !llmCanEdit"
+            aria-label="提交"
+            title="提交"
+            @click="handleSubmit"
+          >
+            <SendOutlined />
+          </button>
+        </template>
+      </AnnotationWorkbenchHeader>
+      <div
+        v-if="storageLoadFailed"
+        class="iaw-llm-context font-sm"
+        role="alert"
+      >
+        {{ t("llmImageWorkbench.loadFailed") }}
+        <a-button
+          size="small"
+          :disabled="storageBusy"
+          @click="initializeWorkbench"
+          >{{ t("llmImageWorkbench.retry") }}</a-button
+        >
+      </div>
       <section class="iaw-workspace">
         <aside ref="drawingTools" class="iaw-tools" aria-label="标注工具栏">
           <button
@@ -1688,7 +1860,18 @@ async function handleLlmTaskPass(): Promise<void> {
         @cancel="handleRejectClose"
       >
         <template #closeIcon><CloseCircleOutlined /></template>
-        {{ t("imageAnnotationWorkbench.rejectMessage") }}
+        <a-form v-if="isLlm" layout="vertical">
+          <a-form-item :label="t('llmImageWorkbench.rejectReason')" required>
+            <a-textarea
+              v-model:value="rejectReason"
+              :disabled="storageBusy"
+              :placeholder="t('llmImageWorkbench.rejectPlaceholder')"
+            />
+          </a-form-item>
+        </a-form>
+        <template v-else>{{
+          t("imageAnnotationWorkbench.rejectMessage")
+        }}</template>
       </a-modal>
     </main>
   </ConfigProvider>

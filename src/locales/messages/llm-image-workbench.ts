@@ -45,6 +45,7 @@ export default {
   resultMissing: "当前样本尚无可编辑结果",
   immutable: "原始输出为只读快照；修订保存后记录操作者、时间和前后值。",
   rejectReason: "驳回原因",
+  rejectPlaceholder: "请输入驳回原因",
   confirm: "确认",
   cancel: "取消",
 };

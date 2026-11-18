@@ -17,6 +17,22 @@ test("段落、软换行、列表和表格往返保留", () => {
   dom.window.close();
 });
 
+test("删除线内容渲染和编辑往返均保留", () => {
+  const markdown =
+    "## 规则\n\n- ~~旧筛选：未提交、待返修独立展示~~\n\n当前筛选：未提交/待返修。\n";
+  const dom = new JSDOM(`<article>${markdownToHtml(markdown)}</article>`);
+  const root = dom.window.document.querySelector("article");
+  try {
+    assert.equal(
+      root.querySelector("del")?.textContent,
+      "旧筛选：未提交、待返修独立展示",
+    );
+    assert.equal(htmlToMarkdown(root), markdown);
+  } finally {
+    dom.window.close();
+  }
+});
+
 test("原生Enter生成的div与br保存为文档换行，图表源码无损", () => {
   const source = "flowchart TD\nA[手机号] --> B[校验]\nB --> C[进入平台]";
   const dom = new JSDOM(
