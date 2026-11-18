@@ -28,7 +28,7 @@ const filteredScenarios = computed(() => {
   return store.scenarios.filter(
     (item) =>
       !value ||
-      [item.name, item.description].some((text) =>
+      [item.sceneName, item.description].some((text) =>
         text.toLowerCase().includes(value),
       ),
   );
@@ -48,14 +48,21 @@ const emptyDescription = computed(() =>
 const columns = computed<DmTableColumn<Scenario>[]>(() => [
   {
     title: t("scenarioConfig.table.name"),
-    dataIndex: "name",
-    key: "name",
+    dataIndex: "sceneName",
+    key: "sceneName",
     width: 220,
     ellipsis: true,
   },
-  // 接口没有统计字段，明确展示未知，而不是虚构零值。
-  ...["assets", "projects", "tasks", "models"].map((key) => ({
-    title: t(`scenarioConfig.table.${key}`),
+  // 直接展示后端统计，零值也属于有效数据。
+  ...(
+    [
+      ["datasetCount", "assets"],
+      ["projectCount", "projects"],
+      ["taskCount", "tasks"],
+    ] as const
+  ).map(([key, title]) => ({
+    title: t(`scenarioConfig.table.${title}`),
+    dataIndex: key,
     key,
     width: 120,
   })),
@@ -90,6 +97,17 @@ async function handleLoad(): Promise<void> {
   }
 }
 
+/** 主动刷新服务端缓存；失败保留已有数据，允许再次重试。 */
+async function handleRefresh(): Promise<void> {
+  loadError.value = "";
+  try {
+    await store.refresh();
+  } catch {
+    // 请求错误已由 API 层处理，此处仅更新列表空态。
+    loadError.value = t("scenarioConfig.feedback.loadFailed");
+  }
+}
+
 /** 进入仅包含名称和描述的新增页。 */
 function handleCreate(): void {
   void router.push({ name: "scenario-create" });
@@ -97,7 +115,7 @@ function handleCreate(): void {
 
 /**
  * 二次确认删除，变更成功与缓存刷新失败分别处理。
- * 后端决定是否允许删除，不根据缺失的项目统计推断权限。
+ * 后端决定是否允许删除，不根据项目统计推断权限。
  * 失败重新抛给确认弹窗，保留用户重试当前删除的机会。
  * 成功后仅重新加载列表，刷新失败不能重新执行删除。
  */
@@ -108,7 +126,7 @@ function handleDelete(scenario: Scenario): void {
     okButtonProps: { danger: true },
     okType: "primary",
     title: t("scenarioConfig.delete.title"),
-    content: t("scenarioConfig.delete.confirm", { name: scenario.name }),
+    content: t("scenarioConfig.delete.confirm", { name: scenario.sceneName }),
     icon: h(ExclamationCircleFilled, {
       style: { color: "var(--dm-error)" },
     }),
@@ -150,7 +168,8 @@ onMounted(handleLoad);
         :columns="columns"
         :data-source="filteredScenarios"
         :loading="loading"
-        :scroll="{ x: 1160 }"
+        :on-refresh="handleRefresh"
+        :scroll="{ x: 1040 }"
       >
         <template #titleTool>
           <a-input
@@ -169,8 +188,8 @@ onMounted(handleLoad);
           >
         </template>
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'name'">
-            <span class="font-bold">{{ record.name }}</span>
+          <template v-if="column.key === 'sceneName'">
+            <span class="font-bold">{{ record.sceneName }}</span>
           </template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
@@ -208,8 +227,12 @@ onMounted(handleLoad);
 }
 .scp-data :deep(.ant-card-body) {
   height: 100%;
+  /* 内容区内边距与数据集列表卡片保持一致。 */
+  padding: 20px;
 }
+/* 搜索框宽度与数据集列表一致，窄于容器时随容器收缩。 */
 .scp-search {
-  width: clamp(180px, 20vw, 320px);
+  width: min(240px, 100%);
+  max-width: 400px;
 }
 </style>

@@ -15,7 +15,7 @@ export const useScenarioStore = defineStore("scenario", () => {
     if (loadingPromise) return loadingPromise;
     if (status.value === "initialized") return Promise.resolve();
     status.value = "loading";
-    loadingPromise = getScenarioListApi({ page: 1, pageSize: 1000 })
+    loadingPromise = getScenarioListApi({ pageNo: 1, pageSize: 1000 })
       .then((page) => {
         scenarios.value = page.list;
         status.value = "initialized";

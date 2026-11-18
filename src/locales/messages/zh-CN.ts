@@ -2145,7 +2145,6 @@ export default {
       assets: "数据资产",
       projects: "场景项目",
       tasks: "生成任务",
-      models: "生成模型",
       description: "描述",
       actions: "操作",
     },

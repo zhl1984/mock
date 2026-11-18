@@ -15,8 +15,8 @@ vi.mock("@/stores/scenario", () => ({
     initialize: mocks.initialize,
     refresh: mocks.refresh,
     scenarios: [
-      { id: 1, name: "Medical", description: "CT imaging", createdAt: "" },
-      { id: 2, name: "驾驶", description: "道路数据", createdAt: "" },
+      { id: 1, sceneName: "Medical", description: "CT imaging", createdAt: "" },
+      { id: 2, sceneName: "驾驶", description: "道路数据", createdAt: "" },
     ],
   }),
 }));
@@ -46,7 +46,7 @@ function mount() {
             h(
               "ul",
               props.dataSource.map((item) =>
-                h("li", { key: item.id }, item.name),
+                h("li", { key: item.id }, item.sceneName),
               ),
             ),
           ]),

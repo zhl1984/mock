@@ -7,10 +7,21 @@ import { useScenarioStore } from "@/stores/scenario";
 vi.mock("@/api/scenario", () => ({ getScenarioListApi: vi.fn() }));
 const request = vi.mocked(getScenarioListApi);
 const initialPage: ScenarioPage = {
-  page: 1,
+  pageNo: 1,
   pageSize: 1000,
   total: 1,
-  list: [{ id: 1, name: "医学影像", description: "CT", createdAt: "" }],
+  list: [
+    {
+      id: 1,
+      sceneName: "医学影像",
+      description: "CT",
+      createdAt: "",
+      updatedAt: "",
+      datasetCount: 0,
+      projectCount: 0,
+      taskCount: 0,
+    },
+  ],
 };
 
 /** 控制请求完成时机，覆盖变更发生在旧查询尚未返回的边界。 */
@@ -34,7 +45,7 @@ describe("全局业务场景缓存", () => {
     await Promise.all([store.initialize(), store.initialize()]);
     await store.initialize();
     expect(request).toHaveBeenCalledTimes(1);
-    expect(request).toHaveBeenCalledWith({ page: 1, pageSize: 1000 });
+    expect(request).toHaveBeenCalledWith({ pageNo: 1, pageSize: 1000 });
     expect(store.scenarios).toEqual(initialPage.list);
     expect(store.status).toBe("initialized");
     expect(isReactive(store.scenarios[0])).toBe(false);

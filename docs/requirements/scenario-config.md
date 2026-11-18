@@ -10,7 +10,7 @@
 
 ## 字段与展示内容
 
-列表展示名称、数据资产、场景项目、生成任务、生成模型、描述和操作。四统计列暂无接口支持，显示占位符 -，不伪造为零。新增包含必填名称和可选描述，描述使用 textarea，固定展示 1 行，不随内容自动增高，不自行增加长度限制。使用国际化并支持深浅主题和长内容。
+列表展示场景名称、数据资产、场景项目、生成任务、描述和操作。数据资产、场景项目、生成任务分别展示后端 datasetCount、projectCount、taskCount（包括 0）；兼容当前服务尚未返回统计字段和 updatedAt，缺失统计展示 -，不伪造为 0，也不阻断已有场景展示。列表卡片内容区内边距为 20px，搜索框宽度与数据集列表一致。新增包含必填名称和可选描述，描述使用 textarea，固定展示 1 行，不随内容自动增高，名称最多 50 字符，描述最多 200 字符。使用国际化并支持深浅主题和长内容。
 
 ## 交互规则
 
@@ -22,15 +22,15 @@
 
 ## 接口依赖
 
-GET、POST /business-scenes；DELETE /business-scenes/{id}。协议以页面目录场景配置.md 为准。API 将 id、sceneName、description、createdAt 转为 id、name、description、createdAt；page 转为 pageNo。检查业务码零，错误优先业务 message，再外层 message，最后模块默认提示。空列表兜底，非法结构拒绝缓存。联调期 redirectOnNotFound: false，稳定后移除，不修改通用请求层。
+协议以新版《场景列表\_API.md》为准。API 定义 GET、POST /business-scenes，PUT、DELETE /business-scenes/{id} 和 GET /business-scenes/options。列表和提交使用 sceneName，分页使用 pageNo，查询支持 keyword；列表保留 updatedAt、datasetCount、projectCount、taskCount，空描述在 API 层转为空字符串。新增、编辑、删除成功均返回 data: null；下拉选项包含 id、sceneName。页面继续使用本地搜索分页，不新增编辑入口。检查业务码零，错误优先业务 message，再外层 message，最后模块默认提示。空列表兜底，非法结构拒绝缓存。联调期 redirectOnNotFound: false，稳定后移除，不修改通用请求层。
 
 ## 验收标准
 
-可搜索、前端分页、字段管理、新增、删除，查看置灰，统计占位。拒绝空白名称、防止重复提交、刷新失败不重复创建。全局缓存去重、失败可重试。清理旧项目场景及成员联动，保留新版成员树转换与项目流程。通过相关测试、格式检查、ESLint、类型检查及构建，不创建 Git 提交。
+可搜索、前端分页、字段管理、新增、删除，查看置灰，展示真实统计值。拒绝空白名称、防止重复提交、刷新失败不重复创建。全局缓存去重、失败可重试。清理旧项目场景及成员联动，保留新版成员树转换与项目流程。通过相关测试、格式检查、ESLint、类型检查及构建，不创建 Git 提交。
 
 ## 错误提示规范
 
-HTTP 请求错误沿用全局 Axios；业务 code 非零时直接使用 message 提示响应消息，页面不重复解析或判断错误归属。不增加顶部 Alert 或常驻错误区域。保留加载失败状态及旧缓存，重试复用表格刷新按钮，失败状态不再额外禁用已有记录的删除操作。
+HTTP 请求错误沿用全局 Axios；业务 code 非零时直接使用 message 提示响应消息，页面不重复解析或判断错误归属。不增加顶部 Alert 或常驻错误区域。保留加载失败状态及旧缓存，页面显式绑定表格刷新回调到 store.refresh，重试复用表格刷新按钮，失败状态不再额外禁用已有记录的删除操作。
 
 ## 缓存刷新实现
 
