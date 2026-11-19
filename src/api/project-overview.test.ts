@@ -25,6 +25,33 @@ beforeEach(() => {
 });
 
 describe("项目总览接口", () => {
+  it.each([null, undefined, 0, 12.345])(
+    "效率和平均时长的空值归零，有效数值保留：%s",
+    async (value) => {
+      httpMock.get.mockResolvedValueOnce(success({})).mockResolvedValueOnce(
+        success({
+          points: [
+            {
+              date: "2026-11-18",
+              annotationEfficiency: value,
+              qualityEfficiency: value,
+              annotationAverageSeconds: value,
+              qualityAverageSeconds: value,
+            },
+            { date: "2026-11-19" },
+          ],
+        }),
+      );
+      const snapshot = await getProjectOverviewApi({ period: "7d" });
+      const expected = [
+        { date: "11-18", annotation: value ?? 0, quality: value ?? 0 },
+        { date: "11-19", annotation: 0, quality: 0 },
+      ];
+      expect(snapshot.productionEfficiency).toEqual(expected);
+      expect(snapshot.productionDuration).toEqual(expected);
+    },
+  );
+
   it("按窗口请求两张图接口，并把文档字段转成页面快照", async () => {
     httpMock.get
       .mockResolvedValueOnce(
@@ -120,13 +147,13 @@ describe("项目总览接口", () => {
     });
     expect(snapshot.productionEfficiency[0]).toEqual({
       date: "10-26",
-      annotation: null,
+      annotation: 0,
       quality: 20,
     });
     expect(snapshot.productionDuration[0]).toEqual({
       date: "10-26",
       annotation: 3,
-      quality: null,
+      quality: 0,
     });
     expect(snapshot.staffActivity[0]).toEqual({
       date: "10-26",

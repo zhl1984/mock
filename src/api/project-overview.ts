@@ -61,12 +61,12 @@ export interface QualitySamplePoint {
 
 /**
  * 效率或时长的按日趋势。annotation、quality 分别对应标注和质检。
- * null 表示该日无法计算，图表断开该点，不画成 0。
+ * 后端空值在 API 层归零，图表和悬停提示使用同一数值。
  */
 export interface EfficiencyTrendPoint {
   date: string;
-  annotation: number | null;
-  quality: number | null;
+  annotation: number;
+  quality: number;
 }
 
 /** 按日活跃人数。annotation、quality 分别对应标注和质检。 */
@@ -254,13 +254,13 @@ function countOrZero(value: unknown): number {
   return count === null || count < 0 ? 0 : count;
 }
 
-/** 效率、时长和比率无法计算时保留 null，避免折线掉到 0。 */
+/** 效率、时长和比率的有效数值原样保留，非法值返回 null。 */
 function metricOrNull(value: unknown): number | null {
   const metric = finiteNumber(value);
   return metric === null ? null : metric;
 }
 
-/** 绩效数量缺字段时显示 0，与“没有发生”一致，不把空响应当成计算失败。 */
+/** 图表效率、时长及绩效指标空值归零，有效数值不截断精度。 */
 function metricOrZero(value: unknown): number {
   return metricOrNull(value) ?? 0;
 }
@@ -405,14 +405,14 @@ function toChartPoints(points: ChartPointDto[] | null | undefined): {
     });
     productionEfficiency.push({
       date,
-      annotation: metricOrNull(point.annotationEfficiency),
-      quality: metricOrNull(point.qualityEfficiency),
+      annotation: metricOrZero(point.annotationEfficiency),
+      quality: metricOrZero(point.qualityEfficiency),
     });
     productionDuration.push({
       date,
       // 字段名带 seconds，接口说明的单位已是分钟/样本，不再换算。
-      annotation: metricOrNull(point.annotationAverageSeconds),
-      quality: metricOrNull(point.qualityAverageSeconds),
+      annotation: metricOrZero(point.annotationAverageSeconds),
+      quality: metricOrZero(point.qualityAverageSeconds),
     });
     staffActivity.push({
       date,

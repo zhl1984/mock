@@ -42,7 +42,9 @@ function mount() {
         () =>
           h("section", [
             slots.titleTool?.(),
-            h("button", { onClick: () => props.onRefresh?.() }, "刷新"),
+            props.onRefresh
+              ? h("button", { onClick: () => props.onRefresh?.() }, "刷新")
+              : null,
             h(
               "ul",
               props.dataSource.map((item) =>
@@ -92,8 +94,8 @@ describe("场景列表前端搜索", () => {
   });
 });
 
-// 错误只通过既有提示渠道展示，重试通过公共表格刷新回调完成。
-it("加载失败不重复 message，刷新可重试", async () => {
+// 列表暂时不提供手动刷新入口，加载错误仍由既有提示渠道处理。
+it("加载失败不重复 message，且不显示刷新按钮", async () => {
   const errorMessage = vi.spyOn(message, "error");
   mocks.initialize.mockRejectedValueOnce(new Error("invalid page size"));
   const host = mount();
@@ -101,8 +103,10 @@ it("加载失败不重复 message，刷新可重试", async () => {
   await nextTick();
   expect(errorMessage).not.toHaveBeenCalled();
   expect(host.querySelector('[role="alert"]')).toBeNull();
-  Array.from(host.querySelectorAll("button"))
-    .find((button) => button.textContent === "刷新")
-    ?.click();
-  await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
+  expect(
+    Array.from(host.querySelectorAll("button")).find(
+      (button) => button.textContent === "刷新",
+    ),
+  ).toBeUndefined();
+  expect(mocks.refresh).not.toHaveBeenCalled();
 });
