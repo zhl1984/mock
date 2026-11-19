@@ -2206,6 +2206,7 @@ export default {
       comingSoon: "即将开放",
       enterScene: "进入场景",
       enterCapability: "进入工作台",
+      enterExpertCloud: "进入专家云",
     },
     messages: {
       capabilityEntered: "已进入{title}能力介绍",

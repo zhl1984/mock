@@ -22,8 +22,18 @@ const filteredCapabilities = computed(() => {
   );
 });
 
-/** 显示专业能力入口提示。 */
+/** HTTP/HTTPS 入口打开新页签，其他入口替换当前页；未配置时显示提示。 */
 function handleCapabilityEnter(capability: CapabilityDefinition): void {
+  // 地址由能力配置提供，避免其他能力误跳转到专家云。
+  if (capability.externalUrl) {
+    // 外部服务保留当前平台页签，本地入口直接替换当前页面。
+    if (/^https?:\/\//i.test(capability.externalUrl)) {
+      window.open(capability.externalUrl, "_blank", "noopener,noreferrer");
+    } else {
+      window.location.replace(capability.externalUrl);
+    }
+    return;
+  }
   message.info(
     t("sceneDashboard.messages.capabilityEntered", { title: capability.title }),
   );
@@ -85,7 +95,12 @@ function handleCapabilityEnter(capability: CapabilityDefinition): void {
           class="capability-grid__card-action"
           type="link"
           @click="handleCapabilityEnter(capability)"
-          >{{ t("sceneDashboard.actions.enterCapability") }}
+          >{{
+            t(
+              capability.actionLabelKey ??
+                "sceneDashboard.actions.enterCapability",
+            )
+          }}
           <ArrowRightOutlined class="capability-grid__card-action-icon" />
         </a-button>
       </a-card>

@@ -51,6 +51,8 @@ yarn type-check
 yarn build
 ```
 
+使用 `yarn build:dev`、`yarn build:test`、`yarn build:prod` 分别构建开发、测试和生产环境；`yarn build` 默认构建生产环境。专家云地址及环境文件说明见 [多环境构建](docs/requirements/build-environments.md)。
+
 生产构建的应用与 SDK 均关闭 sourcemap，不输出源码映射文件。部署时需清理旧版本残留的 `.map` 文件及 CDN 缓存；SDK 构建保留输出目录，不会自动删除此前生成的映射文件。
 
 安装依赖后，Husky 会注册 `pre-commit` 钩子。提交时会对暂存区中的代码执行 Prettier 和 ESLint；未使用的导入、变量或参数等 ESLint 错误会阻止提交，需修复后重新暂存并提交。

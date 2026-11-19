@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  /** 场景看板专家云入口，由构建环境指定。 */
+  readonly VITE_EXPERT_CLOUD_URL: string;
   /** public 静态资源统一版本，仅修改资源时在 .env 手动递增。 */
   readonly VITE_PUBLIC_VERSION: string;
   readonly VITE_IMAGE_TOOL_URL?: string;
