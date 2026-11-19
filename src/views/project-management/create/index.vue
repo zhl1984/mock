@@ -522,6 +522,7 @@ onMounted(() => {
           </h2>
           <LabelTemplateSection
             v-model:label-template-id="form.labelTemplateId"
+            :annotation-type-id="form.annotationTypeId"
             :disabled="isEdit"
           />
         </section>

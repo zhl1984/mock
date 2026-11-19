@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   getLabelTemplateOptionsApi,
@@ -9,20 +9,34 @@ import {
 const { t } = useI18n();
 
 // 编辑模式：标签模版创建后不可修改，模块整体禁用回显。
-defineProps<{ disabled?: boolean }>();
+const props = defineProps<{
+  disabled?: boolean;
+  annotationTypeId?: number;
+}>();
 
 // 选中模板 id 经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
 const templateId = defineModel<string | undefined>("labelTemplateId");
 
-// 模板候选与加载状态：候选仅本模块使用，进入模块时加载一次。
+// 模板候选与加载状态：选定项目类型后加载一次全量列表，再按类型过滤。
 const templateOptions = ref<LabelTemplateOption[]>([]);
 const isLoading = ref(false);
 const loadFailed = ref(false);
+const hasLoaded = ref(false);
 let disposed = false;
 
-// 下拉选项：候选来自接口全量列表，label 供前端搜索过滤。
+// 下拉选项只展示与当前项目类型对应的模板，label 供前端搜索过滤。
 const options = computed(() =>
-  templateOptions.value.map((item) => ({ value: item.id, label: item.name })),
+  templateOptions.value
+    .filter((item) => item.dataTypeId === String(props.annotationTypeId))
+    .map((item) => ({ value: item.id, label: item.name })),
+);
+const templateDisabled = computed(
+  () => props.disabled === true || props.annotationTypeId === undefined,
+);
+const templatePlaceholder = computed(() =>
+  props.annotationTypeId === undefined
+    ? t("projectManagement.create.placeholders.datasetNeedProjectType")
+    : t("projectManagement.create.placeholders.labelTemplate"),
 );
 
 /** 选择标签模版；非字符串值（如清空）收敛为 undefined，交由必填校验兜底。 */
@@ -32,23 +46,34 @@ function handleTemplateChange(value: unknown): void {
 
 /** 一次加载全量标签模版候选；失败时在模块内展示提示，支持手动重试。 */
 async function loadTemplates(): Promise<void> {
+  if (isLoading.value) return;
   loadFailed.value = false;
   isLoading.value = true;
   try {
     const result = await getLabelTemplateOptionsApi();
     // 接口成功但数据异常时兜底为空集合，避免下拉读取异常结构。
-    templateOptions.value = Array.isArray(result) ? result : [];
+    if (!disposed) {
+      templateOptions.value = Array.isArray(result) ? result : [];
+      hasLoaded.value = true;
+    }
   } catch {
     // 组件已卸载时不再回写提示状态，避免过期错误。
     if (!disposed) loadFailed.value = true;
   } finally {
-    isLoading.value = false;
+    if (!disposed) isLoading.value = false;
   }
 }
 
-onMounted(() => {
-  void loadTemplates();
-});
+// 创建模式下类型变更立即移除旧模板；编辑模式由详情回填，不改动只读值。
+watch(
+  () => props.annotationTypeId,
+  (typeId, previousTypeId) => {
+    if (previousTypeId !== typeId && !props.disabled)
+      templateId.value = undefined;
+    if (typeId !== undefined && !hasLoaded.value) void loadTemplates();
+  },
+  { immediate: true },
+);
 onBeforeUnmount(() => {
   disposed = true;
 });
@@ -82,12 +107,10 @@ onBeforeUnmount(() => {
           size="middle"
           :options="options"
           :loading="isLoading"
-          :disabled="disabled"
+          :disabled="templateDisabled"
           show-search
           option-filter-prop="label"
-          :placeholder="
-            t('projectManagement.create.placeholders.labelTemplate')
-          "
+          :placeholder="templatePlaceholder"
           @update:value="handleTemplateChange"
         />
       </a-form-item>

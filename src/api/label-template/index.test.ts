@@ -374,7 +374,7 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     ]);
   });
 
-  it("模板候选拉全分页，仅返回 ID 和名称", async () => {
+  it("模板候选拉全分页，保留数据类型供项目类型过滤", async () => {
     const { api, request } = await setup();
     const records = Array.from({ length: 102 }, (_, index) => ({
       id: index + 1,
@@ -418,10 +418,13 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     expect(all[0]).toEqual({
       id: "1",
       name: "候选1",
+      dataTypeId: "1",
     });
+    expect(all[100].dataTypeId).toBe("777");
     expect(all[101]).toEqual({
       id: "102",
       name: "候选102",
+      dataTypeId: "",
     });
   });
 
