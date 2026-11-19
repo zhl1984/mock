@@ -120,23 +120,31 @@ describe("真实检索服务接口", () => {
       expect(transport.request).toHaveBeenCalledTimes(1);
     },
   );
-  it("生成配置使用独立默认服务与模型，测试连接提交完整配置", async () => {
+  it("生成配置使用独立服务地址，连接测试从服务端获取模型名称", async () => {
     expect(defaultGenerationSettings).toEqual({
       enabled: true,
       endpoint: `${liveSearchRoot}/generation`,
-      model: "Qwen3-VL-2B-Instruct",
+      model: "",
     });
     const result = { ok: true, model: "Qwen3-VL-2B-Instruct", elapsedMs: 125 };
-    transport.request.mockResolvedValue({
-      data: { code: "0", data: result },
-    });
+    transport.request
+      .mockResolvedValueOnce({
+        data: { code: "0", data: { model: result.model } },
+      })
+      .mockResolvedValueOnce({
+        data: { code: "0", data: result },
+      });
     await expect(
       testGenerationConnection(defaultGenerationSettings),
     ).resolves.toEqual(result);
-    expect(transport.request).toHaveBeenCalledWith({
+    expect(transport.request).toHaveBeenNthCalledWith(1, {
+      method: "GET",
+      url: "/generation",
+    });
+    expect(transport.request).toHaveBeenNthCalledWith(2, {
       method: "POST",
       url: "/test/generation",
-      data: defaultGenerationSettings,
+      data: { ...defaultGenerationSettings, model: result.model },
     });
   });
   it("推荐请求包含用户、查询和场景名，手动刷新明确绕过缓存", async () => {
@@ -196,7 +204,10 @@ describe("真实检索服务接口", () => {
   ])("拒绝无效生成连接测试响应：%j", async (result) => {
     transport.request.mockResolvedValue({ data: { code: "0", data: result } });
     await expect(
-      testGenerationConnection(defaultGenerationSettings),
+      testGenerationConnection({
+        ...defaultGenerationSettings,
+        model: "model",
+      }),
     ).rejects.toThrow("服务返回的数据格式不正确");
   });
   it("连接测试实际调用服务端接口，不直接返回模拟成功", async () => {
@@ -476,12 +487,20 @@ describe("重排连接测试", () => {
   };
   it("调用真实图文重排测试并提交独立配置", async () => {
     const config = { ...defaultRerankerSettings, enabled: true };
-    transport.request.mockResolvedValue({ data: { code: "0", data: result } });
+    transport.request
+      .mockResolvedValueOnce({
+        data: { code: "0", data: { model: result.model } },
+      })
+      .mockResolvedValueOnce({ data: { code: "0", data: result } });
     await expect(testRerankerConnection(config)).resolves.toEqual(result);
-    expect(transport.request).toHaveBeenCalledWith({
+    expect(transport.request).toHaveBeenNthCalledWith(1, {
+      method: "GET",
+      url: "/reranker",
+    });
+    expect(transport.request).toHaveBeenNthCalledWith(2, {
       method: "POST",
       url: "/test/reranker",
-      data: config,
+      data: { ...config, model: result.model },
     });
   });
   it.each([
@@ -495,7 +514,7 @@ describe("重排连接测试", () => {
   ])("拒绝无效的重排模型响应 %j", async (data) => {
     transport.request.mockResolvedValue({ data: { code: "0", data } });
     await expect(
-      testRerankerConnection(defaultRerankerSettings),
+      testRerankerConnection({ ...defaultRerankerSettings, model: "model" }),
     ).rejects.toThrow("服务返回的数据格式不正确");
   });
   it("保留重排模型的业务错误", async () => {
@@ -503,38 +522,49 @@ describe("重排连接测试", () => {
       data: { code: "INVALID_REQUEST", message: "重排服务繁忙" },
     });
     await expect(
-      testRerankerConnection(defaultRerankerSettings),
+      testRerankerConnection({ ...defaultRerankerSettings, model: "model" }),
     ).rejects.toThrow("重排服务繁忙");
   });
 });
 
-it("多模态测试使用独立API并验证模型身份与耗时", async () => {
+it("多模态测试展示API实际返回的模型及耗时", async () => {
   expect(defaultMultimodalSettings.enabled).toBe(false);
+  expect(defaultMultimodalSettings.model).toBe("");
+  const config = {
+    ...defaultMultimodalSettings,
+    enabled: true,
+  };
   const result = {
     ok: true,
-    model: "Qwen2.5-VL-7B-Instruct-AWQ",
+    model: "active-vision-model",
     revision: "version",
     elapsedMs: 42,
   };
-  transport.request.mockResolvedValue({ data: { code: "0", data: result } });
-  await expect(
-    testMultimodalConnection(defaultMultimodalSettings),
-  ).resolves.toEqual(result);
+  transport.request
+    .mockResolvedValueOnce({
+      data: { code: "0", data: { model: "deployment-selected-vision-model" } },
+    })
+    .mockResolvedValueOnce({ data: { code: "0", data: result } });
+  await expect(testMultimodalConnection(config)).resolves.toEqual(result);
+  expect(transport.request).toHaveBeenNthCalledWith(1, {
+    method: "GET",
+    url: "/multimodal",
+  });
   expect(transport.request).toHaveBeenLastCalledWith({
     method: "POST",
     url: "/test/multimodal",
-    data: defaultMultimodalSettings,
+    data: { ...config, model: "deployment-selected-vision-model" },
   });
   for (const invalid of [
     null,
     {},
-    { ...result, model: "other" },
+    { ...result, model: " " },
     { ...result, revision: "" },
     { ...result, elapsedMs: -1 },
   ]) {
     transport.request.mockResolvedValue({ data: { code: "0", data: invalid } });
     await expect(
-      testMultimodalConnection(defaultMultimodalSettings),
+      testMultimodalConnection({ ...config, model: "model" }),
     ).rejects.toThrow();
   }
 });

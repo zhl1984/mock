@@ -7,7 +7,7 @@ import os
 import re
 import urllib.error
 import urllib.request
-from PIL import Image
+from PIL import Image, ImageDraw
 from repository import PUBLIC_ROOT
 
 MODEL = 'Qwen2.5-VL-7B-Instruct-AWQ'
@@ -29,6 +29,8 @@ def validate_config(config):
         raise ValueError('多模态大模型配置无效')
     if not all(isinstance(config.get(key, ''), str) for key in ('endpoint', 'model')):
         raise ValueError('多模态大模型地址和名称必须为文字')
+    if config['enabled'] and not config.get('model'):
+        config = {**config, 'model': MODEL}
     if config['enabled'] and (config.get('endpoint', '').rstrip('/') != ENDPOINT or config.get('model') != MODEL):
         raise ValueError('请输入本项目已部署的多模态大模型地址和名称')
     result = {key: config.get(key, '') for key in ('enabled', 'endpoint', 'model')}
@@ -134,16 +136,23 @@ class MultimodalClient:
             raise ValueError('多模态服务响应格式无效') from exc
 
     def test(self, config):
-        """A real red-image question verifies visual inference instead of echoing a fixed string."""
+        """Swap the shapes so a constant text response cannot pass the visual probe."""
         config = validate_config({**config, 'enabled': True})
-        image = io.BytesIO()
-        Image.new('RGB', (96, 96), 'red').save(image, 'PNG')
-        value = {'model': MODEL, 'messages': [{'role': 'user', 'content': [
-            {'type': 'text', 'text': 'What is the main color of this image? Answer with one color word.'},
-            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + base64.b64encode(image.getvalue()).decode()}}
-        ]}], 'max_tokens': 24, 'temperature': 0}
-        result = self.complete(config, value)
-        answer = result['choices'][0]['message']['content'].strip().lower()
-        if '红' not in answer and 'red' not in answer:
-            raise ValueError('多模态服务可连接，但视觉探针回答未通过')
-        return {'ok': True, 'model': MODEL, 'revision': REVISION}
+        for circle_on_left in (True, False):
+            image = Image.new('RGB', (448, 224), 'white')
+            draw = ImageDraw.Draw(image)
+            circle_x, square_x = (48, 272) if circle_on_left else (272, 48)
+            draw.ellipse((circle_x, 48, circle_x + 128, 176), fill='black')
+            draw.rectangle((square_x, 48, square_x + 128, 176), fill='black')
+            encoded = io.BytesIO()
+            image.save(encoded, 'PNG')
+            value = {'model': config['model'], 'messages': [{'role': 'user', 'content': [
+                {'type': 'text', 'text': 'Which black shape is on the left? Answer with one word: circle or square.'},
+                {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + base64.b64encode(encoded.getvalue()).decode()}}
+            ]}], 'max_tokens': 32, 'temperature': 0}
+            result = self.complete(config, value)
+            answer = result['choices'][0]['message']['content'].strip().lower().strip(' .。!！')
+            expected = ('circle', '圆形', '圆') if circle_on_left else ('square', '方形', '正方形')
+            if answer not in expected:
+                raise ValueError('多模态服务可连接，但视觉探针回答未通过')
+        return {'ok': True, 'model': result['model'], 'revision': result['revision']}

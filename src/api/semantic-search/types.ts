@@ -93,6 +93,8 @@ export interface Candidate {
 export interface SearchSettings {
   endpoint: string;
   model: string;
+  /** 旧配置未设置时保持图文向量开启。 */
+  vectorEnabled?: boolean;
   /** 独立生成服务；旧配置未包含此字段时由前端使用默认配置。 */
   generation?: GenerationSettings;
   /** 独立多模态图文模型，不替换推荐服务。 */

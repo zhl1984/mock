@@ -53,6 +53,23 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(self.client.put('/api/platform/settings', json=without_connections).status_code, 200)
         self.assertEqual(self.service.repo.state()['settings']['connections'], existing['connections'])
 
+    def test_vector_switch_blocks_new_work_without_blocking_imports(self):
+        path = '/api/platform'
+        existing = self.service.repo.state()['settings']
+        self.assertEqual(self.client.put(path+'/settings', json={**existing, 'vectorEnabled': False}).status_code, 200)
+        self.assertEqual(self.client.put(path+'/settings', json=existing).status_code, 200)
+        self.assertIs(self.client.get(path+'/state').json()['data']['settings']['vectorEnabled'], False)
+        image = io.BytesIO()
+        Image.new('RGB', (48, 32), 'red').save(image, 'PNG')
+        sample = self.service.store_image('pause.png', image.getvalue(), 'road-images/')
+        dataset = self.service.create_dataset({'name': 'target', 'sceneIds': [1], 'autoVector': True}, [sample['id']])
+        query = {'datasetIds': [dataset['id']], 'sceneId': 1, 'text': '汽车'}
+        self.assertEqual(self.service.repo.state()['jobs'], [])
+        self.assertEqual(self.client.post(f"{path}/datasets/{dataset['id']}/vectors").status_code, 400)
+        self.assertEqual(self.client.post(path+'/searches', json={'userId': 'tester', 'query': query}).status_code, 400)
+        self.assertEqual(self.client.put(path+'/settings', json={**existing, 'vectorEnabled': True}).status_code, 200)
+        self.assertEqual(self.client.post(f"{path}/datasets/{dataset['id']}/vectors").status_code, 200)
+
     def test_append_route_commits_members_and_candidates_together(self):
         image = io.BytesIO()
         Image.new('RGB', (48, 32), 'red').save(image, 'PNG')
