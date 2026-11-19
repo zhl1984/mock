@@ -193,6 +193,14 @@ export default {
     },
   },
   header: {
+    merchant: {
+      close: "关闭",
+      title: "切换商户",
+      current: "当前商户",
+      others: "其他商户",
+      search: "请输入商户关键词",
+      empty: "暂无匹配的商户",
+    },
     help: "帮助中心",
     messages: "消息中心",
     theme: {
