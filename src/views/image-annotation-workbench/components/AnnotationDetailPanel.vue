@@ -656,11 +656,12 @@ function handleHeaderPointerDown(event: PointerEvent): void {
 }
 .adp-header {
   display: flex;
-  height: 55px;
+  box-sizing: border-box;
+  height: var(--iaw-panel-header-height, 48px);
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--iaw-card-border, #20314a);
   cursor: grab;
   user-select: none;
@@ -717,7 +718,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
   min-height: 0;
   flex: 0 1 auto;
   overflow-y: auto;
-  padding: 16px;
+  padding: 16px 12px 16px 12px;
   // 隐藏滚动条但保留原生滚动和控件聚焦时的自动滚入。
   scrollbar-width: none;
 }
@@ -730,7 +731,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
   background: var(--iaw-control-border, #2a405d);
 }
 .adp-quality-comment-header {
-  padding: 0 16px;
+  padding: 0 12px;
   color: inherit;
 }
 .adp-quality-comment-header strong {
@@ -796,7 +797,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
 }
 .adp-footer {
   flex-shrink: 0;
-  padding: 14px 16px;
+  padding: 14px 12px 14px 12px;
   border-top: 1px solid var(--iaw-card-border, #20314a);
   background: var(--iaw-card-bg, #0b1220);
 }

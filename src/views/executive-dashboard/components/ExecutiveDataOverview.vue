@@ -86,10 +86,12 @@ const percent = (value: number) =>
           class="edo-metric"
           :class="{ 'edo-metric--divided': index > 0 }"
         >
-          <div class="edo-icon"><component :is="item.icon" /></div>
+          <div class="edo-icon statistic-card-icon">
+            <component :is="item.icon" />
+          </div>
           <div>
-            <div class="edo-label">{{ $t(item.label) }}</div>
-            <div class="edo-value">{{ item.displayValue }}</div>
+            <div class="edo-label font-xs">{{ $t(item.label) }}</div>
+            <div class="edo-value font-xxl">{{ item.displayValue }}</div>
           </div>
         </div>
       </div>
@@ -101,16 +103,18 @@ const percent = (value: number) =>
         </div>
         <div class="edo-composition-values">
           <div>
-            <strong>{{
+            <strong class="font-xxl">{{
               formatAutoUnit(displayedComposition.manual, 0)
             }}</strong>
-            <span>{{
+            <span class="font-xs">{{
               $t("executiveDashboard.dataOverview.composition.manual")
             }}</span>
           </div>
           <div>
-            <strong>{{ formatAutoUnit(displayedComposition.model, 0) }}</strong>
-            <span>{{
+            <strong class="font-xxl">{{
+              formatAutoUnit(displayedComposition.model, 0)
+            }}</strong>
+            <span class="font-xs">{{
               $t("executiveDashboard.dataOverview.composition.model")
             }}</span>
           </div>
@@ -205,8 +209,6 @@ const percent = (value: number) =>
 }
 .edo-icon {
   display: grid;
-  width: 44px;
-  height: 44px;
   place-items: center;
   border-radius: 50%;
   color: #1677ff;
@@ -219,7 +221,6 @@ const percent = (value: number) =>
 }
 .edo-value {
   color: var(--dm-text);
-  font-size: 24px;
 }
 .edo-grid {
   display: grid;
@@ -239,7 +240,6 @@ const percent = (value: number) =>
 }
 .edo-composition-values strong {
   color: var(--dm-text);
-  font-size: 24px;
 }
 .edo-progress-label,
 .edo-progress-legend {

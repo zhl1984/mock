@@ -31,6 +31,7 @@ import {
 } from "./mock-data";
 import { useAnnotationFrames } from "./useAnnotationFrames";
 import { useAnnotationSequence } from "./useAnnotationSequence";
+import { useWorkbenchLayout } from "./useWorkbenchLayout";
 import { provideAnnotationLabelColors } from "./useAnnotationLabelColors";
 import { createSequence } from "./sequence";
 import type {
@@ -203,6 +204,11 @@ const isResultPanelOpen = ref(true);
 const resultPanel = ref<InstanceType<typeof AnnotationResultPanel>>();
 const isLightTheme = ref(true);
 const workbenchRoot = ref<HTMLElement>();
+const stageColumn = ref<HTMLElement>();
+const { style: workbenchLayoutStyle } = useWorkbenchLayout(
+  () => stageColumn.value,
+  () => annotationCanvas.value?.element,
+);
 const copiedObject = ref<ImageAnnotationResult>();
 const clipboardEnabled = computed(
   () =>
@@ -1216,6 +1222,7 @@ function handleToolDragStart(
     <main
       ref="workbenchRoot"
       class="image-annotation-workbench annotation-workbench"
+      :style="workbenchLayoutStyle"
       :class="{
         'image-annotation-workbench--light': isLightTheme,
         'annotation-workbench--light': isLightTheme,
@@ -1402,7 +1409,7 @@ function handleToolDragStart(
             @show-measurement-change="showMeasurement = $event"
           />
         </aside>
-        <div class="iaw-stage-column">
+        <div ref="stageColumn" class="iaw-stage-column">
           <AnnotationCanvas
             ref="annotationCanvas"
             :key="sampleId"
@@ -1526,7 +1533,7 @@ function handleToolDragStart(
         :closable="!storageBusy"
         :mask-closable="!storageBusy"
         :keyboard="!storageBusy"
-        :wrap-class-name="`designer-modal iaw-sample-comment-modal iaw-quality-comment-modal${isLightTheme ? ' designer-modal--light iaw-quality-comment-modal--light' : ''}`"
+        :wrap-class-name="`designer-modal designer-modal--2d iaw-sample-comment-modal iaw-quality-comment-modal${isLightTheme ? ' designer-modal--light iaw-quality-comment-modal--light' : ''}`"
         centered
         @ok="handleSampleCommentSave"
         @cancel="handleSampleCommentClose"
@@ -1559,7 +1566,7 @@ function handleToolDragStart(
       <a-modal
         :open="qualityCommentOpen"
         title="审核批注"
-        :wrap-class-name="`designer-modal iaw-quality-comment-modal${isLightTheme ? ' designer-modal--light iaw-quality-comment-modal--light' : ''}`"
+        :wrap-class-name="`designer-modal designer-modal--2d iaw-quality-comment-modal${isLightTheme ? ' designer-modal--light iaw-quality-comment-modal--light' : ''}`"
         centered
         @cancel="handleQualityCommentClose"
       >
@@ -1599,7 +1606,7 @@ function handleToolDragStart(
         :closable="!storageBusy"
         :mask-closable="!storageBusy"
         :keyboard="!storageBusy"
-        :wrap-class-name="`designer-modal iaw-sample-comment-modal iaw-quality-comment-modal${isLightTheme ? ' designer-modal--light iaw-quality-comment-modal--light' : ''}`"
+        :wrap-class-name="`designer-modal designer-modal--2d iaw-sample-comment-modal iaw-quality-comment-modal${isLightTheme ? ' designer-modal--light iaw-quality-comment-modal--light' : ''}`"
         :width="480"
         centered
         @ok="handleRejectConfirm"
@@ -1633,7 +1640,17 @@ function handleToolDragStart(
   --iaw-hover-border: #213f68;
   --iaw-text-hover: #eef4ff;
   // 以 PRD 宿主实际分配的空间布局，容器查询也随侧栏拖宽即时生效。
-  --iaw-result-panel-width: clamp(220px, 32cqw, 358px);
+  --iaw-result-panel-width: 358px;
+  --iaw-card-gap: 12px;
+  --iaw-tool-button-size: 48px;
+  --iaw-toolbar-width: 48px;
+  --iaw-toolbar-gap: 0px;
+  --iaw-toolbar-padding: 0px;
+  --iaw-toolbar-top-padding: 8px;
+  --iaw-tool-state-size: 32px;
+  --iaw-header-button-size: 32px;
+  --iaw-function-rail-width: 48px;
+  --iaw-panel-header-height: 48px;
   container: image-workbench / inline-size;
   box-sizing: border-box;
   display: flex;
@@ -1641,9 +1658,9 @@ function handleToolDragStart(
   min-width: 0;
   height: 100%;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--iaw-card-gap, 12px);
   overflow: hidden;
-  padding: 10px;
+  padding: var(--iaw-card-gap, 12px);
   background: var(--iaw-page-bg, #070b12);
   color: var(--iaw-text, #dce6f5);
   // 全屏页面不经过主布局，需明确基准字号以防组件图标继承 html 的 rem 基线。
@@ -2025,14 +2042,14 @@ function handleToolDragStart(
   display: flex;
   min-height: 0;
   flex: 1;
-  gap: 10px;
+  gap: var(--iaw-card-gap, 12px);
 }
 .iaw-stage-column {
   display: flex;
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--iaw-card-gap, 12px);
 }
 
 .image-annotation-workbench--light .iaw-header {

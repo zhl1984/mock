@@ -527,10 +527,12 @@ onMounted(() => {
   <div class="project-management-page">
     <div class="project-summary">
       <div v-for="card in cards" :key="card.tone" class="summary-card">
-        <div class="summary-card__icon"><component :is="card.icon" /></div>
+        <div class="summary-card__icon statistic-card-icon">
+          <component :is="card.icon" />
+        </div>
         <div class="summary-card__content">
-          <span>{{ card.label }}</span>
-          <strong>{{ card.value }}</strong>
+          <span class="font-xs">{{ card.label }}</span>
+          <strong class="font-xxl">{{ card.value }}</strong>
         </div>
       </div>
     </div>
@@ -684,9 +686,6 @@ onMounted(() => {
 
 .summary-card__icon {
   display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
   place-items: center;
   border-radius: 50%;
   color: #1677ff !important;
@@ -705,7 +704,6 @@ onMounted(() => {
 
 .summary-card span {
   display: block;
-  font-size: 0.13rem;
   font-weight: 400;
 }
 
@@ -713,7 +711,6 @@ onMounted(() => {
   display: block;
   margin-top: 10px;
   color: var(--dm-text);
-  font-size: 0.28rem;
   font-weight: 400;
   line-height: 1;
 }

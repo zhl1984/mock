@@ -164,19 +164,22 @@ const completionPercentDisplay = computed(() =>
     class="pts-data-section"
     aria-labelledby="project-data-statistics-title"
   >
+    <h2 id="project-data-statistics-title" class="pts-title font-md">
+      {{ t("taskManagement.projectTasks.statistics.dataTitle") }}
+    </h2>
     <div class="pts-data-summary">
       <div>
-        <h2 id="project-data-statistics-title" class="pts-title font-md">
+        <h3 class="pts-title font-xs">
           {{ t("taskManagement.projectTasks.statistics.dataTotal") }}
-        </h2>
-        <p class="pts-data-total font-xxxl">{{ totalDisplay }}</p>
+        </h3>
+        <p class="pts-data-total font-xxl">{{ totalDisplay }}</p>
       </div>
       <div class="pts-data-progress">
-        <h3 class="pts-title font-md">
+        <h3 class="pts-title font-xs">
           {{ t("taskManagement.projectTasks.statistics.percentage") }}
         </h3>
         <p
-          class="pts-data-completion pts-data-total font-xxxl"
+          class="pts-data-completion pts-data-total font-xxl"
           :aria-label="t('taskManagement.projectTasks.statistics.progress')"
         >
           {{ completionPercentDisplay }}
@@ -237,6 +240,9 @@ const completionPercentDisplay = computed(() =>
 }
 .pts-data-section {
   container-type: inline-size;
+  /* 窄屏图例换行时允许卡片增高，避免标题挤占图表及底部留白。 */
+  height: auto;
+  min-height: 300px;
 }
 .pts-task-section {
   container-type: inline-size;
@@ -318,6 +324,7 @@ const completionPercentDisplay = computed(() =>
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
+  margin-top: 16px;
 }
 .pts-data-total {
   margin: 8px 0 0;
@@ -349,8 +356,8 @@ const completionPercentDisplay = computed(() =>
   line-height: 24px;
 }
 .pts-data-visualization {
-  /* 图例与条形图共用留白，整体向下偏移10px。 */
-  margin-top: 72px;
+  /* 标题下增加汇总行后，图例及条状图仍保留独立留白并整体下移。 */
+  margin-top: 48px;
 }
 .pts-data-swatch {
   width: 12px;
@@ -379,7 +386,7 @@ const completionPercentDisplay = computed(() =>
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .pts-data-visualization {
-    margin-top: 34px;
+    margin-top: 8px;
   }
 }
 @container (max-width: 440px) {

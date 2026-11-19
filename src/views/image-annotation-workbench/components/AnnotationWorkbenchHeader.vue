@@ -51,9 +51,11 @@ const modeLabel = computed(() =>
   props.isQualityMode ? "审核模式" : "标注模式",
 );
 // 2D提交状态优先于保存状态；未提交及医疗继续反映是否已保存。
-const statusComplete = computed(
-  () => props.isSaved || (!props.medical && props.isSubmitted),
-);
+const statusDotClass = computed(() => ({
+  "iaw-status-dot--saved":
+    props.isSaved && (props.medical || !props.isSubmitted),
+  "iaw-status-dot--submitted": !props.medical && props.isSubmitted,
+}));
 const statusLabel = computed(() =>
   t(
     `imageAnnotationWorkbench.submission.${
@@ -70,10 +72,10 @@ const statusLabel = computed(() =>
   <header class="iaw-header" :class="{ 'iaw-header--light': isLightTheme }">
     <div class="iaw-actions">
       <div class="iaw-status">
-        <span
-          :class="{ 'iaw-status-dot--saved': statusComplete }"
-          class="iaw-status-dot"
-        /><span class="iaw-status-label">{{ statusLabel }}</span>
+        <span :class="statusDotClass" class="iaw-status-dot" /><span
+          class="iaw-status-label"
+          >{{ statusLabel }}</span
+        >
       </div>
       <span class="iaw-divider" />
       <span class="iaw-mode" :class="{ 'iaw-mode--review': isQualityMode }">
@@ -308,8 +310,8 @@ const statusLabel = computed(() =>
 :deep(.arp-sample-comment) {
   box-sizing: border-box;
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: var(--iaw-header-button-size, 30px);
+  height: var(--iaw-header-button-size, 30px);
   flex-shrink: 0;
   padding: 0;
   place-items: center;
@@ -427,6 +429,10 @@ const statusLabel = computed(() =>
   text-overflow: ellipsis;
 }
 .iaw-status-dot--saved {
+  background: #52c41a;
+  box-shadow: 0 0 7px rgba(82, 196, 26, 0.7);
+}
+.iaw-status-dot--submitted {
   background: #1668dc;
   box-shadow: 0 0 7px rgba(22, 104, 220, 0.7);
 }

@@ -125,13 +125,15 @@ const performanceItems = computed(() =>
         class="mpo-metric"
         :class="{ 'mpo-metric--divided': index % 3 !== 0 }"
       >
-        <div class="mpo-icon"><component :is="item.icon" /></div>
+        <div class="mpo-icon statistic-card-icon">
+          <component :is="item.icon" />
+        </div>
         <div class="mpo-content">
-          <div class="mpo-label">
+          <div class="mpo-label font-xs">
             <span>{{ item.label }}</span>
             <CalculationRuleHint :rule="item.rule" />
           </div>
-          <div class="mpo-value">{{ item.displayValue }}</div>
+          <div class="mpo-value font-xxl">{{ item.displayValue }}</div>
         </div>
       </div>
     </div>
@@ -192,9 +194,6 @@ const performanceItems = computed(() =>
 
 .mpo-icon {
   display: grid;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
   place-items: center;
   border-radius: 50%;
   color: #1677ff;
@@ -212,13 +211,11 @@ const performanceItems = computed(() =>
   gap: 4px;
   margin-bottom: 12px;
   color: var(--dm-text-1);
-  font-size: 12px;
   white-space: nowrap;
 }
 
 .mpo-value {
   color: var(--dm-text);
-  font-size: 22px;
   line-height: 1;
   white-space: nowrap;
 }

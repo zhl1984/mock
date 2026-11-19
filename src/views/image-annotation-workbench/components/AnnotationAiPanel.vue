@@ -347,26 +347,45 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
   flex-shrink: 0;
 }
 .aip-trigger {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: var(--iaw-tool-button-size, 48px);
+  height: var(--iaw-tool-button-size, 48px);
   padding: 0;
   place-items: center;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--iaw-tool-text, #a7b5c9);
   cursor: pointer;
 }
+.aip-trigger::before {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  content: "";
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--iaw-tool-state-border, transparent);
+  border-radius: 8px;
+  background: var(--iaw-tool-state-bg, transparent);
+  pointer-events: none;
+}
+
 .aip-trigger:hover:not(:disabled),
 .aip-trigger:focus-visible {
-  border-color: #1e3b5d;
-  background: #101c2d;
+  --iaw-tool-state-border: #1e3b5d;
+  --iaw-tool-state-bg: #101c2d;
   color: var(--iaw-text-hover, #eef4ff);
 }
 .aip-trigger.iaw-tool--active {
-  border-color: #2f72f6;
-  background: #2f72f6;
+  --iaw-tool-state-border: #2f72f6;
+  --iaw-tool-state-bg: #2f72f6;
   color: #fff;
 }
 .aip-trigger:disabled {
@@ -379,8 +398,8 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
 .aip--light .aip-trigger:hover:not(:disabled),
 .aip--light .aip-trigger:focus-visible,
 .aip--light .aip-trigger.iaw-tool--active {
-  border-color: var(--dm-primary, #1677ff);
-  background: var(--dm-primary-bg, #e6f4ff);
+  --iaw-tool-state-border: var(--dm-primary, #1677ff);
+  --iaw-tool-state-bg: var(--dm-primary-bg, #e6f4ff);
   color: var(--dm-primary, #1677ff);
 }
 .aip-icon {

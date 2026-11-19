@@ -14,6 +14,54 @@ textarea.ant-input.app-description-textarea:disabled,
   resize: none;
 }
 
+/* 二级页面统一尺寸，仅约束内容区，覆盖业务历史高度且不影响弹窗与操作栏。 */
+.app-form-page .afp-body,
+.form-shell-page__body,
+.merchant-form-page .mfp-body {
+  input.ant-input,
+  .ant-input-affix-wrapper,
+  .ant-picker,
+  .ant-input-number,
+  .ant-select-single,
+  .ant-select-single .ant-select-selector {
+    height: 32px !important;
+    min-height: 32px !important;
+  }
+
+  /* 前后缀容器已经提供内边距，内层输入框不能再次占用整行高度。 */
+  .ant-input-affix-wrapper input.ant-input {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .ant-input-number-input {
+    height: 30px !important;
+  }
+
+  .ant-select-single .ant-select-selection-search-input {
+    height: 30px !important;
+  }
+
+  .ant-select-single .ant-select-selection-item,
+  .ant-select-single .ant-select-selection-placeholder {
+    line-height: 30px !important;
+  }
+
+  /* 多选项可换行，不能用固定高度裁切已选内容。 */
+  .ant-select-multiple,
+  .ant-select-multiple .ant-select-selector {
+    min-height: 32px !important;
+  }
+
+  /* 初始高度可被用户拖拽产生的内联高度覆盖，保留文本域缩放能力。 */
+  textarea.ant-input.app-description-textarea,
+  .app-description-textarea textarea.ant-input {
+    height: 32px;
+    min-height: 32px !important;
+    padding: 4px 11px;
+  }
+}
+
 /* 通用表单弹窗视觉基线；业务组件通过 form-modal 类启用，避免影响普通 Modal。 */
 .form-modal {
   .ant-modal-content {

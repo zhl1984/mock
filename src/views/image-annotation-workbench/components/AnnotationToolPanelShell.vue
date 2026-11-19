@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
   color: var(--iaw-text, #dce6f5);
   box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
 }
-/* 两层三角形成连续的细边框，横向跨越卡片之间的 10px 间距。 */
+/* 两层三角形成连续的细边框，横向跨越卡片之间的 12px 间距。 */
 .annotation-tool-panel::before,
 .annotation-tool-panel::after {
   position: absolute;
@@ -149,12 +149,12 @@ onBeforeUnmount(() => {
   transform: translateY(-50%);
   border-top: 10px solid transparent;
   border-bottom: 10px solid transparent;
-  border-right: 10px solid var(--atp-border);
-  left: -10px;
+  border-right: var(--iaw-card-gap, 12px) solid var(--atp-border);
+  left: calc(-1 * var(--iaw-card-gap, 12px));
   pointer-events: none;
 }
 .annotation-tool-panel::after {
-  left: -9px;
+  left: calc(1px - var(--iaw-card-gap, 12px));
   border-top-width: 9px;
   border-bottom-width: 9px;
   border-right-color: var(--atp-bg);
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 12px;
   max-height: var(--atp-content-height, 100%);
-  padding: 16px;
+  padding: 16px 12px 16px 12px;
   overflow-y: auto;
   scrollbar-width: none;
   border-radius: inherit;

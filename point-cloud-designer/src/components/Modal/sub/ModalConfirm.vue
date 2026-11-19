@@ -1,5 +1,5 @@
 <template>
-    <div class="modal-confirm" style="padding-left: 40px">
+    <div class="modal-confirm">
         <div style="font-size: 16px; line-height: 32px"> {{ data.content }}</div>
         <div style="font-size: 14px; line-height: 24px"> {{ data.subContent }}</div>
 

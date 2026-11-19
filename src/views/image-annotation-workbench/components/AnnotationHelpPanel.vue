@@ -174,7 +174,9 @@ function handleClose(): void {
       :footer="null"
       :get-container="false"
       :wrap-class-name="
-        light ? 'designer-modal designer-modal--light' : 'designer-modal'
+        light
+          ? 'designer-modal designer-modal--2d designer-modal--light'
+          : 'designer-modal designer-modal--2d'
       "
       centered
       destroy-on-close
@@ -270,7 +272,7 @@ function handleClose(): void {
   color: var(--ahp-text);
 }
 .annotation-help-panel :deep(.ant-modal-header) {
-  padding: 16px 24px;
+  padding: 16px 12px 16px 12px;
   margin: 0;
   border-bottom: 1px solid var(--ahp-border);
   background: transparent;
@@ -280,7 +282,7 @@ function handleClose(): void {
   color: var(--ahp-text);
 }
 .annotation-help-panel :deep(.ant-modal-body) {
-  padding: 24px;
+  padding: 24px 12px 24px 12px;
 }
 .ahp-search-row {
   display: flex;
@@ -312,7 +314,7 @@ function handleClose(): void {
   max-height: calc(90vh - 170px);
   overflow-y: auto;
   scrollbar-width: none;
-  padding-right: 16px;
+  padding-right: 0;
 }
 .ahp-content::-webkit-scrollbar {
   display: none;
@@ -389,7 +391,7 @@ function handleClose(): void {
     padding-left: 0;
   }
   .ahp-content {
-    padding-right: 4px;
+    padding-right: 0;
   }
 }
 </style>

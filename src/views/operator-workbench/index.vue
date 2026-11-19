@@ -445,13 +445,13 @@ onBeforeUnmount(() => {
             </p>
             <div class="ow-project-stats">
               <div>
-                <span class="font-base">{{ project.taskLabelDisplay }}</span
+                <span class="font-xs">{{ project.taskLabelDisplay }}</span
                 ><strong class="font-xxl">{{
                   project.availableTaskCount
                 }}</strong>
               </div>
               <div>
-                <span class="font-base">{{ project.sampleLabelDisplay }}</span
+                <span class="font-xs">{{ project.sampleLabelDisplay }}</span
                 ><strong class="font-xxl">{{
                   project.availableSampleCount
                 }}</strong>

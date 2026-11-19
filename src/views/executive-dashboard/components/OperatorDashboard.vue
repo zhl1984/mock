@@ -700,10 +700,10 @@ function handleRefresh(): void {
               :key="item.label"
               class="operator-chart-card__summary-item"
             >
-              <span class="operator-chart-card__summary-label"
+              <span class="operator-chart-card__summary-label font-xs"
                 ><span>{{ item.label }}</span
                 ><CalculationRuleHint :rule="item.rule" /></span
-              ><strong>{{ item.value }}</strong>
+              ><strong class="font-xxl">{{ item.value }}</strong>
             </div>
           </div>
           <div
@@ -855,12 +855,10 @@ function handleRefresh(): void {
 }
 .operator-chart-card__summary-label {
   color: var(--dm-text-2);
-  font-size: 12px;
 }
 .operator-chart-card__summary-item strong {
   margin-top: 8px;
   color: var(--dm-text);
-  font-size: 22px;
   line-height: 1;
 }
 .operator-chart-card__canvas {

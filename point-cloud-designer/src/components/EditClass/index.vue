@@ -320,7 +320,7 @@
         flex-shrink: 0;
         align-items: center;
         justify-content: space-between;
-        padding: 0 14px;
+        padding: 0 12px;
         border-bottom: 1px solid var(--pc-property-border, #20314a);
         background: var(--pc-property-header, #0b1220);
         cursor: grab;
@@ -364,7 +364,7 @@
         overflow-y: auto;
         overflow-x: hidden;
         min-height: 0;
-        padding: 16px;
+        padding: 16px 12px 16px 12px;
     }
     .edit-class-common .pc-property-field {
         display: flex;
@@ -528,7 +528,7 @@
     }
     .edit-class-common .pc-object-comment-footer {
         flex-shrink: 0;
-        padding: 14px 16px;
+        padding: 14px 12px 14px 12px;
         border-top: 1px solid var(--pc-property-border, #20314a);
         background: var(--pc-property-header, #0b1220);
     }

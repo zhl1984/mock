@@ -485,13 +485,11 @@ describe("label template editor", () => {
     ).toHaveLength(4);
     expect(section.querySelector("[data-model-matching-body]")).toBeNull();
     const detail = container.querySelector('[data-model-label-row="truck"]')!;
-    expect(detail.textContent?.replace(/\s/g, "")).toContain("卡车→模型标签");
+    expect(detail.querySelector("button")?.textContent).toContain("卡车");
     expect(
-      [
-        ...container.querySelectorAll(
-          ".label-editor-model-matching-platform strong",
-        ),
-      ].map((item) => item.textContent?.trim()),
+      [...container.querySelectorAll(".label-editor-mapping-name")].map(
+        (item) => item.textContent?.trim(),
+      ),
     ).toEqual(["小轿车", "suv", "公交车", "卡车"]);
     expect(detail.querySelector('[aria-label="模型对应标签"]')).not.toBeNull();
 
@@ -963,6 +961,81 @@ describe("label template editor", () => {
     await nextTick();
     expect(container.querySelectorAll("[data-label-row]")).toHaveLength(5);
   });
+
+  it.each(["label", "global"] as const)(
+    "新建%s标签无默认属性，保存回显后主动新增才生成第一行",
+    async (kind) => {
+      let container = await mountEditor();
+      if (kind === "global") {
+        container
+          .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')!
+          .click();
+        await nextTick();
+      }
+      button(
+        container.querySelector('[data-editor-section="label-groups"]')!,
+        "新增标签",
+      ).click();
+      await nextTick();
+      const newRow = container.querySelector(`[data-new-label="${kind}"]`)!;
+      const name = newRow.querySelector<HTMLInputElement>("input.ant-input")!;
+      name.value = "无属性新标签";
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+      await nextTick();
+      newRow
+        .querySelector<HTMLButtonElement>('button[aria-label="新增标签"]')!
+        .click();
+      await nextTick();
+      expect(container.querySelectorAll("[data-attribute-row]")).toHaveLength(
+        0,
+      );
+      expect(
+        container.querySelector("[data-attribute-value-config]"),
+      ).toBeNull();
+      const { data } = await exportDraft(container);
+      const collection = kind === "label" ? data.labels : data.globalLabels;
+      const created = collection.find(
+        (item) => item.displayName === "无属性新标签",
+      )!;
+      expect(created.attributes).toEqual([]);
+      button(container.querySelector("[data-editor-footer]")!, "确认").click();
+      await vi.waitFor(async () => {
+        const saved = await getLabelTemplateEditorData("0001");
+        const savedLabels =
+          kind === "label" ? saved.labels : saved.globalLabels;
+        expect(
+          savedLabels.find((item) => item.id === created.id)?.attributes,
+        ).toEqual([]);
+      });
+      dispose();
+      container = await mountEditor();
+      if (kind === "global") {
+        container
+          .querySelector<HTMLButtonElement>('[data-label-group-tab="global"]')!
+          .click();
+        await nextTick();
+      }
+      container
+        .querySelector<HTMLElement>(
+          kind === "label"
+            ? `[data-label-row="${created.id}"]`
+            : `[data-global-label-row="${created.id}"]`,
+        )!
+        .click();
+      await nextTick();
+      expect(container.querySelectorAll("[data-attribute-row]")).toHaveLength(
+        0,
+      );
+      button(container, "新增属性").click();
+      await nextTick();
+      expect(container.querySelectorAll("[data-attribute-row]")).toHaveLength(
+        1,
+      );
+      expect(
+        container.querySelector('[data-attribute-value-config="text"]'),
+      ).not.toBeNull();
+    },
+  );
 
   it.each(["label", "global"] as const)(
     "%s 标签可删除最后一条属性，导出和保存回显保留空列表",

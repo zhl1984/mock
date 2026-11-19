@@ -45,7 +45,7 @@ const hasSelection = computed(
 );
 const modalClass = computed(
   () =>
-    `designer-modal iaw-attribute-sync-modal${props.light ? " designer-modal--light" : ""}`,
+    `designer-modal designer-modal--2d iaw-attribute-sync-modal${props.light ? " designer-modal--light" : ""}`,
 );
 // 浮层挂载到body，显式提供主题保证数字框和复选框在深色模式可辨识。
 const controlTheme = computed(() => ({
@@ -173,7 +173,7 @@ function handleConfirm(): void {
     font-weight: 600;
   }
   .ant-modal .ant-modal-body {
-    padding: 24px;
+    padding: 24px 12px 24px 12px;
   }
   .ant-modal .ias-form .ant-form-item {
     margin-bottom: 24px;

@@ -161,14 +161,18 @@ const option = computed<EChartsOption>(() => ({
           </div>
           <div class="mip-segment-summary">
             <div>
-              <strong>{{ annotationSummary.manualCount }}</strong>
-              <span>{{
+              <strong class="font-xxl">{{
+                annotationSummary.manualCount
+              }}</strong>
+              <span class="font-xs">{{
                 t("projectManagement.detail.modelIteration.chart.manual")
               }}</span>
             </div>
             <div>
-              <strong>{{ annotationSummary.modelCount }}</strong>
-              <span>{{
+              <strong class="font-xxl">{{
+                annotationSummary.modelCount
+              }}</strong>
+              <span class="font-xs">{{
                 t("projectManagement.detail.modelIteration.chart.preLabel")
               }}</span>
             </div>
@@ -308,13 +312,14 @@ const option = computed<EChartsOption>(() => ({
 }
 .mip-segment-summary strong {
   color: var(--dm-text);
-  font-size: 0.28rem;
   font-weight: 400;
   line-height: 1;
 }
 .mip-segment-summary span,
 .mip-segment-labels {
   color: var(--dm-text-2);
+}
+.mip-segment-labels {
   font-size: 14px;
 }
 .mip-segment-bar {

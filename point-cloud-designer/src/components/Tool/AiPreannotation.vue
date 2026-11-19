@@ -342,7 +342,7 @@
         display: flex;
         flex-direction: column;
         gap: 12px;
-        padding: 16px;
+        padding: 16px 12px 16px 12px;
         box-sizing: border-box;
         max-height: var(--pc-ai-height);
         overflow-y: auto;

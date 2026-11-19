@@ -436,24 +436,42 @@ onBeforeUnmount(() => {
   padding-top: 12px;
 }
 .aws-trigger {
+  position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: var(--iaw-tool-button-size, 48px);
+  height: var(--iaw-tool-button-size, 48px);
   place-items: center;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--iaw-tool-text, #a7b5c9);
   cursor: pointer;
 }
+.aws-trigger::before {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  content: "";
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--iaw-tool-state-border, transparent);
+  border-radius: 8px;
+  background: var(--iaw-tool-state-bg, transparent);
+  pointer-events: none;
+}
+
 .aws--light .aws-trigger {
   color: #595959;
 }
 .aws-trigger:hover,
 .aws-trigger:focus-visible,
 .aws-trigger.aws-trigger--active {
-  background: color-mix(in srgb, var(--dm-primary) 12%, transparent);
+  --iaw-tool-state-bg: color-mix(in srgb, var(--dm-primary) 12%, transparent);
   color: var(--dm-primary);
 }
 .aws-panel {
@@ -539,7 +557,7 @@ onBeforeUnmount(() => {
   bottom: var(--aws-workspace-bottom);
 }
 .aws-popover.ant-popover-placement-rightBottom {
-  padding-left: 15px;
+  padding-left: 17px;
 }
 .aws-popover--light {
   --aws-panel-bg: #fff;
@@ -548,7 +566,7 @@ onBeforeUnmount(() => {
 .aws-popover .ant-popover-inner {
   position: relative;
   box-sizing: border-box;
-  padding: 16px;
+  padding: 16px 12px 16px 12px;
   border: 1px solid var(--aws-panel-border);
   border-radius: 8px;
   background: var(--aws-panel-bg);
@@ -562,18 +580,18 @@ onBeforeUnmount(() => {
 .aws-popover .ant-popover-inner::after {
   position: absolute;
   top: calc(100% - 18px);
-  left: -10px;
+  left: -12px;
   width: 0;
   height: 0;
   content: "";
   transform: translateY(-50%);
   border-top: 10px solid transparent;
   border-bottom: 10px solid transparent;
-  border-right: 10px solid var(--aws-panel-border);
+  border-right: 12px solid var(--aws-panel-border);
   pointer-events: none;
 }
 .aws-popover .ant-popover-inner::after {
-  left: -9px;
+  left: -11px;
   border-top-width: 9px;
   border-bottom-width: 9px;
   border-right-color: var(--aws-panel-bg);

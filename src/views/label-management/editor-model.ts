@@ -4,6 +4,12 @@ import {
   writeSavedLabelEditor,
 } from "./editor-storage";
 import { getLabelTemplateMock } from "./mock-data";
+import { MODEL_OUTPUT_LABELS_MOCK } from "@/api/label-template-editor";
+import {
+  normalizeAttributeMatches,
+  reconcileModelMatches,
+  type LabelAttributeMatch,
+} from "./model-mappings";
 
 import type {
   LabelEditorAttribute,
@@ -41,17 +47,14 @@ export type LabelEditorItem = {
 export type LabelModelMatch = {
   labelId: string;
   modelLabel: string | undefined;
+  /** 可选以兼容仅配置标签关系的历史模板。 */
+  attributeMatches?: LabelAttributeMatch[];
 };
 
 /** 模型输出标签选项适配层；后续可替换为模型服务接口返回值。 */
-export const MODEL_OUTPUT_LABEL_OPTIONS = [
-  { value: "car", label: "car" },
-  { value: "suv", label: "suv" },
-  { value: "bus", label: "bus" },
-  { value: "truck", label: "truck" },
-  { value: "pedestrian", label: "pedestrian" },
-  { value: "cyclist", label: "cyclist" },
-];
+export const MODEL_OUTPUT_LABEL_OPTIONS = MODEL_OUTPUT_LABELS_MOCK.map(
+  ({ value, label }) => ({ value, label }),
+);
 
 export type LabelTemplateEditorData = {
   /** 自定义标签的规则绑定，旧快照缺失时全部关闭。 */
@@ -223,8 +226,19 @@ function normalizeEditorData(
         .map((match) => ({
           labelId: match.labelId,
           modelLabel: match.modelLabel || undefined,
+          ...(match.attributeMatches === undefined
+            ? {}
+            : {
+                attributeMatches: normalizeAttributeMatches(
+                  match.attributeMatches,
+                ),
+              }),
         }))
     : [];
+  cloned.modelLabelMatches = reconcileModelMatches(
+    cloned.labels,
+    cloned.modelLabelMatches,
+  );
   return cloned;
 }
 

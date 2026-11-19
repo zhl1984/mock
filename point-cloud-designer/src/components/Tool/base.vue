@@ -204,7 +204,7 @@
         box-sizing: border-box;
         // Popover内部另有包装层，直接以面板高度限位，不依赖百分比高度传递。
         max-height: calc(var(--pc-settings-height) - 2px);
-        padding: 16px;
+        padding: 16px 12px 16px 12px;
         overflow-y: auto;
         overflow-x: hidden;
         overscroll-behavior: contain;

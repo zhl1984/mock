@@ -171,12 +171,16 @@ const taskRows = computed(() => mockRows);
           :key="item.key"
           class="task-management-stat-card"
         >
-          <div class="task-management-stat-icon">
+          <div class="task-management-stat-icon statistic-card-icon">
             <component :is="item.icon" />
           </div>
           <div class="task-management-stat-content">
-            <div class="task-management-stat-label">{{ item.label }}</div>
-            <div class="task-management-stat-value">{{ item.value }}</div>
+            <div class="task-management-stat-label font-xs">
+              {{ item.label }}
+            </div>
+            <div class="task-management-stat-value font-xxl">
+              {{ item.value }}
+            </div>
           </div>
         </div>
       </div>
@@ -271,9 +275,6 @@ const taskRows = computed(() => mockRows);
 
 .task-management-stat-icon {
   display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
   place-items: center;
   border-radius: 50%;
   color: #1677ff;
@@ -292,14 +293,12 @@ const taskRows = computed(() => mockRows);
 
 .task-management-stat-label {
   color: var(--dm-text);
-  font-size: 0.13rem;
   font-weight: 400;
 }
 
 .task-management-stat-value {
   margin-top: 10px;
   color: var(--dm-text);
-  font-size: 0.28rem;
   font-weight: 400;
   line-height: 1;
 }

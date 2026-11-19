@@ -49,12 +49,16 @@ const displayedHealth = computed(() =>
           class="epo-metric"
           :class="{ 'epo-metric--divided': index > 0 }"
         >
-          <div class="epo-icon"><component :is="item.icon" /></div>
+          <div class="epo-icon statistic-card-icon">
+            <component :is="item.icon" />
+          </div>
           <div>
-            <div class="epo-label">
+            <div class="epo-label font-xs">
               {{ $t(`executiveDashboard.projectOverview.health.${item.key}`) }}
             </div>
-            <div class="epo-value">{{ formatThousands(item.value, 0) }}</div>
+            <div class="epo-value font-xxl">
+              {{ formatThousands(item.value, 0) }}
+            </div>
           </div>
         </div>
       </div>
@@ -86,7 +90,6 @@ const displayedHealth = computed(() =>
 }
 .epo-label {
   color: var(--dm-text-2);
-  font-size: 12px;
 }
 .epo-card {
   padding: 22px 24px;
@@ -114,8 +117,6 @@ const displayedHealth = computed(() =>
 }
 .epo-icon {
   display: grid;
-  width: 44px;
-  height: 44px;
   place-items: center;
   border-radius: 50%;
   color: #1677ff;
@@ -128,7 +129,6 @@ const displayedHealth = computed(() =>
 }
 .epo-value {
   color: var(--dm-text);
-  font-size: 24px;
 }
 .epo-grid {
   display: grid;

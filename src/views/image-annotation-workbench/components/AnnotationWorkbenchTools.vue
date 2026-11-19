@@ -107,8 +107,8 @@ onBeforeUnmount(() => {
 .awt-button {
   box-sizing: border-box;
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: var(--iaw-header-button-size, 30px);
+  height: var(--iaw-header-button-size, 30px);
   flex-shrink: 0;
   padding: 0;
   place-items: center;
