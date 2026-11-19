@@ -63,7 +63,9 @@ export function isImageAnnotation(value: unknown): value is ImageAnnotation {
   const item = value as Partial<ImageAnnotation>;
   if (
     typeof item.sampleId !== "string" ||
-    item.model !== "Qwen2.5-VL-7B-Instruct-AWQ" ||
+    // The API identifies the deployed model independently of the annotation schema.
+    typeof item.model !== "string" ||
+    !item.model.trim() ||
     typeof item.revision !== "string" ||
     !item.revision ||
     item.schemaVersion !== "road-v1" ||
@@ -149,6 +151,8 @@ export async function annotateSearchImage(
     "POST",
     "/multimodal/annotate",
     request,
+    // Match prompt preview: leave time for the model's 600-second queue and inference budget.
+    { timeout: 660000 },
   );
   if (!isImageAnnotation(result) || result.sampleId !== request.sampleId)
     throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
