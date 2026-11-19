@@ -154,6 +154,18 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/uitool/llm-image-annotation",
+    name: "llm-image-annotation-workbench",
+    component: () => import("@/views/llm-image-annotation-workbench/index.vue"),
+    meta: {
+      layout: "fullscreen",
+      menu: false,
+      permissionKeys: ["image-annotation-workbench"],
+      requiresAuth: true,
+      titleKey: "llmImageWorkbench.workbenchTitle",
+    },
+  },
+  {
     path: "/uitool/image-annotation-quality",
     name: "image-annotation-quality",
     component: imageAnnotationWorkbenchComponent,

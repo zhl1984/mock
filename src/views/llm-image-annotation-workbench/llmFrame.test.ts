@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadAnnotationFrame } from "@/api/image-annotation-workbench";
+import { loadLlmAnnotationFrame } from "@/api/llm-image-annotation-workbench";
 import { getLlmProject, getLlmWorkbenchContext } from "@/api/llm-image-project";
 import type { LlmWorkbenchContext } from "@/api/llm-image-project/types";
 
@@ -40,7 +40,7 @@ describe("LLM frame resources", () => {
         imageHeight: 1080,
       },
     } as LlmWorkbenchContext);
-    const resource = await loadAnnotationFrame("actual-frame-17", 1, {
+    const resource = await loadLlmAnnotationFrame("actual-frame-17", 1, {
       projectId: "PJ-new",
       taskId: "review-2",
     });
@@ -63,7 +63,7 @@ describe("LLM frame resources", () => {
       {} as LlmWorkbenchContext["project"],
     );
     await expect(
-      loadAnnotationFrame("sample-1", 2, {
+      loadLlmAnnotationFrame("sample-1", 2, {
         projectId: "PJ-new",
         taskId: "review-2",
       }),
@@ -72,7 +72,7 @@ describe("LLM frame resources", () => {
       new Error("missing task"),
     );
     await expect(
-      loadAnnotationFrame("sample-1", 1, {
+      loadLlmAnnotationFrame("sample-1", 1, {
         projectId: "PJ-new",
         taskId: "missing",
       }),
