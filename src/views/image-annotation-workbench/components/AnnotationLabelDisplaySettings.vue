@@ -50,7 +50,7 @@ const selectedFields = computed(() =>
 );
 const modalClass = computed(
   () =>
-    `designer-modal alds-modal${props.light ? " designer-modal--light" : ""}`,
+    `designer-modal designer-modal--2d alds-modal${props.light ? " designer-modal--light" : ""}`,
 );
 
 // 每次打开都从已确认状态初始化；跨标签切换只改变右侧选项，不清除草稿。

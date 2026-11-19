@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import {
   BorderOutlined,
   CheckOutlined,
@@ -22,6 +22,12 @@ import LabelColorPicker from "./LabelColorPicker.vue";
 import SkeletonConfigEditor from "./SkeletonConfigEditor.vue";
 import AttributeEditor from "@/components/AttributeEditor/AttributeEditor.vue";
 import LabelRuleBindings from "./LabelRuleBindings.vue";
+import ModelAttributeMappings from "./ModelAttributeMappings.vue";
+import {
+  hasDuplicateAttributeMatches,
+  reconcileModelMatches,
+  type LabelAttributeMatch,
+} from "../model-mappings";
 import {
   copyLabelRuleBinding,
   loadBindingRules,
@@ -31,11 +37,9 @@ import {
 import { checkModelLabelMatchingAuthorizationMock } from "@/api/label-template-editor";
 import {
   cloneEditorData,
-  createDefaultLabelAttribute,
   getLabelTemplateEditorData,
   MODEL_OUTPUT_LABEL_OPTIONS,
   saveLabelTemplateEditorData,
-  type LabelEditorAttribute,
   type LabelEditorItem,
   type LabelTemplateEditorData,
 } from "../editor-model";
@@ -111,7 +115,6 @@ const expandedAttributeId = ref<string | null>(
     ?.id ?? null,
 );
 onMounted(loadDraft);
-let attributeSequence = 0;
 const newLabel = reactive({
   displayName: "",
   color: "#662af5",
@@ -248,6 +251,8 @@ const modelLabelRows = computed(() =>
     );
     return {
       id: item.id,
+      label: item,
+      match,
       displayName: item.displayName,
       modelLabel: match?.modelLabel,
       options: MODEL_OUTPUT_LABEL_OPTIONS.map((option) => {
@@ -268,6 +273,40 @@ const modelLabelRows = computed(() =>
       }),
     };
   }),
+);
+
+// 选中状态仅用于三栏浏览，不写入模板；列表删除后自然回退首项。
+const selectedModelLabelId = ref("");
+const selectedModelLabel = computed(
+  () =>
+    modelLabelRows.value.find(
+      (item) => item.id === selectedModelLabelId.value,
+    ) ?? modelLabelRows.value[0],
+);
+
+/** 左栏行和下拉框共用选中关系，中右栏始终跟随当前标签。 */
+function selectModelLabel(id: string): void {
+  selectedModelLabelId.value = id;
+}
+
+/** 属性及枚举编辑后只清理失效关系；名称和枚举值变动保持稳定ID对应。 */
+watch(
+  () =>
+    draft.value.labels.map((label) => ({
+      id: label.id,
+      attributes: label.attributes.map((attribute) => ({
+        id: attribute.id,
+        type: attribute.type,
+        options: attribute.children.map((option) => option.id),
+      })),
+    })),
+  () => {
+    draft.value.modelLabelMatches = reconcileModelMatches(
+      draft.value.labels,
+      draft.value.modelLabelMatches,
+    );
+  },
+  { deep: true, flush: "sync" },
 );
 
 function ensureModelLabelMatches(): void {
@@ -375,7 +414,7 @@ function closeNewLabel(): void {
   newLabelKind.value = null;
 }
 
-/** 创建标签时提供一条可删除的默认文本属性，方便首次配置。 */
+/** 新标签从空属性列表开始，由底部新增属性入口显式创建第一行。 */
 function confirmNewLabel(kind: "label" | "global"): void {
   const displayName = newLabel.displayName.trim();
   if (!displayName) return;
@@ -396,7 +435,7 @@ function confirmNewLabel(kind: "label" | "global"): void {
         }
       : {}),
     tool: kind === "label" && !isSegment.value ? newLabel.tool : undefined,
-    attributes: [createEmptyAttribute("attributes")],
+    attributes: [],
     keypointAttributes: [],
     constraintMode: "range",
     constraints: {
@@ -505,16 +544,6 @@ function deleteItem(kind: "label" | "global", id: string): void {
   });
 }
 
-type AttributeTarget = "attributes" | "keypointAttributes";
-
-/** 创建空属性并生成当前草稿内唯一标识。 */
-function createEmptyAttribute(target: AttributeTarget): LabelEditorAttribute {
-  attributeSequence += 1;
-  return createDefaultLabelAttribute(
-    `${target}-${Date.now()}-${attributeSequence}`,
-  );
-}
-
 /** 按标签 ID 更新对应映射，新增标签在首次配置时补齐映射记录。 */
 function handleModelLabelChange(labelId: string, value: unknown): void {
   ensureModelLabelMatches();
@@ -522,8 +551,24 @@ function handleModelLabelChange(labelId: string, value: unknown): void {
     (entry) => entry.labelId === labelId,
   );
   if (match) {
-    match.modelLabel = typeof value === "string" ? value : undefined;
+    const modelLabel = typeof value === "string" ? value : undefined;
+    // 即使两个模型标签存在同名属性，也不擅自继承原模型的下级映射。
+    if (match.modelLabel !== modelLabel) {
+      match.modelLabel = modelLabel;
+      delete match.attributeMatches;
+    }
   }
+}
+
+/** 子表单输出独立数组，和标签映射一起参与显式保存及JSON导出。 */
+function handleAttributeMatchesChange(
+  labelId: string,
+  matches: LabelAttributeMatch[],
+): void {
+  const match = draft.value.modelLabelMatches.find(
+    (entry) => entry.labelId === labelId,
+  );
+  if (match?.modelLabel) match.attributeMatches = matches;
 }
 
 /** 判断普通标签是否已配置模型标签，用于左侧轻量状态提示。 */
@@ -575,6 +620,11 @@ async function save(): Promise<void> {
   if (loading.value || loadFailed.value || saving.value) return;
   if (hasDuplicateModelLabelMatches()) {
     message.error(t("labelManagement.editor.modelMatching.duplicate"));
+    return;
+  }
+  if (hasDuplicateAttributeMatches(draft.value.modelLabelMatches)) {
+    message.error(t("labelManagement.editor.modelMatching.duplicateAttribute"));
+    activeLabelTab.value = "model";
     return;
   }
   saving.value = true;
@@ -853,45 +903,72 @@ async function save(): Promise<void> {
               @change="handleModelMatchingToggle"
             />
           </div>
-          <template v-if="draft.modelMatchingEnabled && modelLabelRows.length">
-            <div
-              v-for="item in modelLabelRows"
-              :key="item.id"
-              :data-model-label-row="item.id"
-              class="label-editor-model-matching-detail"
-              data-model-matching-detail
-            >
-              <div class="label-editor-model-matching-platform">
+          <div
+            v-if="draft.modelMatchingEnabled && selectedModelLabel"
+            class="label-editor-mapping-columns"
+          >
+            <section class="label-editor-mapping-labels">
+              <h3 class="font-md">
+                {{ $t("labelManagement.editor.modelMatching.labelsTitle") }}
+              </h3>
+              <div class="label-editor-mapping-column-head font-xs">
                 <span>{{
-                  $t("labelManagement.editor.modelMatching.currentLabel")
+                  $t("labelManagement.editor.modelMatching.templateLabel")
                 }}</span>
-                <strong>{{ item.displayName }}</strong>
-              </div>
-              <span class="label-editor-model-matching-arrow" aria-hidden="true"
-                >→</span
-              >
-              <label>
                 <span>{{
                   $t("labelManagement.editor.modelMatching.modelLabel")
                 }}</span>
-                <a-select
-                  :value="item.modelLabel"
-                  class="label-editor-model-matching-select"
-                  :options="item.options"
-                  allow-clear
-                  show-search
-                  option-filter-prop="label"
-                  :placeholder="
-                    $t('labelManagement.editor.modelMatching.placeholder')
-                  "
-                  :aria-label="
-                    $t('labelManagement.editor.modelMatching.placeholder')
-                  "
-                  @change="handleModelLabelChange(item.id, $event)"
-                />
-              </label>
-            </div>
-          </template>
+              </div>
+              <div
+                v-for="item in modelLabelRows"
+                :key="item.id"
+                :data-model-label-row="item.id"
+                class="label-editor-model-matching-detail"
+                :class="{
+                  'label-editor-model-matching-detail--selected':
+                    selectedModelLabel.id === item.id,
+                }"
+                data-model-matching-detail
+                @click="selectModelLabel(item.id)"
+                @focusin="selectModelLabel(item.id)"
+              >
+                <button
+                  type="button"
+                  class="label-editor-mapping-name font-base"
+                  :aria-pressed="selectedModelLabel.id === item.id"
+                  @click="selectModelLabel(item.id)"
+                >
+                  {{ item.displayName }}
+                </button>
+                <label>
+                  <a-select
+                    :id="`model-label-${item.id}`"
+                    :value="item.modelLabel"
+                    class="label-editor-model-matching-select"
+                    :options="item.options"
+                    allow-clear
+                    show-search
+                    option-filter-prop="label"
+                    :placeholder="
+                      $t('labelManagement.editor.modelMatching.placeholder')
+                    "
+                    :aria-label="
+                      $t('labelManagement.editor.modelMatching.placeholder')
+                    "
+                    @change="handleModelLabelChange(item.id, $event)"
+                  />
+                </label>
+              </div>
+            </section>
+            <ModelAttributeMappings
+              :key="selectedModelLabel.id"
+              :label="selectedModelLabel.label"
+              :match="selectedModelLabel.match"
+              @change="
+                handleAttributeMatchesChange(selectedModelLabel.id, $event)
+              "
+            />
+          </div>
           <a-empty
             v-else-if="draft.modelMatchingEnabled"
             description="请选择标签"
@@ -1315,13 +1392,13 @@ async function save(): Promise<void> {
 .label-editor-panel.label-editor-model-matching {
   max-width: none;
   padding: 20px;
+  overflow-x: auto;
 }
 .label-editor-model-matching-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
-  max-width: calc(2 * var(--editor-field-width) + 86px);
 }
 .label-editor-model-matching-hint {
   margin: 24px 0 0;
@@ -1339,13 +1416,6 @@ async function save(): Promise<void> {
 }
 .label-editor-model-matching-heading :deep(.ant-switch) {
   flex: 0 0 auto;
-}
-.label-editor-model-matching-arrow {
-  display: grid;
-  height: 32px;
-  place-items: center;
-  color: var(--dm-primary);
-  text-align: center;
 }
 .label-editor-model-matching-select {
   width: 100%;
@@ -1454,42 +1524,58 @@ async function save(): Promise<void> {
 }
 .label-editor-model-matching-detail {
   display: grid;
-  /* 两个参数列与基本信息等宽，末尾保留列间距及颜色控件的宽度。 */
-  grid-template-columns: var(--editor-field-width) 24px var(
-      --editor-field-width
-    );
-  width: calc(2 * var(--editor-field-width) + 86px);
-  max-width: 100%;
-  align-items: end;
-  gap: 0;
-  margin-top: 20px;
-  padding: 16px 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 12px;
   border-radius: 4px;
-  background: var(--dm-fill-4);
-  box-shadow: inset 0 0 0 1px var(--dm-border-2);
+  cursor: pointer;
 }
-.label-editor-model-matching-platform,
-.label-editor-model-matching-detail label {
-  display: flex;
+.label-editor-model-matching-detail--selected {
+  background: var(--dm-primary-bg);
+  box-shadow: inset 0 0 0 1px var(--dm-primary);
+}
+.label-editor-mapping-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 1050px;
+  margin-top: 20px;
+}
+.label-editor-mapping-labels {
   min-width: 0;
-  flex-direction: column;
-  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 4px;
+  background: var(--dm-bg-container);
 }
-.label-editor-model-matching-platform span,
-.label-editor-model-matching-detail label > span {
+.label-editor-mapping-labels h3 {
+  margin: 0 0 20px;
+  font-weight: 600;
+}
+.label-editor-mapping-column-head {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 12px;
+  margin-bottom: 8px;
   color: var(--dm-text-3);
-  font-size: 12px;
 }
-.label-editor-model-matching-platform {
-  padding-left: 16px;
-}
-.label-editor-model-matching-platform strong {
-  overflow: hidden;
+.label-editor-mapping-name {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--dm-text);
-  font-size: 14px;
-  line-height: 32px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 600;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+.label-editor-model-matching-detail label {
+  min-width: 0;
 }
 .label-editor-footer {
   display: flex;
@@ -1533,18 +1619,6 @@ async function save(): Promise<void> {
   }
   .label-editor-basic-grid {
     grid-template-columns: minmax(0, var(--editor-field-width));
-  }
-  .label-editor-model-matching-detail {
-    grid-template-columns: minmax(0, var(--editor-field-width));
-    width: calc(var(--editor-field-width) + 32px);
-    gap: 12px;
-    padding: 16px;
-  }
-  .label-editor-model-matching-platform {
-    padding-left: 0;
-  }
-  .label-editor-model-matching-arrow {
-    display: none;
   }
 }
 </style>

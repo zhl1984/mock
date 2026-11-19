@@ -249,7 +249,7 @@
     }
 
     .operation-results {
-        padding: 10px;
+        padding: 10px 12px 10px 12px;
         background: #0f1726;
 
         .ant-select-selection-overflow-item-suffix {

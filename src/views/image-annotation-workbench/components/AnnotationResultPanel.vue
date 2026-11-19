@@ -769,7 +769,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
   box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
 }
 .annotation-result-panel--closed {
-  width: 48px;
+  width: var(--iaw-function-rail-width, 48px);
 }
 .annotation-result-panel--light {
   --avl-background: var(--iaw-light-card, #fff);
@@ -808,7 +808,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
   position: absolute;
   z-index: 1;
   top: 0;
-  right: calc(100% + 10px);
+  right: calc(100% + var(--iaw-card-gap, 12px));
   bottom: 0;
   display: flex;
   width: 330px;
@@ -827,14 +827,17 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
 // 空间不足以并排显示属性与列表时，将属性放在列表上方，保留右侧页签。
 @container image-workbench (max-width: 850px) {
   .arp-detail-slot {
-    right: 58px;
+    right: calc(
+      var(--iaw-function-rail-width, 48px) + var(--iaw-card-gap, 12px)
+    );
     width: min(330px, calc(100cqw - 92px));
   }
 }
 .arp-tabs {
+  box-sizing: border-box;
   display: flex;
-  width: 48px;
-  flex: 0 0 48px;
+  width: var(--iaw-function-rail-width, 48px);
+  flex: 0 0 var(--iaw-function-rail-width, 48px);
   flex-direction: column;
   align-items: center;
   gap: 0;
@@ -844,13 +847,17 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
   background: var(--iaw-card-bg, #0b1220);
 }
 .annotation-result-panel--closed .arp-tabs {
+  width: 100%;
+  flex: 1;
   border-left: 0;
   border-radius: var(--iaw-card-radius, 8px);
 }
 .arp-tabs button {
+  box-sizing: border-box;
   display: grid;
-  width: 36px;
-  height: 55px;
+  width: 100%;
+  height: var(--iaw-panel-header-height, 48px);
+  flex-shrink: 0;
   place-items: center;
   border: 1px solid transparent;
   border-radius: 4px;
@@ -875,13 +882,14 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
   background: var(--iaw-card-bg, #0b1220);
 }
 .arp-header {
+  box-sizing: border-box;
   display: flex;
-  height: 55px;
-  min-height: 55px;
+  height: var(--iaw-panel-header-height, 48px);
+  min-height: var(--iaw-panel-header-height, 48px);
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 16px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--iaw-card-border, #20314a);
 }
 .arp-header strong {
@@ -910,15 +918,19 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
   color: var(--iaw-text-hover, #eef4ff);
 }
 .arp-search-row {
+  box-sizing: border-box;
   display: flex;
+  height: 48px;
+  flex: 0 0 48px;
   align-items: center;
   gap: 8px;
-  margin: 14px 12px 8px;
+  padding: 8px 12px;
 }
 .arp-search {
+  box-sizing: border-box;
   display: flex;
   min-width: 0;
-  height: 36px;
+  height: 32px;
   flex: 1;
   align-items: center;
   gap: 8px;
@@ -940,10 +952,11 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
   color: var(--iaw-text-muted, #8798b1);
 }
 .arp-filter-button {
+  box-sizing: border-box;
   display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   place-items: center;
   border: 1px solid var(--iaw-control-border, #2a405d);
   border-radius: 4px;

@@ -1539,7 +1539,9 @@ defineExpose({
   min-height: 0;
   flex-direction: column;
   gap: 10px;
-  margin-right: 58px;
+  margin-right: calc(
+    var(--iaw-function-rail-width, 48px) + var(--iaw-card-gap, 12px)
+  );
   overflow: visible;
   background: transparent;
   outline: 0;
@@ -1588,7 +1590,9 @@ defineExpose({
   opacity: 1;
 }
 .annotation-canvas--panel-open {
-  margin-right: calc(var(--iaw-result-panel-width, 358px) + 10px);
+  margin-right: calc(
+    var(--iaw-result-panel-width, 358px) + var(--iaw-card-gap, 12px)
+  );
 }
 .ac-stage {
   container-type: size;

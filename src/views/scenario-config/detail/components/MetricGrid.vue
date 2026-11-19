@@ -52,7 +52,7 @@ function open(item: Metric): void {
       class="wmg-item"
       @click="open(item)"
     >
-      <span class="wmg-icon font-lg"
+      <span class="wmg-icon statistic-card-icon font-lg"
         ><component :is="icons[index % icons.length]"
       /></span>
       <div class="wmg-content">
@@ -62,7 +62,7 @@ function open(item: Metric): void {
           :precision="item.precision ?? 0"
           :value-style="valueStyle"
           ><template #suffix
-            ><span v-if="item.suffix" class="font-xs wmg-unit">{{
+            ><span v-if="item.suffix" class="font-xxl wmg-unit">{{
               item.suffix
             }}</span></template
           ></a-statistic
@@ -98,11 +98,8 @@ function open(item: Metric): void {
   transform: translateY(-50%);
 }
 .wmg-icon {
-  width: 42px;
-  height: 42px;
   display: grid;
   place-items: center;
-  flex: none;
   color: var(--dm-primary);
   background: var(--dm-primary-bg);
   border: 7px solid var(--dm-bg-layout);

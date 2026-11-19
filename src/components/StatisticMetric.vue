@@ -7,12 +7,12 @@ defineProps<{ label: string; value: string | number; icon: Component }>();
 
 <template>
   <div class="statistic-metric items-center gap-16">
-    <span class="sm-icon font-xl" aria-hidden="true"
+    <span class="sm-icon statistic-card-icon font-xl" aria-hidden="true"
       ><component :is="icon"
     /></span>
     <div class="sm-content">
       <div class="sm-label font-xs">{{ label }}</div>
-      <div class="sm-value font-statistic">{{ value }}</div>
+      <div class="sm-value font-xxl">{{ value }}</div>
     </div>
   </div>
 </template>
@@ -24,9 +24,6 @@ defineProps<{ label: string; value: string | number; icon: Component }>();
 }
 .sm-icon {
   display: grid;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
   place-items: center;
   border-radius: 50%;
   color: #1677ff;

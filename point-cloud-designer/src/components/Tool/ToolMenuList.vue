@@ -16,13 +16,13 @@
 <style lang="less">
     .tool-menu-list {
         min-width: 176px;
-        padding: 10px;
+        padding: 10px 12px 10px 12px;
         color: #dce8f7;
         background: #101826;
         border-radius: 8px;
 
         &__title {
-            padding: 0 2px 8px;
+            padding: 0 0 8px;
             margin-bottom: 6px;
             font-size: 14px;
             font-weight: 600;

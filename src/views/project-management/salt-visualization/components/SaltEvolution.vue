@@ -172,7 +172,7 @@ onBeforeUnmount(() => {
     <!-- 完整工作台保留 GIF 的三个核心指标；紧凑预览避免重复占用详情高度。 -->
     <div v-if="!compact" class="se-metrics">
       <div class="se-metric pd-16">
-        <p class="se-muted">
+        <p class="se-muted font-xs">
           {{ t("projectManagement.saltVisualization.totalLabeled") }}
         </p>
         <strong class="font-xxl">{{ round.annotations.length }}</strong>
@@ -181,12 +181,10 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <div class="se-metric pd-16">
-        <p class="se-muted">
+        <p class="se-muted font-xs">
           {{ t("projectManagement.saltVisualization.coverage") }}
         </p>
-        <strong class="font-xxl"
-          >{{ coverage }}<span class="font-md">%</span></strong
-        >
+        <strong class="font-xxl">{{ coverage }}<span>%</span></strong>
         <p class="se-muted font-sm">
           {{
             t("projectManagement.saltVisualization.coveredOfTotal", {
@@ -197,7 +195,7 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <div class="se-metric pd-16">
-        <p class="se-muted">
+        <p class="se-muted font-xs">
           {{ t("projectManagement.saltVisualization.radiusChange") }}
         </p>
         <!-- 箭头统计的是历史点半径变化数量，不是当前轮新增样本数。 -->

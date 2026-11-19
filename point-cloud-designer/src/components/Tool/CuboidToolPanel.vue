@@ -190,7 +190,7 @@
         flex-direction: column;
         gap: 12px;
         max-height: var(--ctp-max-height);
-        padding: 16px;
+        padding: 16px 12px 16px 12px;
         overflow-y: auto;
         border-radius: inherit;
     }

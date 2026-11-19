@@ -1,0 +1,8 @@
+/* 全平台统计图标采用相同外部尺寸，边框计入44px且不被长数值挤压。 */
+.statistic-card-icon {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  flex: 0 0 44px;
+}

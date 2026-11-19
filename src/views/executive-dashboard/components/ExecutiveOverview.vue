@@ -134,11 +134,11 @@ const overviewItems = computed(() =>
   border-left: 1px solid var(--dm-border-2);
 }
 @media (max-width: 900px) {
-  .executive-overview__card {
+  .eo-card {
     grid-template-columns: repeat(2, 1fr);
     gap: 24px;
   }
-  .executive-overview__metric.is-divided {
+  .eo-metric--divided {
     border-left: 0;
   }
 }

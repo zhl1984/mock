@@ -71,7 +71,7 @@ const deleteTargetName = computed(
 );
 const deleteModalClass = computed(
   () =>
-    `iaw-quality-comment-modal${props.light ? " iaw-quality-comment-modal--light" : ""}`,
+    `designer-modal designer-modal--2d iaw-quality-comment-modal${props.light ? " designer-modal--light iaw-quality-comment-modal--light" : ""}`,
 );
 const deleteConfirmDisabled = computed(
   () =>
@@ -407,7 +407,9 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   min-height: 106px;
   flex: 0 0 106px;
   flex-direction: column;
-  margin-right: 58px;
+  margin-right: calc(
+    var(--iaw-function-rail-width, 48px) + var(--iaw-card-gap, 12px)
+  );
   overflow: hidden;
   border: 1px solid var(--atl-border);
   border-radius: var(--iaw-card-radius, 8px);
@@ -417,7 +419,9 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   transition: margin-right 0.2s ease;
 }
 .annotation-timeline--panel-open {
-  margin-right: calc(var(--iaw-result-panel-width, 358px) + 10px);
+  margin-right: calc(
+    var(--iaw-result-panel-width, 358px) + var(--iaw-card-gap, 12px)
+  );
 }
 .atl-toolbar {
   display: grid;

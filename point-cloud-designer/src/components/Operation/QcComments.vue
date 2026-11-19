@@ -307,7 +307,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 0 16px;
+        padding: 0 12px;
         border-bottom: 1px solid #20314a;
     }
     .pc-qc-comments .arp-header strong {

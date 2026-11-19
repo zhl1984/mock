@@ -448,6 +448,13 @@
     }
   ],
   "globalLabels": [],
-  "modelMatchingEnabled": false,
-  "modelLabelMatches": []
+  "modelMatchingEnabled": true,
+  "modelLabelMatches": [
+    {
+      "labelId": "label-1794377507309-1"
+    },
+    {
+      "labelId": "label-1794377507309-1-copy"
+    }
+  ]
 }

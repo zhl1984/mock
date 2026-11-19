@@ -174,7 +174,7 @@
         color: var(--pch-text);
     }
     .pc-help-modal .ant-modal-header {
-        padding: 16px 24px;
+        padding: 16px 12px 16px 12px;
         margin: 0;
         border-bottom: 1px solid var(--pch-border);
         background: transparent;
@@ -191,7 +191,7 @@
     }
     .pc-help-modal .ant-modal-close {
         top: 17px;
-        right: 17px;
+        right: 12px;
         width: 22px;
         height: 22px;
         border-radius: 4px;
@@ -203,6 +203,6 @@
         line-height: 22px;
     }
     .pc-help-modal .ant-modal-body {
-        padding: 24px;
+        padding: 24px 12px 24px 12px;
     }
 </style>

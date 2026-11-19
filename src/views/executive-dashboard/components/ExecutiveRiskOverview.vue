@@ -43,10 +43,12 @@ const items = computed(() =>
         class="ero-metric"
         :class="{ 'ero-metric--divided': index > 0 }"
       >
-        <div class="ero-icon"><component :is="item.icon" /></div>
+        <div class="ero-icon statistic-card-icon">
+          <component :is="item.icon" />
+        </div>
         <div>
-          <div class="ero-label">{{ $t(item.label) }}</div>
-          <div class="ero-value">{{ item.value }}</div>
+          <div class="ero-label font-xs">{{ $t(item.label) }}</div>
+          <div class="ero-value font-xxl">{{ item.value }}</div>
         </div>
       </div>
     </div>
@@ -69,7 +71,6 @@ const items = computed(() =>
 }
 .ero-label {
   color: var(--dm-text-2);
-  font-size: 12px;
 }
 .ero-card {
   display: grid;
@@ -89,8 +90,6 @@ const items = computed(() =>
 }
 .ero-icon {
   display: grid;
-  width: 44px;
-  height: 44px;
   place-items: center;
   border-radius: 50%;
   color: #1677ff;
@@ -103,7 +102,6 @@ const items = computed(() =>
 }
 .ero-value {
   color: var(--dm-text);
-  font-size: 24px;
   line-height: 1;
 }
 @media (max-width: 900px) {

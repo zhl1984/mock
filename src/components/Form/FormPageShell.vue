@@ -88,42 +88,7 @@ defineOptions({ name: "AppFormPageShell" });
   max-width: 400px;
 }
 
-.afp-card :deep(.app-form-page-form .ant-input),
-.afp-card :deep(.app-form-page-form .ant-input-affix-wrapper),
-.afp-card :deep(.app-form-page-form .ant-picker),
-.afp-card :deep(.app-form-page-form .ant-select-selector),
-.afp-card :deep(.app-form-page-form textarea.ant-input) {
-  min-height: 38px;
-}
-
-.afp-card :deep(.app-form-page-form .ant-input-affix-wrapper .ant-input) {
-  min-height: auto;
-}
-
-/* 说明类字段最低 40px，优先于普通二级表单输入框的 38px 基线。 */
-.afp-card
-  :deep(.app-form-page-form textarea.ant-input.app-description-textarea),
-.afp-card
-  :deep(.app-form-page-form .app-description-textarea textarea.ant-input) {
-  min-height: 40px;
-}
-
-.afp-card
-  :deep(
-    .app-form-page-form
-      .ant-select-single
-      .ant-select-selector
-      .ant-select-selection-item
-  ),
-.afp-card
-  :deep(
-    .app-form-page-form
-      .ant-select-single
-      .ant-select-selector
-      .ant-select-selection-placeholder
-  ) {
-  line-height: 36px;
-}
+/* 控件高度统一由 ant-design/form.less 的二级页面规则维护。 */
 
 /* 底部操作条固定在页面底部：上边框分隔、容器背景色、按钮左对齐。 */
 .afp-actions {

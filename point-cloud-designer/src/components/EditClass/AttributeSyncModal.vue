@@ -151,7 +151,7 @@
         font-weight: 600;
     }
     .pc-attribute-sync-modal .ant-modal .ant-modal-body {
-        padding: 24px;
+        padding: 24px 12px 24px 12px;
     }
     .pc-attribute-sync-modal .pas-form .ant-form-item {
         margin-bottom: 24px;
