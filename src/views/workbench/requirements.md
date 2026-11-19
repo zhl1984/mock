@@ -42,7 +42,7 @@
 ## 可领取任务
 
 - 待办下方为「可领取任务」，标题旁不附说明。
-- 页签为「全部项目」「有标注任务」「有审核任务」，括号内是当前搜索结果中的项目数。默认「全部项目」。右侧搜索框按项目名称或项目 ID 过滤，清空后恢复。
+- 页签为「全部项目」「有标注任务」「有审核任务」，括号内是当前搜索结果中的项目数。默认「全部项目」。右侧搜索框高度为 40px，输入文字为 16px，按项目名称或项目 ID 过滤，清空后恢复。
 - 项目以三列卡片展示。卡片使用 `projectName`、`projectTypeCategory`、`projectCode`、`deadline`、`taskCount`、`sampleCount`、`progressPercent` 和「进入项目」。窄屏改为两列、再改为一列。同一项目只有一种 `taskType`。
 - `taskType` 为 `ANNOTATION` 时数量文案为「可领取标注任务」「可领取标注样本」；为 `QUALITY` 时为「可领取审核任务」「可领取审核样本」。
 - 「进入项目」跳转到任务管理项目任务页 `/task-management/{projectCode}`，路由名 `task-management-project-task`，路径参数使用当前卡片的 `projectCode`。不额外请求。当前角色没有任务管理菜单、路由未注册并出现 `No match for {"name":"task-management-project-task", ...}` 时，不离开工作台，提示与「继续标注」相同。没有匹配项目时，水平、垂直居中显示与项目管理列表相同的 `a-empty`，文案为「暂无可领取任务」。

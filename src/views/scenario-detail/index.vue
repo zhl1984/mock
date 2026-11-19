@@ -10,6 +10,7 @@ import {
 } from "@ant-design/icons-vue";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import ScenarioOverview from "./components/ScenarioOverview.vue";
+import ScenarioDatasets from "./components/ScenarioDatasets.vue";
 import ScenarioModulePlaceholder from "./components/ScenarioModulePlaceholder.vue";
 
 const { t } = useI18n();
@@ -63,6 +64,7 @@ watch(() => route.params.id, resetScenario, { immediate: true });
           </span>
         </template>
         <ScenarioOverview v-if="tab.key === 'overview'" />
+        <ScenarioDatasets v-else-if="tab.key === 'datasets'" />
         <ScenarioModulePlaceholder v-else :title="tab.title" />
       </a-tab-pane>
     </a-tabs>
