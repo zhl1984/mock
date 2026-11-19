@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onMounted,
-  onUnmounted,
-  ref,
-  shallowRef,
-  watch,
-} from "vue";
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { message } from "ant-design-vue";
 import { ApiOutlined } from "@ant-design/icons-vue";
 import {
@@ -55,6 +47,7 @@ async function load() {
   try {
     await store.refresh();
     form.value = structuredClone(store.state!.settings);
+    form.value.vectorEnabled ??= true;
     // 旧配置补齐独立模型草稿；重排默认关闭，保存时再一并提交。
     form.value.multimodal ??= { ...defaultMultimodalSettings };
     form.value.generation ??= { ...defaultGenerationSettings };
@@ -72,28 +65,23 @@ async function save() {
     message.warning(tr("endpointRequired"));
     return;
   }
-  // 关闭生成服务允许保留空草稿；开启时地址和模型必须完整。
+  // 启用的模型需要服务地址，模型名称由服务端确定。
   if (
     form.value.generation?.enabled &&
-    (!form.value.generation.endpoint.trim() ||
-      !form.value.generation.model.trim())
+    !form.value.generation.endpoint.trim()
   ) {
     message.warning(tr("generationRequired"));
     return;
   }
   // 服务启用时才要求完整配置，关闭允许保留未完成草稿。
-  if (
-    form.value.reranker?.enabled &&
-    (!form.value.reranker.endpoint.trim() || !form.value.reranker.model.trim())
-  ) {
+  if (form.value.reranker?.enabled && !form.value.reranker.endpoint.trim()) {
     message.warning(tr("rerankerRequired"));
     return;
   }
   // 新模型配置独立保存，禁用时可保留空草稿。
   if (
     form.value.multimodal?.enabled &&
-    (!form.value.multimodal.endpoint.trim() ||
-      !form.value.multimodal.model.trim())
+    !form.value.multimodal.endpoint.trim()
   ) {
     message.warning(tr("multimodalRequired"));
     return;
@@ -139,6 +127,7 @@ let modelRevision = 0;
 watch(
   () =>
     JSON.stringify([
+      form.value?.endpoint,
       form.value?.generation,
       form.value?.reranker,
       form.value?.multimodal,
@@ -147,9 +136,11 @@ watch(
   { flush: "sync" },
 );
 /** 地址变化后失效旧版本和连通结果，避免显示另一服务的信息。 */
-function handleEndpointChange(): void {
-  if (form.value) form.value.model = "";
-  tests.value = {};
+function handleEndpointChange(
+  key?: "generation" | "reranker" | "multimodal",
+): void {
+  const service = key ? form.value?.[key] : form.value;
+  if (service) service.model = "";
 }
 /** 连接参数变更即清空旧结果，加载或重置草稿也不保留测试结论。 */
 watch(
@@ -157,7 +148,7 @@ watch(
   () => {
     tests.value = {};
   },
-  { deep: true },
+  { deep: true, flush: "sync" },
 );
 /** 运行对应服务的真实探针，测试结论仅关联当前配置草稿。 */
 async function testConnection(id: string) {
@@ -174,41 +165,25 @@ async function testConnection(id: string) {
     message.warning(tr("endpointRequired"));
     return;
   }
-  if (modelKey && !modelService?.model.trim()) {
-    message.warning(tr(`${modelKey}Required`));
-    return;
-  }
   const draft = form.value;
   const revision = modelRevision;
-  const parameters = JSON.stringify(id === "vector" ? endpoint : modelService);
   testing.value = id;
   try {
     const result: ConnectionTest | undefined =
       id === "vector"
         ? await testVectorConnection(endpoint)
         : id === "generation" && modelService
-          ? await testGenerationConnection({ ...modelService })
+          ? await testGenerationConnection({ ...modelService, model: "" })
           : id === "reranker" && modelService
-            ? await testRerankerConnection({ ...modelService })
+            ? await testRerankerConnection({ ...modelService, model: "" })
             : id === "multimodal" && modelService
-              ? await testMultimodalConnection({ ...modelService })
+              ? await testMultimodalConnection({ ...modelService, model: "" })
               : undefined;
     if (!result?.ok) throw new Error(tr("failed"));
     // 丢弃重置或修改参数期间返回的结果。
-    if (
-      form.value !== draft ||
-      (modelKey && revision !== modelRevision) ||
-      JSON.stringify(
-        id === "vector"
-          ? draft.endpoint
-          : modelKey
-            ? draft[modelKey]
-            : undefined,
-      ) !== parameters
-    )
-      return;
+    if (form.value !== draft || revision !== modelRevision) return;
     if (id === "vector") draft.model = result.model ?? "";
-    await nextTick();
+    else if (modelService) modelService.model = result.model ?? "";
     tests.value = {
       ...tests.value,
       [id]: {
@@ -223,18 +198,7 @@ async function testConnection(id: string) {
       },
     };
   } catch (cause) {
-    if (
-      form.value !== draft ||
-      (modelKey && revision !== modelRevision) ||
-      JSON.stringify(
-        id === "vector"
-          ? draft.endpoint
-          : modelKey
-            ? draft[modelKey]
-            : undefined,
-      ) !== parameters
-    )
-      return;
+    if (form.value !== draft || revision !== modelRevision) return;
     tests.value = {
       ...tests.value,
       [id]: {
@@ -263,13 +227,20 @@ onMounted(load);
     <DmAppFormPageShell v-else>
       <h1 class="font-xl font-bold m-0 m-b-20">{{ tr("settings") }}</h1>
       <a-form v-if="form" class="app-form-page-form" layout="vertical">
-        <h2 class="font-md font-bold">{{ tr("service") }}</h2>
+        <div class="flex items-center gap-16 m-b-12">
+          <h2 class="font-md font-bold m-0">{{ tr("service") }}</h2>
+          <a-switch
+            v-model:checked="form.vectorEnabled"
+            :aria-label="tr('vectorEnabled')"
+          />
+        </div>
         <div class="sset-service-row flex gap-16">
           <a-form-item :label="tr('endpoint')" required>
             <a-input
               v-model:value="form.endpoint"
+              :aria-label="tr('vectorEndpoint')"
               :placeholder="tr('endpointPlaceholder')"
-              @change="handleEndpointChange"
+              @change="handleEndpointChange()"
             />
           </a-form-item>
           <a-form-item :label="tr('model')" class="sset-model-field">
@@ -311,16 +282,16 @@ onMounted(load);
         /></a-form-item>
         <template v-if="form.generation">
           <a-divider />
-          <h2 class="font-md font-bold">{{ tr("generationService") }}</h2>
-          <a-form-item :label="tr('generationEnabled')">
+          <div class="flex items-center gap-16 m-b-12">
+            <h2 class="font-md font-bold m-0">{{ tr("generationService") }}</h2>
             <a-switch
               v-model:checked="form.generation.enabled"
               :aria-label="tr('generationEnabled')"
             />
-          </a-form-item>
+          </div>
           <div class="sset-service-row flex gap-16">
             <a-form-item
-              :label="tr('generationEndpoint')"
+              :label="tr('endpoint')"
               :required="form.generation.enabled"
             >
               <a-input
@@ -328,18 +299,15 @@ onMounted(load);
                 :aria-label="tr('generationEndpoint')"
                 :disabled="!form.generation.enabled"
                 :placeholder="tr('endpointPlaceholder')"
+                @change="handleEndpointChange('generation')"
               />
             </a-form-item>
-            <a-form-item
-              :label="tr('generationModel')"
-              :required="form.generation.enabled"
-              class="sset-model-field"
-            >
+            <a-form-item :label="tr('model')" class="sset-model-field">
               <div class="sset-model-controls items-center gap-8">
                 <a-input
-                  v-model:value="form.generation.model"
+                  :value="form.generation.model"
                   :aria-label="tr('generationModel')"
-                  :disabled="!form.generation.enabled"
+                  disabled
                 />
                 <a-tooltip :title="tr('generationTest')">
                   <a-button
@@ -366,16 +334,16 @@ onMounted(load);
         </template>
         <template v-if="form.multimodal">
           <a-divider />
-          <h2 class="font-md font-bold">{{ tr("multimodalService") }}</h2>
-          <a-form-item :label="tr('multimodalEnabled')">
+          <div class="flex items-center gap-16 m-b-12">
+            <h2 class="font-md font-bold m-0">{{ tr("multimodalService") }}</h2>
             <a-switch
               v-model:checked="form.multimodal.enabled"
               :aria-label="tr('multimodalEnabled')"
             />
-          </a-form-item>
+          </div>
           <div class="sset-service-row flex gap-16">
             <a-form-item
-              :label="tr('multimodalEndpoint')"
+              :label="tr('endpoint')"
               :required="form.multimodal.enabled"
             >
               <a-input
@@ -383,18 +351,15 @@ onMounted(load);
                 :aria-label="tr('multimodalEndpoint')"
                 :disabled="!form.multimodal.enabled"
                 :placeholder="tr('endpointPlaceholder')"
+                @change="handleEndpointChange('multimodal')"
               />
             </a-form-item>
-            <a-form-item
-              :label="tr('multimodalModel')"
-              :required="form.multimodal.enabled"
-              class="sset-model-field"
-            >
+            <a-form-item :label="tr('model')" class="sset-model-field">
               <div class="sset-model-controls items-center gap-8">
                 <a-input
-                  v-model:value="form.multimodal.model"
+                  :value="form.multimodal.model"
                   :aria-label="tr('multimodalModel')"
-                  :disabled="!form.multimodal.enabled"
+                  disabled
                 />
                 <a-tooltip :title="tr('multimodalTest')">
                   <a-button
@@ -427,16 +392,16 @@ onMounted(load);
         </template>
         <template v-if="form.reranker">
           <a-divider />
-          <h2 class="font-md font-bold">{{ tr("rerankerService") }}</h2>
-          <a-form-item :label="tr('rerankerEnabled')">
+          <div class="flex items-center gap-16 m-b-12">
+            <h2 class="font-md font-bold m-0">{{ tr("rerankerService") }}</h2>
             <a-switch
               v-model:checked="form.reranker.enabled"
               :aria-label="tr('rerankerEnabled')"
             />
-          </a-form-item>
+          </div>
           <div class="sset-service-row flex gap-16">
             <a-form-item
-              :label="tr('rerankerEndpoint')"
+              :label="tr('endpoint')"
               :required="form.reranker.enabled"
             >
               <a-input
@@ -444,18 +409,15 @@ onMounted(load);
                 :aria-label="tr('rerankerEndpoint')"
                 :disabled="!form.reranker.enabled"
                 :placeholder="tr('endpointPlaceholder')"
+                @change="handleEndpointChange('reranker')"
               />
             </a-form-item>
-            <a-form-item
-              :label="tr('rerankerModel')"
-              :required="form.reranker.enabled"
-              class="sset-model-field"
-            >
+            <a-form-item :label="tr('model')" class="sset-model-field">
               <div class="sset-model-controls items-center gap-8">
                 <a-input
-                  v-model:value="form.reranker.model"
+                  :value="form.reranker.model"
                   :aria-label="tr('rerankerModel')"
-                  :disabled="!form.reranker.enabled"
+                  disabled
                 />
                 <a-tooltip :title="tr('rerankerTest')">
                   <a-button

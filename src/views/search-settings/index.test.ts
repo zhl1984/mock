@@ -33,18 +33,18 @@ vi.mock("@/api/semantic-search", () => ({
   defaultMultimodalSettings: {
     enabled: false,
     endpoint: "https://service/api/platform/multimodal",
-    model: "Qwen2.5-VL-7B-Instruct-AWQ",
+    model: "",
   },
   defaultRerankerSettings: {
     enabled: false,
     endpoint: "https://service/api/platform/reranker",
-    model: "Qwen3-VL-Reranker-2B",
+    model: "",
     threshold: 0.5,
   },
   defaultGenerationSettings: {
     enabled: true,
     endpoint: "https://service/api/platform/generation",
-    model: "Qwen3-VL-2B-Instruct",
+    model: "",
   },
   liveSearchEnabled: true,
 }));
@@ -102,6 +102,30 @@ async function mountPage() {
   );
   return container;
 }
+it("图文向量对旧设置默认开启，关闭后随配置保存", async () => {
+  const container = await mountPage();
+  const toggle = container.querySelector<HTMLButtonElement>(
+    '[role="switch"][aria-label="启用图文向量"]',
+  )!;
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  expect(
+    [...container.querySelectorAll(".ant-form-item-label label")].filter(
+      (label) => label.textContent === "API地址",
+    ),
+  ).toHaveLength(4);
+  toggle.click();
+  await nextTick();
+  [...container.querySelectorAll("button")]
+    .find((button) => button.textContent?.includes("保存配置"))!
+    .click();
+  await vi.waitFor(() =>
+    expect(mocks.save).toHaveBeenCalledWith(
+      "R0",
+      expect.objectContaining({ vectorEnabled: false }),
+      [],
+    ),
+  );
+});
 it("页面不提供对象存储连接，后端空连接不阻止保存模型", async () => {
   const old = mocks.settings.connections;
   mocks.settings.connections = [
@@ -179,16 +203,14 @@ it("地址变化清空旧模型，空地址阻止测试及保存", async () => {
 it("旧设置补齐生成默认值并随现有配置一起保存", async () => {
   const container = await mountPage();
   const endpoint = container.querySelector<HTMLInputElement>(
-    '[aria-label="生成服务地址"]',
+    '[aria-label="生成模型API地址"]',
   );
   expect(endpoint?.value).toBe("https://service/api/platform/generation");
   const model = container.querySelector<HTMLInputElement>(
     '[aria-label="生成模型"]',
   )!;
-  expect(model.value).toBe("Qwen3-VL-2B-Instruct");
-  model.value = "configured-model";
-  model.dispatchEvent(new Event("input", { bubbles: true }));
-  await nextTick();
+  expect(model.value).toBe("");
+  expect(model.disabled).toBe(true);
   [...container.querySelectorAll("button")]
     .find((button) => button.textContent?.includes("保存配置"))!
     .click();
@@ -200,7 +222,7 @@ it("旧设置补齐生成默认值并随现有配置一起保存", async () => {
         generation: {
           enabled: true,
           endpoint: "https://service/api/platform/generation",
-          model: "configured-model",
+          model: "",
         },
       }),
       [],
@@ -210,7 +232,7 @@ it("旧设置补齐生成默认值并随现有配置一起保存", async () => {
 it("开启时生成字段必填，关闭后空值不阻止保存且禁止测试", async () => {
   const container = await mountPage();
   const endpoint = container.querySelector<HTMLInputElement>(
-    '[aria-label="生成服务地址"]',
+    '[aria-label="生成模型API地址"]',
   )!;
   expect(endpoint).not.toBeNull();
   endpoint.value = "";
@@ -259,7 +281,7 @@ it("测试生成配置显示真实模型和耗时，参数变化清除结果并�
   expect(mocks.generation).toHaveBeenLastCalledWith({
     enabled: true,
     endpoint: "https://service/api/platform/generation",
-    model: "Qwen3-VL-2B-Instruct",
+    model: "",
   });
   expect(container.textContent).toContain("configured-model");
   let resolve!: (value: {
@@ -275,15 +297,19 @@ it("测试生成配置显示真实模型和耗时，参数变化清除结果并�
   const model = container.querySelector<HTMLInputElement>(
     '[aria-label="生成模型"]',
   )!;
-  model.value = "new-input";
-  model.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(model.value).toBe("configured-model");
+  const endpoint = container.querySelector<HTMLInputElement>(
+    '[aria-label="生成模型API地址"]',
+  )!;
+  endpoint.value = "https://new.test/generation";
+  endpoint.dispatchEvent(new Event("input", { bubbles: true }));
   await nextTick();
   expect(container.textContent).not.toContain("321");
   resolve({ ok: true, model: "late-model", elapsedMs: 999 });
   await nextTick();
   await nextTick();
   expect(container.textContent).not.toContain("999");
-  expect(model.value).toBe("new-input");
+  expect(model.value).toBe("");
 });
 it("重排配置可启用、验证必填、保存和重置", async () => {
   const container = await mountPage();
@@ -294,13 +320,17 @@ it("重排配置可启用、验证必填、保存和重置", async () => {
   const model = container.querySelector<HTMLInputElement>(
     '[aria-label="重排模型"]',
   )!;
-  expect(model.value).toBe("Qwen3-VL-Reranker-2B");
+  expect(model.value).toBe("");
   expect(model.disabled).toBe(true);
   enabled!.click();
   await nextTick();
-  expect(model.disabled).toBe(false);
-  model.value = "";
-  model.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(model.disabled).toBe(true);
+  const endpoint = container.querySelector<HTMLInputElement>(
+    '[aria-label="重排模型API地址"]',
+  )!;
+  const address = endpoint.value;
+  endpoint.value = "";
+  endpoint.dispatchEvent(new Event("input", { bubbles: true }));
   await nextTick();
   const save = [...container.querySelectorAll("button")].find((b) =>
     b.textContent?.includes("保存配置"),
@@ -314,8 +344,8 @@ it("重排配置可启用、验证必填、保存和重置", async () => {
   test.click();
   await nextTick();
   expect(mocks.reranker).not.toHaveBeenCalled();
-  model.value = "Qwen3-VL-Reranker-2B";
-  model.dispatchEvent(new Event("input", { bubbles: true }));
+  endpoint.value = address;
+  endpoint.dispatchEvent(new Event("input", { bubbles: true }));
   await nextTick();
   save.click();
   await vi.waitFor(() =>
@@ -325,7 +355,7 @@ it("重排配置可启用、验证必填、保存和重置", async () => {
         reranker: {
           enabled: true,
           endpoint: "https://service/api/platform/reranker",
-          model: "Qwen3-VL-Reranker-2B",
+          model: "",
           threshold: 0.5,
         },
       }),
@@ -339,7 +369,7 @@ it("重排配置可启用、验证必填、保存和重置", async () => {
     expect(
       container.querySelector<HTMLInputElement>('[aria-label="重排模型"]')!
         .value,
-    ).toBe("Qwen3-VL-Reranker-2B"),
+    ).toBe(""),
   );
 });
 it("重排测试显示真实反馈，参数修改后恢复仍丢弃旧响应", async () => {
@@ -365,7 +395,7 @@ it("重排测试显示真实反馈，参数修改后恢复仍丢弃旧响应", a
   expect(mocks.reranker).toHaveBeenCalledWith({
     enabled: true,
     endpoint: "https://service/api/platform/reranker",
-    model: "Qwen3-VL-Reranker-2B",
+    model: "",
     threshold: 0.5,
   });
   mocks.reranker.mockRejectedValueOnce(new Error("重排服务繁忙"));
@@ -391,13 +421,13 @@ it("重排测试显示真实反馈，参数修改后恢复仍丢弃旧响应", a
       '[aria-label="测试生成服务连接"]',
     )!.disabled,
   ).toBe(true);
-  const model = container.querySelector<HTMLInputElement>(
-    '[aria-label="重排模型"]',
+  const endpoint = container.querySelector<HTMLInputElement>(
+    '[aria-label="重排模型API地址"]',
   )!;
-  const previous = model.value;
-  for (const value of ["changed", previous]) {
-    model.value = value;
-    model.dispatchEvent(new Event("input", { bubbles: true }));
+  const previous = endpoint.value;
+  for (const value of ["https://new.test/reranker", previous]) {
+    endpoint.value = value;
+    endpoint.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
   }
   resolve({ ok: true, model: previous, elapsedMs: 99999 });
@@ -415,16 +445,16 @@ it("服务器已保存的重排配置正常回显，重置恢复服务器值", a
   };
   const container = await mountPage();
   const endpoint = container.querySelector<HTMLInputElement>(
-    '[aria-label="重排服务地址"]',
+    '[aria-label="重排模型API地址"]',
   )!;
   const model = container.querySelector<HTMLInputElement>(
     '[aria-label="重排模型"]',
   )!;
   expect(endpoint.value).toBe("https://configured/api/reranker");
   expect(model.value).toBe("configured-reranker");
-  expect(model.disabled).toBe(false);
-  model.value = "changed";
-  model.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(model.disabled).toBe(true);
+  endpoint.value = "https://new.test/reranker";
+  endpoint.dispatchEvent(new Event("input", { bubbles: true }));
   await nextTick();
   [...container.querySelectorAll("button")]
     .find((b) => b.textContent?.replace(/\s/g, "") === "重置")!
@@ -547,14 +577,15 @@ it("多模态配置沿用保存、真实测试和关闭规则，修改参数清�
   let test = container.querySelector<HTMLButtonElement>(
     '[aria-label="测试多模态大模型连接"]',
   )!;
-  expect(model.value).toBe("Qwen2.5-VL-7B-Instruct-AWQ");
+  expect(model.value).toBe("");
   expect(endpoint.disabled).toBe(true);
   expect(test.disabled).toBe(true);
   toggle.click();
   await nextTick();
+  expect(model.disabled).toBe(true);
   mocks.multimodal.mockResolvedValue({
     ok: true,
-    model: model.value,
+    model: "deployment-selected-vision-model",
     revision: "revision",
     elapsedMs: 125,
   });
@@ -568,13 +599,15 @@ it("多模态配置沿用保存、真实测试和关闭规则，修改参数清�
     expect(mocks.multimodal).toHaveBeenCalledWith({
       enabled: true,
       endpoint: endpoint.value,
-      model: model.value,
+      model: "",
     }),
   );
   await vi.waitFor(() => expect(container.textContent).toContain("耗时 125ms"));
-  model.value = "";
-  model.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(model.value).toBe("deployment-selected-vision-model");
+  endpoint.value = "";
+  endpoint.dispatchEvent(new Event("input", { bubbles: true }));
   await nextTick();
+  expect(model.value).toBe("");
   expect(container.textContent).not.toContain("耗时 125ms");
   const save = [
     ...container.querySelectorAll<HTMLButtonElement>("button"),

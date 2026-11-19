@@ -78,12 +78,23 @@ class MultimodalTest(unittest.TestCase):
 
     def test_probe_uses_image_and_checks_actual_model_answer(self):
         class Client(MultimodalClient):
+            def __init__(self):
+                self.answers = iter(('Circle.', '方形'))
+                self.images = []
+
             def complete(self, config, value):
-                self.request = value
-                return {'model': MODEL, 'revision': REVISION, 'choices': [{'message': {'role': 'assistant', 'content': '红色'}}]}
+                content = value['messages'][0]['content']
+                encoded = content[1]['image_url']['url'].split(',', 1)[1]
+                self.images.append(Image.open(io.BytesIO(base64.b64decode(encoded))))
+                return {'model': MODEL, 'revision': REVISION, 'choices': [{'message': {'role': 'assistant', 'content': next(self.answers)}}]}
         client = Client()
         self.assertTrue(client.test(multimodal_defaults())['ok'])
-        self.assertEqual(client.request['messages'][0]['content'][1]['type'], 'image_url')
+        self.assertEqual([image.getpixel((48, 48)) for image in client.images], [(255, 255, 255), (0, 0, 0)])
+        # A text-only response can guess one image, but must fail when shapes swap.
+        client = Client()
+        client.answers = iter(('circle', 'circle'))
+        with self.assertRaisesRegex(ValueError, '视觉探针回答未通过'):
+            client.test(multimodal_defaults())
 
 
 if __name__ == '__main__': unittest.main()

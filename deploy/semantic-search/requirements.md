@@ -70,7 +70,7 @@ ZIP解析和对象存储扫描忽略任意层级的`__MACOSX`目录、`._`资源
 
 - 独立部署Qwen2.5-VL-7B-Instruct-AWQ，固定下载文件revision和SHA256；隔离AWQ依赖，现有三个模型运行环境不变。worker仅监听127.0.0.1:8769，单并发，有限图片尺寸、上下文及输出长度，OOM明确失败不回退其他模型。
 - settings.multimodal独立保存enabled/endpoint/model，旧客户端保存保留已有配置，初始关闭；部署真实探针通过后启用。平台地址为根地址加/multimodal，仅允许已部署地址及模型，不接收任意URL、真实密钥或远程图片链接。
-- GET /multimodal返回实际健康状态；POST /test/multimodal执行固定图片真实视觉问答；POST /multimodal/v1/chat/completions接收有界内联JPEG/PNG图文消息，返回OpenAI风格choices及实际模型revision，沿用平台业务包装。图片不保存，不影响检索历史或向量。
+- GET /multimodal返回实际健康状态；POST /test/multimodal交换圆形和方形的位置执行两次真实视觉问答，均答对才通过；POST /multimodal/v1/chat/completions接收有界内联JPEG/PNG图文消息，返回OpenAI风格choices及实际模型revision，沿用平台业务包装。图片不保存，不影响检索历史或向量。
 - 请求体、图片数量/体积/像素、文本、输出token及温度均校验；仅支持一条用户消息，最多一张图片，避免任意外网读取、长队列和无限显存占用。
 - 先备份代码和SQLite再更新API；真实视觉探针、模型身份及现有服务健康验证，记录显存和回退步骤。本轮不宣称检测精度、schema或标注效果已验收。
 
@@ -135,3 +135,6 @@ HTTP请求并发接收，图片读取和校验可并行，模型仅由一个线�
 PUT /settings无论缺少或携带connections均保留当前后端连接，不使用页面草稿校验或覆盖存储；四类模型配置继续既有校验。存储凭据与商户路径由部署维护。
 
 保存模型前读取/state.capabilities.storageSettingsManaged；缺少保护能力时阻止保存并提示先升级服务端，避免旧服务整体替换设置造成连接丢失。场景提示词输入框宽度与上方“多模态大模型API地址输入框宽＋中间间距＋多模态大模型名称输入框宽”共用CSS尺寸计算（当前400＋16＋400＝816px），右侧与模型名称框对齐，不包含测试按钮，覆盖公共400px限制。
+## 图文向量开关
+
+`settings.vectorEnabled` 缺省为开启；旧客户端保存配置时保留当前值。关闭后暂停新的向量检索、推荐验证和向量任务，数据集导入、已提交的任务和连接测试仍可用。

@@ -82,7 +82,7 @@ def create_app(service):
     @app.post(PREFIX+'/test/generation')
     async def test_generation(request:Request):
         """Probe only the installed model and return its actual generation result status."""
-        config=validate_generation({**(await body(request)), 'enabled':True})
+        config=validate_generation({**(await body(request)), 'enabled':True, 'model':''})
         from starlette.concurrency import run_in_threadpool
         start=time.monotonic()
         result=await run_in_threadpool(service.recommender.generator.test,config)
@@ -98,7 +98,7 @@ def create_app(service):
     @app.post(PREFIX+'/test/reranker')
     async def test_reranker(request:Request):
         """A real image-text probe validates scoring instead of only checking connectivity."""
-        config=validate_reranker({**(await body(request)), 'enabled':True})
+        config=validate_reranker({**(await body(request)), 'enabled':True, 'model':''})
         from starlette.concurrency import run_in_threadpool
         start=time.monotonic()
         result=await run_in_threadpool(reranker.client.test,config)
@@ -112,7 +112,11 @@ def create_app(service):
     async def settings(request:Request):
         value=await body(request)
         if value.get('endpoint','').rstrip('/')!=PUBLIC_ROOT: raise ValueError('服务地址与已部署服务不一致')
-        if value.get('model')!=service.repo.state()['settings']['model']: raise ValueError('模型版本由已部署服务确定，不能通过修改名称升级')
+        installed_model = service.repo.state()['settings']['model']
+        if value.get('model', '') not in ('', installed_model): raise ValueError('模型版本由已部署服务确定，不能通过修改名称升级')
+        value['model'] = installed_model
+        if 'vectorEnabled' in value and type(value['vectorEnabled']) is not bool:
+            raise ValueError('图文向量开关无效')
         if not isinstance(value.get('historyDays'),int) or not 1<=value['historyDays']<=3650 or not 0<=value.get('threshold',-1)<=1:
             raise ValueError('门槛或历史保留期无效')
         # Older clients preserve the installed generation config instead of erasing it.
@@ -128,6 +132,8 @@ def create_app(service):
         def save_model_settings(state):
             """Preserve backend storage atomically, including edits made while validation ran."""
             value['connections'] = state['settings'].get('connections', [])
+            # Older clients omit this field; keep the current toggle in that case.
+            value.setdefault('vectorEnabled', state['settings'].get('vectorEnabled', True))
             state['settings'] = value
         service.repo.change(save_model_settings)
         return ok()
@@ -149,7 +155,7 @@ def create_app(service):
     @app.post(PREFIX+'/test/multimodal')
     async def test_multimodal(request:Request):
         """Test the submitted draft with a real image; it need not be saved first."""
-        config=validate_multimodal({**(await body(request)), 'enabled':True})
+        config=validate_multimodal({**(await body(request)), 'enabled':True, 'model':''})
         from starlette.concurrency import run_in_threadpool
         start=time.monotonic()
         result=await run_in_threadpool(multimodal.test,config)

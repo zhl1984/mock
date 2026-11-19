@@ -69,7 +69,7 @@ class PlatformService:
             state['datasets'].append(item)
             return item
         item=self.repo.change(create)
-        if item['autoVector']: self.start_vectors(item['id'])
+        if item['autoVector']: self.start_vectors(item['id'], automatic=True)
         return item
     def update_dataset(self,dataset_id,patch):
         """Changing the automatic policy does not cancel queued or running model work."""
@@ -79,17 +79,22 @@ class PlatformService:
             for key in ['autoVector','sceneIds']:
                 if key in patch: item[key]=patch[key]
         self.repo.change(update)
-    def start_vectors(self,dataset_id):
+    def start_vectors(self,dataset_id,automatic=False):
         """Queue one real job per dataset; retry only encodes missing compatible vectors."""
         job_id=uuid.uuid4().hex
         def start(state):
+            # Imports still complete when the global switch pauses automatic vector jobs.
+            if not state['settings'].get('vectorEnabled', True):
+                if automatic: return False
+                raise ValueError('图文向量已关闭')
             item=next((d for d in state['datasets'] if d['id']==dataset_id),None)
             if not item: raise ValueError('数据集不存在')
             if item['vectorState']=='running': raise ValueError('向量任务正在运行')
             item['vectorState']='running'
             state['jobs'].append({'id':job_id,'datasetId':dataset_id,'status':'queued','completed':0,
                                   'total':len(item['sampleIds']),'errors':[],'createdAt':now()})
-        self.repo.change(start)
+            return True
+        if not self.repo.change(start): return
         self.worker.submit(self.build_vectors,dataset_id,job_id)
         return {'id':job_id}
     def build_vectors(self,dataset_id,job_id):
@@ -131,7 +136,9 @@ class PlatformService:
         threshold=query.get('threshold',0.6)
         if not query.get('text','').strip() or not 0<=threshold<=1 or not query.get('datasetIds'):
             raise ValueError('检索文字、范围或门槛无效')
-        state=self.repo.state(); datasets=[d for d in state['datasets'] if d['id'] in query['datasetIds']]
+        state=self.repo.state()
+        if not state['settings'].get('vectorEnabled', True): raise ValueError('图文向量已关闭')
+        datasets=[d for d in state['datasets'] if d['id'] in query['datasetIds']]
         if len(datasets)!=len(set(query['datasetIds'])) or any(query['sceneId'] not in d['sceneIds'] for d in datasets):
             raise ValueError('所选数据集不属于当前场景')
         with self.model_lock: q=np.asarray(self.encoder.encode_queries([query['text']])[0],dtype=np.float32)

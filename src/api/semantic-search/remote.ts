@@ -24,20 +24,20 @@ export const liveSearchRoot =
 export const defaultGenerationSettings: GenerationSettings = {
   enabled: true,
   endpoint: `${liveSearchRoot}/generation`,
-  model: "Qwen3-VL-2B-Instruct",
+  model: "",
 };
 /** 旧环境未声明重排服务时保持关闭，不伪报已经部署。 */
 export const defaultRerankerSettings: RerankerSettings = {
   enabled: false,
   endpoint: `${liveSearchRoot}/reranker`,
-  model: "Qwen3-VL-Reranker-2B",
+  model: "",
   threshold: 0.5,
 };
 /** 旧环境默认关闭，只有已部署服务声明配置后才启用。 */
 export const defaultMultimodalSettings: MultimodalSettings = {
   enabled: false,
   endpoint: `${liveSearchRoot}/multimodal`,
-  model: "Qwen2.5-VL-7B-Instruct-AWQ",
+  model: "",
 };
 const client = axios.create({
   baseURL: liveSearchRoot,
@@ -187,6 +187,17 @@ export interface GenerationConnectionTest {
   model: string;
   elapsedMs: number;
 }
+/** 兼容仍要求模型名称的探针；只向平台读取当前部署身份。 */
+async function loadProbeModel(
+  service: "generation" | "reranker" | "multimodal",
+  model: string,
+): Promise<string> {
+  if (model.trim()) return model;
+  const info = await remoteRequest<{ model?: unknown }>("GET", `/${service}`);
+  if (typeof info?.model !== "string" || !info.model.trim())
+    throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
+  return info.model.trim();
+}
 /** 提交生成配置执行真实连接测试；目标白名单由服务端约束。 */
 export async function testGenerationConnection(
   config: GenerationSettings,
@@ -194,7 +205,7 @@ export async function testGenerationConnection(
   const result = await remoteRequest<GenerationConnectionTest>(
     "POST",
     "/test/generation",
-    config,
+    { ...config, model: await loadProbeModel("generation", config.model) },
   );
   // 业务成功仍需检查载荷，避免缺失模型或耗时被误展示为测试成功。
   if (
@@ -221,7 +232,7 @@ export async function testRerankerConnection(
   const result = await remoteRequest<RerankerConnectionTest>(
     "POST",
     "/test/reranker",
-    config,
+    { ...config, model: await loadProbeModel("reranker", config.model) },
   );
   // 成功业务码不能替代载荷校验，避免未评分响应显示为模型可用。
   if (
@@ -420,12 +431,13 @@ export async function testMultimodalConnection(
   const result = await remoteRequest<MultimodalConnectionTest>(
     "POST",
     "/test/multimodal",
-    config,
+    { ...config, model: await loadProbeModel("multimodal", config.model) },
   );
   if (
     !result ||
     typeof result.ok !== "boolean" ||
-    result.model !== config.model ||
+    typeof result.model !== "string" ||
+    !result.model.trim() ||
     typeof result.revision !== "string" ||
     !result.revision.trim() ||
     typeof result.elapsedMs !== "number" ||
