@@ -140,7 +140,7 @@ annotation/re 模式可编辑；qc/readonly 禁用所有表单、绘图和删除
 
 没有激活片段时，object 以 PLATFORM_PROPERTY_FORM_SYNC 的 `null` 载荷清空 property，显示“暂无操作片段，请新建片段开始标注。”，隐藏表单和完成按钮。已激活但 labelId 为 null 时仍展示表单，不能按标签是否选中判断空状态。
 
-完整 ActionForm 包含 `labelName: string`：未选标签时为 `""`，选择时取标签配置名称，随 PLATFORM_PROPERTY_FORM_SYNC 和收集结果保留。旧消息缺失名称按空字符串处理；场景概要 state 不新增该字段。
+完整 ActionForm 包含 `labelName: string`：未选标签时为 `""`，选择时取标签配置名称，随 PLATFORM_PROPERTY_FORM_SYNC 和收集结果保留。平台发往场景的 segmentList 每项固定携带 labelName，初始化、属性编辑及删除后的列表同步均保留；仅名称变化也同步。同标签的旧场景回传省略名称时保留平台缓存。
 
 object 发 PLATFORM_READY 给 scenario 后，场景分别发送接口初始化和概要 state。property 发 PLATFORM_READY 给 object，以 PLATFORM_PROPERTY_FORM_SYNC 双向同步完整表单。属性按片段 ID 独立缓存，切换和相同 state 回传不会丢失；只有概要改变才通知场景。
 

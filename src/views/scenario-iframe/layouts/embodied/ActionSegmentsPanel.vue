@@ -26,7 +26,7 @@ const emit = defineEmits<{
   state: [
     value: {
       segmentId?: number | string | null;
-      segmentList?: Omit<ActionSegment, "values" | "name" | "labelName">[];
+      segmentList?: Omit<ActionSegment, "values" | "name">[];
     },
   ];
   sync: [value: ActionForm | null];
@@ -81,11 +81,12 @@ function syncProperty() {
 function handleActivate(id: number | string | null) {
   if (activeId.value !== id) emit("state", { segmentId: id });
 }
-/** Extract scene summaries without dynamic values. */
+/** 固定同步标签名称，动态属性仍仅由平台缓存和收集。 */
 function segmentSummaries() {
-  return items.value.map(({ id, labelId, start, end, status }) => ({
+  return items.value.map(({ id, labelId, labelName, start, end, status }) => ({
     id,
     labelId,
+    labelName,
     start,
     end,
     status,
@@ -286,13 +287,14 @@ onBeforeUnmount(() => {
 .action-segments-panel {
   height: 100%;
   min-height: 0;
+  padding: var(--sip-padding);
   display: flex;
   flex-direction: column;
   background: var(--dm-bg-container);
   color: var(--dm-text);
 }
 .asp-heading {
-  padding: 12px 8px;
+  padding: 4px 10px;
   color: var(--dm-text-3);
 }
 .asp-list {

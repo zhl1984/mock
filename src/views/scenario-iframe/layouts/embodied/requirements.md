@@ -34,7 +34,7 @@
 
 无激活片段时 object 向 property 发送 PLATFORM_PROPERTY_FORM_SYNC payload=null；属性面板展示空状态“暂无操作片段，请新建片段开始标注。”，不展示表单及确认按钮。非 null 的完整表单表示存在激活片段，即使 labelId=null 也正常显示可编辑表单。
 
-ActionForm 增加 labelName: string，空表单为 ""，选择标签时从配置填充，PLATFORM_PROPERTY_FORM_SYNC 和收集快照携带；兼容旧消息缺失名称时按空字符串处理，清空 labelId 同时清空名称。场景 state 仍只传概要，不额外同步 labelName，按同一标签保留平台名称。
+ActionForm 增加 labelName: string，空表单为 ""，选择标签时从配置填充，PLATFORM_PROPERTY_FORM_SYNC 和收集快照携带；兼容旧消息缺失名称时按空字符串处理，清空 labelId 同时清空名称。平台向场景同步的 segmentList 每项固定携带 labelName，初始化、属性编辑及删除后同步均保留；仅名称变更也触发同步。同标签的旧场景回传省略名称时保留平台缓存。
 
 本节替代下文旧片段事件说明。object 向 scenario 发 PLATFORM_READY；接收 SCENARIO_STATE_CHANGE 完整 { segmentId: number | null, segmentList: [{ id, labelId, start, end, status }] }。点击条目只发送 PLATFORM_STATE_CHANGE { segmentId }，收到场景确认后再切换。概要更新按 id 合并，保留动态属性，删除移除属性，标签变化清空旧属性；相同回传不重复初始化 property。
 
@@ -103,6 +103,5 @@ object 接收 SCENARIO_DATA_INIT，payload 为 null 或 { SEGMENT: 接口对象�
 ## 验收
 
 入口可以加载面板；仅显示配置中的全局标签；相同属性 ID 在不同标签之间独立编辑；旧调用不传 labelType 保留完整响应。无保存、提交及标注查询请求。
-
 
 对象标签绘图按钮仅在已激活有效片段且当前播放秒数位于闭区间 start <= time <= end 时可用；未收到时间、时间无效或无激活片段时禁用且不发送工具激活事件。当前位置通过现有 SCENARIO_CURRENT_TIME.time 同步，支持分次消息；切换样本清空时间。按钮状态和事件处理共用条件，其他对象编辑行为不变。

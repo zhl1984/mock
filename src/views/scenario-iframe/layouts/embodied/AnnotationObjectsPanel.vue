@@ -548,6 +548,7 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+  padding: var(--sip-padding);
   min-width: 0;
   min-height: 0;
   overflow-x: hidden;

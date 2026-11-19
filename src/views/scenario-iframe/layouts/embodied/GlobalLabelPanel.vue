@@ -218,7 +218,7 @@ watch(
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 20px;
+  padding: var(--sip-padding);
   color: var(--dm-text);
   background: var(--dm-bg-container);
 }

@@ -62,7 +62,7 @@ export function createScenarioFrames(
 ) {
   const { taskId, itemId, mode = "annotation" } = MessageHandler.params;
   // 外部场景接入时在这里补充平台域名，四个布局与通信身份由平台约定。
-  const src = `/scenario-iframe/embodied/${encodeURIComponent(taskId)}/${encodeURIComponent(itemId)}?mode=${encodeURIComponent(mode)}`;
+  const src = `/scenario-iframe/embodied/${encodeURIComponent(taskId)}/${encodeURIComponent(itemId)}?mode=${encodeURIComponent(mode)}&log=true`;
   return {
     annotations: (Frames.annotations ??= MessageHandler.createIframe(
       `${src}&layoutId=annotation-objects-panel`,

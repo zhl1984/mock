@@ -594,8 +594,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px;
-  border-bottom: 1px solid var(--dm-border);
+  padding: 8px var(--sip-padding);
   flex-shrink: 0;
 }
 .app-remove {
@@ -605,7 +604,7 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 16px 8px;
+  padding: 8px var(--sip-padding);
 }
 /* 为底部保留更多留白，使空状态在可用区域居中略偏上。 */
 .app-content--empty {
@@ -644,7 +643,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .app-footer {
-  padding: 16px 8px;
+  padding: 12px var(--sip-padding);
   border-top: 1px solid var(--dm-border);
   flex-shrink: 0;
 }
