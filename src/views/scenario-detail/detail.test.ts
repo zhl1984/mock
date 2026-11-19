@@ -113,14 +113,142 @@ it("场景权限包含详情路由，四个标签切换且切换场景回到总�
   expect(document.body.querySelector(".ant-drawer-open")).toBeNull();
   expect(search!.value).toBe("BEV");
 
-  for (const tab of tabs.slice(2)) {
-    tab.click();
-    await nextTick();
-    expect(tab.getAttribute("aria-selected")).toBe("true");
-    const panel = host.querySelector(`#${tab.getAttribute("aria-controls")}`);
-    expect(panel?.textContent).toContain(tab.textContent!.trim());
-    expect(panel?.textContent).toContain("功能建设中");
-  }
+  // 项目页必须挂载真实列表；搜索更新结果，清空后恢复，防止仍渲染占位模块。
+  tabs[2]!.click();
+  await nextTick();
+  const projectsPanel = host.querySelector(
+    `#${tabs[2]!.getAttribute("aria-controls")}`,
+  );
+  expect(projectsPanel?.textContent).toContain("项目概览");
+  expect(projectsPanel?.textContent).toContain("武汉城区 3D 感知数据项目");
+  // 点击首条记录校验详情与零值，避免错误地使用其他项目的数据。
+  projectsPanel!.querySelector<HTMLButtonElement>(".sp-name")!.click();
+  await nextTick();
+  await vi.waitFor(() =>
+    expect(document.body.querySelector(".ant-drawer-open")).not.toBeNull(),
+  );
+  const projectDrawer = document.body.querySelector(".ant-drawer-open")!;
+  expect(projectDrawer.textContent).toContain("持久化验收项目-1019");
+  expect(projectDrawer.textContent).toContain("4D Tracking");
+  expect(projectDrawer.textContent).toContain("待开始");
+  expect(
+    Array.from(
+      projectDrawer.querySelectorAll(".ant-descriptions-item-content"),
+    ).map((item) => item.textContent?.trim()),
+  ).toEqual([
+    "持久化验收项目-1019",
+    "4D Tracking",
+    "赵敏",
+    "0",
+    "-",
+    "0",
+    "0",
+    "待开始",
+    "2026/10/19 18:41:23",
+  ]);
+  projectDrawer.querySelector<HTMLButtonElement>(".ant-drawer-close")!.click();
+  await nextTick();
+  const projectSearch =
+    projectsPanel!.querySelector<HTMLInputElement>("input")!;
+  projectSearch.value = "Occupancy";
+  projectSearch.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  await nextTick();
+  expect(projectsPanel?.textContent).toContain("Occupancy 长尾场景数据项目");
+  expect(projectsPanel?.textContent).not.toContain("武汉城区 3D 感知数据项目");
+  // 搜索后的详情必须对应当前记录，关闭后保留关键词。
+  projectsPanel!.querySelector<HTMLButtonElement>(".sp-name")!.click();
+  await nextTick();
+  await vi.waitFor(() =>
+    expect(document.body.querySelector(".ant-drawer-open")).not.toBeNull(),
+  );
+  const filteredDrawer = document.body.querySelector(".ant-drawer-open")!;
+  expect(filteredDrawer.textContent).toContain("Occupancy 长尾场景数据项目");
+  expect(filteredDrawer.textContent).toContain("21480");
+  filteredDrawer.querySelector<HTMLButtonElement>(".ant-drawer-close")!.click();
+  await nextTick();
+  expect(projectSearch.value).toBe("Occupancy");
+  expect(document.body.querySelector(".ant-drawer-open")).toBeNull();
+  projectSearch.value = "不存在的项目";
+  projectSearch.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  await nextTick();
+  expect(projectsPanel?.textContent).toContain("没有匹配的项目");
+  projectSearch.value = "";
+  projectSearch.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  await nextTick();
+  expect(projectsPanel?.textContent).toContain("武汉城区 3D 感知数据项目");
+
+  // 任务标签展示真实静态列表，搜索覆盖关联项目、类型和空结果。
+  tabs[3]!.click();
+  await nextTick();
+  const taskPanel = host.querySelector(
+    `#${tabs[3]!.getAttribute("aria-controls")}`,
+  )!;
+  expect(taskPanel.textContent).toContain("任务概览");
+  expect(taskPanel.textContent).toContain("江汉路口 Clip-032 批次 3D 框标注");
+  // 首条详情必须展示截图字段，类型和状态不能泄露原始编码。
+  taskPanel.querySelector<HTMLButtonElement>(".st-name")!.click();
+  await vi.waitFor(() =>
+    expect(document.body.querySelector(".ant-drawer-open")).not.toBeNull(),
+  );
+  const taskDrawer = document.body.querySelector(".ant-drawer-open")!;
+  expect(
+    Array.from(
+      taskDrawer.querySelectorAll(".ant-descriptions-item-content"),
+    ).map((item) => item.textContent?.trim()),
+  ).toEqual([
+    "江汉路口 Clip-032 批次 3D 框标注",
+    "标注",
+    "武汉城区 3D 感知数据项目",
+    "点云一组",
+    "3200",
+    "72",
+    "进行中",
+    "09-05 18:00",
+    "09-01 09:20",
+  ]);
+  taskDrawer.querySelector<HTMLButtonElement>(".ant-drawer-close")!.click();
+  await nextTick();
+  const taskSearch = taskPanel.querySelector<HTMLInputElement>("input")!;
+  taskSearch.value = "Occupancy";
+  taskSearch.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  await nextTick();
+  expect(taskPanel.textContent).toContain("BEV 可行驶区域语义分割复核");
+  expect(taskPanel.textContent).not.toContain(
+    "江汉路口 Clip-032 批次 3D 框标注",
+  );
+  // 搜索后打开另一任务，确保详情随所选记录更新，关闭不清空搜索。
+  taskPanel.querySelector<HTMLButtonElement>(".st-name")!.click();
+  await vi.waitFor(() =>
+    expect(document.body.querySelector(".ant-drawer-open")).not.toBeNull(),
+  );
+  const nextTaskDrawer = document.body.querySelector(".ant-drawer-open")!;
+  expect(nextTaskDrawer.textContent).toContain("BEV 可行驶区域语义分割复核");
+  expect(nextTaskDrawer.textContent).toContain("5400");
+  expect(nextTaskDrawer.textContent).toContain("已完成");
+  nextTaskDrawer.querySelector<HTMLButtonElement>(".ant-drawer-close")!.click();
+  await nextTick();
+  expect(taskSearch.value).toBe("Occupancy");
+  expect(document.body.querySelector(".ant-drawer-open")).toBeNull();
+  taskSearch.value = "标注";
+  taskSearch.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  await nextTick();
+  expect(taskPanel.textContent).toContain("江汉路口 Clip-032 批次 3D 框标注");
+  expect(taskPanel.textContent).not.toContain("BEV 可行驶区域语义分割复核");
+  taskSearch.value = "无匹配任务";
+  taskSearch.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  await nextTick();
+  expect(taskPanel.textContent).toContain("没有匹配的任务");
+  taskSearch.value = "";
+  taskSearch.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  await nextTick();
+  expect(taskPanel.textContent).toContain("高速匝道目标轨迹一致性质检");
 
   await router.push({ name: "scenario-detail", params: { id: 8 } });
   await nextTick();
