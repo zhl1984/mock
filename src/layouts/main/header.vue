@@ -239,6 +239,7 @@ function handleUserSettingClick(): void {
 .mh-merchant-button {
   display: inline-flex;
   align-items: center;
+  color: var(--dm-text-2);
 }
 .mh-merchant-name {
   display: inline-block;

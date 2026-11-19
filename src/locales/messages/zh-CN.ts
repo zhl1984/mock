@@ -133,6 +133,8 @@ export default {
     adminSubtitle: "管理中台",
     smsTab: "验证码登录",
     passwordTab: "密码登录",
+    switchToPassword: "切换到密码登录",
+    switchToSms: "切换到验证码登录",
     accountLabel: "账号",
     accountPlaceholder: "请输入账号",
     passwordLabel: "密码",
