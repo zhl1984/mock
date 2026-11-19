@@ -102,6 +102,11 @@ function handleCreate(): void {
   void router.push({ name: "scenario-create" });
 }
 
+/** 使用当前记录的 ID 进入场景详情，URL 可直接刷新或分享。 */
+function handleView(scenario: Scenario): void {
+  void router.push({ name: "scenario-detail", params: { id: scenario.id } });
+}
+
 /**
  * 二次确认删除，变更成功与缓存刷新失败分别处理。
  * 后端决定是否允许删除，不根据项目统计推断权限。
@@ -181,8 +186,7 @@ onMounted(handleLoad);
           </template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
-              <!-- 查看尚未实现，保留置灰入口但不注册路由或请求。 -->
-              <a-button type="link" disabled>{{
+              <a-button type="link" @click="handleView(record)">{{
                 t("scenarioConfig.actions.view")
               }}</a-button>
               <a-button

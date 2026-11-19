@@ -12,7 +12,7 @@ Excel 导出中 SALT 已开启单元格使用深蓝色纯色填充（FF000047）
 
 顶部状态统计卡片不显示边框；数字使用与列表样本数量一致的默认界面字体和数字样式，不单独引入展示字体。
 统计卡片内的标签和数字整体垂直居中，四个页面保持一致。
-统计卡片文字左侧展示与卡片含义匹配的蓝色图标，图标置于浅蓝色圆形底中。
+统计卡片文字左侧展示与卡片含义匹配的蓝色图标，图标置于 44×44px 的浅蓝色圆形底中。标题使用 `font-xs`（12px），数字使用 `font-xxl`（24px）。
 
 列表的「编辑」操作进入 `/project-management/create?projectCode={项目编码}`（路由名 `project-create`，复用 v0.8 新建页六模块表单的编辑模式，仅起止时间、描述与团队成员可编辑，详见 `create/requirements.md`）；「详情」操作进入 v0.8 新版项目任务页 `/project-management/task/:id`（路由名 `project-task-v2`，原「任务」入口按 v0.8 设计更名为「详情」，页面内容不变，详见 `task/requirements.md`）；「记录」操作仅在项目开启 SALT 自主迭代（`iterationEnabled` 为 `true`）时展示，进入 v0.8 改造的 SALT 自主学习记录页 `/project-management/:id`（路由名 `project-detail`，仅保留模型自迭代面板，详见 `../project-details/requirements.md`）。进入记录页时，使用项目编码并通过主布局面包屑 setter 在“项目管理”后追加“SALT 自主学习记录”路径。v0.8 新版竖版详情页（`project-detail-v2`，六个配置总览卡片 mock，详见 `detail/requirements.md`）当前暂无列表入口，保留待后端总览接口就绪后再接入。
 

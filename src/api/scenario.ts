@@ -31,6 +31,133 @@ export interface ScenarioPage {
   total: number;
   list: Scenario[];
 }
+
+/** 详情页分页参数；后端默认第一页、每页 10 条。 */
+export interface ScenarioDetailPageQuery {
+  pageNo?: number;
+  pageSize?: number;
+  keyword?: string;
+}
+
+/** 场景总览的原始统计值，容量单位为字节。 */
+export interface ScenarioOverview {
+  id: number;
+  sceneName: string;
+  storageBytes: number;
+  projectCount: number;
+  taskCount: number;
+  iterationModelCount: number;
+}
+
+/** 详情列表的服务端分页结果。 */
+export interface ScenarioDetailPage<T> {
+  pageNo: number;
+  pageSize: number;
+  total: number;
+  list: T[];
+}
+
+/** 数据资产统计不受关键词和分页影响。 */
+export interface ScenarioDatasetStatistics {
+  datasetCount: number;
+  availableCount: number;
+  parsingCount: number;
+  pendingCount: number;
+  storageBytes: number;
+}
+
+/** 数据集容量和样本数在未知时由后端返回 null。 */
+export interface ScenarioDataset {
+  id: number;
+  name: string;
+  description: string | null;
+  storageBytes: number | null;
+  itemCount: number | null;
+}
+
+export interface ScenarioDatasets {
+  statistics: ScenarioDatasetStatistics;
+  page: ScenarioDetailPage<ScenarioDataset>;
+}
+
+export type ScenarioProjectStatus =
+  | "PENDING"
+  | "PROCESSING"
+  | "RUNNING"
+  | "COMPLETED"
+  | "FAILED";
+
+/** 项目仅支持按更新时间或完成进度排序。 */
+export interface ScenarioProjectsQuery extends ScenarioDetailPageQuery {
+  projectStatus?: ScenarioProjectStatus;
+  sortField?: "updatedAt" | "progressPercent";
+  asc?: boolean;
+}
+
+/** 项目统计不受列表筛选影响，质检中可与其他计数重叠。 */
+export interface ScenarioProjectStatistics {
+  projectCount: number;
+  runningCount: number;
+  reviewingCount: number;
+  completedCount: number;
+  completionRate: number;
+}
+
+export interface ScenarioProject {
+  id: number;
+  projectCode: string;
+  projectName: string;
+  createdBy: number | null;
+  creatorName: string | null;
+  progressPercent: number;
+  projectStatus: ScenarioProjectStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ScenarioProjects {
+  statistics: ScenarioProjectStatistics;
+  page: ScenarioDetailPage<ScenarioProject>;
+}
+
+export type ScenarioTaskType = "ANNOTATION" | "QUALITY";
+export type ScenarioTaskStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED";
+
+/** 任务仅支持按样本数或进度排序；不传排序字段时由后端按 ID 倒序。 */
+export interface ScenarioTasksQuery extends ScenarioDetailPageQuery {
+  taskType?: ScenarioTaskType;
+  status?: ScenarioTaskStatus;
+  sortField?: "sampleTotal" | "progressPercent";
+  asc?: boolean;
+}
+
+/** 任务统计包含标注和审核任务，不受列表筛选影响。 */
+export interface ScenarioTaskStatistics {
+  taskCount: number;
+  pendingCount: number;
+  runningCount: number;
+  todayCompletedCount: number;
+  riskCount: number;
+}
+
+export interface ScenarioTask {
+  id: number;
+  taskName: string;
+  taskType: ScenarioTaskType;
+  projectName: string;
+  assigneeId: number | null;
+  assigneeName: string | null;
+  sampleTotal: number;
+  progressPercent: number;
+  status: ScenarioTaskStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ScenarioTasks {
+  statistics: ScenarioTaskStatistics;
+  page: ScenarioDetailPage<ScenarioTask>;
+}
 /** 后端 DTO 与业务模型保持独立，所有转换留在 API 边界。 */
 interface ScenarioDto {
   id: number;
@@ -67,6 +194,74 @@ function unwrap<T>(
     throw new Error(errorMessage);
   }
   return response.data.data;
+}
+
+/** 详情接口要求非空业务数据，避免把缺失响应当成有效页面数据。 */
+async function getScenarioDetailData<T>(
+  id: number,
+  section: string,
+  params?: Record<string, string | number | boolean | undefined>,
+): Promise<T> {
+  const response = await http.get<ScenarioResponse<T>>(
+    `/business-scenes/${id}/${section}`,
+    { ...(params ? { params } : {}), redirectOnNotFound: false },
+  );
+  const data = unwrap(
+    response,
+    i18n.global.t("scenarioConfig.feedback.loadFailed"),
+  );
+  if (data == null) {
+    throw new Error(i18n.global.t("scenarioConfig.feedback.invalidData"));
+  }
+  return data;
+}
+
+/** 获取场景总览。 */
+export function getScenarioOverviewApi(id: number): Promise<ScenarioOverview> {
+  return getScenarioDetailData<ScenarioOverview>(id, "overview");
+}
+
+/** 获取数据资产全场景统计及条件分页列表。 */
+export function getScenarioDatasetsApi(
+  id: number,
+  query: ScenarioDetailPageQuery = {},
+): Promise<ScenarioDatasets> {
+  return getScenarioDetailData<ScenarioDatasets>(id, "datasets", {
+    pageNo: query.pageNo ?? 1,
+    pageSize: query.pageSize ?? 10,
+    keyword: query.keyword?.trim() || undefined,
+  });
+}
+
+/** 获取项目全场景统计及条件分页列表。 */
+export function getScenarioProjectsApi(
+  id: number,
+  query: ScenarioProjectsQuery = {},
+): Promise<ScenarioProjects> {
+  return getScenarioDetailData<ScenarioProjects>(id, "projects", {
+    pageNo: query.pageNo ?? 1,
+    pageSize: query.pageSize ?? 10,
+    keyword: query.keyword?.trim() || undefined,
+    projectStatus: query.projectStatus,
+    sortField: query.sortField,
+    asc: query.asc,
+  });
+}
+
+/** 获取任务全场景统计及条件分页列表。 */
+export function getScenarioTasksApi(
+  id: number,
+  query: ScenarioTasksQuery = {},
+): Promise<ScenarioTasks> {
+  return getScenarioDetailData<ScenarioTasks>(id, "tasks", {
+    pageNo: query.pageNo ?? 1,
+    pageSize: query.pageSize ?? 10,
+    keyword: query.keyword?.trim() || undefined,
+    taskType: query.taskType,
+    status: query.status,
+    sortField: query.sortField,
+    asc: query.asc,
+  });
 }
 
 /** 校验基础字段；兼容尚未返回统计和更新时间的服务版本，缺失值保持未知。 */

@@ -51,6 +51,9 @@ function mount() {
                 h("li", { key: item.id }, item.sceneName),
               ),
             ),
+            ...props.dataSource.map((record) =>
+              slots.bodyCell?.({ column: { key: "actions" }, record }),
+            ),
           ]),
     }),
   );
@@ -79,6 +82,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe("场景列表前端搜索", () => {
+  it("查看可点击且携带当前行 ID 跳转场景详情", async () => {
+    const host = mount();
+    await nextTick();
+    const viewButtons = Array.from(host.querySelectorAll("button")).filter(
+      (button) => button.textContent?.replace(/\s/g, "") === "查看",
+    );
+    expect(viewButtons).toHaveLength(2);
+    expect(viewButtons[1]!.disabled).toBe(false);
+    viewButtons[1]!.click();
+    expect(mocks.push).toHaveBeenCalledWith({
+      name: "scenario-detail",
+      params: { id: 2 },
+    });
+  });
+
   it("名称忽略大小写、描述可匹配、清空恢复，不重复请求缓存", async () => {
     const host = mount();
     await nextTick();

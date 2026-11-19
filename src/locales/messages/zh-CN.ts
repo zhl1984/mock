@@ -1338,7 +1338,7 @@ export default {
       ruleManagement: "规则管理",
       qualityPlan: "质检方案",
       qualityInspectionPlan: "质检方案",
-      scenarioConfig: "场景配置",
+      scenarioConfig: "场景列表",
       memberManagement: "成员管理",
       groupManagement: "分组管理",
       roleManagement: "角色权限",
@@ -2137,6 +2137,23 @@ export default {
         readonly: "只读",
       },
     },
+  },
+  scenarioDetail: {
+    tabs: {
+      overview: "场景总览",
+      datasets: "数据资产",
+      projects: "项目管理",
+      tasks: "任务管理",
+    },
+    overviewTitle: "场景经营概览",
+    metrics: {
+      storage: "数据资产",
+      projects: "场景项目",
+      tasks: "生产任务",
+      models: "迭代模型",
+    },
+    storageUnit: "TB",
+    placeholder: "功能建设中",
   },
   scenarioConfig: {
     title: "场景列表",
