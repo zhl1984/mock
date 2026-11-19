@@ -29,7 +29,9 @@
                 </div>
             </div>
             <div class="pcs-slider-row">
-                <label id="pcs-size-label">{{ $$('setting_pointsize') }}</label>
+                <label id="pcs-size-label"
+                    >{{ $$('setting_pointsize') }}<kbd class="pcs-hotkey">+ -</kbd></label
+                >
                 <a-slider
                     v-model:value="config.pointSize"
                     :tip-formatter="formatter"
@@ -158,6 +160,14 @@
         </section>
         <section class="pcs-section">
             <h3>{{ $$('setting_results') }}</h3>
+            <div class="pcs-row">
+                <span>{{ $$('setting_only_selected') }} <kbd class="pcs-hotkey">N</kbd></span>
+                <a-switch
+                    v-model:checked="config.onlySelected"
+                    size="small"
+                    :aria-label="$$('setting_only_selected')"
+                />
+            </div>
             <div class="pcs-row">
                 <span>{{ $$('setting_show_labels') }} <kbd class="pcs-hotkey">M</kbd></span>
                 <div class="pcs-controls">

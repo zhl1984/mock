@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { SearchOutlined } from "@ant-design/icons-vue";
+import { ArrowRightOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import type { CapabilityDefinition, CapabilityIconMap } from "../types";
 
@@ -73,6 +73,17 @@ const filteredCapabilities = computed(() => {
         <p class="capability-grid__card-description">
           {{ capability.description }}
         </p>
+        <!-- 尚未提供专家平台地址，入口先按设计展示文字，避免生成无效跳转。 -->
+        <span
+          v-if="capability.key === 'expert-quality'"
+          class="capability-grid__footer capability-grid__footer--expert font-xs"
+        >
+          {{ t("sceneDashboard.actions.enterExpertPlatform") }}
+          <ArrowRightOutlined aria-hidden="true" />
+        </span>
+        <span v-else class="capability-grid__footer font-xs">
+          {{ t("sceneDashboard.actions.capabilityUnavailable") }}
+        </span>
       </a-card>
     </div>
     <a-empty
@@ -170,6 +181,25 @@ const filteredCapabilities = computed(() => {
   box-shadow: 0 2px 10px rgba(27, 49, 77, 0.035);
   transition: background-color 0.18s ease;
 }
+/* 内容区域占满卡片，所有底部文字固定在同一基线。 */
+.capability-grid__card :deep(.ant-card-body) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+.capability-grid__footer {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  margin-top: auto;
+  line-height: 20px;
+  color: var(--dm-text-3);
+}
+.capability-grid__footer--expert {
+  color: var(--dm-primary);
+}
 .capability-grid__card-title {
   margin: 32px 0 16px;
   color: #20334f;
@@ -202,6 +232,12 @@ const filteredCapabilities = computed(() => {
   }
   .capability-grid__card-description {
     color: rgba(255, 255, 255, 0.82);
+  }
+  .capability-grid__footer {
+    color: rgba(255, 255, 255, 0.82);
+  }
+  .capability-grid__footer--expert {
+    color: #fff;
   }
 }
 </style>

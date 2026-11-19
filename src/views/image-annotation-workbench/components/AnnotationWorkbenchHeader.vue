@@ -9,6 +9,7 @@ import {
   RollbackOutlined,
   RedoOutlined,
   SaveOutlined,
+  EditOutlined,
   SendOutlined,
   UndoOutlined,
 } from "@ant-design/icons-vue";
@@ -27,6 +28,7 @@ const props = defineProps<{
   sampleName: string;
   isLightTheme: boolean;
   medical?: boolean;
+  isSubmitted?: boolean;
 }>();
 const inputSample = defineModel<string | number>("inputSample", {
   required: true,
@@ -38,6 +40,7 @@ const emit = defineEmits<{
   redo: [];
   save: [];
   submit: [];
+  edit: [];
   reject: [];
   pass: [];
   themeChange: [];
@@ -47,17 +50,30 @@ const { t } = useI18n();
 const modeLabel = computed(() =>
   props.isQualityMode ? "审核模式" : "标注模式",
 );
+// 2D提交状态优先于保存状态；未提交及医疗继续反映是否已保存。
+const statusComplete = computed(
+  () => props.isSaved || (!props.medical && props.isSubmitted),
+);
+const statusLabel = computed(() =>
+  t(
+    `imageAnnotationWorkbench.submission.${
+      !props.medical && props.isSubmitted
+        ? "submitted"
+        : props.isSaved
+          ? "saved"
+          : "unsaved"
+    }`,
+  ),
+);
 </script>
 <template>
   <header class="iaw-header" :class="{ 'iaw-header--light': isLightTheme }">
     <div class="iaw-actions">
       <div class="iaw-status">
         <span
-          :class="{ 'iaw-status-dot--saved': isSaved }"
+          :class="{ 'iaw-status-dot--saved': statusComplete }"
           class="iaw-status-dot"
-        /><span class="iaw-status-label">{{
-          isSaved ? "已保存" : "未保存"
-        }}</span>
+        /><span class="iaw-status-label">{{ statusLabel }}</span>
       </div>
       <span class="iaw-divider" />
       <span class="iaw-mode" :class="{ 'iaw-mode--review': isQualityMode }">
@@ -105,7 +121,7 @@ const modeLabel = computed(() =>
       <!-- 任务工作台按已有流程提供操作，未提供时沿用普通2D和医疗按钮。 -->
       <slot name="actions">
         <button
-          v-if="!isQualityMode"
+          v-if="!isSubmitted"
           type="button"
           class="iaw-header-icon"
           :disabled="!canUndo"
@@ -116,7 +132,7 @@ const modeLabel = computed(() =>
           <UndoOutlined />
         </button>
         <button
-          v-if="!isQualityMode"
+          v-if="!isSubmitted"
           type="button"
           class="iaw-header-icon"
           :disabled="!canRedo"
@@ -126,51 +142,40 @@ const modeLabel = computed(() =>
         >
           <RedoOutlined />
         </button>
-        <template v-if="!isQualityMode">
-          <button
-            type="button"
-            class="iaw-header-icon"
-            :disabled="storageBusy"
-            aria-label="保存"
-            title="保存"
-            @click="emit('save')"
-          >
-            <SaveOutlined />
-          </button>
-          <button
-            type="button"
-            class="iaw-header-icon"
-            :disabled="storageBusy"
-            aria-label="提交"
-            title="提交"
-            @click="emit('submit')"
-          >
-            <SendOutlined />
-          </button>
-        </template>
-        <template v-else>
-          <button
-            type="button"
-            class="iaw-header-icon"
-            :disabled="storageBusy"
-            aria-label="驳回"
-            title="驳回"
-            @click="emit('reject')"
-          >
-            <RollbackOutlined />
-          </button>
-          <button
-            type="button"
-            class="iaw-header-icon"
-            :disabled="storageBusy"
-            aria-label="通过"
-            title="通过"
-            @click="emit('pass')"
-          >
-            <CheckCircleOutlined />
-          </button>
-        </template>
-      </slot>
+        <button
+          v-else
+          type="button"
+          class="iaw-header-icon"
+          :disabled="storageBusy"
+          :aria-label="t('imageAnnotationWorkbench.submission.edit')"
+          :title="t('imageAnnotationWorkbench.submission.edit')"
+          @click="emit('edit')"
+        >
+          <EditOutlined />
+        </button>
+      </template>
+      <template v-else>
+        <button
+          type="button"
+          class="iaw-header-icon"
+          :disabled="storageBusy"
+          aria-label="驳回"
+          title="驳回"
+          @click="emit('reject')"
+        >
+          <RollbackOutlined />
+        </button>
+        <button
+          type="button"
+          class="iaw-header-icon"
+          :disabled="storageBusy"
+          aria-label="通过"
+          title="通过"
+          @click="emit('pass')"
+        >
+          <CheckCircleOutlined />
+        </button>
+      </template>
       <button
         type="button"
         class="iaw-theme-switch"

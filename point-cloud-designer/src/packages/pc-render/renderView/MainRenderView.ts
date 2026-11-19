@@ -82,7 +82,7 @@ export default class MainRenderView extends Render {
         let x = (canvasPos.x / width) * 2 - 1;
         let y = (-canvasPos.y / height) * 2 + 1;
 
-        let annotate3D = this.pointCloud.getAnnotate3D();
+        let annotate3D = this.pointCloud.getDisplayedAnnotate3D();
         this.raycaster.setFromCamera({ x, y }, this.camera);
         const intersects = this.raycaster.intersectObjects(annotate3D);
         return intersects.length > 0 ? intersects[0].object : null;
@@ -202,7 +202,7 @@ export default class MainRenderView extends Render {
 
         this.renderer.clear(true, true, true);
 
-        let object3d = selection.find((item) => item instanceof Box);
+        let object3d = selection.find((item) => item instanceof Box && annotate3D.children.includes(item));
 
         if (object3d && object3d.visible && groupPoints.children.length > 0) {
             // render points
@@ -256,6 +256,7 @@ export default class MainRenderView extends Render {
 
     /** 选中和悬停时保持标签色轮廓，淡填充仍沿用现有交互。 */
     renderBox(box: Box) {
+        if (!this.pointCloud.isObjectDisplayed(box)) return;
         renderObjectFill(
             box,
             this.renderer,

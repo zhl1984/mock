@@ -12,7 +12,7 @@ import { Button, Modal } from "ant-design-vue";
 import { DeleteOutlined } from "@ant-design/icons-vue";
 import AnnotationTimelineControls from "./AnnotationTimelineControls.vue";
 import type { ImageAnnotationResult } from "../types";
-import { getImageAnnotationLabelColor } from "../labelColors";
+import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 
 const props = withDefaults(
   defineProps<{
@@ -109,6 +109,7 @@ function handleDeleteConfirm(): void {
   deleteTarget.value = undefined;
 }
 const { t } = useI18n();
+const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
 const timelineZoom = ref(1);
 const trackScroll = ref<HTMLElement>();
 const trackArea = ref<HTMLElement>();
@@ -140,7 +141,7 @@ const objectName = computed(() =>
 );
 const timelineStyle = computed(() => ({
   "--atl-label-color": props.selectedResult
-    ? getImageAnnotationLabelColor(props.selectedResult.label)
+    ? getImageAnnotationLabelColor(props.selectedResult)
     : "var(--dm-primary)",
 }));
 

@@ -8,6 +8,7 @@ export interface AnnotationDisplaySettings {
   contrast: number;
   opacity: number;
   borderWidth: number;
+  onlySelected?: boolean;
   labelFields?: LabelDisplaySelection;
   showAttributeNames?: boolean;
   commonLabelFields?: LabelDisplayField[];
@@ -21,6 +22,7 @@ export function createAnnotationDisplaySettings(): AnnotationDisplaySettings {
     contrast: 0,
     opacity: 0,
     borderWidth: 1,
+    onlySelected: false,
     showAttributeNames: false,
     commonLabelFields: [...DEFAULT_COMMON_LABEL_FIELDS],
   };

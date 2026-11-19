@@ -25,10 +25,8 @@ import { createInitialImageAnnotationComments } from "../mock-data";
 import AnnotationDetailPanel from "./AnnotationDetailPanel.vue";
 import AnnotationValidationList from "./AnnotationValidationList.vue";
 import { useDraggableDetailPanel } from "../useDraggableDetailPanel";
-import {
-  IMAGE_ANNOTATION_LABELS,
-  getImageAnnotationLabelColor,
-} from "../labelColors";
+import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
+import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 import {
   filterReviewComments,
   groupReviewComments,
@@ -36,6 +34,7 @@ import {
 } from "../reviewComments";
 
 const { t } = useI18n();
+const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
 const props = defineProps<{
   canvasElement?: HTMLElement;
   light?: boolean;
@@ -45,6 +44,7 @@ const props = defineProps<{
   comments?: ImageAnnotationComment[];
   isQualityMode?: boolean;
   externalDetails?: boolean;
+  readonly?: boolean;
   activeReviewId?: string;
   currentReviewer?: string;
   storageBusy?: boolean;
@@ -63,6 +63,7 @@ const emit = defineEmits<{
   panelOpenChange: [open: boolean];
   qualityComment: [resultId: string];
   commentSelect: [labelName: string];
+  validationSelect: [resultId: string];
   qualityCommentUpdate: [
     patch: { reason?: string; type?: "must-fix" | "suggestion" },
   ];
@@ -177,6 +178,11 @@ const groupedResults = computed(() =>
   labels.value
     .map((label) => ({
       label,
+      color: getImageAnnotationLabelColor(
+        props.results.find(
+          (result) => !result.isGlobalTag && result.label === label,
+        ) ?? label,
+      ),
       results: filteredResults.value.filter((result) => result.label === label),
     }))
     .filter((group) => group.results.length),
@@ -246,12 +252,12 @@ function handleTabChange(tab: PanelTab): void {
 function openComments(): void {
   handleTabChange("comments");
 }
-/** 聚焦对象；仅新建、编辑和全局标签等显式入口打开属性面板。 */
+/** 聚焦保持属性面板显隐；仅新建或显式编辑入口请求打开。 */
 async function focusResult(
   result: ImageAnnotationResult,
   options?: { preserveTab?: boolean; openDetail?: boolean },
 ): Promise<void> {
-  if (options?.openDetail || result.isGlobalTag) detailOpen.value = true;
+  if (options?.openDetail) detailOpen.value = true;
   keyword.value = "";
   if (result.isGlobalTag) {
     globalTagsExpanded.value = true;
@@ -310,10 +316,8 @@ function handleGroupToggle(label: string): void {
 function handleGlobalTagsToggle(): void {
   globalTagsExpanded.value = !globalTagsExpanded.value;
 }
-/** 普通选择保留面板显隐；全局标签作为独立属性入口继续直接打开。 */
+/** 对象及全局标签的普通选择均保留属性面板显隐。 */
 function handleSelect(resultId: string): void {
-  if (props.results.find((result) => result.id === resultId)?.isGlobalTag)
-    detailOpen.value = true;
   emit("select", resultId);
 }
 /** 同一对象重复编辑切换面板显隐；切换对象时展示新对象属性并保留选择。 */
@@ -329,7 +333,7 @@ function handleVisibilityChange(event: MouseEvent, resultId: string): void {
 }
 /** 独立操作按钮不触发行选择；只允许标注模式且存储空闲时删除。 */
 function handleResultDelete(resultId: string): void {
-  if (props.isQualityMode || props.storageBusy) return;
+  if (props.readonly || props.isQualityMode || props.storageBusy) return;
   emit("deleteResult", resultId);
 }
 /** 批量切换分组下所有对象的可见状态。 */
@@ -338,6 +342,7 @@ function handleGroupVisibilityChange(label: string): void {
 }
 /** 将详情面板中的字段变更交由工作台统一写入当前对象。 */
 function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
+  if (props.readonly) return;
   emit("updateResult", patch);
 }
 /** 从对象属性底部按钮打开当前选中对象的审核批注弹窗。 */
@@ -386,6 +391,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
         :label-options="labelOptions"
         :is-global-tag="selectedResult.isGlobalTag"
         :is-quality-mode="props.isQualityMode"
+        :readonly="props.readonly"
         :show-quality-comment-action="props.isQualityMode"
         :quality-comment="props.qualityComment"
         :storage-busy="props.storageBusy"
@@ -463,7 +469,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
                 <span
                   class="arp-group-dot"
                   :style="{
-                    backgroundColor: getImageAnnotationLabelColor(group.label),
+                    backgroundColor: group.color,
                   }"
                 />{{ group.label }}
                 <em>({{ group.results.length }})</em>
@@ -542,7 +548,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
                     v-if="!props.isQualityMode"
                     type="button"
                     class="arp-result-delete font-sm"
-                    :disabled="props.storageBusy"
+                    :disabled="props.readonly || props.storageBusy"
                     :title="t('imageAnnotationWorkbench.deleteResult')"
                     :aria-label="`${t('imageAnnotationWorkbench.deleteResult')} ${result.label}${result.order}`"
                     @click="handleResultDelete(result.id)"
@@ -593,6 +599,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
         v-else-if="activeTab === 'validation'"
         :keyword="validationKeyword"
         :issues="validationIssues"
+        @select="emit('validationSelect', $event)"
       />
       <div v-else class="arp-comments-list">
         <a-empty

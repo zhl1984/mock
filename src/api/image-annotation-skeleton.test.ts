@@ -4,7 +4,10 @@ import {
 } from "@/test/mock-file-storage";
 useMockFileStorage();
 import { describe, it, expect } from "vitest";
-import { getImageAnnotationSkeletonLabels } from "./image-annotation-skeleton";
+import {
+  getImageAnnotationSkeletonLabels,
+  getImageAnnotationTemplateColors,
+} from "./image-annotation-skeleton";
 const name = "2D道路脸人机非模板";
 /** 每个用例通过真实Mock文件接口写独立模板，验证过滤和重新读取。 */
 async function seed(labels: unknown[]) {
@@ -19,6 +22,29 @@ async function seed(labels: unknown[]) {
   });
 }
 describe("2D骨骼工具模板", () => {
+  it("配色目录涵盖普通及骨骼标签，跳过损坏记录并重新读取编辑后的颜色", async () => {
+    const car = {
+      id: "car",
+      displayName: "小轿车",
+      color: "#123456",
+      tool: "rectangle",
+    };
+    const body = {
+      id: "body",
+      displayName: "人体",
+      color: "#ff0000",
+      tool: "skeleton",
+    };
+    await seed([car, body, null, { id: "bad", displayName: "bad", color: "" }]);
+    expect(await getImageAnnotationTemplateColors()).toEqual([
+      { id: "car", label: "小轿车", color: "#123456" },
+      { id: "body", label: "人体", color: "#ff0000" },
+    ]);
+    await seed([{ ...car, color: "#abcdef" }]);
+    expect(await getImageAnnotationTemplateColors()).toEqual([
+      { id: "car", label: "小轿车", color: "#abcdef" },
+    ]);
+  });
   it("保留点顺序和连接配置，拒绝损坏拓扑", async () => {
     const skeleton = {
       showNames: true,

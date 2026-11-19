@@ -152,6 +152,14 @@ function isResult(value: unknown): value is ImageAnnotationResult {
       ].includes(String(value.shape))) &&
     (value.points === undefined ||
       (Array.isArray(value.points) && value.points.every(point))) &&
+    // 可选字段兼容旧骨骼；拒绝损坏状态，避免保存后静默丢失点信息。
+    (value.skeletonPointStates === undefined ||
+      (isRecord(value.skeletonPointStates) &&
+        Object.values(value.skeletonPointStates).every(
+          (state) =>
+            typeof state === "string" &&
+            ["predicted", "occluded", "visible"].includes(state),
+        ))) &&
     (value.mask === undefined || isMaskData(value.mask)) &&
     (value.shape !== "mask" || isMaskData(value.mask)) &&
     (value.depthOffset === undefined || point(value.depthOffset)) &&

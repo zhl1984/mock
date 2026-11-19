@@ -22,6 +22,7 @@ const props = defineProps<{
   qualityMode: boolean;
   timelineVisible: boolean;
   busy: boolean;
+  clearDisabled?: boolean;
   displaySettings?: AnnotationDisplaySettings;
   showLabels?: boolean;
   showMeasurement?: boolean;
@@ -100,6 +101,13 @@ function handleSmoothingChange(value: boolean | string | number): void {
 /** 与工作台 M 快捷键共用同一显示状态。 */
 function handleLabelsChange(value: boolean | string | number): void {
   emit("showLabelsChange", Boolean(value));
+}
+/** N键与开关共用显示配置，不写入对象自身的显隐状态。 */
+function handleOnlySelectedChange(value: boolean | string | number): void {
+  emit("displaySettingsChange", {
+    ...display.value,
+    onlySelected: Boolean(value),
+  });
 }
 /** 与工作台 Y 快捷键共用同一白色十字辅助线。 */
 function handleMeasurementChange(value: boolean | string | number): void {
@@ -321,6 +329,20 @@ onBeforeUnmount(() => {
                   />
                 </div>
               </div>
+              <div v-if="group.key === 'result'" class="aws-row">
+                <label
+                  for="aws-only-selected"
+                  class="aws-shortcut-label font-sm"
+                  >{{ t("imageAnnotationSettings.onlySelected") }}
+                  <kbd>N</kbd></label
+                >
+                <Switch
+                  id="aws-only-selected"
+                  :checked="Boolean(display.onlySelected)"
+                  size="small"
+                  @change="handleOnlySelectedChange"
+                />
+              </div>
             </section>
             <section class="aws-section">
               <h3 class="font-sm">{{ t("imageAnnotationSettings.other") }}</h3>
@@ -361,7 +383,7 @@ onBeforeUnmount(() => {
               </div>
               <Button
                 class="aws-clear font-sm"
-                :disabled="busy"
+                :disabled="busy || clearDisabled"
                 block
                 @click="emit('clearData')"
                 >{{ t("imageAnnotationSettings.clear") }}</Button

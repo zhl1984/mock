@@ -30,17 +30,12 @@ const hotkeyConfig: IHotkeyConfig[] = [
     // view
     { key: 't', action: 'toggleClassView' },
     { key: 'm', action: 'toggleShowLabel' },
-    { key: 'n', action: 'toggleShowMeasure' },
+    // N is handled by the session-only selected-object display shortcut.
     { key: 'shift+h', action: 'toggleShowAnnotation' },
     { key: 'h', action: 'resultExpandToggle' },
     { key: 'b', action: 'toggleClassView' },
 
-    { key: '1', action: 'toggleViewPosZ' },
-    { key: '2', action: 'toggleViewPosX' },
-    { key: '3', action: 'toggleViewPosY' },
-    { key: '4', action: 'toggleViewNegX' },
-    { key: '5', action: 'toggleViewNegY' },
-    { key: '6', action: 'toggleViewNegZ' },
+    // 1/2由工具快捷键处理；数字键不再改变观察相机。
     //
     { key: 'right', action: 'nextFrame' },
     { key: 'left', action: 'preFrame' },

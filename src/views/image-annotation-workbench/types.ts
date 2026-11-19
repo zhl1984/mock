@@ -44,6 +44,9 @@ export interface AnnotationSkeleton {
 }
 export type SkeletonDrawingMethod = "point-by-point" | "whole";
 
+/** 点的语义状态独立于坐标和整个对象的可见性；旧数据默认可见。 */
+export type SkeletonPointState = "predicted" | "occluded" | "visible";
+
 /** 不同图元在画布上的渲染方式。 */
 export type ImageAnnotationShape =
   | "rectangle"
@@ -71,6 +74,8 @@ export interface ImageAnnotationResult
   /** 立体框依次保存两面各四点（左上、右上、右下、左下），允许尺寸不同。 */
   points?: ImageAnnotationPoint[];
   skeleton?: AnnotationSkeleton;
+  /** 按模板点ID保存当前帧状态，缺失项按visible显示。 */
+  skeletonPointStates?: Record<string, SkeletonPointState>;
   mask?: AnnotationMaskData;
   depthOffset?: ImageAnnotationPoint;
   isGlobalTag?: boolean;

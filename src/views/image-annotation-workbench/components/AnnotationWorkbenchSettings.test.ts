@@ -94,18 +94,32 @@ describe("2D工作台显示设置", () => {
     panel.querySelector<HTMLButtonElement>("#aws-labels")!.click();
     panel.querySelector<HTMLButtonElement>("#aws-measurement")!.click();
     await nextTick();
+    expect(state.displaySettings.onlySelected).toBe(false);
+    panel.querySelector<HTMLButtonElement>("#aws-only-selected")!.click();
+    await nextTick();
     expect(state.displaySettings.imageSmoothing).toBe(false);
     expect(state.showLabels).toBe(false);
     expect(state.showMeasurement).toBe(true);
+    expect(state.displaySettings.onlySelected).toBe(true);
+    expect(
+      panel
+        .querySelector("#aws-only-selected")
+        ?.closest(".aws-section")
+        ?.querySelector("h3")?.textContent,
+    ).toBe("结果");
     // 模拟 M/Y 在画布上改变同一父级状态。
     state.showLabels = true;
     state.showMeasurement = false;
+    state.displaySettings.onlySelected = false;
     await nextTick();
     expect(
       panel.querySelector("#aws-labels")?.getAttribute("aria-checked"),
     ).toBe("true");
     expect(
       panel.querySelector("#aws-measurement")?.getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(
+      panel.querySelector("#aws-only-selected")?.getAttribute("aria-checked"),
     ).toBe("false");
   });
   it("审核和繁忙状态保留显示调节，仅禁用原有审核切换和清除操作", async () => {

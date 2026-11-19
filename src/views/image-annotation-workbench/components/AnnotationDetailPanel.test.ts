@@ -22,6 +22,8 @@ function mountPanel(
     requiredObjectName?: boolean;
     showAttributeSync?: boolean;
     attributeSyncDisabled?: boolean;
+    storageBusy?: boolean;
+    readonly?: boolean;
   },
 ) {
   const currentResult = ref(result);
@@ -42,6 +44,8 @@ function mountPanel(
       isQualityMode: qualityOptions?.qualityMode,
       showAttributeSync: qualityOptions?.showAttributeSync,
       attributeSyncDisabled: qualityOptions?.attributeSyncDisabled,
+      storageBusy: qualityOptions?.storageBusy,
+      readonly: qualityOptions?.readonly,
       onAttributeSync,
       showQualityCommentAction: qualityOptions?.qualityMode,
       qualityComment: qualityOptions?.qualityComment,
@@ -77,6 +81,111 @@ function createResult(label: string): ImageAnnotationResult {
 }
 
 describe("AnnotationDetailPanel attributes", () => {
+  it("已提交样本只读所有对象属性，且不显示审核输入", async () => {
+    const { container, onUpdate } = mountPanel(createResult("小轿车"), {
+      qualityMode: false,
+      qualityComment: { reason: "", type: "must-fix" },
+      readonly: true,
+      requiredObjectName: true,
+    });
+    const fields = [
+      ...container.querySelectorAll<HTMLInputElement>(".adp-form input"),
+    ];
+    expect(fields.length).toBeGreaterThan(5);
+    expect(fields.every((field) => field.disabled)).toBe(true);
+    const name = container.querySelector<HTMLInputElement>(
+      '[aria-label="对象名称"]',
+    )!;
+    name.value = "不能写入";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(container.querySelector(".adp-quality-comment-section")).toBeNull();
+  });
+
+  it("骨骼信息位于对象名称后，逐点三态互斥并跟随对象切换及撤销", async () => {
+    const result: ImageAnnotationResult = {
+      ...createResult("人体"),
+      shape: "skeleton",
+      skeleton: {
+        labelId: "body",
+        color: "#ff0000",
+        points: [
+          { id: "head", name: "头", color: "#ff0000" },
+          { id: "hand", name: "手", color: "#00ff00" },
+        ],
+        edges: [],
+      },
+    };
+    const { container, currentResult, onUpdate } = mountPanel(result);
+    const section = container.querySelector(".annotation-skeleton-point-info")!;
+    expect(section.previousElementSibling?.textContent).toContain("对象名称");
+    expect(section.nextElementSibling?.textContent).toContain("遮挡程度");
+    expect(
+      [...section.querySelectorAll(".aspi-name")].map((item) =>
+        item.textContent?.trim(),
+      ),
+    ).toEqual(["头", "手"]);
+    const selected = () =>
+      [...section.querySelectorAll<HTMLInputElement>("input:checked")].map(
+        (input) => input.value,
+      );
+    expect(selected()).toEqual(["visible", "visible"]);
+    for (const state of ["predicted", "occluded", "visible"] as const) {
+      section
+        .querySelector<HTMLInputElement>(`input[value="${state}"]`)!
+        .click();
+      await nextTick();
+      expect(selected()).toEqual([state, "visible"]);
+      expect(onUpdate).toHaveBeenLastCalledWith({
+        skeletonPointStates: { head: state },
+      });
+      expect(currentResult.value.skeleton).toEqual(result.skeleton);
+    }
+    currentResult.value = {
+      ...result,
+      id: "other",
+      skeletonPointStates: { hand: "occluded" },
+    };
+    await nextTick();
+    expect(selected()).toEqual(["visible", "occluded"]);
+    currentResult.value = result;
+    await nextTick();
+    expect(selected()).toEqual(["visible", "visible"]);
+    currentResult.value = createResult("小轿车");
+    await nextTick();
+    expect(
+      container.querySelector(".annotation-skeleton-point-info"),
+    ).toBeNull();
+  });
+  it.each([
+    { qualityMode: true, storageBusy: false },
+    { qualityMode: false, storageBusy: true },
+  ])("骨骼状态审核和保存中只读 %j", async (options) => {
+    const { container, onUpdate } = mountPanel(
+      {
+        ...createResult("人体"),
+        shape: "skeleton",
+        skeleton: {
+          labelId: "body",
+          color: "#ff0000",
+          points: [{ id: "head", name: "头", color: "#ff0000" }],
+          edges: [],
+        },
+        skeletonPointStates: { head: "occluded" },
+      },
+      { ...options, qualityComment: { reason: "", type: "must-fix" } },
+    );
+    const radios = [
+      ...container.querySelectorAll<HTMLInputElement>(".aspi-states input"),
+    ];
+    expect(radios).toHaveLength(3);
+    expect(radios.every((input) => input.disabled)).toBe(true);
+    radios[0].click();
+    await nextTick();
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(radios[1].checked).toBe(true);
+  });
   it.each([
     { qualityMode: false, globalTag: false, disabled: false, visible: true },
     { qualityMode: false, globalTag: false, disabled: true, visible: true },
@@ -91,7 +200,7 @@ describe("AnnotationDetailPanel attributes", () => {
       attributeSyncDisabled: scenario.disabled,
     });
     const button = container.querySelector<HTMLButtonElement>(
-      '[aria-label="属性同步"]',
+      '[aria-label="多帧同步"]',
     );
     expect(Boolean(button)).toBe(scenario.visible);
     if (!button) return;

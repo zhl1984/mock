@@ -114,14 +114,16 @@ describe("图像标注 mock 会话", () => {
         ],
       },
     };
-    snapshot.results.push(skeleton);
+    const states = { head: "predicted" as const, foot: "occluded" as const };
+    const result = { ...skeleton, skeletonPointStates: states };
+    snapshot.results.push(result);
     snapshot.sequence = {
       globals: [],
       tracks: [
         {
           id: skeleton.id,
           keyframes: {
-            1: skeleton,
+            1: result,
             2: {
               ...skeleton,
               points: [
@@ -140,7 +142,7 @@ describe("图像标注 mock 会话", () => {
     const restored = await readImageAnnotationMock("skeleton-roundtrip");
     expect(
       restored.results.find((result) => result.id === skeleton.id),
-    ).toEqual(skeleton);
+    ).toEqual(result);
     expect(restored.sequence).toEqual(snapshot.sequence);
   });
   it("Mask 像素及跨帧身份经现有保存恢复，损坏游程不能加载", async () => {

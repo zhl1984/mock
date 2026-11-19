@@ -60,6 +60,7 @@ const groups: Group[] = [
     id: "other",
     shortcuts: [
       { id: "toggleLabels", keys: [["M"]] },
+      { id: "onlySelected", keys: [["N"]] },
       { id: "toggleObjectDetail", keys: [["B"]] },
       { id: "cancel", keys: [["Esc"]] },
       { id: "measure", keys: [["Y"]] },

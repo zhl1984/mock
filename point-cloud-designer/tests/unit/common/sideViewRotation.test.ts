@@ -118,7 +118,93 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe('三视图Q/E旋转', () => {
+describe('三视图Q/E旋转与WASD微调', () => {
+    it.each(['z', '-y', '-x'] as axisType[])('%s视图WASD按屏幕方向微调，不改变大小朝向', (axis) => {
+        const { editor, box, camera } = setup(axis);
+        const initial = box.position.clone();
+        const rotation = box.quaternion.clone();
+        const scale = box.scale.clone();
+        for (const [name, x, y] of [
+            ['w', 0, 1],
+            ['s', 0, -1],
+            ['a', -1, 0],
+            ['d', 1, 0],
+        ] as const) {
+            const before = box.position.clone();
+            const expected = new THREE.Vector3(x, y, 0)
+                .applyQuaternion(camera.quaternion)
+                .multiplyScalar(0.02);
+            const legacy = vi.fn();
+            document.addEventListener('keydown', legacy);
+            key('keydown', name);
+            key('keyup', name);
+            expect(box.position.clone().sub(before).distanceTo(expected)).toBeLessThan(1e-8);
+            expect(legacy).not.toHaveBeenCalled();
+            document.removeEventListener('keydown', legacy);
+        }
+        expect(box.position.distanceTo(initial)).toBeLessThan(1e-8);
+        expect(box.quaternion.angleTo(rotation)).toBeCloseTo(0, 6);
+        expect(box.scale.equals(scale)).toBe(true);
+        expect(editor.state.frames[0].needSave).toBe(true);
+    });
+
+    it('W长按连续微调、松键停止，支持撤销恢复，移出不再移动', () => {
+        const { editor, box, region, camera } = setup();
+        const initial = box.position.clone();
+        key('keydown', 'w');
+        vi.advanceTimersByTime(160);
+        key('keyup', 'w');
+        const final = box.position.clone();
+        const expected = new THREE.Vector3(0, 0.1, 0).applyQuaternion(camera.quaternion);
+        expect(final.clone().sub(initial).distanceTo(expected)).toBeLessThan(1e-8);
+        vi.advanceTimersByTime(200);
+        expect(box.position.equals(final)).toBe(true);
+        expect(editor.cmdManager.cmds).toHaveLength(1);
+        editor.cmdManager.undo();
+        expect(box.position.equals(initial)).toBe(true);
+        editor.cmdManager.redo();
+        expect(box.position.equals(final)).toBe(true);
+        key('keydown', 'd');
+        region.dispatchEvent(new MouseEvent('mouseleave'));
+        const left = box.position.clone();
+        vi.advanceTimersByTime(200);
+        expect(box.position.equals(left)).toBe(true);
+    });
+
+    it.each(['readonly', 'loading', 'modal', 'saving', 'submitting', 'no selection'])(
+        '%s时WASD不修改对象',
+        (reason) => {
+            const { editor, box } = setup();
+            if (reason === 'readonly') editor.state.modeConfig = modes.qc;
+            if (reason === 'loading') editor.state.status = StatusType.Loading;
+            if (reason === 'modal') editor.state.status = StatusType.Modal;
+            if (reason === 'saving') editor.bsState.saving = true;
+            if (reason === 'submitting') editor.bsState.submitting = true;
+            if (reason === 'no selection') editor.selectObject();
+            const initial = box.position.clone();
+            key('keydown', 'w');
+            vi.advanceTimersByTime(120);
+            key('keyup', 'w');
+            expect(box.position.equals(initial)).toBe(true);
+        },
+    );
+
+    it('WASD输入及组合键保护，切对象停止连续微调', () => {
+        const { editor, box } = setup();
+        const initial = box.position.clone();
+        const input = document.createElement('input');
+        document.body.append(input);
+        input.focus();
+        expect(key('keydown', 'w', {}, input).defaultPrevented).toBe(false);
+        input.blur();
+        key('keydown', 'd', { ctrlKey: true });
+        expect(box.position.equals(initial)).toBe(true);
+        key('keydown', 'a');
+        editor.selectObject();
+        const stopped = box.position.clone();
+        vi.advanceTimersByTime(160);
+        expect(box.position.equals(stopped)).toBe(true);
+    });
     it.each(['z', '-y', '-x'] as axisType[])(
         '%s视图保持框固定，Q使点云顺时针、E逆时针且不改变尺寸位置',
         (axis) => {

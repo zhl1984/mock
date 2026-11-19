@@ -5,7 +5,8 @@ import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import type { RadioChangeEvent } from "ant-design-vue/es/radio/interface";
 
-import type { ImageAnnotationResult } from "../types";
+import type { ImageAnnotationResult, SkeletonPointState } from "../types";
+import AnnotationSkeletonPointInfo from "./AnnotationSkeletonPointInfo.vue";
 import {
   annotationObjectName,
   isAnnotationObjectNameMissing,
@@ -38,6 +39,7 @@ const props = defineProps<{
   light?: boolean;
   isGlobalTag?: boolean;
   isQualityMode?: boolean;
+  readonly?: boolean;
   showQualityCommentAction?: boolean;
   qualityComment?: {
     reason: string;
@@ -59,6 +61,10 @@ const emit = defineEmits<{
   update: [patch: Partial<ImageAnnotationResult>];
 }>();
 const { t } = useI18n();
+// Submission locks attributes independently from review comment controls.
+const attributesReadonly = computed(
+  () => props.readonly || props.isQualityMode || props.storageBusy,
+);
 // 下拉挂在 body，显式传递主题，避免依赖属性卡片的祖先选择器。
 const labelDropdownClass = computed(() =>
   props.light
@@ -140,6 +146,19 @@ const environmentFields = computed(() => {
 const qualityOpinion = ref("");
 const qualityCommentType = ref<QualityCommentDraft["type"]>("must-fix");
 
+/** 骨骼点状态只更新当前对象属性；审核及保存中不接受写入。 */
+function handleSkeletonPointStatesChange(
+  skeletonPointStates: Record<string, SkeletonPointState>,
+): void {
+  if (
+    attributesReadonly.value ||
+    props.storageBusy ||
+    props.result.shape !== "skeleton"
+  )
+    return;
+  emit("update", { skeletonPointStates });
+}
+
 /** 对象属性经切换、撤回或恢复后，同步详情表单的受控字段。 */
 watch(
   () => props.result,
@@ -167,7 +186,8 @@ watch(
 
 /** 标签类型切换会同步更新当前标注对象的标签分组。 */
 function handleLabelChange(value: string): void {
-  if (props.isGlobalTag || value === label.value) return;
+  if (attributesReadonly.value || props.isGlobalTag || value === label.value)
+    return;
   const defaults = createDefaultAnnotationAttributes(value);
   label.value = value;
   occlusion.value = defaults.occlusion;
@@ -186,7 +206,10 @@ function handleLabelChange(value: string): void {
 }
 /** 保留空名称草稿以供保存和修复，2D全局对象同样允许编辑；审核模式保持只读。 */
 function handleLabelNameChange(value: string): void {
-  if (props.isQualityMode || (props.isGlobalTag && !props.requiredObjectName))
+  if (
+    attributesReadonly.value ||
+    (props.isGlobalTag && !props.requiredObjectName)
+  )
     return;
   labelName.value = value;
   emit("update", { labelName: value });
@@ -201,11 +224,13 @@ function getCheckedValue(event: CheckboxChangeEvent): boolean {
 }
 /** 更新车牌号，并保留用户主动清空的输入。 */
 function handleLicensePlateChange(value: string): void {
+  if (attributesReadonly.value) return;
   licensePlate.value = value;
   emit("update", { licensePlate: value });
 }
 /** 更新遮挡程度单选属性。 */
 function handleOcclusionChange(event: RadioChangeEvent): void {
+  if (attributesReadonly.value) return;
   const value = String(event.target.value);
   if (!occlusionOptions.includes(value as ImageAnnotationOcclusion)) return;
   occlusion.value = value as ImageAnnotationOcclusion;
@@ -216,7 +241,7 @@ function handleEnvironmentChange(
   key: ImageAnnotationEnvironmentKey,
   event: RadioChangeEvent,
 ): void {
-  if (!isEnvironment.value || props.isQualityMode) return;
+  if (!isEnvironment.value || attributesReadonly.value) return;
   const value = String(event.target.value);
   if (!environmentAttributeOptions[key].some((option) => option === value))
     return;
@@ -227,14 +252,14 @@ function handleRoadChange(
   key: ImageAnnotationRoadKey,
   event: RadioChangeEvent,
 ): void {
-  if (!isRoad.value || props.isQualityMode) return;
+  if (!isRoad.value || attributesReadonly.value) return;
   const value = String(event.target.value);
   if (!roadAttributeOptions[key].some((option) => option === value)) return;
   emit("update", { [key]: value });
 }
 /** 车道数允许留空，仅接受正整数；审核模式禁止写入。 */
 function handleLaneCountChange(value: number | string | null): void {
-  if (!isRoad.value || props.isQualityMode) return;
+  if (!isRoad.value || attributesReadonly.value) return;
   if (value === null || value === "") {
     emit("update", { laneCount: undefined });
     return;
@@ -245,6 +270,7 @@ function handleLaneCountChange(value: number | string | null): void {
 }
 /** 更新口罩佩戴状态。 */
 function handleMaskChange(event: RadioChangeEvent): void {
+  if (attributesReadonly.value) return;
   const value = String(event.target.value);
   if (!maskOptions.includes(value as ImageAnnotationMask)) return;
   wearsMask.value = value as ImageAnnotationMask;
@@ -252,6 +278,7 @@ function handleMaskChange(event: RadioChangeEvent): void {
 }
 /** 更新头盔佩戴状态。 */
 function handleHelmetChange(event: RadioChangeEvent): void {
+  if (attributesReadonly.value) return;
   const value = String(event.target.value);
   if (!helmetOptions.includes(value as ImageAnnotationHelmet)) return;
   wearsHelmet.value = value as ImageAnnotationHelmet;
@@ -262,6 +289,7 @@ function handleDoorChange(
   option: ImageAnnotationOpenDoor,
   checked: boolean,
 ): void {
+  if (attributesReadonly.value) return;
   const nextValues = checked
     ? [...openDoors.value, option]
     : openDoors.value.filter((item) => item !== option);
@@ -343,7 +371,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
         ><a-select
           :popup-class-name="labelDropdownClass"
           :value="props.isGlobalTag ? '全局标签' : label"
-          :disabled="props.isGlobalTag || props.isQualityMode"
+          :disabled="props.isGlobalTag || attributesReadonly"
           @change="handleLabelChange"
           ><a-select-option
             v-for="option in labelOptions"
@@ -367,7 +395,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
           :value="labelName"
           :disabled="
             (props.isGlobalTag && !props.requiredObjectName) ||
-            props.isQualityMode
+            attributesReadonly
           "
           :aria-label="t('imageAnnotationValidation.objectName')"
           :aria-required="props.requiredObjectName"
@@ -376,6 +404,14 @@ function handleHeaderPointerDown(event: PointerEvent): void {
           :class="{ 'adp-name--error': objectNameMissing }"
           @update:value="handleLabelNameChange"
       /></label>
+      <AnnotationSkeletonPointInfo
+        v-if="result.shape === 'skeleton' && result.skeleton && !isGlobalTag"
+        :skeleton="result.skeleton"
+        :value="result.skeletonPointStates"
+        :disabled="attributesReadonly"
+        :light="light"
+        @change="handleSkeletonPointStatesChange"
+      />
       <!-- 业务页复用字段容器并提供属性内容，2D保留原有表单。 -->
       <label v-if="$slots.attributes" class="adp-field">
         <slot name="attributes" :result="props.result" />
@@ -390,7 +426,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
             <legend>{{ field.title }}</legend>
             <a-radio-group
               :value="field.value"
-              :disabled="props.isQualityMode"
+              :disabled="attributesReadonly"
               @change="handleEnvironmentChange(field.key, $event)"
             >
               <a-radio
@@ -411,7 +447,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
                 :value="props.result.laneCount"
                 :min="1"
                 :precision="0"
-                :disabled="props.isQualityMode"
+                :disabled="attributesReadonly"
                 @change="handleLaneCountChange"
               />
             </label>
@@ -419,7 +455,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
               <legend>{{ field.title }}</legend>
               <a-radio-group
                 :value="field.value"
-                :disabled="props.isQualityMode"
+                :disabled="attributesReadonly"
                 @change="handleRoadChange(field.key, $event)"
               >
                 <a-radio
@@ -438,7 +474,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
             <legend>遮挡程度</legend>
             <a-radio-group
               :value="occlusion"
-              :disabled="props.isQualityMode"
+              :disabled="attributesReadonly"
               @change="handleOcclusionChange"
             >
               <a-radio
@@ -455,7 +491,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
               <span>车牌号</span>
               <a-input
                 :value="licensePlate"
-                :disabled="props.isQualityMode"
+                :disabled="attributesReadonly"
                 @change="handleLicensePlateChange(getInputValue($event))"
               />
             </label>
@@ -466,7 +502,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
                 :key="option"
                 class="adp-option font-xs"
                 :checked="openDoors.includes(option)"
-                :disabled="props.isQualityMode"
+                :disabled="attributesReadonly"
                 @change="handleDoorChange(option, getCheckedValue($event))"
                 >{{ option }}</a-checkbox
               >
@@ -476,7 +512,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
             <legend>是否佩戴口罩</legend>
             <a-radio-group
               :value="wearsMask"
-              :disabled="props.isQualityMode"
+              :disabled="attributesReadonly"
               @change="handleMaskChange"
             >
               <a-radio
@@ -492,7 +528,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
             <legend>是否佩戴头盔</legend>
             <a-radio-group
               :value="wearsHelmet"
-              :disabled="props.isQualityMode"
+              :disabled="attributesReadonly"
               @change="handleHelmetChange"
             >
               <a-radio

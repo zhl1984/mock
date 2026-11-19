@@ -22,6 +22,9 @@
     import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
     import { bindPointSizeShortcuts } from '../../common/pointSizeShortcuts';
     import { bindImageHoverGuideShortcuts } from '../../common/imageHoverGuideShortcuts';
+    import { bindOnlySelectedShortcuts } from '../../common/onlySelectedShortcuts';
+    import { bindToolShortcuts } from '../../common/toolShortcuts';
+    import { applyStackFrames } from '../../common/stackFrames';
 
     import { useProvideEditor } from '../../state';
 
@@ -47,6 +50,18 @@
         },
         { immediate: true, flush: 'sync' },
     );
+    let clearOnlySelectedShortcuts: (() => void) | undefined;
+    let clearToolShortcuts: (() => void) | undefined;
+    watch(
+        () => editor.state.config.onlySelected,
+        (enabled) => {
+            editor.pc.onlySelected = enabled;
+            editor.pc.setHoveredObject();
+            if (editor.state.config.stackMode) void applyStackFrames(editor);
+            editor.pc.render();
+        },
+        { immediate: true, flush: 'sync' },
+    );
     const panelOpen = ref(true);
     const operationStyle = computed(() => ({
         '--pc-operation-width': panelOpen.value ? '358px' : '48px',
@@ -58,15 +73,19 @@
     }
 
     onMounted(() => {
+        clearToolShortcuts = bindToolShortcuts(editor);
         clearPointSizeShortcuts = bindPointSizeShortcuts(editor);
         clearImageHoverGuideShortcuts = bindImageHoverGuideShortcuts(editor);
+        clearOnlySelectedShortcuts = bindOnlySelectedShortcuts(editor);
         editor.registerModal('ModelHelp', ModelHelp);
         editor.registerModal('ModalConfirm', ModalConfirm);
     });
     // 路由卸载时释放快捷键，避免再次进入后重复调整。
     onBeforeUnmount(() => {
+        clearToolShortcuts?.();
         clearPointSizeShortcuts?.();
         clearImageHoverGuideShortcuts?.();
+        clearOnlySelectedShortcuts?.();
     });
 </script>
 

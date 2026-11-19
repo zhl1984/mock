@@ -66,17 +66,26 @@ async function clickButton(name: string) {
 }
 
 describe("属性同步配置面板", () => {
-  it("默认当前至末帧，全选全部帧并单独选择属性后提交", async () => {
+  it("默认当前至末帧，不展示全选按钮，手动输入范围并单独选择属性后提交", async () => {
     const { onConfirm } = await mountModal();
     expect(
       document.querySelector<HTMLInputElement>('[aria-label="起始帧"]')?.value,
     ).toBe("3");
-    await clickButton("全选");
+    expect(
+      [...document.querySelectorAll("button")].some(
+        (button) => button.textContent?.trim() === "全选",
+      ),
+    ).toBe(false);
+    const start =
+      document.querySelector<HTMLInputElement>('[aria-label="起始帧"]')!;
+    start.value = "1";
+    start.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
     const labels = [
       ...document.querySelectorAll<HTMLLabelElement>(".ias-data label"),
     ];
     expect(labels.map((label) => label.textContent?.trim())).toEqual([
-      "尺寸",
+      "对象大小",
       "遮挡程度",
       "车牌号",
       "车门打开状态",
@@ -131,7 +140,7 @@ describe("属性同步配置面板", () => {
   it("固定尺寸点不提供尺寸同步，但保留各项属性选择", async () => {
     const { onConfirm } = await mountModal("point");
     expect(document.querySelector(".ias-data")?.textContent).not.toContain(
-      "尺寸",
+      "对象大小",
     );
     await clickButton("确认");
     expect(onConfirm).toHaveBeenCalledWith(

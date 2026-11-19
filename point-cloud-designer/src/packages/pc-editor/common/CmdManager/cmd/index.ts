@@ -16,7 +16,9 @@ import UpdateTrackDataBatch, {
 import UpdateTrackData from './UpdateTrackData';
 import DeleteTrack, { IDeleteTrackOption } from './DeleteTrack';
 import AddTrack, { IAddTrackOption } from './AddTrack';
+import SyncObjectFrames, { IObjectFrameSyncUpdate } from './SyncObjectFrames';
 export interface ICmdOption {
+    'sync-object-frames': IObjectFrameSyncUpdate[];
     'add-object': IAddObjectOption;
     'delete-object': IDeleteObjectOption;
     'select-object': AnnotateObject | AnnotateObject[] | undefined;
@@ -47,6 +49,7 @@ export interface ICmdOption {
 type Name = keyof ICmdOption;
 
 const CMD: Record<Name, any> = {
+    'sync-object-frames': SyncObjectFrames,
     'add-object': AddObject,
     'select-object': SelectObject,
     'delete-object': DeleteObject,

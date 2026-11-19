@@ -1,9 +1,9 @@
 /** 同轨迹跨帧同步使用独立文案，和对象属性字段名共用现有字典。 */
 export const imageAnnotationSync = {
-  title: "属性同步",
-  size: "尺寸",
-  data: "同步数据",
-  range: "同步帧范围",
+  title: "多帧同步",
+  size: "对象大小",
+  data: "同步数据范围",
+  range: "同步帧数范围",
   startFrame: "起始帧",
   endFrame: "结束帧",
   to: "至",
@@ -77,6 +77,7 @@ export const imageAnnotationSettings = {
   opacity: "不透明度",
   borderWidth: "边框宽度",
   showLabels: "显示标签",
+  onlySelected: "仅显示选中",
   labelSettings: "显示标签设置",
   labelList: "标签列表",
   labelProperties: "标签属性",
@@ -184,6 +185,7 @@ export const imageAnnotationHelp = {
     cancel: "取消操作",
     measure: "展示/隐藏测量工具",
     toggleLabels: "展示/隐藏标签",
+    onlySelected: "仅显示选中",
     toggleObjectDetail: "展示/隐藏对象属性面板",
   },
   keys: {

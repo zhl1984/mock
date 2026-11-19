@@ -23,10 +23,8 @@ import { annotationCenter } from "../sequence";
 import { cuboidFaces, cuboidVertices, rectangleCorners } from "../cuboid";
 import type { AnnotationDisplaySettings } from "../displaySettings";
 import { formatLabelDisplay, getLabelDisplayItems } from "../labelDisplay";
-import {
-  IMAGE_ANNOTATION_LABELS,
-  getImageAnnotationLabelColor,
-} from "../labelColors";
+import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
+import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 import type {
   AnnotationMotionPath,
   ImageAnnotationGeometry,
@@ -79,6 +77,7 @@ const emit = defineEmits<{
   sliceStep: [direction: number];
 }>();
 const { t } = useI18n();
+const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
 const frameSceneStyle = computed(() => ({
   "--ac-frame-offset": `${props.sceneOffset ?? 0}%`,
 }));
@@ -210,6 +209,7 @@ const {
   selectedRectangle,
   selectedPolygon,
   selectedSkeleton,
+  selectedCuboid,
   handles: resizeHandles,
   edges: resizeEdges,
   active: transforming,
@@ -218,6 +218,10 @@ const {
   finish: finishTransform,
   cancel: cancelTransform,
 } = useAnnotationTransform(props, imageViewport, handleTransformCommit);
+// 立体框复用多点图元控制点，保持相同的尺寸、颜色及拖拽行为。
+const selectedVertexResult = computed(
+  () => selectedPolygon.value ?? selectedCuboid.value,
+);
 const selectedBox = computed(
   () => selectedRectangle.value ?? selectedSkeleton.value,
 );
@@ -234,8 +238,7 @@ const selectedBoxStyle = computed(() => {
     "--ac-handle-size": `${8 / zoom.value}px`,
     "--ac-skeleton-stroke": `${props.displaySettings?.borderWidth ?? 1}px`,
     "--ac-handle-stroke": `${1 / zoom.value}px`,
-    "--ac-skeleton-color":
-      result.skeleton?.color ?? getImageAnnotationLabelColor(result.label),
+    "--ac-skeleton-color": getImageAnnotationLabelColor(result),
   };
 });
 const drawingStart = ref<ImageAnnotationPoint>();
@@ -319,8 +322,22 @@ function startPaste(result: ImageAnnotationResult): void {
 }
 // 悬停只影响当前画布的视觉，不进入标注数据及撤销历史。
 const hoveredResultId = ref<string>();
+// 仅隔离当前帧存在的普通对象；无选择、全局标签或缺帧时恢复原可见范围。
+const isolatedResultId = computed(() =>
+  props.displaySettings?.onlySelected
+    ? props.results.find(
+        (result) => result.id === props.selectedResultId && !result.isGlobalTag,
+      )?.id
+    : undefined,
+);
+/** 展示和命中共用隔离条件，不修改原对象的visible或Mask覆盖计算。 */
+function isResultDisplayed(id: string): boolean {
+  return !isolatedResultId.value || id === isolatedResultId.value;
+}
 const visibleResults = computed(() =>
-  transformedResults.value.filter((item) => item.visible && !item.isGlobalTag),
+  transformedResults.value.filter(
+    (item) => item.visible && !item.isGlobalTag && isResultDisplayed(item.id),
+  ),
 );
 // 列表先按类别首次出现顺序分组，再保留组内创建顺序；反向绘制让列表首项覆盖后项。
 const stackedResults = computed(() => {
@@ -347,6 +364,7 @@ const maskEditing = useMaskEditing(
     update: (id, geometry) => emit("transform", id, geometry),
     remove: (id) => emit("maskDelete", id),
     error: () => emit("maskError"),
+    canSelect: isResultDisplayed,
   },
 );
 const {
@@ -399,24 +417,28 @@ watch([() => props.selectedResultId, selectedMaskLabel], () => {
 // 草稿替换当前对象，而不是与旧像素叠加，保证擦除立即可见。
 const renderedMasks = computed(() =>
   maskPreviewResults.value.flatMap((result) =>
-    result.id !== maskEditingId.value && result.mask
+    result.id !== maskEditingId.value &&
+    result.mask &&
+    isResultDisplayed(result.id)
       ? [{ ...result, mask: result.mask }]
       : [],
   ),
 );
 // 补绘和覆盖时属性标签跟随实际像素边界，不停留在提交前的位置。
 const resultTargets = computed(() =>
-  stackedResults.value.flatMap((result) => {
-    if (result.shape !== "mask") return [result];
-    if (result.id === maskEditingId.value && maskDraft.value) {
-      const box = maskBounds(maskDraft.value);
-      return box ? [{ ...result, ...box, mask: maskDraft.value }] : [];
-    }
-    const preview = maskPreviewResults.value.find(
-      (item) => item.id === result.id,
-    );
-    return preview ? [preview] : [];
-  }),
+  stackedResults.value
+    .filter((result) => isResultDisplayed(result.id))
+    .flatMap((result) => {
+      if (result.shape !== "mask") return [result];
+      if (result.id === maskEditingId.value && maskDraft.value) {
+        const box = maskBounds(maskDraft.value);
+        return box ? [{ ...result, ...box, mask: maskDraft.value }] : [];
+      }
+      const preview = maskPreviewResults.value.find(
+        (item) => item.id === result.id,
+      );
+      return preview ? [preview] : [];
+    }),
 );
 /** 改变绘制方式时丢弃未完成的一笔，之后仍编辑同一选中对象。 */
 function handleMaskToolChange(tool: MaskTool): void {
@@ -434,14 +456,20 @@ const pointResults = computed(() =>
 );
 const geometryResults = computed(() => [
   ...(props.ghostResults ?? [])
-    .filter((result) => result.visible && !result.isGlobalTag)
+    .filter(
+      (result) =>
+        result.visible && !result.isGlobalTag && isResultDisplayed(result.id),
+    )
     .map((result) => ({
       result,
       ghost: true,
       key: "ghost-previous-" + result.id,
     })),
   ...(props.nextGhostResults ?? [])
-    .filter((result) => result.visible && !result.isGlobalTag)
+    .filter(
+      (result) =>
+        result.visible && !result.isGlobalTag && isResultDisplayed(result.id),
+    )
     .map((result) => ({ result, ghost: true, key: "ghost-next-" + result.id })),
   ...visibleResults.value.map((result) => ({
     result,
@@ -451,29 +479,31 @@ const geometryResults = computed(() => [
 ]);
 // 拖拽预览时同步当前帧中心，其他帧轨迹仍来自已提交的跨帧标注。
 const motionPathPoints = computed(() =>
-  (props.motionPaths ?? []).map((path) => {
-    const current = visibleResults.value.find(
-      (result) => result.id === path.id,
-    );
-    const points = path.points.map((point) =>
-      current && point.frame === props.frame
-        ? { ...point, ...annotationCenter(current) }
-        : point,
-    );
-    return {
-      id: path.id,
-      points: svgPoints(points),
-      markers: points.map((point) => ({
-        key: `${path.id}-${point.frame}`,
-        current: Boolean(current && point.frame === props.frame),
-        style: {
-          left: `${point.x}%`,
-          top: `${point.y}%`,
-          transform: `translate(-50%, -50%) scale(${1 / zoom.value})`,
-        },
-      })),
-    };
-  }),
+  (props.motionPaths ?? [])
+    .filter((path) => isResultDisplayed(path.id))
+    .map((path) => {
+      const current = visibleResults.value.find(
+        (result) => result.id === path.id,
+      );
+      const points = path.points.map((point) =>
+        current && point.frame === props.frame
+          ? { ...point, ...annotationCenter(current) }
+          : point,
+      );
+      return {
+        id: path.id,
+        points: svgPoints(points),
+        markers: points.map((point) => ({
+          key: `${path.id}-${point.frame}`,
+          current: Boolean(current && point.frame === props.frame),
+          style: {
+            left: `${point.x}%`,
+            top: `${point.y}%`,
+            transform: `translate(-50%, -50%) scale(${1 / zoom.value})`,
+          },
+        })),
+      };
+    }),
 );
 // 独立于SVG的非等比视口渲染圆点，保持正圆及固定屏幕尺寸。
 const motionMarkers = computed(() =>
@@ -495,8 +525,12 @@ const skeletonResults = computed(() =>
     result.shape === "skeleton" && result.skeleton
       ? [
           {
-            definition: result.skeleton,
+            definition: {
+              ...result.skeleton,
+              color: getImageAnnotationLabelColor(result),
+            },
             points: result.points ?? [],
+            pointStates: result.skeletonPointStates,
             ghost,
             key,
             editable: !ghost && result.id === selectedSkeleton.value?.id,
@@ -1194,7 +1228,7 @@ defineExpose({
                   result.id === hoveredResultId),
             }"
             :style="{
-              '--ac-label-color': getImageAnnotationLabelColor(result.label),
+              '--ac-label-color': getImageAnnotationLabelColor(result),
             }"
           >
             <rect
@@ -1266,7 +1300,7 @@ defineExpose({
           v-for="{ result, ghost, key } in pointResults"
           :key="key"
           :point="result.points?.[0]"
-          :color="getImageAnnotationLabelColor(result.label)"
+          :color="getImageAnnotationLabelColor(result)"
           :zoom="zoom"
           :ghost="ghost"
         />
@@ -1275,6 +1309,7 @@ defineExpose({
           :key="`skeleton-${skeleton.key}`"
           :definition="skeleton.definition"
           :points="skeleton.points"
+          :point-states="skeleton.pointStates"
           :zoom="zoom"
           :ghost="skeleton.ghost"
           :active="skeleton.active"
@@ -1294,13 +1329,15 @@ defineExpose({
           :style="polygonVertexStyle(point, activeLabel)"
           aria-hidden="true"
         />
-        <template v-if="selectedPolygon">
+        <template v-if="selectedVertexResult">
           <span
-            v-for="(point, index) in selectedPolygon.points"
-            :key="`vertex-${selectedPolygon.id}-${index}`"
+            v-for="(point, index) in selectedVertexResult.points"
+            :key="`vertex-${selectedVertexResult.id}-${index}`"
             class="ac-polygon-vertex"
-            :style="polygonVertexStyle(point, selectedPolygon.label)"
-            @pointerdown.stop="startTransform($event, selectedPolygon, index)"
+            :style="polygonVertexStyle(point, selectedVertexResult.label)"
+            @pointerdown.stop="
+              startTransform($event, selectedVertexResult, index)
+            "
           />
         </template>
         <span
@@ -1315,7 +1352,7 @@ defineExpose({
           v-for="result in renderedMasks"
           :key="`mask-${result.id}`"
           :mask="result.mask"
-          :color="getImageAnnotationLabelColor(result.label)"
+          :color="getImageAnnotationLabelColor(result)"
           :selected="result.id === selectedResultId"
         />
         <AnnotationMaskLayer
@@ -1352,9 +1389,7 @@ defineExpose({
             top: `${bounds(result).y}%`,
             width: `${bounds(result).width}%`,
             height: `${bounds(result).height}%`,
-            '--ac-label-color':
-              result.skeleton?.color ??
-              getImageAnnotationLabelColor(result.label),
+            '--ac-label-color': getImageAnnotationLabelColor(result),
           }"
           @pointerdown="handleResultPointerDown($event, result)"
           @pointerenter="hoveredResultId = result.id"

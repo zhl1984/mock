@@ -118,6 +118,7 @@ function getDefaultConfig(): IConfig {
         // showCheckClassView: false,
         // showCheckViewImgMax: false,
         showLabel: false,
+        onlySelected: false,
         showImageHoverGuide: true,
         // showAnnotation: true,
         showAttr: false,

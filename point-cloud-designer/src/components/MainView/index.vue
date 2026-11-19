@@ -104,7 +104,7 @@
         matrix.copy(camera.projectionMatrix);
         matrix.multiply(camera.matrixWorldInverse);
 
-        let objects = pc.getAnnotate3D();
+        let objects = pc.getDisplayedAnnotate3D();
 
         let list: ILabel[] = [];
         let list1: ILabel[] = [];
