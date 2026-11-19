@@ -3,7 +3,8 @@
 #
 # 注意：绿流水线 ≠ 已上生产；生产 deploy-prod-* 默认 manual（AUTO_DEPLOY_PROD=false）。
 # 本文件必须在 dev, test, main 分支保持完全一致。
-# 环境只由 CI_COMMIT_BRANCH 选择，禁止把某个分支的完整 CI 文件覆盖到另一个分支。
+# 构建模式随发布目标选择：环境分支、预览目标、候选 DEPLOY_ENV 或生产 tag。
+# 禁止把某个分支的完整 CI 文件覆盖到另一个分支。
 #
 # 分支与发布目标：
 #   dev  -> dev-<SHA>  -> 34 开发环境（AUTO_DEPLOY_DEV=true 时自动部署）
@@ -162,10 +163,10 @@ variables:
   DEPLOY_ENV:
     value: "none"
     options: ["none", "dev", "test"]
-    description: "候选部署目标：none=仅校验不部署；dev=34 开发；test=35 测试。配合 feature 等非主干分支使用，选后自动构建部署 cand-<分支>-<SHA>"
+    description: "候选部署目标：none=仅校验不部署；dev=34 开发；test=35 测试。配合 feature 等非主干分支使用，选后自动构建部署 cand-<环境>-<分支>-<SHA>"
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
-  # 候选镜像引用单点定义 [review3-20261029]：candidate build/deploy 共用，改 tag 格式只改这一行
-  CAND_IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$CI_COMMIT_REF_SLUG-$IMAGE_TAG"
+  # 候选镜像引用单点定义：按目标环境隔离，防止同一提交的 dev/test 构建互相覆盖。
+  CAND_IMAGE_REF: "$CI_REGISTRY_IMAGE:cand-$DEPLOY_ENV-$CI_COMMIT_REF_SLUG-$IMAGE_TAG"
   # 候选部署分支排除清单 [review4-20261029]：candidate rules 与守卫共用，新增受限分支改这一行
   CAND_EXCLUDE_RE: "dev|test|master|main|UI"
   RELEASE_TAG: ""
@@ -227,13 +228,19 @@ variables:
     - *docker-buildx-setup
   script:
     - |
+      # 所有构建入口必须声明目标模式，避免镜像部署位置与内置配置不一致。
+      case "${BUILD_ENV:-}" in
+        dev|test|prod) ;;
+        *) echo "ERROR: BUILD_ENV must be dev, test or prod" >&2; exit 1 ;;
+      esac
+      echo "Building frontend for BUILD_ENV=$BUILD_ENV"
       set +e
       attempt=1
       max_attempts="${REGISTRY_PUSH_RETRIES:-3}"
       rc=1
       while [ "$attempt" -le "$max_attempts" ]; do
         echo "Registry push attempt ${attempt}/${max_attempts}: ${IMAGE_REF}"
-        docker buildx build --provenance=false ${BUILD_FLAGS:-} -f "${DOCKERFILE:-Dockerfile}" -t "$IMAGE_REF" --push "${BUILD_CONTEXT:-.}"
+        docker buildx build --provenance=false ${BUILD_FLAGS:-} --build-arg "BUILD_ENV=$BUILD_ENV" -f "${DOCKERFILE:-Dockerfile}" -t "$IMAGE_REF" --push "${BUILD_CONTEXT:-.}"
         rc=$?
         if [ "$rc" -eq 0 ]; then
           exit 0
@@ -286,6 +293,7 @@ push:
     IMAGE_REF: "$CI_REGISTRY_IMAGE:$RELEASE_TAG"
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
+    BUILD_ENV: "prod"
   needs:
     - validate-release
   rules:
@@ -329,6 +337,7 @@ build-dev-management:
     IMAGE_REF: "$CI_REGISTRY_IMAGE:dev-$IMAGE_TAG"
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
+    BUILD_ENV: "dev"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
@@ -342,6 +351,7 @@ build-test-management:
     IMAGE_REF: "$CI_REGISTRY_IMAGE:test-$IMAGE_TAG"
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
+    BUILD_ENV: "test"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
@@ -355,6 +365,7 @@ build-prod-management:
     IMAGE_REF: "$CI_REGISTRY_IMAGE:prod-$IMAGE_TAG"
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
+    BUILD_ENV: "prod"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
@@ -510,14 +521,17 @@ build-review-management:
     IMAGE_REF: "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
+    BUILD_ENV: "dev"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
     - if: '$CI_COMMIT_BRANCH =~ /^(feature|release|hotfix)\//'
       when: never
-    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_REGISTRY_IMAGE'
+    - if: '($CI_COMMIT_BRANCH == "UI" || $CI_COMMIT_BRANCH == "ui/preview") && $CI_REGISTRY_IMAGE'
+      variables:
+        BUILD_ENV: "test"
       when: on_success
-    - if: '$CI_COMMIT_BRANCH == "UI" && $CI_REGISTRY_IMAGE'
+    - if: '$CI_COMMIT_BRANCH =~ /^[a-z0-9-]{1,20}\// && $CI_REGISTRY_IMAGE'
       when: on_success
     - when: never
 
@@ -599,6 +613,7 @@ build-prod-tag-management:
     IMAGE_REF: "$CI_REGISTRY_IMAGE:prod-$CI_COMMIT_TAG"
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
+    BUILD_ENV: "prod"
   needs:
     - validate-tag-release-management
   rules:
@@ -646,7 +661,7 @@ deploy-prod-tag-management:
 # =============================================================================
 # 指定分支部署到 dev/test（候选验证）[candidate-deploy-20261009]
 # 操作：Run pipeline → 选 feature 等任意分支 → 变量 DEPLOY_ENV=dev|test → 自动构建
-#       cand-<分支>-<SHA> 并部署 34/35（不经合并）。共享环境会被临时顶掉，用完必须人工恢复：
+#       cand-<环境>-<分支>-<SHA> 并部署 34/35（不经合并）。共享环境会被临时顶掉，用完必须人工恢复：
 #       在 dev 分支 Run pipeline 跑一轮 dev 部署（覆盖回正式镜像）/ 在 test 分支点 deploy ▶。
 # 看台镜像 tag 显示 cand- 前缀 = 环境正被临时占用；验收模式期间禁用候选部署占 35。
 # 本段必须在 dev / test / master|main 分支保持完全一致。
@@ -658,6 +673,7 @@ build-candidate-management:
     IMAGE_REF: "$CAND_IMAGE_REF"
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
+    BUILD_ENV: "$DEPLOY_ENV"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web" && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^($CAND_EXCLUDE_RE)$/'
       when: on_success
