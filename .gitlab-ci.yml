@@ -18,15 +18,15 @@ workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
-    - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
+    - if: "$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/"
     # web/API 手动触发永远放行（候选部署 Run pipeline 依赖它；用户显式操作视为明确意图）。
-    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/'
-    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+    - if: "$CI_PIPELINE_SOURCE =~ /^(web|api)$/"
+    - if: "$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS"
       when: never
     # feature/release/hotfix 的 push 不建流水线（省资源，MR 合并时校验照跑）。
     - if: '$CI_COMMIT_BRANCH =~ /^(feature|release|hotfix)\//'
       when: never
-    - if: '$CI_COMMIT_BRANCH'
+    - if: "$CI_COMMIT_BRANCH"
 
 # cicd-harden-20260911
 stages:
@@ -54,6 +54,129 @@ mr-protect-gitlab-ci:
       if git diff --quiet "origin/${TARGET}" -- .gitlab-ci.yml; then
         echo "mr-protect-gitlab-ci OK: .gitlab-ci.yml matches origin/${TARGET}"
         exit 0
+      fi
+      # CI 自身升级使用维护者在项目设置中登记的精确补丁，普通 MR 仍执行原有保护。
+      if command -v python3 >/dev/null && [ -n "${MR_CI_SYNC_TOKEN:-}" ]; then
+        upgrade_status=0
+        python3 - <<'CI_CONFIG_UPGRADE_PY' || upgrade_status=$?
+      """校验由维护者登记的精确构建配置升级，不接受流水线变量代替项目登记。"""
+      import datetime
+      import hashlib
+      import json
+      import os
+      import subprocess
+      import sys
+      import urllib.error
+      import urllib.parse
+      import urllib.request
+
+
+      def fail(message):
+          """拒绝不完整、过期或内容变化的升级，避免自动回写掩盖问题。"""
+          print("CI 配置升级拒绝：" + message)
+          raise SystemExit(1)
+
+
+      def git(*args):
+          """只读取 Git 对象，使用提交内容而不是可能被任务改动的工作区。"""
+          return subprocess.check_output(["git", *args])
+
+
+      api = os.environ["CI_API_V4_URL"].rstrip("/")
+      project = os.environ["CI_PROJECT_ID"]
+      request = urllib.request.Request(
+          api + "/projects/" + urllib.parse.quote(project, safe="")
+          + "/variables/CI_CONFIG_UPGRADE_APPROVAL?filter%5Benvironment_scope%5D=%2A",
+          headers={"PRIVATE-TOKEN": os.environ["MR_CI_SYNC_TOKEN"]},
+      )
+      try:
+          with urllib.request.urlopen(request, timeout=30) as response:
+              approval = json.loads(json.load(response)["value"])
+      except urllib.error.HTTPError as error:
+          # 未登记升级时保持原有保护行为；其余接口失败必须阻断。
+          if error.code == 404:
+              raise SystemExit(3)
+          fail("无法读取维护登记，HTTP " + str(error.code))
+      except (OSError, ValueError, KeyError, TypeError):
+          fail("维护登记接口失败或格式错误")
+
+      if not isinstance(approval, dict):
+          fail("维护登记必须是 JSON 对象")
+      iid = os.environ["CI_MERGE_REQUEST_IID"]
+      if str(approval.get("merge_request_iid")) != iid:
+          # 其他 MR 不受此次登记影响，继续使用原有 CI 一致性检查。
+          raise SystemExit(3)
+      if (
+          str(approval.get("project_id")) != project
+          or approval.get("source_branch") != os.environ["CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"]
+          or approval.get("target_branch") != os.environ["CI_MERGE_REQUEST_TARGET_BRANCH_NAME"]
+      ):
+          fail("项目或源目标分支不匹配")
+      try:
+          expires = datetime.datetime.fromisoformat(approval["expires_at"])
+          now = datetime.datetime.now(datetime.timezone.utc)
+          if expires.tzinfo is None or not now < expires <= now + datetime.timedelta(hours=24):
+              fail("维护登记已过期或有效期超过 24 小时")
+      except (ValueError, TypeError, KeyError):
+          fail("维护登记缺少有效期")
+
+      baseline = approval.get("target_sha", "")
+      target = os.environ["CI_MERGE_REQUEST_TARGET_BRANCH_NAME"]
+      if git("rev-parse", "origin/" + target).decode().strip() != baseline:
+          fail("目标分支提交已变化，需要重新核验并登记")
+      # 再查询目标分支当前提交，避免 fetch 后目标前进却仍按旧登记放行。
+      branch_request = urllib.request.Request(
+          api + "/projects/" + urllib.parse.quote(project, safe="")
+          + "/repository/branches/" + urllib.parse.quote(target, safe=""),
+          headers={"PRIVATE-TOKEN": os.environ["MR_CI_SYNC_TOKEN"]},
+      )
+      try:
+          with urllib.request.urlopen(branch_request, timeout=30) as response:
+              if json.load(response)["commit"]["id"] != baseline:
+                  fail("目标分支远端提交已变化，需要重新核验并登记")
+      except (OSError, ValueError, KeyError, TypeError):
+          fail("无法确认目标分支远端提交")
+      head = git("rev-parse", "HEAD").decode().strip()
+      if head != os.environ["CI_COMMIT_SHA"]:
+          fail("当前检出提交与流水线提交不一致")
+      changed = set(filter(None, git("diff", "--no-renames", "--name-only", "-z", baseline, head).decode().split("\0")))
+      allowed = {
+          ".gitlab-ci.yml", "Dockerfile", "package.json", ".env.dev", ".env.test", ".env.prod",
+          "docs/requirements/build-environments.md",
+      }
+      files = approval.get("files")
+      if not isinstance(files, dict) or set(files) != changed or not changed <= allowed:
+          fail("变更文件集合与已登记的构建文件不一致")
+      if ".gitlab-ci.yml" not in changed:
+          fail("登记的升级没有包含 CI 文件")
+      for path, expected in files.items():
+          # 禁止删除文件、符号链接和类型替换；逐个校验完整文件而不是片段。
+          entry = git("ls-tree", head, "--", path).decode()
+          if not entry.startswith("100644 blob "):
+              fail("构建文件缺失或类型不正确：" + path)
+          actual = hashlib.sha256(git("show", head + ":" + path)).hexdigest()
+          if actual != expected:
+              fail("文件内容与维护登记不一致：" + path)
+      if "package.json" in changed:
+          # 仅允许补齐分环境构建脚本，禁止借维护入口升级依赖或改动其他包配置。
+          before = json.loads(git("show", baseline + ":package.json"))
+          after = json.loads(git("show", head + ":package.json"))
+          old_scripts = before.pop("scripts", {})
+          new_scripts = after.pop("scripts", {})
+          build_scripts = {"build", "build:dev", "build:test", "build:prod", "build:sdk"}
+          if before != after or {
+              key: value for key, value in old_scripts.items() if key not in build_scripts
+          } != {
+              key: value for key, value in new_scripts.items() if key not in build_scripts
+          }:
+              fail("package.json 包含构建脚本之外的改动")
+      print("mr-protect-gitlab-ci OK: 精确构建配置升级登记校验通过，MR !" + iid)
+      CI_CONFIG_UPGRADE_PY
+        case "$upgrade_status" in
+          0) exit 0 ;;
+          3) ;; # 没有本 MR 的维护登记，继续原有一致性与自动回写流程。
+          *) fail "CI 配置升级校验失败，保留源补丁等待维护者检查" ;;
+        esac
       fi
       echo "======= .gitlab-ci.yml 保护 ======="
       echo "合入 ${TARGET} 时禁止用源分支覆盖目标分支的 .gitlab-ci.yml。"
@@ -151,7 +274,7 @@ validate-release-ci:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
       when: on_success
-    - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
+    - if: "$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/"
       when: on_success
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: on_success
@@ -579,7 +702,6 @@ deploy-review-management-ui:
   environment:
     name: review/$CI_COMMIT_REF_SLUG
 
-
 # =============================================================================
 # 生产版本号 tag 发版 [tag-release-20261009]
 # 操作：默认分支合并后 → 仓库 Tags → New tag → v1.0.0（严格三段式）→ 流水线自动
@@ -746,7 +868,7 @@ validate-deploy-env:
   tags: [build]
   rules:
     # ① 值非法（合法：none/dev/test）
-    - if: '$DEPLOY_ENV && $DEPLOY_ENV !~ /^(none|dev|test)$/'
+    - if: "$DEPLOY_ENV && $DEPLOY_ENV !~ /^(none|dev|test)$/"
     # ② 值合法但分支受限（排除清单与 candidate rules 共用 CAND_EXCLUDE_RE）
     - if: '$DEPLOY_ENV && $DEPLOY_ENV != "none" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH =~ /^($CAND_EXCLUDE_RE)$/'
     # ③ 值合法、分支合法，但触发源非 web（API/Schedule 传参静默 no-op 的闭环）
@@ -764,4 +886,3 @@ validate-deploy-env:
         echo "ERROR: 候选部署仅支持 Run pipeline（web）触发，当前触发源 $CI_PIPELINE_SOURCE"; err=1
       fi
       exit 1
-
