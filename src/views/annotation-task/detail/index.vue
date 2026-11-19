@@ -80,13 +80,11 @@ function getLlmSampleImage(sampleId: string): string {
       ?.imageUrl ?? ""
   );
 }
-/** 原2D入口保留当前详情，并携带该任务真实的项目、样本及审核层级。 */
+/** 大模型任务在新标签打开独立工作台，由任务数据确定审核层级。 */
 function openLlmWorkbench(sampleId?: string): void {
   if (!llmContext.value) return;
   const { href } = router.resolve({
-    name: llmContext.value.reviewLevel
-      ? "image-annotation-quality"
-      : "image-annotation-workbench",
+    name: "llm-image-annotation-workbench",
     query: {
       projectId: llmContext.value.project.projectCode,
       taskId: taskId.value,

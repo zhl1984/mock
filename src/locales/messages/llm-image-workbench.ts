@@ -3,6 +3,7 @@ export default {
   editResult: "修订结果",
   trace: "原始输出与修改记录",
   title: "大模型结果",
+  workbenchTitle: "大模型图像标注工作台",
   prompt: "标注要求",
   tags: "整图属性",
   caption: "图文描述",

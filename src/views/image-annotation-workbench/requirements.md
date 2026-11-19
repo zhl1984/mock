@@ -1,5 +1,9 @@
 # 2D 图像标注工作台
 
+## 2026-11-19 工作台分工
+
+本道路 2D 工作台保留 `/uitool/image-annotation` 和 `/uitool/image-annotation-quality`。下方大模型接入记录仅供追溯，现行规则见[大模型图像标注工作台](../llm-image-annotation-workbench/requirements.md)。
+
 ## 2026-11-18 远端试标图片加载修复
 
 - 工作台与数据集详情使用相同的图片地址解析规则。历史试标样例的开发路径定位到同一张打包图片；真实样本的相对地址按接口基础路径解析，完整地址保留。

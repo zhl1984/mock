@@ -89,7 +89,7 @@ import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import { getProjectTaskMockRows } from "@/views/task-management/project-task-mock";
 import * as llmProjectApi from "@/api/llm-image-project";
-import { createLlmWorkbenchContext } from "@/views/image-annotation-workbench/llmWorkbenchFixtures";
+import { createLlmWorkbenchContext } from "@/views/llm-image-annotation-workbench/llmWorkbenchFixtures";
 const mountedApps: Array<() => void> = [];
 beforeEach(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -1296,9 +1296,7 @@ describe("任务详情不展示样本追溯", () => {
       .querySelector<HTMLButtonElement>(".annotation-task-workbench-button")!
       .click();
     expect(routerResolve).toHaveBeenLastCalledWith({
-      name: isReview
-        ? "image-annotation-quality"
-        : "image-annotation-workbench",
+      name: "llm-image-annotation-workbench",
       query: {
         projectId: context.project.projectCode,
         taskId: routeState.params.taskId,
