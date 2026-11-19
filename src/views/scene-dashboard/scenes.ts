@@ -96,32 +96,34 @@ export const industryScenes: IndustryScene[] = [
 ];
 export const professionalCapabilities: ProfessionalCapability[] = [
   {
-    key: "sensor-fusion",
-    title: "多传感器融合",
-    icon: "fusion",
+    key: "expert-quality",
+    actionLabelKey: "sceneDashboard.actions.enterExpertCloud",
+    externalUrl: import.meta.env.VITE_EXPERT_CLOUD_URL,
+    title: "专家标注与共识质控",
+    icon: "expert",
     description:
-      "面向 Camera、LiDAR、Radar、RGB-D、IMU 等多源异构数据，提供时空同步、跨模态关联、联动标注与一致性校验。",
+      "面向高专业门槛数据，提供专家初标、多级复核、多人共识、质量评分及专家仲裁等高质量数据生产机制。",
   },
   {
-    key: "spatiotemporal",
-    title: "3D/4D 时空数据",
-    icon: "cube",
+    key: "human-in-loop",
+    title: "AI 预标注与人机协同",
+    icon: "collaboration",
     description:
-      "面向点云和连续时序场景，提供 3D 检测、分割、Tracking、Trajectory、BEV、Occupancy 等高阶数据生产能力。",
+      "利用视觉模型、大模型及行业模型进行自动预标注，通过 Human-in-the-loop 完成人工修订、复核与持续优化。",
   },
   {
-    key: "temporal-understanding",
-    title: "时序数据理解",
-    icon: "timeline",
+    key: "hard-case-mining",
+    title: "困难样本挖掘与主动学习",
+    icon: "mining",
     description:
-      "面向长视频及多镜头视频，提供事件切分、动作识别、Temporal Grounding、行为关系及复杂过程理解数据。",
+      "面向模型薄弱环节自动发现 Hard Case、长尾样本、错例和低置信样本，并驱动针对性数据回流与增量标注。",
   },
   {
-    key: "fine-vision",
-    title: "精细视觉识别",
-    icon: "vision",
+    key: "benchmark",
+    title: "评测集与 Benchmark 构建",
+    icon: "benchmark",
     description:
-      "面向复杂视觉任务，提供目标检测、实例分割、关键点、细粒度属性、关系标注及复杂场景解析数据。",
+      "面向模型能力验证，提供测试集、Golden Dataset、挑战集、对抗样本及 Benchmark 设计和版本管理能力。",
   },
   {
     key: "multimodal-model",
@@ -152,31 +154,31 @@ export const professionalCapabilities: ProfessionalCapability[] = [
       "面向 AI Agent 训练与评测，提供 Observation、Reasoning、Tool Calling、Action 等任务执行及工具调用数据。",
   },
   {
-    key: "expert-quality",
-    title: "专家标注与共识质控",
-    icon: "expert",
+    key: "sensor-fusion",
+    title: "多传感器融合",
+    icon: "fusion",
     description:
-      "面向高专业门槛数据，提供专家初标、多级复核、多人共识、质量评分及专家仲裁等高质量数据生产机制。",
+      "面向 Camera、LiDAR、Radar、RGB-D、IMU 等多源异构数据，提供时空同步、跨模态关联、联动标注与一致性校验。",
   },
   {
-    key: "human-in-loop",
-    title: "AI 预标注与人机协同",
-    icon: "collaboration",
+    key: "spatiotemporal",
+    title: "3D/4D 时空数据",
+    icon: "cube",
     description:
-      "利用视觉模型、大模型及行业模型进行自动预标注，通过 Human-in-the-loop 完成人工修订、复核与持续优化。",
+      "面向点云和连续时序场景，提供 3D 检测、分割、Tracking、Trajectory、BEV、Occupancy 等高阶数据生产能力。",
   },
   {
-    key: "hard-case-mining",
-    title: "困难样本挖掘与主动学习",
-    icon: "mining",
+    key: "temporal-understanding",
+    title: "时序数据理解",
+    icon: "timeline",
     description:
-      "面向模型薄弱环节自动发现 Hard Case、长尾样本、错例和低置信样本，并驱动针对性数据回流与增量标注。",
+      "面向长视频及多镜头视频，提供事件切分、动作识别、Temporal Grounding、行为关系及复杂过程理解数据。",
   },
   {
-    key: "benchmark",
-    title: "评测集与 Benchmark 构建",
-    icon: "benchmark",
+    key: "fine-vision",
+    title: "精细视觉识别",
+    icon: "vision",
     description:
-      "面向模型能力验证，提供测试集、Golden Dataset、挑战集、对抗样本及 Benchmark 设计和版本管理能力。",
+      "面向复杂视觉任务，提供目标检测、实例分割、关键点、细粒度属性、关系标注及复杂场景解析数据。",
   },
 ];

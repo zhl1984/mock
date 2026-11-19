@@ -108,6 +108,47 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
       })),
     });
     expect(sync.mock.lastCall?.[0].values).toEqual({ hand: "left" });
+    // 标签与名称变动必须通知场景；旧场景回传省略名称后仍保留名称缓存。
+    send(
+      "PLATFORM_PROPERTY_FORM_SYNC",
+      {
+        ...emptyAction(),
+        labelId: 285,
+        labelName: "行走",
+        status: "confirmed",
+      },
+      "actionProperties",
+    );
+    expect(activate.mock.lastCall?.[0].segmentList[0]).toMatchObject({
+      labelId: 285,
+      labelName: "行走",
+    });
+    send("SCENARIO_STATE_CHANGE", {
+      segmentId: 1,
+      segmentList: [
+        { id: 1, labelId: 285, start: null, end: null, status: "confirmed" },
+        { id: 2, ...emptyAction() },
+      ],
+    });
+    send("PLATFORM_READY", undefined, "actionProperties");
+    expect(sync.mock.lastCall?.[0].labelName).toBe("行走");
+    send(
+      "PLATFORM_PROPERTY_FORM_SYNC",
+      {
+        ...emptyAction(),
+        labelId: 285,
+        labelName: "步行",
+        status: "confirmed",
+      },
+      "actionProperties",
+    );
+    expect(activate.mock.lastCall?.[0].segmentList[0].labelName).toBe("步行");
+    // 恢复本测试后续收集所需的动态属性。
+    send(
+      "PLATFORM_PROPERTY_FORM_SYNC",
+      { ...emptyAction(), values: { hand: "left" }, status: "confirmed" },
+      "actionProperties",
+    );
     send("PLATFORM_READY", undefined, "actionProperties");
     expect(sync.mock.lastCall?.[0].status).toBe("confirmed");
     expect(
@@ -141,7 +182,7 @@ it("无默认激活，点击同步表单，属性只更新当前项，外部切�
       ],
     });
     // 首次真实查询完成也会发布一次完整状态。
-    expect(activate).toHaveBeenCalledTimes(4);
+    expect(activate).toHaveBeenCalledTimes(7);
     await nextTick();
     expect(root.querySelector('[aria-pressed="true"]')?.textContent).toContain(
       "1",
@@ -226,7 +267,14 @@ it("自主查询 SEGMENT 并将历史区间转换成完整片段状态，无需�
     expect(state).toHaveBeenCalledWith({
       segmentId: null,
       segmentList: [
-        { id: 12, labelId: 4, start: 1.2, end: 3.4, status: "confirmed" },
+        {
+          id: 12,
+          labelId: 4,
+          labelName: "walk",
+          start: 1.2,
+          end: 3.4,
+          status: "confirmed",
+        },
       ],
     });
     expect(root.querySelector("button")?.textContent).toContain("1.200");

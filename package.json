@@ -6,7 +6,10 @@
   "packageManager": "yarn@4.16.0",
   "scripts": {
     "dev": "vite",
-    "build": "yarn type-check && vite build && yarn build:sdk",
+    "build": "yarn build:prod",
+    "build:dev": "yarn type-check && vite build --mode dev && yarn build:sdk",
+    "build:test": "yarn type-check && vite build --mode test && yarn build:sdk",
+    "build:prod": "yarn type-check && vite build --mode prod && yarn build:sdk",
     "build:sdk": "vite build --config vite.sdk.config.ts --mode scenario && vite build --config vite.sdk.config.ts --mode tracking",
     "preview": "vite preview",
     "test": "vitest run",

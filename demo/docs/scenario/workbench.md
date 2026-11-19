@@ -112,6 +112,7 @@ createScenarioFrames(
   globalContainer,
 );
 // 场景处理新增、修改、激活后调用对应方法，state 包含 segmentId 和 segmentList。
+// 平台返回的 segmentList 固定包含 labelName，场景应保留并回传该名称。
 onCreateActionSegment(state);
 onUpdateActionSegment(state);
 onSegmentAction(state);

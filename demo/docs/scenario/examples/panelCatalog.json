@@ -983,7 +983,7 @@
       {
         "type": "SCENARIO_STATE_CHANGE",
         "handler": "registerMessageHandler",
-        "payload": "{ segmentId: number | string | null, segmentList: [{ id, labelId, start, end, status }] }"
+        "payload": "{ segmentId: number | string | null, segmentList: [{ id, labelId, labelName, start, end, status }] }"
       },
       {
         "type": "PLATFORM_READY",

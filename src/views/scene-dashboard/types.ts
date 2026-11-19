@@ -30,6 +30,10 @@ export interface CapabilityDefinition {
   title: string;
   description: string;
   icon: CapabilityIconKey;
+  /** 入口文案的国际化键；省略时使用“进入工作台”。 */
+  actionLabelKey?: string;
+  /** 外部能力入口；省略时保留能力介绍提示。 */
+  externalUrl?: string;
 }
 
 export type CapabilityIconMap = Record<CapabilityIconKey, Component>;

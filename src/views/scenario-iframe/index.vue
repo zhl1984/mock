@@ -160,6 +160,11 @@ function getPanelPlatformType(state: ScenarioPanelState): ScenarioPlatformType {
 </script>
 
 <style lang="less">
+/* 场景统一内间距，深浅主题及挂到 body 的浮层均可继承。 */
+html.scenario-embedded-page {
+  --sip-padding: 12px;
+}
+
 /* 根节点限定在场景 iframe，兼顾挂到 body 的浮层；卸载时已有逻辑移除标识。 */
 html.theme-dark.scenario-embedded-page {
   --dm-bg-layout: #0b1220;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 
 import {
   CloudUploadOutlined,
@@ -9,6 +9,7 @@ import {
   LogoutOutlined,
   SettingOutlined,
   UserOutlined,
+  SwapOutlined,
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
 
@@ -16,6 +17,9 @@ import { logoutApi } from "@/api/auth";
 import { toLogin } from "@/router";
 import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
+import { getHeaderMerchantPreview } from "@/api/header-merchant";
+import { useUserStore } from "@/stores/user";
+import MerchantSwitchModal from "./components/MerchantSwitchModal.vue";
 // import { useThemeStore } from "@/stores/theme";
 
 import ChangePasswordModal from "./components/ChangePasswordModal.vue";
@@ -31,6 +35,12 @@ const props = withDefaults(
 // const { isDark } = storeToRefs(themeStore);
 const isLoggingOut = ref(false);
 const changePasswordOpen = ref(false);
+const merchantSwitchOpen = ref(false);
+const userStore = useUserStore();
+// 临时商户展示不调用列表接口，后续由 API 层替换为真实当前商户。
+const currentMerchant = computed(() =>
+  getHeaderMerchantPreview(userStore.user),
+);
 const {
   openTaskList,
   readyCount,
@@ -104,6 +114,16 @@ function handleUserSettingClick(): void {
       </a-breadcrumb-item>
     </a-breadcrumb>
     <div class="main-header__actions">
+      <a-button
+        class="mh-merchant-button"
+        type="text"
+        :title="$t('header.merchant.title')"
+        :aria-label="$t('header.merchant.title')"
+        @click="merchantSwitchOpen = true"
+      >
+        <span class="mh-merchant-name">{{ currentMerchant.name }}</span>
+        <SwapOutlined />
+      </a-button>
       <a-tooltip :title="$t('header.help')">
         <a-button
           class="main-header__icon-button"
@@ -208,10 +228,25 @@ function handleUserSettingClick(): void {
 
     <UploadTasksModal :open="taskListOpen" @update:open="setTaskListOpen" />
     <ChangePasswordModal v-model:open="changePasswordOpen" />
+    <MerchantSwitchModal
+      v-model:open="merchantSwitchOpen"
+      :merchant="currentMerchant"
+    />
   </a-layout-header>
 </template>
 
 <style scoped lang="less">
+.mh-merchant-button {
+  display: inline-flex;
+  align-items: center;
+}
+.mh-merchant-name {
+  display: inline-block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .main-header {
   height: var(--main-header-height);
   justify-content: flex-end;
