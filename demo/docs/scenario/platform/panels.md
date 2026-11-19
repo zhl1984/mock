@@ -39,6 +39,8 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 #### 初始化与片段范围
 
+工具按钮不按当前时间或激活片段禁用；无时间、无激活片段及越界时仍发送 `PLATFORM_ANNOTATION_TOOL_CLICK { labelId, tool }`，由场景校验绘图条件。初始化、模式权限和工具绑定限制继续生效，对象列表仍按片段范围筛选。
+
 下面示例的 101 请替换为实际 NORMAL 标签 ID，属性 1001 替换为实际配置属性 ID。对象名称始终由场景生成，已有接口 ID 与绘图 annotationId 应保持对应。
 
 ```ts

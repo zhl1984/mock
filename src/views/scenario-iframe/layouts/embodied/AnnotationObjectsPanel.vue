@@ -42,8 +42,6 @@ const labels = shallowRef<ScenarioIframeLabel[]>([]);
 const loading = ref(false),
   loaded = ref(false),
   initialized = ref(false);
-// 未收到当前样本的有效时间前，不允许激活绘图工具。
-const currentTime = ref<number | null>(null);
 const segmentId = ref<number | string | null>(null);
 const segments = shallowRef<
   { id: number | string | null; start: number | null; end: number | null }[]
@@ -74,18 +72,6 @@ const disabled = computed(
     ((route.query.mode ?? "annotation") !== "annotation" &&
       route.query.mode !== "re"),
 );
-const drawingDisabled = computed(() => {
-  const activeRange = range.value;
-  const time = currentTime.value;
-  // 绘图必须属于当前激活片段，包含片段起止时刻。
-  return (
-    disabled.value ||
-    !activeRange ||
-    time === null ||
-    time < activeRange.start ||
-    time > activeRange.end
-  );
-});
 const touched = ref(new Set<string>());
 const submitted = ref(false),
   validateVersion = ref(0);
@@ -119,7 +105,7 @@ const tools = computed(() =>
   labels.value.map((label) => ({
     id: label.labelId,
     name: label.labelName,
-    disabled: drawingDisabled.value || !label.toolBinding?.toolCode,
+    disabled: disabled.value || !label.toolBinding?.toolCode,
     style: { color: label.labelColor ?? undefined },
   })),
 );
@@ -142,13 +128,13 @@ function nameError(item: ObjectRecord) {
 }
 /**
  * 每次点击只启用一次矩形绘制，不记录工具激活外观。
- * 场景负责命名与坐标；当前时间不在有效激活片段内时，不允许创建无时间归属的对象。
+ * 场景负责命名、坐标以及当前时间与操作片段归属的校验。
  */
 function handleTool(labelId: number) {
   const tool = labels.value.find((label) => label.labelId === labelId)
     ?.toolBinding?.toolCode;
   // 当前只支持一个绑定工具，使用配置编码，不维护或猜测场景工具枚举。
-  if (!drawingDisabled.value && tool) emit("tool", { labelId, tool });
+  if (!disabled.value && tool) emit("tool", { labelId, tool });
 }
 /**
  * 名称输入先保留草稿，失焦验证后才同步场景显示。
@@ -318,18 +304,6 @@ const stopMessages = props.registerMessageHandler?.((event) => {
         confirmation?.close();
     }
   } else if (event.type === "SCENARIO_STATE_CHANGE") applyState(event.payload);
-  else if (event.type === "SCENARIO_CURRENT_TIME") {
-    const payload = event.payload;
-    const time =
-      payload && typeof payload === "object" && "time" in payload
-        ? payload.time
-        : null;
-    // 帧模式也使用协议中的秒数 time，不能把 fps 帧号当作时间。
-    currentTime.value =
-      typeof time === "number" && Number.isFinite(time) && time >= 0
-        ? time
-        : null;
-  }
 });
 /**
  * 所有帧统一校验/收集，当前片段仅影响显示，不决定删除或保存范围。
@@ -461,7 +435,6 @@ watch(
     refresh();
     labels.value = [];
     loaded.value = false;
-    currentTime.value = null;
     segmentId.value = null;
     segments.value = [];
     touched.value = new Set();

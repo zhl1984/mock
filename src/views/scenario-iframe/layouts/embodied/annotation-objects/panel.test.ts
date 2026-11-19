@@ -420,29 +420,31 @@ it("ignores old FRAME results when the sample changes during the query", async (
   ).toMatchObject({ data: { FRAME: [] } });
 });
 
-// 通过真实按钮验证时间更新、边界和取消激活，防止仅修改禁用外观却仍发事件。
-it("only enables object tools within the active segment time range", async () => {
+// 片段归属由场景校验，缺失时间、越界及取消激活均应正常发送工具事件。
+it("sends object tools regardless of playback time or active segment", async () => {
   const panel = await mountPanel();
   panel.send("SCENARIO_STATE_CHANGE", state);
   await nextTick();
   const button = panel.host.querySelector<HTMLButtonElement>(
     ".annotation-objects-panel > div button",
   )!;
-  expect(button.disabled).toBe(true);
+  expect(button.disabled).toBe(false);
   for (const time of [-1, 0, 0.5, 1, 1.1, NaN]) {
     panel.send("SCENARIO_CURRENT_TIME", { time });
     await nextTick();
-    const allowed = Number.isFinite(time) && time >= 0 && time <= 1;
-    expect(button.disabled).toBe(!allowed);
+    expect(button.disabled).toBe(false);
     panel.tool.mockClear();
     button.click();
-    expect(panel.tool).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(panel.tool).toHaveBeenCalledExactlyOnceWith({
+      labelId: 10,
+      tool: "image_rectangle",
+    });
   }
   panel.send("SCENARIO_CURRENT_TIME", { time: 0.5 });
   panel.send("SCENARIO_STATE_CHANGE", { segmentId: null });
   await nextTick();
-  expect(button.disabled).toBe(true);
+  expect(button.disabled).toBe(false);
   panel.tool.mockClear();
   button.click();
-  expect(panel.tool).not.toHaveBeenCalled();
+  expect(panel.tool).toHaveBeenCalledOnce();
 });

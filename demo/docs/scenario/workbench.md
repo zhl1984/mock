@@ -1,5 +1,7 @@
 # 跨场景接入测试工作台
 
+具身对象标签工具点击不再受播放时间或激活片段限制；场景收到 `PLATFORM_ANNOTATION_TOOL_CLICK { labelId, tool }` 后校验时间与片段归属，再决定是否启用绘图工具。联调应覆盖无激活片段、无时间及时间越界时仍能收到事件的情况。
+
 初始化由标注对象面板查询 FRAME，并向场景同步一次完整列表用于绘制。日常增删改发送 `{ action, annotation }`，annotation 为 `{ annotationId, annotation }`，删除只需 `{ annotationId }`。帧和时间放在绘图数据的 `labelAttributes._meta`；面板按 ID 更新对应记录，无需场景全量对账。
 
 操作片段面板的列表 ID 最宽 64px，超长显示省略号；鼠标悬停通过原生 title 查看完整 ID。
