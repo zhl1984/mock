@@ -33,7 +33,7 @@ const series = computed<EfficiencySeries[]>(() =>
 /** 横轴使用数据中的月-日，不在图表里补日期。 */
 const dates = computed(() => props.points.map((point) => point.date));
 
-/** 纵轴随峰值抬高，避免超过 100 的效率被固定刻度裁掉。 */
+/** 纵轴随两条序列峰值自适应，低值减少留白，高值避免裁切。 */
 const axis = computed(() =>
   resolveProductionEfficiencyAxis(
     props.points.flatMap((point) => [point.annotation, point.quality]),

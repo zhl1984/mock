@@ -67,7 +67,7 @@ const overviewItems = computed(() =>
         </div>
         <div>
           <div class="eo-label">{{ $t(item.label) }}</div>
-          <div class="eo-value">{{ item.displayValue }}</div>
+          <div class="eo-value font-xxl">{{ item.displayValue }}</div>
         </div>
       </div>
     </div>
@@ -123,7 +123,6 @@ const overviewItems = computed(() =>
 }
 .eo-value {
   color: var(--dm-text);
-  font-size: 22px;
   line-height: 1;
 }
 @media (max-width: 900px) {

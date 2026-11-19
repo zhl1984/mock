@@ -18,6 +18,10 @@ import {
   getScenarioListApi,
   updateScenarioApi,
   getScenarioOptionsApi,
+  getScenarioOverviewApi,
+  getScenarioDatasetsApi,
+  getScenarioProjectsApi,
+  getScenarioTasksApi,
 } from "@/api/scenario";
 
 const sceneDto = {
@@ -199,5 +203,97 @@ it("分页查询传递页码和清理后的关键词", async () => {
   expect(requests.get).toHaveBeenCalledWith("/business-scenes", {
     params: { pageNo: 2, pageSize: 10, keyword: "医学" },
     redirectOnNotFound: false,
+  });
+});
+
+describe("场景详情接口", () => {
+  it("总览读取业务数据，成功但缺少数据时拒绝", async () => {
+    const overview = {
+      id: 7,
+      sceneName: "医学影像",
+      storageBytes: 1024,
+      projectCount: 3,
+      taskCount: 16,
+      iterationModelCount: 2,
+    };
+    requests.get.mockResolvedValueOnce(success(overview));
+    await expect(getScenarioOverviewApi(7)).resolves.toEqual(overview);
+    expect(requests.get).toHaveBeenCalledWith("/business-scenes/7/overview", {
+      redirectOnNotFound: false,
+    });
+
+    requests.get.mockResolvedValueOnce(success(null));
+    await expect(getScenarioOverviewApi(7)).rejects.toThrow();
+  });
+
+  it("数据资产使用文档默认分页并清理关键词", async () => {
+    const result = {
+      statistics: {
+        datasetCount: 0,
+        availableCount: 0,
+        parsingCount: 0,
+        pendingCount: 0,
+        storageBytes: 0,
+      },
+      page: { pageNo: 1, pageSize: 10, total: 0, list: [] },
+    };
+    requests.get.mockResolvedValueOnce(success(result));
+    await expect(
+      getScenarioDatasetsApi(7, { keyword: " 车 " }),
+    ).resolves.toEqual(result);
+    expect(requests.get).toHaveBeenCalledWith("/business-scenes/7/datasets", {
+      params: { pageNo: 1, pageSize: 10, keyword: "车" },
+      redirectOnNotFound: false,
+    });
+  });
+
+  it("项目和任务分别传递筛选与排序参数", async () => {
+    const result = { statistics: {}, page: { list: [] } };
+    requests.get.mockResolvedValue(success(result));
+    await getScenarioProjectsApi(7, {
+      pageNo: 2,
+      pageSize: 20,
+      projectStatus: "RUNNING",
+      sortField: "updatedAt",
+      asc: true,
+    });
+    expect(requests.get).toHaveBeenNthCalledWith(
+      1,
+      "/business-scenes/7/projects",
+      {
+        params: {
+          pageNo: 2,
+          pageSize: 20,
+          keyword: undefined,
+          projectStatus: "RUNNING",
+          sortField: "updatedAt",
+          asc: true,
+        },
+        redirectOnNotFound: false,
+      },
+    );
+
+    await getScenarioTasksApi(7, {
+      taskType: "QUALITY",
+      status: "PENDING",
+      sortField: "sampleTotal",
+      asc: false,
+    });
+    expect(requests.get).toHaveBeenNthCalledWith(
+      2,
+      "/business-scenes/7/tasks",
+      {
+        params: {
+          pageNo: 1,
+          pageSize: 10,
+          keyword: undefined,
+          taskType: "QUALITY",
+          status: "PENDING",
+          sortField: "sampleTotal",
+          asc: false,
+        },
+        redirectOnNotFound: false,
+      },
+    );
   });
 });

@@ -97,20 +97,14 @@ async function handleLoad(): Promise<void> {
   }
 }
 
-/** 主动刷新服务端缓存；失败保留已有数据，允许再次重试。 */
-async function handleRefresh(): Promise<void> {
-  loadError.value = "";
-  try {
-    await store.refresh();
-  } catch {
-    // 请求错误已由 API 层处理，此处仅更新列表空态。
-    loadError.value = t("scenarioConfig.feedback.loadFailed");
-  }
-}
-
 /** 进入仅包含名称和描述的新增页。 */
 function handleCreate(): void {
   void router.push({ name: "scenario-create" });
+}
+
+/** 使用当前记录的 ID 进入场景详情，URL 可直接刷新或分享。 */
+function handleView(scenario: Scenario): void {
+  void router.push({ name: "scenario-detail", params: { id: scenario.id } });
 }
 
 /**
@@ -133,7 +127,7 @@ function handleDelete(scenario: Scenario): void {
     okText: t("common.confirmAction"),
     cancelText: t("common.cancel"),
     centered: true,
-    /** 确认失败保留弹窗；成功后刷新失败只展示重试，不重复删除。 */
+    /** 确认失败保留弹窗；成功后刷新失败只保留失败状态，不重复删除。 */
     async onOk() {
       // 防止确认按钮的重复事件同时发送删除。
       if (deletingId.value !== null) return;
@@ -168,7 +162,6 @@ onMounted(handleLoad);
         :columns="columns"
         :data-source="filteredScenarios"
         :loading="loading"
-        :on-refresh="handleRefresh"
         :scroll="{ x: 1040 }"
       >
         <template #titleTool>
@@ -193,8 +186,7 @@ onMounted(handleLoad);
           </template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
-              <!-- 查看尚未实现，保留置灰入口但不注册路由或请求。 -->
-              <a-button type="link" disabled>{{
+              <a-button type="link" @click="handleView(record)">{{
                 t("scenarioConfig.actions.view")
               }}</a-button>
               <a-button

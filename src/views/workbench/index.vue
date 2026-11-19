@@ -257,7 +257,7 @@ onScopeDispose(() => {
               </span>
               <span class="wb-metric-copy">
                 <span class="wb-metric-label font-xs">{{ item.label }}</span>
-                <span class="wb-metric-value font-xl">{{ item.value }}</span>
+                <span class="wb-metric-value font-xxl">{{ item.value }}</span>
               </span>
             </li>
           </ul>
@@ -386,7 +386,6 @@ onScopeDispose(() => {
 
 .wb-metric-value {
   color: var(--dm-text);
-  font-size: 0.22rem;
   line-height: 28px;
 }
 

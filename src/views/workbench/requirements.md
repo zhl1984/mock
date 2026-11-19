@@ -13,7 +13,7 @@
 - 页头：标题「工作台」、主按钮「刷新」。不展示面包屑，避免与页内标题重复。
 - 区块标题「我的工作概览」，标题旁不附说明。
 - 同一张白色卡片内横向排列 6 项指标，项与项之间用浅色分隔线。每项左侧为浅色圆形图标，右侧为名称和数量。图标依次为：可参与项目 `FundFilled`、可领取任务 `CarryOutFilled`、可领取标注样本 `FileTextFilled`、可领取审核样本 `CheckSquareFilled`、今日已标注样本 `FileTextFilled`、今日已审核样本 `CheckSquareFilled`。
-- 六项指标绑定概览接口字段：`projectCount`、`taskCount`、`annotationCount`、`qualityCount`、`todayAnnotationCount`、`todayQualityCount`。缺字段不能显示成 0。数量使用 `font-xl`（0.20rem），字重 400、行高 1，与项目管理页「全部项目」数字一致。首次加载结束前不展示指标卡片。加载结束但概览尚未成功时，六项仍展示名称和图标，数字用「--」占位，不显示空状态。已有上一次成功数据时刷新失败仍保留上次数字。
+- 六项指标绑定概览接口字段：`projectCount`、`taskCount`、`annotationCount`、`qualityCount`、`todayAnnotationCount`、`todayQualityCount`。缺字段不能显示成 0。数量使用 `font-xxl`（0.24rem，即 24px），字重 400、行高 28px。首次加载结束前不展示指标卡片。加载结束但概览尚未成功时，六项仍展示名称和图标，数字用「--」占位，不显示空状态。已有上一次成功数据时刷新失败仍保留上次数字。
 - 页面左右留白、页头与区块间距对齐项目总览：主布局不再额外加 `pd-24`，页头上边距 40px、左右 24px，区块内边距 22px 24px 24px。
 - 文案使用 `workbench` 国际化键。窄屏时指标改为 3 列、再改为 2 列。
 - 页头下方、我的工作概览上方为公告条，左右留白与概览区块一致。从左到右为当前公告标签、正文、发布时间，最右侧为「全部公告」。标签按类型显示「置顶公告」「系统通知」或「任务公告」。发布时间使用 `YYYY-MM-DD`，颜色为辅助说明色，字号与正文相同，靠右排在正文和按钮之间。标签、正文和发布时间一起向上滚出，按钮保持不动。
@@ -42,7 +42,7 @@
 ## 可领取任务
 
 - 待办下方为「可领取任务」，标题旁不附说明。
-- 页签为「全部项目」「有标注任务」「有审核任务」，括号内是当前搜索结果中的项目数。默认「全部项目」。右侧搜索框按项目名称或项目 ID 过滤，清空后恢复。
+- 页签为「全部项目」「有标注任务」「有审核任务」，括号内是当前搜索结果中的项目数。默认「全部项目」。右侧搜索框高度为 40px，输入文字为 16px，按项目名称或项目 ID 过滤，清空后恢复。
 - 项目以三列卡片展示。卡片使用 `projectName`、`projectTypeCategory`、`projectCode`、`deadline`、`taskCount`、`sampleCount`、`progressPercent` 和「进入项目」。窄屏改为两列、再改为一列。同一项目只有一种 `taskType`。
 - `taskType` 为 `ANNOTATION` 时数量文案为「可领取标注任务」「可领取标注样本」；为 `QUALITY` 时为「可领取审核任务」「可领取审核样本」。
 - 「进入项目」跳转到任务管理项目任务页 `/task-management/{projectCode}`，路由名 `task-management-project-task`，路径参数使用当前卡片的 `projectCode`。不额外请求。当前角色没有任务管理菜单、路由未注册并出现 `No match for {"name":"task-management-project-task", ...}` 时，不离开工作台，提示与「继续标注」相同。没有匹配项目时，水平、垂直居中显示与项目管理列表相同的 `a-empty`，文案为「暂无可领取任务」。

@@ -42,12 +42,17 @@ function mount() {
         () =>
           h("section", [
             slots.titleTool?.(),
-            h("button", { onClick: () => props.onRefresh?.() }, "刷新"),
+            props.onRefresh
+              ? h("button", { onClick: () => props.onRefresh?.() }, "刷新")
+              : null,
             h(
               "ul",
               props.dataSource.map((item) =>
                 h("li", { key: item.id }, item.sceneName),
               ),
+            ),
+            ...props.dataSource.map((record) =>
+              slots.bodyCell?.({ column: { key: "actions" }, record }),
             ),
           ]),
     }),
@@ -77,6 +82,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe("场景列表前端搜索", () => {
+  it("查看可点击且携带当前行 ID 跳转场景详情", async () => {
+    const host = mount();
+    await nextTick();
+    const viewButtons = Array.from(host.querySelectorAll("button")).filter(
+      (button) => button.textContent?.replace(/\s/g, "") === "查看",
+    );
+    expect(viewButtons).toHaveLength(2);
+    expect(viewButtons[1]!.disabled).toBe(false);
+    viewButtons[1]!.click();
+    expect(mocks.push).toHaveBeenCalledWith({
+      name: "scenario-detail",
+      params: { id: 2 },
+    });
+  });
+
   it("名称忽略大小写、描述可匹配、清空恢复，不重复请求缓存", async () => {
     const host = mount();
     await nextTick();
@@ -92,8 +112,8 @@ describe("场景列表前端搜索", () => {
   });
 });
 
-// 错误只通过既有提示渠道展示，重试通过公共表格刷新回调完成。
-it("加载失败不重复 message，刷新可重试", async () => {
+// 列表暂时不提供手动刷新入口，加载错误仍由既有提示渠道处理。
+it("加载失败不重复 message，且不显示刷新按钮", async () => {
   const errorMessage = vi.spyOn(message, "error");
   mocks.initialize.mockRejectedValueOnce(new Error("invalid page size"));
   const host = mount();
@@ -101,8 +121,10 @@ it("加载失败不重复 message，刷新可重试", async () => {
   await nextTick();
   expect(errorMessage).not.toHaveBeenCalled();
   expect(host.querySelector('[role="alert"]')).toBeNull();
-  Array.from(host.querySelectorAll("button"))
-    .find((button) => button.textContent === "刷新")
-    ?.click();
-  await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
+  expect(
+    Array.from(host.querySelectorAll("button")).find(
+      (button) => button.textContent === "刷新",
+    ),
+  ).toBeUndefined();
+  expect(mocks.refresh).not.toHaveBeenCalled();
 });

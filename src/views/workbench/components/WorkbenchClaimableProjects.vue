@@ -148,6 +148,7 @@ const visibleCards = computed(() => {
       <a-input
         v-model:value="keyword"
         class="wc-search"
+        size="large"
         allow-clear
         :placeholder="$t('workbench.claimable.search')"
       >
@@ -226,6 +227,7 @@ const visibleCards = computed(() => {
 
 .wc-search {
   width: 260px;
+  height: 40px;
   flex: 0 0 260px;
   margin-bottom: 8px;
 }

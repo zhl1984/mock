@@ -328,8 +328,8 @@ onMounted(() => {
           ><component :is="item.icon"
         /></span>
         <span class="tm-statistic-copy">
-          <span class="font-sm">{{ item.label }}</span>
-          <strong class="font-xl">{{ formatThousands(item.value, 0) }}</strong>
+          <span class="font-xs">{{ item.label }}</span>
+          <strong class="font-xxl">{{ formatThousands(item.value, 0) }}</strong>
         </span>
       </article>
     </section>
@@ -419,9 +419,9 @@ onMounted(() => {
 
 .tm-statistic-icon {
   display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
   place-items: center;
   border-radius: 50%;
   color: #1677ff;
@@ -438,7 +438,8 @@ onMounted(() => {
 
 .tm-statistic-copy strong {
   color: var(--dm-text);
-  font-weight: 500;
+  /* 数字沿用项目管理统计卡片的默认字体和字重。 */
+  font-weight: 400;
   line-height: 1;
 }
 

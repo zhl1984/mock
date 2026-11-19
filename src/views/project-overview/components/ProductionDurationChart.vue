@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { EfficiencyTrendPoint } from "@/api/project-overview";
+import { resolveProductionDurationAxis } from "@/views/project-overview/efficiency-axis";
 import EfficiencyTrendChart, {
   type EfficiencySeries,
 } from "@/views/project-overview/components/EfficiencyTrendChart.vue";
@@ -31,6 +32,13 @@ const series = computed<EfficiencySeries[]>(() =>
 
 /** 横轴使用数据中的月-日，不在图表里补日期。 */
 const dates = computed(() => props.points.map((point) => point.date));
+
+/** 同时覆盖标注和审核的峰值，日期或数据更新时同步调整纵轴。 */
+const axis = computed(() =>
+  resolveProductionDurationAxis(
+    props.points.flatMap((point) => [point.annotation, point.quality]),
+  ),
+);
 </script>
 
 <template>
@@ -38,8 +46,8 @@ const dates = computed(() => props.points.map((point) => point.date));
     :title="t('projectOverview.efficiency.duration.title')"
     :dates="dates"
     :series="series"
-    :y-max="15"
-    :y-interval="3"
+    :y-max="axis.max"
+    :y-interval="axis.interval"
     raw-fraction
     :value-unit="t('projectOverview.efficiency.duration.unit')"
   />
