@@ -29,3 +29,30 @@
 - 三个模式均可解析正确的专家云地址，dev 构建不加载 `.env.development` 的 localhost 配置。
 - 默认构建及 prod 暂跳转测试专家云。
 - 各构建保留类型检查与 SDK 构建流程。
+
+## Docker 与发布流水线
+
+Docker 构建必须显式传入 `BUILD_ENV=dev|test|prod`，例如：
+
+```sh
+docker build --build-arg BUILD_ENV=test -t management:test .
+```
+
+Dockerfile 执行对应的 `yarn build:<环境>`；未传或值非法时直接失败，不使用默认的生产构建。CI 的公共构建模板校验模式后，将其传给 Docker；保留现有 `BUILD_FLAGS` 扩展参数。
+
+| 构建入口                                      | BUILD_ENV                 | 发布目标            |
+| --------------------------------------------- | ------------------------- | ------------------- |
+| dev 分支                                      | dev                       | 34 开发环境         |
+| test 分支                                     | test                      | 35 测试环境         |
+| 个人预览分支                                  | dev                       | 34 个人预览         |
+| UI、ui/preview                                | test                      | 35 UI 预览          |
+| 候选发布                                      | DEPLOY_ENV 的 dev 或 test | 用户选择的 34 或 35 |
+| main 兼容构建、RELEASE_TAG 构建、正式版本 tag | prod                      | 生产模式产物        |
+
+候选镜像使用 `cand-<环境>-<分支>-<SHA>`，构建与部署引用同一个变量，避免同一提交分别发往开发和测试时覆盖彼此的环境配置。
+
+专家云地址仍在构建时写入产物。当前 `.env.prod` 暂用测试专家云的安排保持原有需求；切换正式入口前需核实入口可用，并重新构建发布。
+
+部署验收须实际点击“进入专家云”，确认目标地址符合所选环境，同时检查其他工作台入口。流水线成功不代表跳转验收完成。
+
+后续将本分支合并到 release、dev、test 或 master 时，必须配套保留 Dockerfile 与 CI 的修改；现有 CI 一致性保护会拒绝不同的 `.gitlab-ci.yml`，不能让自动同步把环境参数修复覆盖掉。
