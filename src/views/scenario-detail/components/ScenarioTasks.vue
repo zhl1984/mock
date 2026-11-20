@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import {
+  getScenarioTasksApi,
+  type ScenarioTask,
+  type ScenarioTaskStatistics,
+  type ScenarioTasksQuery,
+  type ScenarioTaskStatus,
+  type ScenarioTaskType,
+} from "@/api/scenario";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { useI18n } from "vue-i18n";
 import { theme } from "ant-design-vue";
 import {
@@ -11,19 +21,93 @@ import {
   SearchOutlined,
 } from "@ant-design/icons-vue";
 import DmTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
-import { formatThousands } from "@/utils/format";
-import {
-  scenarioTasksMock,
-  scenarioTaskMetricsMock,
-  type ScenarioTaskMock,
-} from "../mock";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
+import { readEnumFilterValues } from "@/components/Table/utils/enum-values";
+import { formatDateTime, formatThousands } from "@/utils/format";
+const route = useRoute();
+const tasks = ref<ScenarioTask[]>([]);
+const statistics = ref<ScenarioTaskStatistics | null>(null);
+const loading = ref(false);
+const total = ref(0);
+const page = ref(1);
+const pageSize = ref(20);
+const query = ref<ScenarioTasksQuery>({});
+let requestId = 0;
+
+/** Fetch the current task page and ignore responses from earlier queries. */
+async function loadTasks(): Promise<void> {
+  const currentRequest = ++requestId;
+  const id = Number(route.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    // 无效场景 ID 会使之前的请求失效，同时结束加载状态。
+    loading.value = false;
+    return;
+  }
+  loading.value = true;
+  try {
+    const data = await getScenarioTasksApi(id, {
+      ...query.value,
+      pageNo: page.value,
+      pageSize: pageSize.value,
+      keyword: search.value,
+    });
+    if (currentRequest === requestId) {
+      tasks.value = data.page.list;
+      statistics.value = data.statistics;
+      total.value = data.page.total;
+    }
+  } catch {
+    // 接口层已提示请求错误，保留上次成功加载的数据。
+    return;
+  } finally {
+    if (currentRequest === requestId) loading.value = false;
+  }
+}
+/** Convert table controls into the task API's supported query fields. */
+function handleTableFilter(value: DmTableQuery): void {
+  page.value = value.pagination.current;
+  pageSize.value = value.pagination.pageSize;
+  query.value = {
+    status: readEnumFilterValues(value.filters.status, taskStatuses),
+    taskType: readEnumFilterValues(value.filters.type, taskTypes),
+    sortField:
+      value.sorter?.field === "samples"
+        ? "sampleTotal"
+        : value.sorter?.field === "progress"
+          ? "progressPercent"
+          : undefined,
+    asc:
+      value.sorter?.order === "ascend"
+        ? true
+        : value.sorter?.order === "descend"
+          ? false
+          : undefined,
+  };
+  void loadTasks();
+}
+/** Search all matching tasks from the first page. */
+function handleSearch(): void {
+  page.value = 1;
+  void loadTasks();
+}
 const { t } = useI18n();
 const { token } = theme.useToken();
 const search = ref("");
-const selectedTask = ref<ScenarioTaskMock | null>(null);
-/** 打开当前静态记录，避免演示 ID 进入真实任务接口。 */
-function handleViewTask(task: ScenarioTaskMock): void {
+const selectedTask = ref<ScenarioTask | null>(null);
+watch(
+  () => route.params.id,
+  () => {
+    tasks.value = [];
+    statistics.value = null;
+    selectedTask.value = null;
+    page.value = 1;
+    query.value = {};
+    void loadTasks();
+  },
+  { immediate: true },
+);
+/** 打开所选任务记录的资源详情。 */
+function handleViewTask(task: ScenarioTask): void {
   selectedTask.value = task;
 }
 /** 关闭详情仅清除所选记录，保留列表查询状态。 */
@@ -36,18 +120,21 @@ const detailFields = computed(() => {
   // 未选中任务时不渲染描述列表。
   if (!task) return [];
   return [
-    { key: "listTitle", value: task.name },
-    { key: "type", value: t(`scenarioDetail.tasksPage.types.${task.type}`) },
-    { key: "project", value: task.project },
-    { key: "operator", value: task.operator },
-    { key: "samples", value: task.samples },
-    { key: "progress", value: task.progress },
+    { key: "listTitle", value: task.taskName },
+    {
+      key: "type",
+      value: t(`scenarioDetail.tasksPage.types.${task.taskType}`),
+    },
+    { key: "project", value: task.projectName },
+    { key: "operator", value: task.assigneeName ?? DEFAULT_EMPTY_TEXT },
+    { key: "samples", value: task.sampleTotal },
+    { key: "progress", value: `${task.progressPercent}%` },
     {
       key: "status",
       value: t(`scenarioDetail.tasksPage.statuses.${task.status}`),
     },
-    { key: "deadline", value: task.deadline },
-    { key: "createdAt", value: task.createdAt },
+    { key: "deadline", value: formatDateTime(task.endAt) },
+    { key: "createdAt", value: formatDateTime(task.createdAt) },
   ];
 });
 // 五项指标保持截图顺序，千分位使用项目已有格式化工具。
@@ -62,51 +149,61 @@ const metrics = computed(() =>
   (Object.keys(metricIcons) as Array<keyof typeof metricIcons>).map((key) => ({
     key,
     label: t(`scenarioDetail.tasksPage.metrics.${key}`),
-    value: formatThousands(scenarioTaskMetricsMock[key], 0),
+    value: formatThousands(
+      {
+        total: statistics.value?.taskCount,
+        pending: statistics.value?.pendingCount,
+        running: statistics.value?.runningCount,
+        completed: statistics.value?.todayCompletedCount,
+        risk: statistics.value?.riskCount,
+      }[key] ?? 0,
+      0,
+    ),
     icon: metricIcons[key],
     unit: undefined,
   })),
 );
 // 筛选使用原始编码，标签与搜索使用翻译文案。
-const statusColors = {
-  pending: "default",
-  running: "processing",
-  completed: "success",
+const statusColors: Record<ScenarioTaskStatus, string> = {
+  PENDING: "default",
+  IN_PROGRESS: "processing",
+  COMPLETED: "success",
 };
+const taskStatuses = Object.keys(statusColors) as ScenarioTaskStatus[];
+const taskTypes: ScenarioTaskType[] = ["ANNOTATION", "QUALITY"];
 const statusOptions = computed(() =>
-  Object.keys(statusColors).map((value) => ({
+  taskStatuses.map((value) => ({
     value,
     label: t(`scenarioDetail.tasksPage.statuses.${value}`),
   })),
 );
 const typeOptions = computed(() =>
-  ["annotation", "review"].map((value) => ({
+  taskTypes.map((value) => ({
     value,
     label: t(`scenarioDetail.tasksPage.types.${value}`),
   })),
 );
-/** 外部搜索匹配任务、类型及所属项目；内部筛选与分页由 DmTable 接续处理。 */
+/** Preserve raw fields for service filtering while supplying display values. */
 const tableData = computed(() => {
-  const keyword = search.value.trim().toLocaleLowerCase();
-  return scenarioTasksMock
-    .map((task) => ({
-      ...task,
-      typeDisplay: t(`scenarioDetail.tasksPage.types.${task.type}`),
-      statusDisplay: t(`scenarioDetail.tasksPage.statuses.${task.status}`),
-      statusColor: statusColors[task.status],
-      progressColor:
-        task.progress === 100
-          ? token.value.colorSuccess
-          : token.value.colorPrimary,
-    }))
-    .filter((task) =>
-      [task.name, task.typeDisplay, task.project].some((value) =>
-        value.toLocaleLowerCase().includes(keyword),
-      ),
-    );
+  return tasks.value.map((task) => ({
+    ...task,
+    name: task.taskName,
+    type: task.taskType,
+    project: task.projectName,
+    operator: task.assigneeName ?? DEFAULT_EMPTY_TEXT,
+    samples: task.sampleTotal,
+    progress: task.progressPercent,
+    typeDisplay: t(`scenarioDetail.tasksPage.types.${task.taskType}`),
+    statusDisplay: t(`scenarioDetail.tasksPage.statuses.${task.status}`),
+    statusColor: statusColors[task.status],
+    progressColor:
+      task.progressPercent === 100
+        ? token.value.colorSuccess
+        : token.value.colorPrimary,
+  }));
 });
 // 均分列宽沿用 DmTable 默认设置，两个数值列按原始数字排序。
-const columns = computed<DmTableColumn<ScenarioTaskMock>[]>(() => [
+const columns = computed<DmTableColumn<ScenarioTask>[]>(() => [
   {
     title: t("scenarioDetail.tasksPage.name"),
     key: "name",
@@ -151,7 +248,12 @@ const columns = computed<DmTableColumn<ScenarioTaskMock>[]>(() => [
   },
 ]);
 // 静态列表使用前端分页，搜索变化时由公共表格自动回到第一页。
-const pagination = { defaultPageSize: 20, showSizeChanger: true };
+const pagination = computed(() => ({
+  current: page.value,
+  pageSize: pageSize.value,
+  total: total.value,
+  showSizeChanger: true,
+}));
 </script>
 
 <template>
@@ -195,9 +297,11 @@ const pagination = { defaultPageSize: 20, showSizeChanger: true };
         :table-title="t('scenarioDetail.tasksPage.listTitle')"
         :columns="columns"
         :data-source="tableData"
-        mode="client"
+        mode="service"
+        :loading="loading"
         :scroll="{ x: 1400 }"
         :pagination="pagination"
+        @filter="handleTableFilter"
       >
         <template #titleTool>
           <a-input
@@ -207,6 +311,8 @@ const pagination = { defaultPageSize: 20, showSizeChanger: true };
             allow-clear
             :placeholder="t('scenarioDetail.tasksPage.searchPlaceholder')"
             :aria-label="t('scenarioDetail.tasksPage.searchPlaceholder')"
+            @press-enter="handleSearch"
+            @change="handleSearch"
           >
             <template #prefix><SearchOutlined /></template>
           </a-input>
@@ -339,7 +445,7 @@ const pagination = { defaultPageSize: 20, showSizeChanger: true };
 }
 
 .st-list-section {
-  height: max(460px, calc(100vh - 380px));
+  height: max(460px, calc(100vh - 392px));
 }
 .st-search {
   width: 240px;

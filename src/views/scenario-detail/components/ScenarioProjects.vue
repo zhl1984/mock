@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import {
+  getScenarioProjectsApi,
+  type ScenarioProject,
+  type ScenarioProjectStatistics,
+  type ScenarioProjectsQuery,
+  type ScenarioProjectStatus,
+} from "@/api/scenario";
 import { useI18n } from "vue-i18n";
 import { theme } from "ant-design-vue";
 import {
@@ -11,44 +19,121 @@ import {
   SearchOutlined,
 } from "@ant-design/icons-vue";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { formatDateTime } from "@/utils/format";
 import DmTable from "@/components/Table/index.vue";
-import type { DmTableColumn } from "@/components/Table/types";
-import {
-  scenarioProjectsMock,
-  scenarioProjectMetricsMock,
-  type ScenarioProjectMock,
-  type ScenarioProjectStatus,
-} from "../mock";
+import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
+import { readEnumFilterValues } from "@/components/Table/utils/enum-values";
+const route = useRoute();
+const projects = ref<ScenarioProject[]>([]);
+const statistics = ref<ScenarioProjectStatistics | null>(null);
+const loading = ref(false);
+const total = ref(0);
+const page = ref(1);
+const pageSize = ref(20);
+const query = ref<ScenarioProjectsQuery>({});
+let requestId = 0;
+
+/** Fetch one server page; stale route and search responses cannot replace current data. */
+async function loadProjects(): Promise<void> {
+  const currentRequest = ++requestId;
+  const id = Number(route.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    // 无效场景 ID 会使之前的请求失效，同时结束加载状态。
+    loading.value = false;
+    return;
+  }
+  loading.value = true;
+  try {
+    const data = await getScenarioProjectsApi(id, {
+      ...query.value,
+      pageNo: page.value,
+      pageSize: pageSize.value,
+      keyword: search.value,
+    });
+    if (currentRequest === requestId) {
+      projects.value = data.page.list;
+      statistics.value = data.statistics;
+      total.value = data.page.total;
+    }
+  } catch {
+    // 接口层已提示请求错误，保留上次成功加载的数据。
+    return;
+  } finally {
+    if (currentRequest === requestId) loading.value = false;
+  }
+}
+
+/** 完整读取 DmFilter 多选状态，并应用服务端支持的分页及排序。 */
+function handleTableFilter(value: DmTableQuery): void {
+  page.value = value.pagination.current;
+  pageSize.value = value.pagination.pageSize;
+  query.value = {
+    projectStatus: readEnumFilterValues(
+      value.filters.status,
+      Object.keys(statusColors) as ScenarioProjectStatus[],
+    ),
+    sortField:
+      value.sorter?.field === "progress" ? "progressPercent" : undefined,
+    asc:
+      value.sorter?.order === "ascend"
+        ? true
+        : value.sorter?.order === "descend"
+          ? false
+          : undefined,
+  };
+  void loadProjects();
+}
+/** Search against all projects, beginning at page one. */
+function handleSearch(): void {
+  page.value = 1;
+  void loadProjects();
+}
 
 const { t } = useI18n();
 const { token } = theme.useToken();
 const search = ref("");
-const selectedProject = ref<ScenarioProjectMock | null>(null);
-/** 打开所选静态项目，不使用演示 ID 跳转真实业务。 */
-function handleViewProject(project: ScenarioProjectMock): void {
+const selectedProject = ref<ScenarioProject | null>(null);
+watch(
+  () => route.params.id,
+  () => {
+    projects.value = [];
+    statistics.value = null;
+    selectedProject.value = null;
+    page.value = 1;
+    query.value = {};
+    void loadProjects();
+  },
+  { immediate: true },
+);
+/** 打开所选项目的资源详情。 */
+function handleViewProject(project: ScenarioProject): void {
   selectedProject.value = project;
 }
 /** 清除所选项目，保留列表已有查询与分页。 */
 function handleCloseProject(): void {
   selectedProject.value = null;
 }
-// 描述项集中生成，零值原样保留；仅未关联工作流使用统一占位。
+// 按抽屉展示顺序组织接口字段，样本数为 0 时仍显示 0。
 const detailFields = computed(() => {
   const project = selectedProject.value;
   if (!project) return [];
   return [
-    { key: "listTitle", value: project.name },
-    { key: "productionPlan", value: project.productionPlan },
-    { key: "creator", value: project.creator },
-    { key: "dataCount", value: project.dataCount },
-    { key: "workflow", value: project.workflow ?? DEFAULT_EMPTY_TEXT },
-    { key: "qualityScore", value: project.qualityScore },
-    { key: "progress", value: project.progress },
+    { key: "listTitle", value: project.projectName },
+    {
+      key: "projectType",
+      value: project.projectTypeCategory?.trim() || DEFAULT_EMPTY_TEXT,
+    },
+    { key: "dataCount", value: project.dataCount ?? DEFAULT_EMPTY_TEXT },
+    {
+      key: "creator",
+      value: project.creatorName?.trim() || DEFAULT_EMPTY_TEXT,
+    },
+    { key: "progress", value: `${project.progressPercent}%` },
     {
       key: "status",
-      value: t(`scenarioDetail.projectsPage.statuses.${project.status}`),
+      value: projectStatusText(project.projectStatus),
     },
-    { key: "updatedAt", value: project.updatedAt },
+    { key: "updatedAt", value: formatDateTime(project.updatedAt) },
   ];
 });
 // 指标顺序对应设计稿，图标和字号沿用总览卡片。
@@ -63,47 +148,54 @@ const metrics = computed(() =>
   (Object.keys(metricIcons) as Array<keyof typeof metricIcons>).map((key) => ({
     key,
     label: t(`scenarioDetail.projectsPage.metrics.${key}`),
-    value: scenarioProjectMetricsMock[key],
+    value:
+      {
+        total: statistics.value?.projectCount,
+        running: statistics.value?.runningCount,
+        reviewing: statistics.value?.reviewingCount,
+        completed: statistics.value?.completedCount,
+        average: statistics.value?.completionRate,
+      }[key] ?? 0,
     icon: metricIcons[key],
     unit: key === "average" ? "%" : undefined,
   })),
 );
 // 状态文案与筛选候选共享配置，标签颜色由组件库适配主题。
 const statusColors: Record<ScenarioProjectStatus, string> = {
-  pending: "default",
-  running: "processing",
-  reviewing: "warning",
-  completed: "success",
+  PENDING: "default",
+  PROCESSING: "processing",
+  RUNNING: "processing",
+  COMPLETED: "success",
+  FAILED: "error",
 };
+/** Translate backend status values to visible labels. */
+function projectStatusText(status: ScenarioProjectStatus): string {
+  return t(`scenarioDetail.projectsPage.statuses.${status}`);
+}
 const statusOptions = computed(() =>
   Object.keys(statusColors).map((value) => ({
     value,
-    label: t(`scenarioDetail.projectsPage.statuses.${value}`),
+    label: projectStatusText(value as ScenarioProjectStatus),
   })),
 );
-/** 名称、类型与关联信息共同参与搜索；空关键词恢复完整静态列表。 */
-const filteredProjects = computed(() => {
-  const keyword = search.value.trim().toLocaleLowerCase();
-  return scenarioProjectsMock.filter((project) =>
-    [project.name, project.type, project.association].some((value) =>
-      value.toLocaleLowerCase().includes(keyword),
-    ),
-  );
-});
 // 保留原始状态给 DmTable 筛选，展示字段只用于单元格文案与主题色。
 const tableData = computed(() =>
-  filteredProjects.value.map((project) => ({
+  projects.value.map((project) => ({
     ...project,
-    statusDisplay: t(`scenarioDetail.projectsPage.statuses.${project.status}`),
-    statusColor: statusColors[project.status],
+    name: project.projectName,
+    creator: project.creatorName ?? DEFAULT_EMPTY_TEXT,
+    progress: project.progressPercent,
+    status: project.projectStatus,
+    statusDisplay: projectStatusText(project.projectStatus),
+    statusColor: statusColors[project.projectStatus],
     progressColor:
-      project.progress === 100
+      project.progressPercent === 100
         ? token.value.colorSuccess
         : token.value.colorPrimary,
   })),
 );
 // 列宽使用 DmTable 默认均分；进度排序和状态过滤交由 DmTable client 模式处理。
-const columns = computed<DmTableColumn<ScenarioProjectMock>[]>(() => [
+const columns = computed<DmTableColumn<ScenarioProject>[]>(() => [
   {
     title: t("scenarioDetail.projectsPage.name"),
     key: "name",
@@ -132,10 +224,17 @@ const columns = computed<DmTableColumn<ScenarioProjectMock>[]>(() => [
     title: t("scenarioDetail.projectsPage.updatedAt"),
     key: "updatedAt",
     dataIndex: "updatedAt",
+    customRender: ({ record }) =>
+      formatDateTime(record.updatedAt, "YYYY-MM-DD HH:mm:ss"),
   },
 ]);
 // 默认每页 20 条；搜索数据变化后的页码重置由 DmTable 统一维护。
-const pagination = { defaultPageSize: 20, showSizeChanger: true };
+const pagination = computed(() => ({
+  current: page.value,
+  pageSize: pageSize.value,
+  total: total.value,
+  showSizeChanger: true,
+}));
 </script>
 
 <template>
@@ -179,9 +278,11 @@ const pagination = { defaultPageSize: 20, showSizeChanger: true };
         :table-title="t('scenarioDetail.projectsPage.listTitle')"
         :columns="columns"
         :data-source="tableData"
-        mode="client"
+        mode="service"
+        :loading="loading"
         :scroll="{ x: 1000 }"
         :pagination="pagination"
+        @filter="handleTableFilter"
       >
         <template #titleTool>
           <a-input
@@ -191,6 +292,8 @@ const pagination = { defaultPageSize: 20, showSizeChanger: true };
             allow-clear
             :placeholder="t('scenarioDetail.projectsPage.searchPlaceholder')"
             :aria-label="t('scenarioDetail.projectsPage.searchPlaceholder')"
+            @press-enter="handleSearch"
+            @change="handleSearch"
           >
             <template #prefix><SearchOutlined /></template>
           </a-input>
@@ -320,7 +423,7 @@ const pagination = { defaultPageSize: 20, showSizeChanger: true };
 }
 
 .sp-list-section {
-  height: max(460px, calc(100vh - 380px));
+  height: max(460px, calc(100vh - 392px));
 }
 .sp-search {
   width: 240px;

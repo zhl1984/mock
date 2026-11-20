@@ -247,6 +247,26 @@ describe("场景详情接口", () => {
     });
   });
 
+  it.each([
+    {
+      statuses: ["RUNNING", "PROCESSING"] as const,
+      expected: "RUNNING,PROCESSING",
+    },
+    { statuses: ["RUNNING"] as const, expected: "RUNNING" },
+    { statuses: [] as const, expected: undefined },
+  ])("项目状态数组序列化为 $expected", async ({ statuses, expected }) => {
+    requests.get.mockResolvedValue(
+      success({ statistics: {}, page: { list: [] } }),
+    );
+    await getScenarioProjectsApi(7, { projectStatus: [...statuses] });
+    expect(requests.get).toHaveBeenCalledWith(
+      "/business-scenes/7/projects",
+      expect.objectContaining({
+        params: expect.objectContaining({ projectStatus: expected }),
+      }),
+    );
+  });
+
   it("项目和任务分别传递筛选与排序参数", async () => {
     const result = { statistics: {}, page: { list: [] } };
     requests.get.mockResolvedValue(success(result));
@@ -274,8 +294,8 @@ describe("场景详情接口", () => {
     );
 
     await getScenarioTasksApi(7, {
-      taskType: "QUALITY",
-      status: "PENDING",
+      taskType: ["ANNOTATION", "QUALITY"],
+      status: ["PENDING", "IN_PROGRESS"],
       sortField: "sampleTotal",
       asc: false,
     });
@@ -287,8 +307,8 @@ describe("场景详情接口", () => {
           pageNo: 1,
           pageSize: 10,
           keyword: undefined,
-          taskType: "QUALITY",
-          status: "PENDING",
+          taskType: "ANNOTATION,QUALITY",
+          status: "PENDING,IN_PROGRESS",
           sortField: "sampleTotal",
           asc: false,
         },
