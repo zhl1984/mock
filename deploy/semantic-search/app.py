@@ -117,6 +117,10 @@ def create_app(service):
         value['model'] = installed_model
         if 'vectorEnabled' in value and type(value['vectorEnabled']) is not bool:
             raise ValueError('图文向量开关无效')
+        if 'suppress' in value and type(value['suppress']) is not bool:
+            raise ValueError('相似度去重开关无效')
+        if 'rerankLimit' in value and (type(value['rerankLimit']) is not int or value['rerankLimit'] not in (20, 50, 100)):
+            raise ValueError('重排召回数量无效')
         if not isinstance(value.get('historyDays'),int) or not 1<=value['historyDays']<=3650 or not 0<=value.get('threshold',-1)<=1:
             raise ValueError('门槛或历史保留期无效')
         # Older clients preserve the installed generation config instead of erasing it.
@@ -134,6 +138,8 @@ def create_app(service):
             value['connections'] = state['settings'].get('connections', [])
             # Older clients omit this field; keep the current toggle in that case.
             value.setdefault('vectorEnabled', state['settings'].get('vectorEnabled', True))
+            value.setdefault('suppress', state['settings'].get('suppress', False))
+            value.setdefault('rerankLimit', state['settings'].get('rerankLimit', 50))
             state['settings'] = value
         service.repo.change(save_model_settings)
         return ok()

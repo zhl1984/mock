@@ -70,6 +70,16 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(self.client.put(path+'/settings', json={**existing, 'vectorEnabled': True}).status_code, 200)
         self.assertEqual(self.client.post(f"{path}/datasets/{dataset['id']}/vectors").status_code, 200)
 
+    def test_search_options_survive_settings_saved_by_older_clients(self):
+        path = '/api/platform/settings'
+        existing = self.service.repo.state()['settings']
+        self.assertEqual(self.client.put(path, json={**existing, 'suppress': True, 'rerankLimit': 20}).status_code, 200)
+        self.assertEqual(self.client.put(path, json=existing).status_code, 200)
+        saved = self.service.repo.state()['settings']
+        self.assertIs(saved['suppress'], True)
+        self.assertEqual(saved['rerankLimit'], 20)
+        self.assertEqual(self.client.put(path, json={**saved, 'rerankLimit': 30}).status_code, 400)
+
     def test_append_route_commits_members_and_candidates_together(self):
         image = io.BytesIO()
         Image.new('RGB', (48, 32), 'red').save(image, 'PNG')

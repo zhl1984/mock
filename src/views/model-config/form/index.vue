@@ -13,6 +13,10 @@ import {
 } from "@/api/model-config";
 import type { ModelRecord } from "../types";
 import { mapModelRecord } from "../model-record";
+import SearchModelForm from "../components/SearchModelForm.vue";
+import { getSearchModel, isSearchModelId, mergeSearchModel, type SearchModelDraft } from "../search-models";
+import { loadSearchState, saveSettings } from "@/api/semantic-search";
+import { useSearchSettingsAccess } from "@/views/search-settings/useSearchSettingsAccess";
 
 const route = useRoute();
 const router = useRouter();
@@ -23,6 +27,9 @@ const editingModel = ref<ModelRecord | null>(null);
 const loading = ref(true);
 const loadError = ref("");
 const submitting = ref(false);
+const searchModel = ref<SearchModelDraft>();
+const searchModelId = computed(() => isSearchModelId(route.params.id) ? route.params.id : undefined);
+const { admin, role, permissions } = useSearchSettingsAccess();
 
 /** 详情和编辑共用页面；切换记录或模式时重新加载，忽略过期响应。 */
 watch(
@@ -35,6 +42,7 @@ watch(
     loading.value = true;
     loadError.value = "";
     editingModel.value = null;
+    searchModel.value = undefined;
     setLayoutPath?.(() => [
       { path: "/model-config", title: t("navigation.menus.modelManagement") },
       {
@@ -47,6 +55,13 @@ watch(
       },
     ]);
     try {
+      if (searchModelId.value) {
+        if (!admin.value) throw new Error(t("semanticSearch.forbidden"));
+        const id = searchModelId.value;
+        const { settings } = await loadSearchState();
+        if (active) searchModel.value = getSearchModel(settings, id);
+        return;
+      }
       const id = Number(route.params.id);
       // 地址栏参数无效时直接展示失败态，避免请求不存在的记录。
       if (!Number.isInteger(id) || id <= 0)
@@ -70,6 +85,23 @@ watch(
 /** 查看返回、取消编辑或保存成功后回到原列表。 */
 function handleBack(): void {
   void router.push({ name: "model-config" });
+}
+
+/** 保存前读取最新设置，防止较早打开的表单覆盖其他服务。 */
+async function handleSaveSearchModel(draft: SearchModelDraft) {
+  const id = searchModelId.value;
+  if (!id || !admin.value || isReadonly.value || submitting.value) return;
+  submitting.value = true;
+  try {
+    const { settings } = await loadSearchState();
+    await saveSettings(role.value, mergeSearchModel(settings, id, draft), permissions.value);
+    handleBack();
+    message.success(t("modelConfig.feedback.updated"));
+  } catch (error: unknown) {
+    message.error(error instanceof Error ? error.message : t("modelConfig.feedback.operationFailed"));
+  } finally {
+    submitting.value = false;
+  }
 }
 
 /** 沿用原编辑内容保存模型，成功后返回列表。 */
@@ -119,6 +151,16 @@ async function handleSaveModel(form: EditModelForm): Promise<void> {
         }}</a-button>
       </template>
     </a-result>
+    <SearchModelForm
+      v-else-if="searchModelId && searchModel"
+      :key="searchModelId"
+      :model-id="searchModelId"
+      :initial="searchModel"
+      :readonly="isReadonly"
+      :submitting="submitting"
+      @cancel="handleBack"
+      @save="handleSaveSearchModel"
+    />
     <EditModelModal
       v-else
       page

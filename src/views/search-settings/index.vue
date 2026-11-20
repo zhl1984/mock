@@ -1,515 +1,220 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import { computed, inject, onMounted, ref, shallowRef } from "vue";
 import { message } from "ant-design-vue";
-import { ApiOutlined } from "@ant-design/icons-vue";
 import {
+  loadSearchState,
   saveSettings,
-  testVectorConnection,
-  testGenerationConnection,
-  testMultimodalConnection,
-  defaultMultimodalSettings,
-  defaultGenerationSettings,
-  defaultRerankerSettings,
-  testRerankerConnection,
-  type ConnectionTest,
   type SearchSettings,
 } from "@/api/semantic-search";
-import { useSemanticSearchStore } from "@/stores/semantic-search";
-import { useUserStore } from "@/stores/user";
+import {
+  MAIN_LAYOUT_BREADCRUMB,
+  type MainLayoutBreadcrumbSetter,
+} from "@/constants/inject";
 import { useSearchText } from "@/views/semantic-search/useText";
-import ScenePromptEditor from "./components/ScenePromptEditor.vue";
-import { validateScenePrompts } from "@/api/semantic-search/scene-prompts";
+import { useSearchSettingsAccess } from "./useSearchSettingsAccess";
+import { applySearchParameters, type SearchParameters } from "./parameters";
+
 const { tr } = useSearchText();
-const store = useSemanticSearchStore();
-const user = useUserStore();
-const form = ref<SearchSettings>();
-const scenePrompts = computed({
-  get: () => form.value?.multimodal?.scenePrompts ?? {},
-  set: (value: Record<string, string>) => {
-    if (form.value?.multimodal) form.value.multimodal.scenePrompts = value;
-  },
+const { admin, role, permissions } = useSearchSettingsAccess();
+inject<MainLayoutBreadcrumbSetter>(MAIN_LAYOUT_BREADCRUMB)?.(() => [
+  { path: "/scene-search", title: tr("title") },
+  { path: "/search-settings", title: tr("searchConfiguration") },
+]);
+const settings = shallowRef<SearchSettings>();
+const draft = ref<SearchParameters>({
+  threshold: null,
+  historyDays: null,
+  suppress: false,
+  rerankThreshold: null,
+  rerankLimit: 50,
 });
+const limitOptions = [20, 50, 100].map((value) => ({
+  value,
+  label: String(value),
+}));
+const loading = ref(false);
+const failed = ref(false);
 const saving = ref(false);
-const error = ref(false);
-// 本地与菜单共用运维授权，远端仍严格使用R0角色设置。
-const permissions = computed(() =>
-  user.menus.flatMap((group) =>
-    group.children.map((node) => node.permissionKey),
-  ),
+const vectorEnabled = computed(() => settings.value?.vectorEnabled !== false);
+const rerankEnabled = computed(
+  () => settings.value?.reranker?.enabled === true,
 );
-const admin = computed(
+const vectorDisabled = computed(
+  () => !admin.value || !vectorEnabled.value || saving.value,
+);
+const rerankDisabled = computed(
+  () => !admin.value || !rerankEnabled.value || saving.value,
+);
+const canSave = computed(
   () =>
-    user.user?.roleCode === "R0" ||
-    (import.meta.env.DEV && permissions.value.includes("search-settings")),
+    !!settings.value &&
+    admin.value &&
+    (vectorEnabled.value || rerankEnabled.value),
 );
-/** 只复制配置草稿，不让输入直接修改共享集合。 */
+
+/** Load saved values, including values retained while a model is disabled. */
 async function load() {
+  loading.value = true;
+  failed.value = false;
   try {
-    await store.refresh();
-    form.value = structuredClone(store.state!.settings);
-    form.value.vectorEnabled ??= true;
-    // 旧配置补齐独立模型草稿；重排默认关闭，保存时再一并提交。
-    form.value.multimodal ??= { ...defaultMultimodalSettings };
-    form.value.generation ??= { ...defaultGenerationSettings };
-    form.value.reranker ??= { ...defaultRerankerSettings };
-    form.value.reranker.threshold ??= 0.5;
-    error.value = false;
+    const result = (await loadSearchState()).settings;
+    settings.value = result;
+    draft.value = {
+      threshold: result.threshold,
+      historyDays: result.historyDays,
+      suppress: result.suppress ?? false,
+      rerankThreshold: result.reranker?.threshold ?? 0.5,
+      rerankLimit: result.rerankLimit ?? 50,
+    };
   } catch {
-    error.value = true;
+    failed.value = true;
+  } finally {
+    loading.value = false;
   }
 }
-/** 仅管理员能保存；失败保留全部表单输入。 */
+
+/** Recheck toggles before saving so a stale form cannot overwrite disabled parameters. */
 async function save() {
-  if (!form.value || saving.value) return;
-  if (!form.value.endpoint.trim()) {
-    message.warning(tr("endpointRequired"));
-    return;
-  }
-  // 启用的模型需要服务地址，模型名称由服务端确定。
-  if (
-    form.value.generation?.enabled &&
-    !form.value.generation.endpoint.trim()
-  ) {
-    message.warning(tr("generationRequired"));
-    return;
-  }
-  // 服务启用时才要求完整配置，关闭允许保留未完成草稿。
-  if (form.value.reranker?.enabled && !form.value.reranker.endpoint.trim()) {
-    message.warning(tr("rerankerRequired"));
-    return;
-  }
-  // 新模型配置独立保存，禁用时可保留空草稿。
-  if (
-    form.value.multimodal?.enabled &&
-    !form.value.multimodal.endpoint.trim()
-  ) {
-    message.warning(tr("multimodalRequired"));
-    return;
-  }
-  // 关闭模型不清除提示词；所有场景草稿都要校验，避免切换后遗漏空内容。
-  if (
-    form.value.multimodal?.scenePrompts !== undefined &&
-    !validateScenePrompts(form.value.multimodal.scenePrompts)
-  ) {
-    message.warning(tr("scenePromptInvalid"));
-    return;
-  }
-  // 默认值为必填项，启用或关闭均不允许空值。
-  const threshold = form.value.reranker?.threshold;
-  if (
-    threshold == null ||
-    !Number.isFinite(threshold) ||
-    threshold < 0 ||
-    threshold > 1
-  ) {
-    message.warning(tr("rerankerThresholdInvalid"));
-    return;
-  }
+  if (!canSave.value || saving.value || loading.value) return;
   saving.value = true;
   try {
-    await saveSettings(
-      user.user?.roleCode ?? "",
-      form.value,
-      permissions.value,
-    );
-    await store.refresh();
+    const latest = (await loadSearchState()).settings;
+    const next = applySearchParameters(latest, draft.value);
+    settings.value = latest;
+    if (!canSave.value) return;
+    if (!next) {
+      message.warning(tr("searchConfigurationInvalid"));
+      return;
+    }
+    await saveSettings(role.value, next, permissions.value);
+    await load();
     message.success(tr("saved"));
-  } catch (cause) {
-    message.error(cause instanceof Error ? cause.message : tr("failed"));
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : tr("failed"));
   } finally {
     saving.value = false;
   }
 }
-const tests = shallowRef<Record<string, { ok: boolean; text: string }>>({});
-const testing = ref<string>();
-let modelRevision = 0;
-// 即使参数修改后恢复原值，旧请求也不再代表当前草稿。
-watch(
-  () =>
-    JSON.stringify([
-      form.value?.endpoint,
-      form.value?.generation,
-      form.value?.reranker,
-      form.value?.multimodal,
-    ]),
-  () => modelRevision++,
-  { flush: "sync" },
-);
-/** 地址变化后失效旧版本和连通结果，避免显示另一服务的信息。 */
-function handleEndpointChange(
-  key?: "generation" | "reranker" | "multimodal",
-): void {
-  const service = key ? form.value?.[key] : form.value;
-  if (service) service.model = "";
-}
-/** 连接参数变更即清空旧结果，加载或重置草稿也不保留测试结论。 */
-watch(
-  () => form.value,
-  () => {
-    tests.value = {};
-  },
-  { deep: true, flush: "sync" },
-);
-/** 运行对应服务的真实探针，测试结论仅关联当前配置草稿。 */
-async function testConnection(id: string) {
-  if (!form.value || testing.value) return;
-  const modelKey =
-    id === "generation" || id === "reranker" || id === "multimodal"
-      ? id
-      : undefined;
-  const modelService = modelKey ? form.value[modelKey] : undefined;
-  if (modelKey && !modelService?.enabled) return;
-  const endpoint =
-    id === "vector" ? form.value.endpoint : modelService?.endpoint;
-  if (!endpoint?.trim()) {
-    message.warning(tr("endpointRequired"));
-    return;
-  }
-  const draft = form.value;
-  const revision = modelRevision;
-  testing.value = id;
-  try {
-    const result: ConnectionTest | undefined =
-      id === "vector"
-        ? await testVectorConnection(endpoint)
-        : id === "generation" && modelService
-          ? await testGenerationConnection({ ...modelService, model: "" })
-          : id === "reranker" && modelService
-            ? await testRerankerConnection({ ...modelService, model: "" })
-            : id === "multimodal" && modelService
-              ? await testMultimodalConnection({ ...modelService, model: "" })
-              : undefined;
-    if (!result?.ok) throw new Error(tr("failed"));
-    // 丢弃重置或修改参数期间返回的结果。
-    if (form.value !== draft || revision !== modelRevision) return;
-    if (id === "vector") draft.model = result.model ?? "";
-    else if (modelService) modelService.model = result.model ?? "";
-    tests.value = {
-      ...tests.value,
-      [id]: {
-        ok: true,
-        text:
-          id === "vector"
-            ? tr("vectorTestPassed", { dimension: result.dimension ?? 0 })
-            : tr(`${modelKey}TestPassed`, {
-                model: result.model ?? "",
-                elapsedMs: result.elapsedMs ?? 0,
-              }),
-      },
-    };
-  } catch (cause) {
-    if (form.value !== draft || revision !== modelRevision) return;
-    tests.value = {
-      ...tests.value,
-      [id]: {
-        ok: false,
-        text: cause instanceof Error ? cause.message : tr("failed"),
-      },
-    };
-  } finally {
-    testing.value = undefined;
-  }
-}
-// 页面卸载后不再发布尚未完成的连接测试结论。
-onUnmounted(() => {
-  modelRevision++;
-});
+
 onMounted(load);
 </script>
-<template>
-  <main class="search-settings-page">
-    <a-result v-if="!admin" status="403" :title="tr('forbidden')" />
-    <a-result v-else-if="error" status="error" :title="tr('loadFailed')"
-      ><template #extra
-        ><a-button @click="load">{{ tr("retry") }}</a-button></template
-      ></a-result
-    >
-    <DmAppFormPageShell v-else>
-      <h1 class="font-xl font-bold m-0 m-b-20">{{ tr("settings") }}</h1>
-      <a-form v-if="form" class="app-form-page-form" layout="vertical">
-        <div class="flex items-center gap-16 m-b-12">
-          <h2 class="font-md font-bold m-0">{{ tr("service") }}</h2>
-          <a-switch
-            v-model:checked="form.vectorEnabled"
-            :aria-label="tr('vectorEnabled')"
-          />
-        </div>
-        <div class="sset-service-row flex gap-16">
-          <a-form-item :label="tr('endpoint')" required>
-            <a-input
-              v-model:value="form.endpoint"
-              :aria-label="tr('vectorEndpoint')"
-              :placeholder="tr('endpointPlaceholder')"
-              @change="handleEndpointChange()"
-            />
-          </a-form-item>
-          <a-form-item :label="tr('model')" class="sset-model-field">
-            <div class="sset-model-controls items-center gap-8">
-              <a-input :value="form.model" disabled />
 
-              <a-tooltip :title="tr('serviceTest')">
-                <a-button
-                  :aria-label="tr('serviceTest')"
-                  :loading="testing === 'vector'"
-                  :disabled="!!testing && testing !== 'vector'"
-                  @click="testConnection('vector')"
-                  ><template #icon><ApiOutlined /></template
-                ></a-button>
-              </a-tooltip>
-              <span
-                v-if="tests.vector"
-                role="status"
-                class="sset-test-result"
-                :class="{ 'sset-test-result--error': !tests.vector.ok }"
-                >{{ tests.vector.text }}</span
-              >
-            </div>
+<template>
+  <DmAppFormPageShell>
+    <a-spin :spinning="loading">
+      <a-result v-if="failed" status="error" :title="tr('loadFailed')">
+        <template #extra
+          ><a-button @click="load">{{ tr("retry") }}</a-button></template
+        >
+      </a-result>
+      <a-form
+        v-else-if="settings"
+        class="app-form-page-form"
+        layout="vertical"
+        style="width: min(816px, 100%)"
+      >
+        <div class="sset-group">
+          <h2 class="sset-group-title font-md font-bold m-b-12">
+            {{ tr("history") }}
+          </h2>
+          <a-form-item :label="tr('retention')" :required="vectorEnabled">
+            <a-input-number
+              v-model:value="draft.historyDays"
+              class="sset-number"
+              size="large"
+              :min="1"
+              :max="3650"
+              :precision="0"
+              :disabled="vectorDisabled"
+              :aria-label="tr('retention')"
+            />
           </a-form-item>
         </div>
-        <a-form-item :label="tr('defaultThreshold')" required
-          ><a-input-number
-            v-model:value="form.threshold"
-            :min="0"
-            :max="1"
-            :step="0.05"
-            :precision="2"
-        /></a-form-item>
-        <a-form-item :label="tr('retention')" required
-          ><a-input-number
-            v-model:value="form.historyDays"
-            :min="1"
-            :precision="0"
-        /></a-form-item>
-        <template v-if="form.generation">
-          <a-divider />
-          <div class="flex items-center gap-16 m-b-12">
-            <h2 class="font-md font-bold m-0">{{ tr("generationService") }}</h2>
-            <a-switch
-              v-model:checked="form.generation.enabled"
-              :aria-label="tr('generationEnabled')"
-            />
-          </div>
-          <div class="sset-service-row flex gap-16">
-            <a-form-item
-              :label="tr('endpoint')"
-              :required="form.generation.enabled"
-            >
-              <a-input
-                v-model:value="form.generation.endpoint"
-                :aria-label="tr('generationEndpoint')"
-                :disabled="!form.generation.enabled"
-                :placeholder="tr('endpointPlaceholder')"
-                @change="handleEndpointChange('generation')"
-              />
-            </a-form-item>
-            <a-form-item :label="tr('model')" class="sset-model-field">
-              <div class="sset-model-controls items-center gap-8">
-                <a-input
-                  :value="form.generation.model"
-                  :aria-label="tr('generationModel')"
-                  disabled
-                />
-                <a-tooltip :title="tr('generationTest')">
-                  <a-button
-                    :aria-label="tr('generationTest')"
-                    :loading="testing === 'generation'"
-                    :disabled="
-                      !form.generation.enabled ||
-                      (!!testing && testing !== 'generation')
-                    "
-                    @click="testConnection('generation')"
-                    ><template #icon><ApiOutlined /></template
-                  ></a-button>
-                </a-tooltip>
-                <span
-                  v-if="tests.generation"
-                  role="status"
-                  class="sset-test-result"
-                  :class="{ 'sset-test-result--error': !tests.generation.ok }"
-                  >{{ tests.generation.text }}</span
-                >
-              </div>
-            </a-form-item>
-          </div>
-        </template>
-        <template v-if="form.multimodal">
-          <a-divider />
-          <div class="flex items-center gap-16 m-b-12">
-            <h2 class="font-md font-bold m-0">{{ tr("multimodalService") }}</h2>
-            <a-switch
-              v-model:checked="form.multimodal.enabled"
-              :aria-label="tr('multimodalEnabled')"
-            />
-          </div>
-          <div class="sset-service-row flex gap-16">
-            <a-form-item
-              :label="tr('endpoint')"
-              :required="form.multimodal.enabled"
-            >
-              <a-input
-                v-model:value="form.multimodal.endpoint"
-                :aria-label="tr('multimodalEndpoint')"
-                :disabled="!form.multimodal.enabled"
-                :placeholder="tr('endpointPlaceholder')"
-                @change="handleEndpointChange('multimodal')"
-              />
-            </a-form-item>
-            <a-form-item :label="tr('model')" class="sset-model-field">
-              <div class="sset-model-controls items-center gap-8">
-                <a-input
-                  :value="form.multimodal.model"
-                  :aria-label="tr('multimodalModel')"
-                  disabled
-                />
-                <a-tooltip :title="tr('multimodalTest')">
-                  <a-button
-                    :aria-label="tr('multimodalTest')"
-                    :loading="testing === 'multimodal'"
-                    :disabled="
-                      !form.multimodal.enabled ||
-                      (!!testing && testing !== 'multimodal')
-                    "
-                    @click="testConnection('multimodal')"
-                    ><template #icon><ApiOutlined /></template
-                  ></a-button>
-                </a-tooltip>
-                <span
-                  v-if="tests.multimodal"
-                  role="status"
-                  class="sset-test-result"
-                  :class="{ 'sset-test-result--error': !tests.multimodal.ok }"
-                  >{{ tests.multimodal.text }}</span
-                >
-              </div>
-            </a-form-item>
-          </div>
-          <ScenePromptEditor
-            v-if="store.scenes?.length"
-            v-model="scenePrompts"
-            :scenes="store.scenes"
-            :disabled="!form.multimodal.enabled || saving"
-          />
-        </template>
-        <template v-if="form.reranker">
-          <a-divider />
-          <div class="flex items-center gap-16 m-b-12">
-            <h2 class="font-md font-bold m-0">{{ tr("rerankerService") }}</h2>
-            <a-switch
-              v-model:checked="form.reranker.enabled"
-              :aria-label="tr('rerankerEnabled')"
-            />
-          </div>
-          <div class="sset-service-row flex gap-16">
-            <a-form-item
-              :label="tr('endpoint')"
-              :required="form.reranker.enabled"
-            >
-              <a-input
-                v-model:value="form.reranker.endpoint"
-                :aria-label="tr('rerankerEndpoint')"
-                :disabled="!form.reranker.enabled"
-                :placeholder="tr('endpointPlaceholder')"
-                @change="handleEndpointChange('reranker')"
-              />
-            </a-form-item>
-            <a-form-item :label="tr('model')" class="sset-model-field">
-              <div class="sset-model-controls items-center gap-8">
-                <a-input
-                  :value="form.reranker.model"
-                  :aria-label="tr('rerankerModel')"
-                  disabled
-                />
-                <a-tooltip :title="tr('rerankerTest')">
-                  <a-button
-                    :aria-label="tr('rerankerTest')"
-                    :loading="testing === 'reranker'"
-                    :disabled="
-                      !form.reranker.enabled ||
-                      (!!testing && testing !== 'reranker')
-                    "
-                    @click="testConnection('reranker')"
-                    ><template #icon><ApiOutlined /></template
-                  ></a-button>
-                </a-tooltip>
-                <span
-                  v-if="tests.reranker"
-                  role="status"
-                  class="sset-test-result"
-                  :class="{ 'sset-test-result--error': !tests.reranker.ok }"
-                  >{{ tests.reranker.text }}</span
-                >
-              </div>
-            </a-form-item>
-          </div>
-          <a-form-item :label="tr('defaultRerankThreshold')" required>
+        <div class="sset-group sset-group--paired">
+          <h2 class="sset-group-title font-md font-bold m-b-12">
+            {{ tr("vectorSearch") }}
+          </h2>
+          <a-form-item :label="tr('vectorScore')" :required="vectorEnabled">
             <a-input-number
-              v-model:value="form.reranker.threshold"
+              v-model:value="draft.threshold"
+              class="sset-number"
+              size="large"
               :min="0"
               :max="1"
               :step="0.05"
               :precision="2"
-              :disabled="!form.reranker.enabled"
-              :placeholder="tr('rerankThresholdPlaceholder')"
-              :aria-label="tr('defaultRerankThreshold')"
+              :disabled="vectorDisabled"
+              :aria-label="tr('vectorScore')"
             />
           </a-form-item>
-        </template>
+          <a-form-item class="sset-switch" :label="tr('suppress')">
+            <a-switch
+              v-model:checked="draft.suppress"
+              :disabled="vectorDisabled"
+              :aria-label="tr('suppress')"
+            />
+          </a-form-item>
+        </div>
+        <div class="sset-group sset-group--paired">
+          <h2 class="sset-group-title font-md font-bold m-b-12">
+            {{ tr("rerank") }}
+          </h2>
+          <a-form-item :label="tr('rerankThreshold')" :required="rerankEnabled">
+            <a-input-number
+              v-model:value="draft.rerankThreshold"
+              class="sset-number"
+              size="large"
+              :min="0"
+              :max="1"
+              :step="0.05"
+              :precision="2"
+              :disabled="rerankDisabled"
+              :aria-label="tr('rerankThreshold')"
+            />
+          </a-form-item>
+          <a-form-item :label="tr('rerankLimit')" :required="rerankEnabled">
+            <a-select
+              v-model:value="draft.rerankLimit"
+              :options="limitOptions"
+              size="large"
+              :disabled="rerankDisabled"
+              :aria-label="tr('rerankLimit')"
+            />
+          </a-form-item>
+        </div>
       </a-form>
-      <template #actions
-        ><a-button type="primary" :loading="saving" @click="save">{{
-          tr("saveConfig")
-        }}</a-button
-        ><a-button :disabled="saving" @click="load">{{
-          tr("reset")
-        }}</a-button></template
+    </a-spin>
+    <template #actions>
+      <a-button
+        type="primary"
+        :loading="saving"
+        :disabled="!canSave || failed || loading"
+        @click="save"
+        >{{ tr("saveConfig") }}</a-button
       >
-    </DmAppFormPageShell>
-  </main>
+      <a-button :disabled="loading || saving" @click="load">{{
+        tr("reset")
+      }}</a-button>
+    </template>
+  </DmAppFormPageShell>
 </template>
+
 <style scoped>
-.search-settings-page {
-  --sset-input-width: 400px;
-  --sset-service-gap: 16px;
-  height: 100%;
+.sset-group + .sset-group {
+  padding-top: 20px;
 }
-.sset-service-row {
-  gap: var(--sset-service-gap);
-  flex-wrap: nowrap;
-  overflow-x: auto;
+.sset-group--paired {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
 }
-.sset-service-row > :deep(.ant-form-item) {
-  flex: 0 0 var(--sset-input-width);
-  width: var(--sset-input-width);
+.sset-group-title {
+  grid-column: 1 / -1;
 }
-/* 测试控件紧随模型输入，结果增长不挤压模型宽度。 */
-.sset-service-row > .sset-model-field {
-  flex: 0 0 auto;
-  width: auto;
+.sset-switch :deep(.ant-form-item-control-input) {
+  min-height: 40px;
 }
-/* 覆盖表单壳400px内容限制，让模型、按钮和结果按固有尺寸排列。 */
-.search-settings-page
-  .sset-model-field
-  :deep(.ant-form-item-control-input-content) {
-  width: max-content;
-  max-width: none;
-}
-.sset-model-controls > :deep(.ant-input) {
-  flex: 0 0 var(--sset-input-width);
-  width: var(--sset-input-width);
-}
-.sset-model-controls > :deep(.ant-btn) {
-  flex-shrink: 0;
-}
-/* 服务地址与模型同行时，表单宽度只在此页扩展。 */
-.search-settings-page :deep(.app-form-page-form) {
-  width: min(1400px, 100%);
-}
-.sset-test-result {
-  flex-shrink: 0;
-  white-space: nowrap;
-  color: var(--dm-success);
-}
-.sset-test-result--error {
-  color: var(--dm-error);
+.sset-number {
+  width: 100%;
 }
 </style>

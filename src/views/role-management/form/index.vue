@@ -68,7 +68,7 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   "group-management": "navigation.menus.groupManagement",
   "permission-management": "navigation.menus.roleManagement",
   "merchant-management": "navigation.menus.merchantManagement",
-  "search-settings": "semanticSearch.settings",
+  "search-settings": "semanticSearch.searchConfiguration",
 };
 
 /** 将菜单树展开为权限项；仅收录页面级菜单（menuType 2），按钮级权限不进入功能权限分配。 */

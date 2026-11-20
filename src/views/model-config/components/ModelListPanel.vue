@@ -6,12 +6,14 @@ import { useI18n } from "vue-i18n";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import type { ModelRecord } from "@/views/model-config/types";
+import { isSearchModelId } from "../search-models";
 const props = defineProps<{
   keyword?: string;
   loading?: boolean;
   models: ModelRecord[];
   pageNo: number;
   pageSize: number;
+  pendingSearchModelKey?: string;
   selfIterationEnabled?: boolean;
   total: number;
 }>();
@@ -22,6 +24,7 @@ const emit = defineEmits<{
   (event: "iterationFilterChange", value: boolean | undefined): void;
   (event: "paginationChange", page: number, size: number): void;
   (event: "search", value: string): void;
+  (event: "toggleSearchModel", model: ModelRecord): void;
   (event: "view", model: ModelRecord): void;
 }>();
 const { t } = useI18n();
@@ -177,7 +180,8 @@ function handleDeleteModel(model: ModelRecord): void {
           }}</span></template
         >
         <template v-else-if="column.key === 'iteration'"
-          ><a-tag :class="['model-status', record.status]">{{
+          ><span v-if="isSearchModelId(record.key)">-</span
+          ><a-tag v-else :class="['model-status', record.status]">{{
             t(`modelConfig.modelList.status.${record.status}`)
           }}</a-tag></template
         >
@@ -194,6 +198,21 @@ function handleDeleteModel(model: ModelRecord): void {
               @click="emit('edit', record as ModelRecord)"
               >{{ t("modelConfig.modelList.edit") }}</a-button
             ><a-button
+              v-if="record.searchEnabled !== undefined"
+              type="link"
+              size="small"
+              :loading="record.key === props.pendingSearchModelKey"
+              :disabled="Boolean(props.pendingSearchModelKey)"
+              @click="emit('toggleSearchModel', record as ModelRecord)"
+              >{{
+                t(
+                  record.searchEnabled
+                    ? "modelConfig.modelList.iterationOptions.disabled"
+                    : "modelConfig.modelList.iterationOptions.enabled",
+                )
+              }}</a-button
+            ><a-button
+              v-else-if="!isSearchModelId(record.key)"
               type="link"
               size="small"
               danger

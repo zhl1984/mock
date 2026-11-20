@@ -136,17 +136,12 @@ onBeforeUnmount(() => {
   </section>
 </template>
 <style scoped>
-/* 与上方地址及模型共用宽度与间距，右边缘对齐模型框、不包含测试按钮。 */
+/* 提示词与模型管理的通栏 API 地址同宽。 */
 .scene-prompt-editor
   .ant-form-item.spe-prompt-field
   :deep(.ant-form-item-control-input-content) {
-  /* Ant默认flex:auto会把计算宽度继续拉满，禁止增长才能对齐上方两框。 */
-  flex: 0 1 auto;
-  width: calc(
-    var(--sset-input-width, 400px) + var(--sset-service-gap, 16px) +
-      var(--sset-input-width, 400px)
-  );
-  max-width: 100%;
+  width: 100%;
+  max-width: 816px;
 }
 .spe-scene {
   width: 400px;

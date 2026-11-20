@@ -6,6 +6,15 @@ import { message } from "ant-design-vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
 import { mapModelRecord } from "./model-record";
 import type { ModelRecord } from "@/views/model-config/types";
+import { loadSearchState, saveSettings } from "@/api/semantic-search";
+import { useSearchSettingsAccess } from "@/views/search-settings/useSearchSettingsAccess";
+import {
+  getSearchModel,
+  isSearchModelId,
+  paginateWithSearchModels,
+  searchModelLabels,
+  setSearchModelEnabled,
+} from "./search-models";
 import {
   deleteModelConfigApi,
   getModelConfigPageApi,
@@ -20,21 +29,91 @@ const pageSize = ref(10);
 const total = ref(0);
 const keyword = ref("");
 const selfIterationEnabled = ref<boolean>();
+const pendingSearchModelKey = ref<string>();
+const { admin, role, permissions } = useSearchSettingsAccess();
+let loadRevision = 0;
+
+/** 固定模型沿用同一列表，按服务用途或实际模型名称匹配搜索。 */
+async function loadSearchModels(query: string): Promise<ModelRecord[]> {
+  if (!admin.value || selfIterationEnabled.value !== undefined) return [];
+  try {
+    const { settings } = await loadSearchState();
+    return Object.keys(searchModelLabels)
+      .filter(isSearchModelId)
+      .flatMap((key) => {
+        const model = getSearchModel(settings, key);
+        const service = t(`semanticSearch.${searchModelLabels[key]}`);
+        if (
+          ![service, model.model].some((value) =>
+            value.toLowerCase().includes(query.toLowerCase()),
+          )
+        )
+          return [];
+        return [
+          {
+            key,
+            name: model.model || service,
+            description: model.description ?? service,
+            endpoint: model.endpoint,
+            apiKey: "",
+            protocol: "",
+            labels: [],
+            selfIterationEnabled: false,
+            selfIterationSupported: false,
+            searchEnabled: model.enabled,
+            status: "notReady",
+            version: "",
+            updatedAt: "-",
+            confidence: "-",
+          },
+        ];
+      });
+  } catch (error: unknown) {
+    // 检索服务故障不阻断常规模型的管理。
+    message.error(
+      error instanceof Error ? error.message : t("semanticSearch.loadFailed"),
+    );
+    return [];
+  }
+}
 
 /** 按当前分页参数加载模型列表，失败时显示空状态。 */
 async function loadModels(): Promise<void> {
+  const revision = ++loadRevision;
+  const query = keyword.value;
+  const page = pageNo.value;
+  const size = pageSize.value;
+  const iteration = selfIterationEnabled.value;
   loading.value = true;
   try {
-    const result = await getModelConfigPageApi({
-      keyword: keyword.value || undefined,
-      pageNo: pageNo.value,
-      pageSize: pageSize.value,
-      selfIterationEnabled: selfIterationEnabled.value,
-    });
-    modelRecords.value = result.list.map(mapModelRecord);
+    const fixed = await loadSearchModels(query);
+    const load = (next: number) =>
+      getModelConfigPageApi({
+        keyword: query || undefined,
+        pageNo: next,
+        pageSize: size,
+        selfIterationEnabled: iteration,
+      });
+    const result = fixed.length
+      ? await paginateWithSearchModels(fixed, page, size, async (next) => {
+          const result = await load(next);
+          return { ...result, list: result.list.map(mapModelRecord) };
+        })
+      : await load(page).then((result) => ({
+          ...result,
+          list: result.list.map(mapModelRecord),
+        }));
+    if (revision !== loadRevision) return;
+    modelRecords.value = result.list;
     total.value = result.total;
-    pageNo.value = result.pageNo;
+    if (
+      !fixed.length &&
+      "pageNo" in result &&
+      typeof result.pageNo === "number"
+    )
+      pageNo.value = result.pageNo;
   } catch (error: unknown) {
+    if (revision !== loadRevision) return;
     modelRecords.value = [];
     total.value = 0;
     message.error(
@@ -43,7 +122,7 @@ async function loadModels(): Promise<void> {
         : t("modelConfig.feedback.operationFailed"),
     );
   } finally {
-    loading.value = false;
+    if (revision === loadRevision) loading.value = false;
   }
 }
 onMounted(loadModels);
@@ -63,8 +142,40 @@ function handleViewModel(model: ModelRecord): void {
   void router.push({ name: "model-config-detail", params: { id: model.key } });
 }
 
+/** 按列表操作保存单个模型的启停，防止并行保存整份配置时互相覆盖。 */
+async function handleToggleSearchModel(model: ModelRecord): Promise<void> {
+  const { key, searchEnabled } = model;
+  if (
+    !admin.value ||
+    pendingSearchModelKey.value ||
+    !isSearchModelId(key) ||
+    searchEnabled === undefined
+  )
+    return;
+  pendingSearchModelKey.value = key;
+  try {
+    const { settings } = await loadSearchState();
+    await saveSettings(
+      role.value,
+      setSearchModelEnabled(settings, key, !searchEnabled),
+      permissions.value,
+    );
+    await loadModels();
+    message.success(t("modelConfig.feedback.updated"));
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("modelConfig.feedback.operationFailed"),
+    );
+  } finally {
+    pendingSearchModelKey.value = undefined;
+  }
+}
+
 /** 删除模型后修正空页并重新加载当前页。 */
 async function handleDeleteModel(model: ModelRecord): Promise<void> {
+  if (isSearchModelId(model.key)) return;
   try {
     await deleteModelConfigApi(model.key);
     if (modelRecords.value.length === 1 && pageNo.value > 1) pageNo.value -= 1;
@@ -109,6 +220,7 @@ function handleIterationFilterChange(value: boolean | undefined): void {
       :keyword="keyword"
       :page-no="pageNo"
       :page-size="pageSize"
+      :pending-search-model-key="pendingSearchModelKey"
       :self-iteration-enabled="selfIterationEnabled"
       :total="total"
       @edit="handleEditModel"
@@ -118,6 +230,7 @@ function handleIterationFilterChange(value: boolean | undefined): void {
       @iteration-filter-change="handleIterationFilterChange"
       @pagination-change="handlePaginationChange"
       @search="handleSearch"
+      @toggle-search-model="handleToggleSearchModel"
     />
   </div>
 </template>

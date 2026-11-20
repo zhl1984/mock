@@ -46,11 +46,6 @@ const resource = computed<ResourceModule | undefined>(() =>
 const seeded = computed(
   () => scene.value?.id === 1 && scene.value?.name === "自动驾驶",
 );
-const title = computed(() =>
-  seeded.value
-    ? tr("title")
-    : tr("sceneTitle", { name: scene.value?.name ?? "" }),
-);
 const overviewMetrics = computed(() =>
   metrics.overview.map((item) =>
     seeded.value ? item : { ...item, value: 0, detail: "empty" },
@@ -86,11 +81,11 @@ function handleBack(): void {
 }
 watch(() => route.params.id, load, { immediate: true });
 watch(
-  [title, () => route.fullPath],
+  () => route.fullPath,
   () => {
     setBreadcrumb?.(() => [
       { path: "/scenario-config", title: tr("sceneList") },
-      { path: route.fullPath, title: title.value },
+      { path: route.fullPath, title: tr("sceneDetail") },
     ]);
   },
   { immediate: true },

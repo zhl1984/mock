@@ -190,7 +190,6 @@ describe("user store local design menus", () => {
         "image-annotation-workbench",
         "label-management",
         "member-management",
-        "merchant-management",
         "model-config",
         "permission-management",
         "point-cloud-designer",
@@ -222,8 +221,10 @@ describe("user store local design menus", () => {
         "project-management",
         "task-management",
         "label-management",
-        "merchant-management",
       ]),
+    );
+    expect(getLeafPermissionKeys(store.menus)).not.toContain(
+      "merchant-management",
     );
   });
 
@@ -409,10 +410,15 @@ describe("user store local design menus", () => {
     expect(system).toHaveLength(1);
     expect(system[0].menuName).toBe("运维管理");
     expect(system[0].children.map((menu) => menu.permissionKey)).toEqual([
-      "search-settings",
       "merchant-management",
       "model-config",
     ]);
+    expect(
+      store.menus
+        .find((node) => node.permissionKey === "config")
+        ?.children.find((node) => node.permissionKey === "scene-search")
+        ?.children.map((node) => node.permissionKey),
+    ).toContain("search-settings");
     expect(
       getLeafPermissionKeys(store.menus).filter(
         (key) => key === "model-config",
@@ -441,11 +447,7 @@ describe("user store local design menus", () => {
         },
       ]),
     );
-    expect(
-      store.menus
-        .find((node) => node.permissionKey === "system-management")
-        ?.children.map((node) => node.permissionKey),
-    ).toContain("search-settings");
+    expect(getLeafPermissionKeys(store.menus)).toContain("search-settings");
     vi.stubEnv("DEV", false);
     store.setUser(
       createMember("admin", [

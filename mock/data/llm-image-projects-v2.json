@@ -174,7 +174,7 @@
       },
       "configVersion": 1,
       "batchSize": 100,
-      "revision": 6,
+      "revision": 9,
       "tasks": [
         {
           "id": "llm-task-1-1",
@@ -495,7 +495,7 @@
                     "construction": "否",
                     "riskLevel": "中",
                     "riskFactors": "行人与电动两轮车交织通行",
-                    "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+                    "uncertainty": "天空未进入画面，远处标志和被遮挡区��细节无法确认",
                     "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
                     "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
                   },

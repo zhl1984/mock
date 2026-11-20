@@ -66,6 +66,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         permissionKey: "scene-search",
         children: [
           {
+            menuName: "检索配置",
+            menuType: 3,
+            permissionKey: "search-settings",
+            children: [],
+          },
+          {
             menuName: "候选库",
             menuType: 3,
             permissionKey: "semantic-candidates",
@@ -168,12 +174,6 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
     menuType: 1,
     permissionKey: "system-management",
     children: [
-      {
-        menuName: "检索服务配置",
-        menuType: 2,
-        permissionKey: "search-settings",
-        children: [],
-      },
       {
         menuName: "商户列表",
         menuType: 2,

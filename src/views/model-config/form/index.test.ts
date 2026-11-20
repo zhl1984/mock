@@ -1,4 +1,5 @@
 import { createApp, defineComponent, h, onMounted } from "vue";
+import { createPinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditModelForm } from "../components/EditModelModal.vue";
@@ -79,6 +80,7 @@ describe("model config edit page", () => {
     apiMocks.updateModelConfigApi.mockResolvedValue(true);
     const container = document.createElement("div");
     const app = createApp(ModelConfigFormPage);
+    app.use(createPinia());
     app.use(
       createI18n({
         legacy: false,

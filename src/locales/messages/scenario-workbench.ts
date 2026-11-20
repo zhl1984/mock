@@ -3,7 +3,7 @@ export default {
   workflowUnavailable: "场景或工作流不存在，无法打开编辑器",
   relatedWorkflow: "关联工作流",
   sceneList: "场景列表",
-  sceneTitle: "{name}工作台",
+  sceneDetail: "场景详情",
   loadFailed: "场景不存在或加载失败",
   retryLoad: "重新加载",
   operationFailed: "操作失败，请重试",
