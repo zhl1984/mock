@@ -15,6 +15,7 @@ import type {
   TrendPeriod,
 } from "@/views/executive-dashboard/types";
 import ProductionTrendChart from "./ProductionTrendChart.vue";
+import OverviewMetricValue from "./OverviewMetricValue.vue";
 
 const props = defineProps<{
   data: DashboardProduction | null;
@@ -105,7 +106,9 @@ function handleTrendPeriodChange(value: TrendPeriod) {
           <div class="edo-icon"><component :is="item.icon" /></div>
           <div>
             <div class="edo-label">{{ $t(item.label) }}</div>
-            <div class="edo-value">{{ item.displayValue }}</div>
+            <div class="edo-value">
+              <OverviewMetricValue :value="item.displayValue" />
+            </div>
           </div>
         </div>
       </div>
