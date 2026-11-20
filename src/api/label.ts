@@ -107,6 +107,38 @@ export type LabelApiResponse<T> = {
   data?: T | null;
 };
 
+export type LabelTemplateOptionsQuery = {
+  keyword?: string;
+  dataTypeId?: number;
+};
+
+export type LabelTemplateLabelOption = {
+  labelId: number;
+  labelName: string;
+  labelType: string;
+};
+
+export type LabelTemplateOption = {
+  templateId: number;
+  templateName: string;
+  labels: LabelTemplateLabelOption[];
+};
+
+export type LabelAttributeCandidate = {
+  attributeId: number;
+  attributeName: string;
+  config:
+    | (Record<string, unknown> & {
+        valueType?: string;
+        constraint?: Record<string, unknown> & {
+          options?: Array<
+            string | { value?: string; label?: string; [key: string]: unknown }
+          >;
+        };
+      })
+    | null;
+};
+
 /** 校验统一业务响应码，失败时将后端消息交给业务层展示。 */
 function assertSuccess<T>(response: LabelApiResponse<T>): void {
   if (String(response.code) !== "0") {
@@ -128,6 +160,30 @@ function unwrapRequired<T>(
   }
 
   return response.data;
+}
+
+/** 按模板关键词和设计器 ID 查询当前商户的模板及标签候选，不分页。 */
+export async function getLabelTemplateLabelOptionsApi(
+  query: LabelTemplateOptionsQuery = {},
+): Promise<LabelTemplateOption[]> {
+  const response = await http.get<LabelApiResponse<LabelTemplateOption[]>>(
+    "/label-templates/label-options",
+    { params: query, redirectOnNotFound: false },
+  );
+  assertSuccess(response.data);
+  return response.data.data ?? [];
+}
+
+/** 按标签定义 ID 查询其所属模板版本的属性候选，保留原始动态配置。 */
+export async function getLabelTemplateAttributeOptionsApi(
+  labelId: number,
+): Promise<LabelAttributeCandidate[]> {
+  const response = await http.get<LabelApiResponse<LabelAttributeCandidate[]>>(
+    `/label-templates/labels/${labelId}/attributes`,
+    { redirectOnNotFound: false },
+  );
+  assertSuccess(response.data);
+  return response.data.data ?? [];
 }
 
 /** 查询标签树；成功但 data 为空时按空树处理。 */

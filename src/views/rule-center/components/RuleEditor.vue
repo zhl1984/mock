@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, type FormInstance } from "ant-design-vue";
 import {
@@ -8,16 +8,21 @@ import {
   type Rule,
   type RuleInput,
   type RuleType,
+  type RuleValue,
 } from "@/api/rule";
-import { getLabelDetailApi, type LabelAttribute } from "@/api/label";
-import { useLabelStore } from "@/stores/label";
-import { deepMap } from "@/utils/tree";
+import {
+  getLabelTemplateLabelOptionsApi,
+  getLabelTemplateAttributeOptionsApi,
+  type LabelAttributeCandidate,
+  type LabelTemplateOption,
+} from "@/api/label";
 import RuleConditionPanel from "./RuleConditionPanel.vue";
 import {
   createConditionGroup,
   createConditionGroupFromRule,
   isConditionGroupValid,
   type ConditionFormGroup,
+  type ConditionValueModel,
 } from "./rule-condition-panel";
 
 export type RuleEditorMode = "create" | "view" | "edit";
@@ -31,8 +36,9 @@ const emit = defineEmits<{
   saved: [];
 }>();
 const { t } = useI18n();
-const labelStore = useLabelStore();
-const properties = ref<LabelAttribute[]>([]);
+const templates = ref<LabelTemplateOption[]>([]);
+const properties = ref<LabelAttributeCandidate[]>([]);
+let attributeRequest = 0;
 const whileGroup = ref<ConditionFormGroup>(createConditionGroup());
 const thenGroup = ref<ConditionFormGroup>(createConditionGroup());
 const whileInvalid = ref(false);
@@ -46,60 +52,80 @@ const formTheme = {
     Form: { marginLG: 20, paddingXS: 5 },
   },
 };
-const labelTreeRenderKey = ref(0);
-const defaultExpandedLabelKeys = ref<Array<string | number>>([]);
 const form = reactive({
   ruleName: "",
   ruleType: "WHILE_THEN" as RuleType,
   ruleDescription: "",
-  labelId: undefined as string | number | undefined,
+  labelId: undefined as number | undefined,
 });
 // 查看模式统一禁用表单及条件面板；路由模式变化时同步更新。
 const readonly = computed(() => props.mode === "view");
-// 仅映射树形下拉所需字段，保留真实标签 ID；分组可展开但不能作为规则标签。
-const treeData = computed(() =>
-  deepMap(labelStore.tree, (node) => ({
-    ...node,
-    key: node.id,
-    value: node.id,
-    title: node.nodeName,
-    selectable: node.nodeType === "LABEL",
-    disabled: node.nodeType === "GROUP",
+const labelOptions = computed(() =>
+  templates.value.map((template) => ({
+    key: template.templateId,
+    label: template.templateName,
+    options: template.labels.map((label) => ({
+      label: label.labelName,
+      value: label.labelId,
+    })),
   })),
 );
 
-/** 进入新建或详情模式时恢复表单，按已选标签展开父级并回显条件。 */
-async function resetForm(): Promise<void> {
-  form.ruleName = props.rule?.ruleName ?? "";
-  form.ruleType = props.rule?.ruleType ?? "WHILE_THEN";
-  form.ruleDescription = props.rule?.ruleDescription ?? "";
-  form.labelId = props.rule?.labelId;
-  labelTreeRenderKey.value += 1;
+onMounted(async () => {
+  try {
+    templates.value = await getLabelTemplateLabelOptionsApi();
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("labelManagement.api.requestFailed"),
+    );
+  }
+});
+
+/** 重置旧条件，只使用当前标签的查询结果；编辑或查看时回显已保存的条件。 */
+async function loadProperties(labelId?: number, rule?: Rule): Promise<void> {
+  const request = ++attributeRequest;
+  properties.value = [];
+  whileGroup.value = createConditionGroup();
+  thenGroup.value = createConditionGroup();
   whileInvalid.value = false;
   thenInvalid.value = false;
-
-  if (!props.rule) {
-    defaultExpandedLabelKeys.value = [];
-    properties.value = [];
-    whileGroup.value = createConditionGroup();
-    thenGroup.value = createConditionGroup();
-    return;
+  if (labelId === undefined) return;
+  try {
+    const attributes = await getLabelTemplateAttributeOptionsApi(labelId);
+    if (request !== attributeRequest) return;
+    properties.value = attributes;
+    if (rule) {
+      thenGroup.value = createConditionGroupFromRule(
+        rule.ruleContent.then,
+        attributes,
+      );
+      if (rule.ruleType === "WHILE_THEN" && rule.ruleContent.while) {
+        whileGroup.value = createConditionGroupFromRule(
+          rule.ruleContent.while,
+          attributes,
+        );
+      }
+    }
+  } catch (error) {
+    if (request === attributeRequest)
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("labelManagement.api.requestFailed"),
+      );
   }
+}
 
-  const labelPath = labelStore.mapping.get(props.rule.labelId)?.path ?? [];
-  defaultExpandedLabelKeys.value = labelPath.slice(0, -1);
-  properties.value = (await getLabelDetailApi(props.rule.labelId)).attributes;
-  thenGroup.value = createConditionGroupFromRule(
-    props.rule.ruleContent.then,
-    properties.value,
-  );
-  whileGroup.value =
-    props.rule.ruleType === "WHILE_THEN" && props.rule.ruleContent.while
-      ? createConditionGroupFromRule(
-          props.rule.ruleContent.while,
-          properties.value,
-        )
-      : createConditionGroup();
+/** 按当前规则初始化表单和所属标签的属性。 */
+function resetForm(): void {
+  const rule = props.rule;
+  form.ruleName = rule?.ruleName ?? "";
+  form.ruleType = rule?.ruleType ?? "WHILE_THEN";
+  form.ruleDescription = rule?.ruleDescription ?? "";
+  form.labelId = rule?.labelId;
+  void loadProperties(form.labelId, rule);
 }
 
 /** 提交期间不离开当前表单，其余状态沿用页面返回事件。 */
@@ -107,27 +133,11 @@ function handleCancel(): void {
   if (!submitting.value) emit("cancel");
 }
 
-/** 下拉事件只接受可选标签，避免控件值形态或分组节点触发属性重置。 */
+/** 选择模板中的标签后按标签定义 ID 加载候选属性。 */
 function handleLabelSelect(value: unknown): void {
-  if (
-    readonly.value ||
-    (typeof value !== "string" && typeof value !== "number")
-  )
-    return;
-  if (labelStore.mapping.get(value)?.nodeType !== "LABEL") return;
-  void handleLabelChange(value);
-}
-
-/** 切换标签后重新加载属性并重置条件与约束。 */
-async function handleLabelChange(labelId?: string | number): Promise<void> {
-  form.labelId = labelId;
-  whileGroup.value = createConditionGroup();
-  thenGroup.value = createConditionGroup();
-  if (labelId === undefined) {
-    properties.value = [];
-    return;
-  }
-  properties.value = (await getLabelDetailApi(Number(labelId))).attributes;
+  if (readonly.value || typeof value !== "number") return;
+  form.labelId = value;
+  void loadProperties(value);
 }
 
 /** 保存前校验可见面板至少存在一条完整条件。 */
@@ -137,15 +147,15 @@ function toApiConditionGroup(group: ConditionFormGroup) {
     conditions: group.conditions.map((item) => ({
       labelAttributeId: Number(item.labelAttributeId),
       operator: item.operator,
-      value: normalizeSubmitValue(item.valueModel?.value),
+      value: normalizeSubmitValue(item.valueModel!),
     })),
   };
 }
 
 /** 将表单控件值还原为后端条件值，布尔字符串必须转换为布尔类型。 */
-function normalizeSubmitValue(
-  value: unknown,
-): string | number | boolean | Array<string | number | boolean> {
+function normalizeSubmitValue(model: ConditionValueModel): RuleValue {
+  const value = model.value;
+  if (model.kind !== "boolean") return value as RuleValue;
   if (Array.isArray(value)) {
     return value.map((item) =>
       item === "true" ? true : item === "false" ? false : item,
@@ -253,11 +263,11 @@ watch([() => props.mode, () => props.rule], () => void resetForm(), {
               </a-select>
             </a-form-item>
             <a-form-item :label="t('ruleCenter.modal.label.title')" required>
-              <a-tree-select
-                :key="labelTreeRenderKey"
+              <a-select
                 :value="form.labelId"
-                :tree-data="treeData"
-                :tree-default-expanded-keys="defaultExpandedLabelKeys"
+                :options="labelOptions"
+                show-search
+                option-filter-prop="label"
                 :disabled="readonly"
                 :placeholder="t('ruleCenter.modal.placeholders.label')"
                 @change="handleLabelSelect"

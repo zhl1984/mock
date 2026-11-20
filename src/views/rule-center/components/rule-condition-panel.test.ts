@@ -6,7 +6,7 @@ import {
   isConditionGroupValid,
   resetConditionItem,
 } from "./rule-condition-panel";
-import type { LabelAttribute } from "@/api/label";
+import type { LabelAttributeCandidate } from "@/api/label";
 
 describe("rule condition panel helpers", () => {
   it("initializes one empty item with equals operator", () => {
@@ -75,9 +75,9 @@ describe("rule condition panel helpers", () => {
   });
 
   it("converts API conditions into discriminated UI value models", () => {
-    const properties: LabelAttribute[] = [
+    const properties: LabelAttributeCandidate[] = [
       {
-        id: 1,
+        attributeId: 1,
         attributeName: "数量",
         config: {
           valueType: "NUMBER",
@@ -86,11 +86,9 @@ describe("rule condition panel helpers", () => {
           required: false,
           constraint: {},
         },
-        sortOrder: 1,
-        toolBindings: [],
       },
       {
-        id: 2,
+        attributeId: 2,
         attributeName: "是否可见",
         config: {
           valueType: "BOOLEAN",
@@ -99,11 +97,9 @@ describe("rule condition panel helpers", () => {
           required: false,
           constraint: {},
         },
-        sortOrder: 2,
-        toolBindings: [],
       },
       {
-        id: 3,
+        attributeId: 3,
         attributeName: "等级",
         config: {
           valueType: "ENUM",
@@ -112,8 +108,6 @@ describe("rule condition panel helpers", () => {
           required: false,
           constraint: { options: ["A", "B"] },
         },
-        sortOrder: 3,
-        toolBindings: [],
       },
     ];
 

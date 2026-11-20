@@ -1,4 +1,7 @@
-import type { LabelAttribute, LabelAttributeValueType } from "@/api/label";
+import type {
+  LabelAttributeCandidate,
+  LabelAttributeValueType,
+} from "@/api/label";
 import type {
   RuleConditionGroup,
   RuleLogic,
@@ -22,6 +25,24 @@ export type ConditionFormGroup = {
   logic: RuleLogic;
   conditions: ConditionFormItem[];
 };
+
+/** 仅已支持的属性类型生成值控件，兼容空配置和新增类型。 */
+export function getPropertyType(
+  property?: LabelAttributeCandidate,
+): LabelAttributeValueType | undefined {
+  const type = property?.config?.valueType;
+  switch (type) {
+    case "NUMBER":
+    case "TEXT":
+    case "ENUM":
+    case "BOOLEAN":
+    case "DATE":
+    case "JSON":
+      return type;
+    default:
+      return undefined;
+  }
+}
 
 /** 创建包含一条空条件的面板初始值。 */
 export function createConditionGroup(): ConditionFormGroup {
@@ -64,21 +85,24 @@ function normalizeRuleValue(
 /** 将接口条件组转换为按标签属性类型区分的 UI 表单模型。 */
 export function createConditionGroupFromRule(
   group: RuleConditionGroup,
-  properties: readonly LabelAttribute[],
+  properties: readonly LabelAttributeCandidate[],
 ): ConditionFormGroup {
   return {
     logic: group.logic,
     conditions: group.conditions.map((condition) => {
       const property = properties.find(
-        (item) => item.id === condition.labelAttributeId,
-      )!;
+        (item) => item.attributeId === condition.labelAttributeId,
+      );
+      const type = getPropertyType(property);
       return {
         labelAttributeId: condition.labelAttributeId,
         operator: condition.operator,
-        valueModel: {
-          kind: property.config.valueType.toLowerCase(),
-          value: normalizeRuleValue(condition.value, property.config.valueType),
-        } as ConditionValueModel,
+        valueModel: type
+          ? ({
+              kind: type.toLowerCase(),
+              value: normalizeRuleValue(condition.value, type),
+            } as ConditionValueModel)
+          : undefined,
       };
     }),
   };
