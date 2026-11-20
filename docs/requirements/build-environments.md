@@ -30,6 +30,12 @@
 - 默认构建及 prod 暂跳转测试专家云。
 - 各构建保留类型检查与 SDK 构建流程。
 
+## 构建依赖安全基线
+
+Vite 从 `6.2.2` 精确升级到 `6.4.6`，保留 `@vitejs/plugin-vue 5.2.3` 与 `@vitejs/plugin-legacy 6.0.0`。本次不调整环境变量、浏览器兼容目标及 SDK 的 IIFE/ES 输出约定。
+
+升级后需执行不可变安装、完整依赖审计、类型检查、测试及三个环境构建；每个环境都必须保留两个 SDK，且不生成 sourcemap。审计无 Vite 条目仅代表当前公告库没有匹配项，不代表其他依赖无漏洞。验证结果和未完成的人工验收记录在 [升级方案](../../superpowers/plans/2026-11-20-vite-security-upgrade.md)。
+
 ## Docker 与发布流水线
 
 Docker 构建必须显式传入 `BUILD_ENV=dev|test|prod`，例如：

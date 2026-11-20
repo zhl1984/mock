@@ -26,6 +26,8 @@ AI 编程工具参与开发前应先阅读 [`AGENTS.md`](./AGENTS.md) 中的项�
 
 版本选择以成熟、兼容和便于维护为原则。正式初始化时应锁定依赖版本并提交 `yarn.lock`，后续升级需经过兼容性验证。
 
+Vite 安全修复基线为 `6.4.6`，继续使用现有 Vue/legacy 插件。升级依据及验证限制见 [Vite 安全升级方案](docs/superpowers/plans/2026-11-20-vite-security-upgrade.md)。
+
 ## 运行环境建议
 
 - Node.js：`22.x LTS`
