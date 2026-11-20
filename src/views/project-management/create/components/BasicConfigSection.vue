@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import dayjs, { type Dayjs } from "dayjs";
-import { useSceneTypeStore } from "@/stores/scene-type";
+import { getScenarioOptionsApi } from "@/api/scenario";
 import DmProjectTypeSelector from "@/components/ProjectTypeSelector/index.vue";
 
 const props = defineProps<{
@@ -14,12 +14,10 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const sceneTypeStore = useSceneTypeStore();
 
 // 表单状态经 defineModel 提升到页面草稿：提交流程统一校验与聚合，模块内不再自存副本。
 const projectName = defineModel<string>("projectName", { default: "" });
-// 场景类型表单值为后端编码（code），默认为空；候选加载完成后按编码回显名称。
-const sceneType = defineModel<string | undefined>("sceneCode");
+const businessSceneId = defineModel<number | undefined>("businessSceneId");
 // 项目类型（标注设计器）id；接口为单值，本页使用组件的单选模式。
 const annotationTypeId = defineModel<number | undefined>("annotationTypeId");
 const dateRange = defineModel<[string, string] | undefined>("dateRange");
@@ -43,18 +41,8 @@ const endLocked = computed(
 const sceneTypeError = ref(false);
 let disposed = false;
 
-// 场景类型下拉候选：编码为值、名称为文案，经全局缓存 store 一次加载。
-const sceneTypeOptions = computed(() =>
-  sceneTypeStore.data.map((item) => ({ value: item.code, label: item.name })),
-);
-
-// 场景类型候选加载中状态，直接映射全局 store 的加载阶段。
-const isLoading = computed(() => sceneTypeStore.status === "loading");
-
-/** 选择场景类型；非字符串值（如清空）收敛为 undefined，交由必填校验兜底。 */
-function handleSceneTypeChange(value: unknown): void {
-  sceneType.value = typeof value === "string" ? value : undefined;
-}
+const sceneTypeOptions = ref<{ value: number; label: string }[]>([]);
+const isLoading = ref(false);
 
 /** 编辑模式开始日期禁选规则：本日及更早、晚于当前截止日期的日期均不可选。 */
 function disableStartDate(current: Dayjs): boolean {
@@ -87,18 +75,25 @@ function handleEndDateChange(value: unknown): void {
   dateRange.value = [dateRange.value?.[0] ?? value, value];
 }
 
-/** 等待场景类型 Store 初始化；失败时在本模块展示提示，支持手动重试。 */
+/** 加载业务场景选项，新建选择与编辑回显共用场景 ID。 */
 async function loadSceneTypes(): Promise<void> {
   sceneTypeError.value = false;
+  isLoading.value = true;
   try {
-    await sceneTypeStore.initialize();
+    const options = await getScenarioOptionsApi();
+    sceneTypeOptions.value = options.map(({ id, sceneName }) => ({
+      value: id,
+      label: sceneName,
+    }));
   } catch {
     // 组件已卸载时不再回写状态，避免过期提示。
     if (!disposed) sceneTypeError.value = true;
+  } finally {
+    isLoading.value = false;
   }
 }
 
-// 首次进入页面时加载场景类型候选；store 内含缓存与并发请求合并，成功后不再调用接口。
+// 初次展示表单时加载候选，失败时可手动重试。
 onMounted(() => {
   void loadSceneTypes();
 });
@@ -141,17 +136,16 @@ onBeforeUnmount(() => {
       <!-- 场景类型为必填项；必填校验在页面提交流程统一执行。编辑模式禁用回显。 -->
       <a-form-item
         :label="t('projectManagement.create.fields.sceneType')"
-        name="sceneType"
+        name="businessSceneId"
         required
       >
         <a-select
-          :value="sceneType"
+          v-model:value="businessSceneId"
           size="middle"
           :options="sceneTypeOptions"
           :loading="isLoading"
           :disabled="isEdit"
           :placeholder="t('projectManagement.create.placeholders.sceneType')"
-          @update:value="handleSceneTypeChange"
         />
       </a-form-item>
     </div>

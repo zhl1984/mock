@@ -21,7 +21,7 @@ vi.mock("@/api/http", async (importOriginal) => ({
 }));
 const input: CreateProjectInput = {
   projectName: "测试项目",
-  sceneCode: "MEDICAL_IMAGING",
+  businessSceneId: 17,
   annotationTypeId: 2,
   dateRange: ["2099-01-01", "2099-01-02"],
   projectDesc: "",
@@ -50,7 +50,7 @@ describe("创建项目接口", () => {
         "/projects",
         {
           projectName: "测试项目",
-          sceneCode: "MEDICAL_IMAGING",
+          businessSceneId: 17,
           annotationTypeId: 2,
           startTime: "2099-01-01",
           deadline: "2099-01-02",
@@ -87,7 +87,7 @@ describe("创建项目接口", () => {
     );
   });
   it.each([
-    ["缺少场景编码", { sceneCode: "" }],
+    ["无效场景 ID", { businessSceneId: 0 }],
     ["无标注员", { annotatorUserIds: [] }],
     ["质检层级缺人", { qualityUserIds: { "1": [] } }],
     [
@@ -288,7 +288,7 @@ describe("编辑草稿转换", () => {
     projectDesc: "描述原值",
     deadline: "2026-10-16",
     startTime: "2026-10-15",
-    sceneCode: "MEDICAL_IMAGING",
+    businessSceneId: 17,
     annotationTypeId: 5,
     labelTemplateId: 1,
     qualitySchemeId: 1,
@@ -326,7 +326,7 @@ describe("编辑草稿转换", () => {
     get.mockResolvedValue({ data: { code: "0", data: editDetail } });
     await expect(getProjectEditDraftApi("PJ001")).resolves.toEqual({
       projectName: "ct-项目002",
-      sceneCode: "MEDICAL_IMAGING",
+      businessSceneId: 17,
       annotationTypeId: 5,
       dateRange: ["2026-10-15", "2026-10-16"],
       projectDesc: "描述原值",
