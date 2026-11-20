@@ -102,7 +102,7 @@
 
 <style scoped lang="less">
     .clip-navigator {
-        height: 28px;
+        height: 32px;
         display: inline-flex;
         align-items: center;
         gap: 8px;
@@ -116,8 +116,8 @@
 
     .clip-navigator__input {
         box-sizing: border-box;
-        width: 60px;
-        height: 28px;
+        width: 64px;
+        height: 32px;
         flex-shrink: 0;
         padding: 0 8px;
         border: 1px solid #2a405d;
@@ -127,7 +127,7 @@
         color: #b7c4d7;
         font: inherit;
         font-weight: 400;
-        line-height: 26px;
+        line-height: 30px;
         text-align: center;
         font-variant-numeric: tabular-nums;
     }
@@ -139,7 +139,7 @@
     .clip-navigator__total {
         display: inline-flex;
         align-items: center;
-        height: 28px;
+        height: 32px;
         flex-shrink: 0;
         line-height: 1;
         font-variant-numeric: tabular-nums;
@@ -147,8 +147,8 @@
     }
 
     .clip-navigator__arrow {
-        width: 28px;
-        height: 28px;
+        width: 32px;
+        height: 32px;
         flex-shrink: 0;
         padding: 0;
         border: 1px solid #2a405d;

@@ -84,6 +84,9 @@ const taskOption = computed<EChartsOption>(() => ({
       label: {
         show: true,
         position: "center",
+        // Canvas 中心汇总与页面指标共用平台字体，避免回退为不同数字字形。
+        fontFamily: getComputedStyle(document.documentElement).fontFamily,
+        fontWeight: 400,
         formatter: `{total|${totalTasks.value}}\n{label|${t("taskStatisticsDashboard.taskTotal")}}`,
         rich: {
           total: {

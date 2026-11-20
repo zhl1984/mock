@@ -11,6 +11,7 @@ import {
 import { useI18n } from "vue-i18n";
 import { SettingOutlined } from "@ant-design/icons-vue";
 import AnnotationLabelDisplaySettings from "./AnnotationLabelDisplaySettings.vue";
+import { useSettingsPopoverPosition } from "../useSettingsPopoverPosition";
 import type { LabelDisplaySelection, LabelDisplayField } from "../labelDisplay";
 import {
   createAnnotationDisplaySettings,
@@ -19,6 +20,7 @@ import {
 
 const props = defineProps<{
   light: boolean;
+  medical?: boolean;
   qualityMode: boolean;
   timelineVisible: boolean;
   busy: boolean;
@@ -116,24 +118,15 @@ function handleMeasurementChange(value: boolean | string | number): void {
 const open = ref(false);
 const labelSettingsOpen = ref(false);
 const trigger = ref<HTMLButtonElement>();
-const workspaceBottomInset = ref(0);
-// 浮层纵向固定于工作区底边，横向仍由 Popover 跟随工具按钮。
-const settingsStyle = computed(() => ({
-  "--aws-workspace-bottom": `${workspaceBottomInset.value}px`,
-}));
-let canvasObserver: ResizeObserver | undefined;
-
-/** 跟随整个工作区和工具栏尺寸更新浮层的纵向对齐偏移。 */
-function updateSettingsAlignment(): void {
-  const button = trigger.value;
-  const canvas = button
-    ?.closest(".image-annotation-workbench")
-    ?.querySelector(".iaw-stage-column");
-  if (button && canvas) {
-    workspaceBottomInset.value =
-      window.innerHeight - canvas.getBoundingClientRect().bottom;
-  }
-}
+const { style: settingsStyle, update: updateSettingsAlignment } =
+  useSettingsPopoverPosition(
+    trigger,
+    () =>
+      trigger.value
+        ?.closest(".annotation-workbench")
+        ?.querySelector(".iaw-stage-column, .maw-canvas-column"),
+    () => trigger.value?.closest(".iaw-tools"),
+  );
 const settingsPopoverClass = computed(() =>
   props.light ? "aws-popover aws-popover--light" : "aws-popover",
 );
@@ -228,17 +221,9 @@ function handleEscape(event: KeyboardEvent): void {
 
 onMounted(() => {
   updateSettingsAlignment();
-  canvasObserver = new ResizeObserver(updateSettingsAlignment);
-  const workspace = trigger.value?.closest(".image-annotation-workbench");
-  const canvas = workspace?.querySelector(".iaw-stage-column");
-  const toolbar = trigger.value?.closest(".iaw-tools");
-  if (canvas) canvasObserver.observe(canvas);
-  if (toolbar) canvasObserver.observe(toolbar);
-  if (workspace) canvasObserver.observe(workspace);
   document.addEventListener("keydown", handleEscape);
 });
 onBeforeUnmount(() => {
-  canvasObserver?.disconnect();
   document.removeEventListener("keydown", handleEscape);
 });
 </script>
@@ -260,7 +245,7 @@ onBeforeUnmount(() => {
             role="dialog"
             :aria-label="t('imageAnnotationSettings.panel')"
           >
-            <header class="aws-title font-md">
+            <header class="aws-title">
               {{ t("imageAnnotationSettings.title") }}
             </header>
             <section
@@ -346,7 +331,7 @@ onBeforeUnmount(() => {
             </section>
             <section class="aws-section">
               <h3 class="font-sm">{{ t("imageAnnotationSettings.other") }}</h3>
-              <div class="aws-row">
+              <div v-if="!medical" class="aws-row">
                 <label for="aws-measurement" class="aws-shortcut-label font-sm"
                   >{{ t("imageAnnotationSettings.measurement") }}
                   <kbd>Y</kbd></label
@@ -370,7 +355,7 @@ onBeforeUnmount(() => {
                   @change="handleQualityChange"
                 />
               </div>
-              <div class="aws-row">
+              <div v-if="!medical" class="aws-row">
                 <label for="aws-timeline" class="font-sm">{{
                   t("imageAnnotationSettings.timeline")
                 }}</label>
@@ -478,9 +463,10 @@ onBeforeUnmount(() => {
   color: var(--dm-primary);
 }
 .aws-panel {
-  width: 264px;
-  max-width: calc(100vw - 96px);
-  max-height: calc(100dvh - 110px);
+  width: 100%;
+  max-height: calc(var(--wsp-height, 100dvh - 76px) - 2px);
+  font-size: 14px;
+  font-weight: 400;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -488,23 +474,30 @@ onBeforeUnmount(() => {
   display: none;
 }
 .aws-title {
-  text-align: center;
-  padding-bottom: 12px;
+  text-align: left;
+  padding: 12px;
   border-bottom: 1px solid var(--aws-panel-border);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
 }
 .aws-section {
-  padding: 12px 0;
+  padding: 12px;
 }
 .aws-section + .aws-section {
   border-top: 1px solid var(--aws-panel-border);
-}
-.aws-section:last-child {
-  padding-bottom: 0;
 }
 .aws-section h3 {
   margin: 0 0 4px;
   color: inherit;
   font-weight: 600;
+  font-size: 14px;
+  line-height: 22px;
+}
+.aws-row label,
+.aws-section .annotation-slider-row > label {
+  font-size: 14px;
+  font-weight: 400;
 }
 .aws-shortcut-label {
   display: inline-flex;
@@ -554,13 +547,16 @@ onBeforeUnmount(() => {
 <style>
 .aws-popover {
   --aws-panel-bg: #0f1726;
-  --aws-panel-border: #2a405d;
+  --aws-panel-border: #20314a;
   position: fixed !important;
   top: auto !important;
-  bottom: var(--aws-workspace-bottom);
-}
-.aws-popover.ant-popover-placement-rightBottom {
-  padding-left: 17px;
+  left: var(--wsp-left) !important;
+  right: auto !important;
+  bottom: var(--wsp-bottom) !important;
+  padding: 0 !important;
+  font-family: Avenir, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
 }
 .aws-popover--light {
   --aws-panel-bg: #fff;
@@ -569,7 +565,8 @@ onBeforeUnmount(() => {
 .aws-popover .ant-popover-inner {
   position: relative;
   box-sizing: border-box;
-  padding: 16px 12px 16px 12px;
+  width: min(280px, calc(100vw - var(--wsp-left, 72px) - 12px));
+  padding: 0;
   border: 1px solid var(--aws-panel-border);
   border-radius: 8px;
   background: var(--aws-panel-bg);
@@ -582,19 +579,19 @@ onBeforeUnmount(() => {
 .aws-popover .ant-popover-inner::before,
 .aws-popover .ant-popover-inner::after {
   position: absolute;
-  top: calc(100% - 18px);
-  left: -12px;
+  top: calc(100% - var(--wsp-arrow-bottom, 24px));
+  left: calc(-1 * var(--wsp-arrow-width, 12px));
   width: 0;
   height: 0;
   content: "";
   transform: translateY(-50%);
   border-top: 10px solid transparent;
   border-bottom: 10px solid transparent;
-  border-right: 12px solid var(--aws-panel-border);
+  border-right: var(--wsp-arrow-width, 12px) solid var(--aws-panel-border);
   pointer-events: none;
 }
 .aws-popover .ant-popover-inner::after {
-  left: -11px;
+  left: calc(1px - var(--wsp-arrow-width, 12px));
   border-top-width: 9px;
   border-bottom-width: 9px;
   border-right-color: var(--aws-panel-bg);

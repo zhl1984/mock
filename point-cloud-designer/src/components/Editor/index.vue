@@ -3,13 +3,17 @@
         <div class="pc-editor-layout">
             <div class="business-container"><Header /></div>
             <div class="content-container-wrap">
-                <div class="content-container">
+                <div ref="workspace" class="content-container">
                     <div class="tool-container">
                         <Tool />
                     </div>
-                    <Main />
+                    <Main ref="main" />
                     <div class="operation-container">
-                        <Operation @panel-toggle="setPanelOpen" />
+                        <Operation
+                            :canvas-element="canvasElement"
+                            @panel-toggle="setPanelOpen"
+                            @resize-start="startResize"
+                        />
                     </div>
                 </div>
                 <Loading />
@@ -20,6 +24,7 @@
 
 <script setup lang="ts">
     import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+    import { useWorkbenchLayout } from '../../../../src/views/image-annotation-workbench/useWorkbenchLayout';
     import { bindPointSizeShortcuts } from '../../common/pointSizeShortcuts';
     import { bindImageHoverGuideShortcuts } from '../../common/imageHoverGuideShortcuts';
     import { bindOnlySelectedShortcuts } from '../../common/onlySelectedShortcuts';
@@ -62,9 +67,20 @@
         },
         { immediate: true, flush: 'sync' },
     );
+    const workspace = ref<HTMLElement>();
+    const main = ref<InstanceType<typeof Main>>();
+    const canvasElement = computed(
+        () => main.value?.$el?.querySelector('.layout-wrap') as HTMLElement | undefined,
+    );
     const panelOpen = ref(true);
+    const { style: layoutStyle, startResize } = useWorkbenchLayout(
+        () => workspace.value,
+        () => canvasElement.value,
+        () => panelOpen.value,
+    );
     const operationStyle = computed(() => ({
-        '--pc-operation-width': panelOpen.value ? '358px' : '48px',
+        ...layoutStyle.value,
+        '--pc-operation-width': panelOpen.value ? 'var(--iaw-result-panel-width)' : '48px',
     }));
 
     /** 关闭内容时保留页签，并让中央画布响应右侧宽度变化。 */
@@ -91,7 +107,7 @@
 
 <style lang="less">
     .pc-editor {
-        --pc-workspace-gap: 10px;
+        --pc-workspace-gap: 12px;
         --pc-card-radius: 8px;
         --pc-card-border: #20314a;
         --pc-card-background: #0b1220;
@@ -141,11 +157,11 @@
                 position: absolute;
                 top: 0px;
                 left: 0px;
-                width: 54px;
-                min-width: 54px;
-                max-width: 54px;
+                width: 48px;
+                min-width: 48px;
+                max-width: 48px;
                 bottom: 0px;
-                flex: 0 0 54px;
+                flex: 0 0 48px;
                 transform: none;
                 background: var(--pc-card-background);
                 border: 1px solid var(--pc-card-border);
@@ -155,7 +171,7 @@
             .main-container {
                 position: absolute;
                 top: 0px;
-                left: calc(54px + var(--pc-workspace-gap));
+                left: calc(48px + var(--pc-workspace-gap));
                 right: calc(var(--pc-operation-width) + var(--pc-workspace-gap));
                 bottom: 0px;
             }
@@ -167,10 +183,9 @@
                 width: var(--pc-operation-width);
                 bottom: 0px;
                 padding: 0;
-                overflow: hidden;
-                background: var(--pc-card-background);
-                border: 1px solid var(--pc-card-border);
-                border-radius: var(--pc-card-radius);
+                overflow: visible;
+                background: transparent;
+                border: 0;
             }
         }
     }

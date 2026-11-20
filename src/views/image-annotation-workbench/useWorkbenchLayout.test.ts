@@ -1,116 +1,172 @@
 import { createApp, h, nextTick, ref } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getResultPanelWidth, useWorkbenchLayout } from "./useWorkbenchLayout";
+import { useWorkbenchLayout } from "./useWorkbenchLayout";
 
 const cleanups: Array<() => void> = [];
+
+/** 复用测试宿主，所有布局场景都通过真实Vue挂载和DOM事件验证。 */
+function createLayoutApp(setup: () => () => ReturnType<typeof h>) {
+  return createApp({ setup });
+}
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
   vi.unstubAllGlobals();
 });
 
 describe("2D画布布局", () => {
-  it("内容面板保持200～400px，图标栏和边框单独预留，范围内画布保持16:9", () => {
-    for (const width of [1062, 1162, 1262]) {
-      const panel = getResultPanelWidth(width, 450, 12);
-      expect((width - panel - 12) / 450).toBeCloseTo(16 / 9);
-      const contentWidth = panel - 48 - 2;
-      expect(contentWidth).toBeGreaterThanOrEqual(200);
-      expect(contentWidth).toBeLessThanOrEqual(400);
-    }
-    expect(getResultPanelWidth(900, 450, 12) - 48 - 2).toBe(200);
-    expect(getResultPanelWidth(1400, 450, 12) - 48 - 2).toBe(400);
-    expect(getResultPanelWidth(900, 450, 12, 64) - 64 - 2).toBe(200);
-  });
-
-  it("响应容器和时间轴高度变化，重新显示恢复计算并清理观察器", async () => {
-    let notifyResize!: () => void;
-    let pendingFrame: FrameRequestCallback | undefined;
-    const observe = vi.fn();
-    const disconnect = vi.fn();
-    const cancelFrame = vi.fn();
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(callback: () => void) {
-          notifyResize = callback;
-        }
-        observe = observe;
-        disconnect = disconnect;
-      },
-    );
-    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-      pendingFrame = callback;
-      return 1;
-    });
-    vi.stubGlobal("cancelAnimationFrame", cancelFrame);
+  it("左边缘拖动调宽并保持手动尺寸，限制内容宽度并在各结束路径停止", async () => {
     const container = document.createElement("div");
     container.style.rowGap = "12px";
+    container.getBoundingClientRect = () => new DOMRect(0, 0, 1112, 600);
     const canvas = document.createElement("section");
-    let width = 1112;
-    let height = 450;
-    container.getBoundingClientRect = () => new DOMRect(0, 0, width, 600);
-    canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, height);
+    canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 450);
     const stage = ref<HTMLElement>(container);
-    const canvasRef = ref<HTMLElement>(canvas);
-    const app = createApp({
-      setup() {
-        const layout = useWorkbenchLayout(
-          () => stage.value,
-          () => canvasRef.value,
-        );
-        return () => h("div", { style: layout.style.value });
-      },
-    });
+    const open = ref(true);
     const host = document.createElement("div");
+    const app = createLayoutApp(() => {
+      const layout = useWorkbenchLayout(
+        () => stage.value,
+        () => canvas,
+        () => open.value,
+      );
+      return () =>
+        h("div", { style: layout.style.value }, [
+          h("div", { onPointerdown: layout.startResize }),
+        ]);
+    });
     app.mount(host);
     cleanups.push(() => app.unmount());
-    const panelWidth = () =>
-      Number.parseFloat(
-        host.firstElementChild!.getAttribute("style")!.split(":")[1]!,
-      );
-    // 开合只改变画布宽度，不改变计算输入，重开仍得到同一面板宽度。
-    expect(panelWidth()).toBe(300);
-    expect(observe.mock.calls.map(([element]) => element)).toEqual([
-      container,
-      canvas,
-    ]);
-    notifyResize();
-    pendingFrame!(0);
+    const root = host.firstElementChild as HTMLElement;
+    const handle = root.firstElementChild as HTMLElement;
+    const capture = vi.fn();
+    const release = vi.fn();
+    Object.assign(handle, {
+      setPointerCapture: capture,
+      hasPointerCapture: () => true,
+      releasePointerCapture: release,
+    });
+    /** 使用实际DOM事件验证启动、窗口移动及取消，不直接调用内部实现。 */
+    function pointer(
+      target: EventTarget,
+      type: string,
+      x: number,
+      button = 0,
+      id = 1,
+    ) {
+      const event = new MouseEvent(type, {
+        clientX: x,
+        button,
+        cancelable: true,
+      });
+      Object.defineProperty(event, "pointerId", { value: id });
+      target.dispatchEvent(event);
+    }
+    const width = () => root.style.getPropertyValue("--iaw-result-panel-width");
+    expect(width()).toBe("370px");
+    pointer(handle, "pointerdown", 500, 2);
+    expect(capture).not.toHaveBeenCalled();
+    pointer(handle, "pointerdown", 500);
+    pointer(window, "pointermove", 450);
     await nextTick();
-    expect(panelWidth()).toBe(300);
+    expect(width()).toBe("420px");
+    expect(root.style.getPropertyValue("--iaw-panel-width-transition")).toBe(
+      "none",
+    );
+    pointer(window, "pointermove", 100);
+    await nextTick();
+    expect(width()).toBe("450px");
+    pointer(window, "pointermove", 1000);
+    await nextTick();
+    expect(width()).toBe("250px");
+    pointer(window, "pointermove", 450);
+    pointer(window, "pointerup", 450, 0, 2);
+    pointer(window, "pointermove", 400);
+    await nextTick();
+    expect(width()).toBe("450px");
+    pointer(window, "pointerup", 400);
+    pointer(window, "pointermove", 200);
+    await nextTick();
+    expect(width()).toBe("450px");
+    expect(release).toHaveBeenCalledWith(1);
 
-    // 时间轴压缩画布高度后重新分配横向空间。
-    height = 400;
-    notifyResize();
-    pendingFrame!(0);
+    // 宿主替换也保留手动宽度，不再使用容器比例重新分配空间。
+    const replacement = container.cloneNode() as HTMLElement;
+    replacement.getBoundingClientRect = () => new DOMRect(0, 0, 1300, 600);
+    stage.value = replacement;
     await nextTick();
-    expect(panelWidth()).toBeCloseTo(388.889);
-    width = 1500;
-    notifyResize();
-    pendingFrame!(0);
-    await nextTick();
-    expect(panelWidth()).toBe(450);
-    width = 800;
-    notifyResize();
-    pendingFrame!(0);
-    await nextTick();
-    expect(panelWidth()).toBe(250);
-
-    // 隐藏时不将面板压到下限，恢复布局后继续响应。
-    height = 0;
-    notifyResize();
-    pendingFrame!(0);
-    await nextTick();
-    expect(panelWidth()).toBe(250);
-    height = 450;
-    width = 1112;
-    notifyResize();
-    pendingFrame!(0);
-    await nextTick();
-    expect(panelWidth()).toBe(300);
-    notifyResize();
+    expect(width()).toBe("450px");
+    for (const end of [
+      "pointercancel",
+      "lostpointercapture",
+      "blur",
+      "close",
+    ]) {
+      pointer(handle, "pointerdown", 500);
+      if (end === "close") {
+        open.value = false;
+        await nextTick();
+      } else if (end === "blur") window.dispatchEvent(new Event("blur"));
+      else pointer(end === "lostpointercapture" ? handle : window, end, 500);
+      pointer(window, "pointermove", 200);
+      await nextTick();
+      expect(width()).toBe("450px");
+      open.value = true;
+      await nextTick();
+    }
+    pointer(handle, "pointerdown", 500);
     cleanups.pop()!();
-    expect(disconnect).toHaveBeenCalled();
-    expect(cancelFrame).toHaveBeenCalledWith(1);
+    expect(release).toHaveBeenCalledTimes(6);
+    pointer(window, "pointermove", 200);
   });
+
+  it.each([
+    [900, 600],
+    [1440, 900],
+    [2560, 1440],
+  ])(
+    "defaults to 320px content at %ix%i and keeps width when canvas changes",
+    async (width, height) => {
+      const stage = ref<HTMLElement>();
+      const canvas = ref<HTMLElement>();
+      const open = ref(true);
+      const host = document.createElement("div");
+      const app = createLayoutApp(() => {
+        const layout = useWorkbenchLayout(
+          () => stage.value,
+          () => canvas.value,
+          () => open.value,
+        );
+        return () => h("div", { style: layout.style.value });
+      });
+      app.mount(host);
+      cleanups.push(() => app.unmount());
+      const panelWidth = () =>
+        (host.firstElementChild as HTMLElement).style.getPropertyValue(
+          "--iaw-result-panel-width",
+        );
+      expect(panelWidth()).toBe("370px");
+      const container = document.createElement("div");
+      container.getBoundingClientRect = () => new DOMRect(0, 0, width, height);
+      const image = document.createElement("section");
+      image.getBoundingClientRect = () =>
+        new DOMRect(0, 0, width - 450, height - 150);
+      stage.value = container;
+      canvas.value = image;
+      await nextTick();
+      expect(panelWidth()).toBe("370px");
+      for (const size of [0, 300, 1000]) {
+        const nextCanvas = document.createElement("section");
+        nextCanvas.getBoundingClientRect = () => new DOMRect(0, 0, size, size);
+        canvas.value = nextCanvas;
+        window.dispatchEvent(new Event("resize"));
+        await nextTick();
+        expect(panelWidth()).toBe("370px");
+      }
+      open.value = false;
+      await nextTick();
+      open.value = true;
+      await nextTick();
+      expect(panelWidth()).toBe("370px");
+    },
+  );
 });

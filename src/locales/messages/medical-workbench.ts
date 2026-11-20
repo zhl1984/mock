@@ -1,4 +1,18 @@
 export default {
+  review: {
+    reviewer: "当前审核员",
+    content: "批注内容",
+    type: "批注类型",
+    required: "必须修改",
+    suggested: "建议修改",
+    cancel: "取消",
+    save: "保存",
+    confirm: "确认",
+    rejectTitle: "确认驳回",
+    rejectPrompt: "确定驳回当前样本吗？",
+    clearTitle: "清除标注数据",
+    clearPrompt: "确认清除当前样本的标注和测量？影像及审核记录将保留。",
+  },
   title: "顺昌医疗影像标注设计器",
   canvas: "医疗影像标注画布",
   selection: "选择工具",

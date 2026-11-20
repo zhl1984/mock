@@ -13,7 +13,7 @@ type SelectOption = { label: string; value: string };
 
 const statisticScope = ref("all");
 const projectType = ref("all");
-const statisticPeriod = ref("7d");
+const statisticPeriod = ref("30d");
 const refreshing = ref(false);
 const userStore = useUserStore();
 /** 仅为指定账号保留面板静态数据，其余账号统一展示零值。 */

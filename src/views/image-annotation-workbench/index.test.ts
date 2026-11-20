@@ -162,6 +162,7 @@ afterEach(() => {
   dispose();
   message.destroy();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 /** 挂载真实工作台，保留页面按钮和 mock API 的保存协作。 */
@@ -198,6 +199,37 @@ function click(page: HTMLElement, label: string): void {
 }
 
 describe("图像标注保存操作", () => {
+  it("生产环境缺少structuredClone时完成初始化，允许绘制并可切换审核模式", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubGlobal("structuredClone", undefined);
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+    expect(message.error).not.toHaveBeenCalled();
+    click(page, "绘制测试矩形");
+    await nextTick();
+    const snapshot = await readImageAnnotationMock("sample-1");
+    expect(snapshot.results.some((item) => item.shape === "rectangle")).toBe(
+      true,
+    );
+    click(page, "工作台配置");
+    await vi.waitFor(() =>
+      expect(document.querySelector("#aws-quality-mode")).not.toBeNull(),
+    );
+    const quality =
+      document.querySelector<HTMLButtonElement>("#aws-quality-mode")!;
+    expect(quality).not.toBeNull();
+    expect(quality.disabled).toBe(false);
+    quality.click();
+    await nextTick();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "image-annotation-quality",
+    });
+  });
+
   it.each(["current", "other-frame", "global"])(
     "异常卡片定位 %s 对象不打开属性，保留异常页签及对象数据",
     async (target) => {

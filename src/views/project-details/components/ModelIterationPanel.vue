@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { graphic } from "echarts";
@@ -161,18 +162,18 @@ const option = computed<EChartsOption>(() => ({
           </div>
           <div class="mip-segment-summary">
             <div>
-              <strong class="font-xxl">{{
-                annotationSummary.manualCount
-              }}</strong>
-              <span class="font-xs">{{
+              <strong
+                ><StatisticValue :value="annotationSummary.manualCount"
+              /></strong>
+              <span class="statistic-card-title font-xs">{{
                 t("projectManagement.detail.modelIteration.chart.manual")
               }}</span>
             </div>
             <div>
-              <strong class="font-xxl">{{
-                annotationSummary.modelCount
-              }}</strong>
-              <span class="font-xs">{{
+              <strong
+                ><StatisticValue :value="annotationSummary.modelCount"
+              /></strong>
+              <span class="statistic-card-title font-xs">{{
                 t("projectManagement.detail.modelIteration.chart.preLabel")
               }}</span>
             </div>
@@ -315,7 +316,7 @@ const option = computed<EChartsOption>(() => ({
   font-weight: 400;
   line-height: 1;
 }
-.mip-segment-summary span,
+.mip-segment-summary > div > span,
 .mip-segment-labels {
   color: var(--dm-text-2);
 }

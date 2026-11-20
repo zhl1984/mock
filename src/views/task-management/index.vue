@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -175,11 +176,13 @@ const taskRows = computed(() => mockRows);
             <component :is="item.icon" />
           </div>
           <div class="task-management-stat-content">
-            <div class="task-management-stat-label font-xs">
+            <div
+              class="task-management-stat-label statistic-card-title font-xs"
+            >
               {{ item.label }}
             </div>
-            <div class="task-management-stat-value font-xxl">
-              {{ item.value }}
+            <div class="task-management-stat-value">
+              <StatisticValue :value="item.value" />
             </div>
           </div>
         </div>

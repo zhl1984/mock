@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
-  CloseCircleOutlined,
   CommentOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -10,11 +9,10 @@ import {
   EyeOutlined,
   CaretDownOutlined,
   CaretRightOutlined,
-  FilterOutlined,
   MessageOutlined,
   ScanOutlined,
-  SearchOutlined,
   WarningOutlined,
+  ProfileOutlined,
 } from "@ant-design/icons-vue";
 import {
   type ImageValidationIssue,
@@ -24,7 +22,16 @@ import type { ImageAnnotationComment, ImageAnnotationResult } from "../types";
 import { createInitialImageAnnotationComments } from "../mock-data";
 import AnnotationDetailPanel from "./AnnotationDetailPanel.vue";
 import AnnotationValidationList from "./AnnotationValidationList.vue";
+import AnnotationFunctionPanel from "./AnnotationFunctionPanel.vue";
+import AnnotationPanelDock from "./AnnotationPanelDock.vue";
+import AnnotationPanelHeader from "./AnnotationPanelHeader.vue";
+import AnnotationPanelSearch from "./AnnotationPanelSearch.vue";
+import AnnotationPanelDivider from "./AnnotationPanelDivider.vue";
+import AnnotationPanelModeButton from "./AnnotationPanelModeButton.vue";
+import { useFunctionPanels, type FunctionPanelTab } from "../useFunctionPanels";
+import type { FloatingPanelState } from "../useFloatingPanel";
 import { useDraggableDetailPanel } from "../useDraggableDetailPanel";
+import { useDockedPanelHeights } from "../useDockedPanelHeights";
 import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
 import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 import {
@@ -36,6 +43,8 @@ import {
 const { t } = useI18n();
 const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
 const props = defineProps<{
+  dockable?: boolean;
+  resizable?: boolean;
   canvasElement?: HTMLElement;
   light?: boolean;
   results: ImageAnnotationResult[];
@@ -59,6 +68,7 @@ const props = defineProps<{
   };
 }>();
 const emit = defineEmits<{
+  resizeStart: [event: PointerEvent];
   select: [resultId: string];
   panelOpenChange: [open: boolean];
   qualityComment: [resultId: string];
@@ -76,14 +86,49 @@ const emit = defineEmits<{
   updateResult: [patch: Partial<ImageAnnotationResult>];
   attributeSync: [];
 }>();
-type PanelTab = "results" | "comments" | "validation";
-const activeTab = ref<PanelTab>("results");
-const panelOpen = ref(true);
+type PanelTab = FunctionPanelTab;
+const {
+  activeTab,
+  unfixedActiveTab,
+  panels,
+  railTabs,
+  dockedOpen: panelOpen,
+  frontTab,
+  open: openPanel,
+  close: closePanel,
+  setMode,
+} = useFunctionPanels(
+  () => Boolean(props.showValidation),
+  () => Boolean(props.dockable),
+);
+const floatingStates = reactive<Record<PanelTab, FloatingPanelState>>({
+  results: { manualSize: false },
+  comments: { manualSize: false },
+  validation: { manualSize: false },
+  attributes: { manualSize: false },
+});
+const dock = ref<InstanceType<typeof AnnotationPanelDock>>();
+const stackRoot = computed(() => dock.value?.stackElement);
+const dockedKeys = computed(() =>
+  panels.value
+    .filter((pane) => pane.mode !== "floating")
+    .map((pane) => (pane.mode === "unfixed" ? "unfixed" : pane.tab)),
+);
+const {
+  heights,
+  start: startHeightResize,
+  handleKeydown: handleHeightKeydown,
+} = useDockedPanelHeights(stackRoot, () => dockedKeys.value);
+// 布局只为停靠面板预留横向空间，悬窗不占用画布宽度。
+watch(panelOpen, (open) => emit("panelOpenChange", open), { immediate: true });
 // 属性面板的显隐独立于对象选择，关闭后仍可继续操作当前对象。
 const detailOpen = ref(false);
-const keyword = ref("");
-// 异常搜索独立保存，切换批注或对象页签不会互相影响。
-const validationKeyword = ref("");
+const keywords = ref<Record<PanelTab, string>>({
+  results: "",
+  comments: "",
+  validation: "",
+  attributes: "",
+});
 // 页面提供全样本校验结果；独立使用面板时从传入对象实时推导。
 const validationIssues = computed(() =>
   props.showValidation
@@ -92,33 +137,68 @@ const validationIssues = computed(() =>
 );
 // 角标始终显示全部异常数，搜索仅过滤下面的列表。
 const validationCount = computed(() => validationIssues.value.length);
-const validationCountDisplay = computed(() =>
-  validationCount.value > 99 ? "99+" : validationCount.value,
+const panelDescriptors = computed(() =>
+  panels.value.map((panel) => ({
+    ...panel,
+    heightStyle:
+      props.dockable && panel.mode !== "floating"
+        ? {
+            height: `${heights.value[panel.mode === "unfixed" ? "unfixed" : panel.tab] ?? 200}px`,
+            flex: "0 0 auto",
+          }
+        : undefined,
+    splitIndex:
+      panel.mode === "floating"
+        ? -1
+        : dockedKeys.value.indexOf(
+            panel.mode === "unfixed" ? "unfixed" : panel.tab,
+          ) - 1,
+    title:
+      panel.tab === "validation"
+        ? t("imageAnnotationValidation.title")
+        : panel.tab === "attributes"
+          ? t("imageAnnotationWorkbench.panelMode.attributes")
+          : panel.tab === "results"
+            ? "标注对象"
+            : "审核批注",
+    searchLabel:
+      panel.tab === "validation"
+        ? t("imageAnnotationValidation.search")
+        : panel.tab === "results"
+          ? "搜索标签名称"
+          : "搜索批注",
+    placeholder:
+      panel.tab === "validation"
+        ? t("imageAnnotationValidation.placeholder")
+        : panel.tab === "results"
+          ? "请输入对象名称"
+          : t("imageAnnotationWorkbench.commentPlaceholder"),
+    closeLabel:
+      panel.tab === "validation"
+        ? t("imageAnnotationValidation.close")
+        : panel.tab === "attributes"
+          ? "关闭对象属性"
+          : panel.tab === "results"
+            ? "关闭标注对象面板"
+            : "关闭审核批注面板",
+  })),
 );
-const searchKeyword = computed({
-  get: () =>
-    activeTab.value === "validation" ? validationKeyword.value : keyword.value,
-  set: (value: string) => {
-    if (activeTab.value === "validation") validationKeyword.value = value;
-    else keyword.value = value;
-  },
-});
-const searchLabel = computed(() => {
-  if (activeTab.value === "validation")
-    return t("imageAnnotationValidation.search");
-  return activeTab.value === "results" ? "搜索标签名称" : "搜索批注";
-});
-const searchPlaceholder = computed(() => {
-  if (activeTab.value === "validation")
-    return t("imageAnnotationValidation.placeholder");
-  return activeTab.value === "results"
-    ? "请输入对象名称"
-    : t("imageAnnotationWorkbench.commentPlaceholder");
-});
-const closeLabel = computed(() =>
-  activeTab.value === "validation"
-    ? t("imageAnnotationValidation.close")
-    : "关闭标注对象面板",
+const railDescriptors = computed(() =>
+  [
+    { tab: "results" as const, title: "标注对象", icon: ScanOutlined },
+    {
+      tab: "attributes" as const,
+      title: t("imageAnnotationWorkbench.panelMode.attributes"),
+      icon: ProfileOutlined,
+    },
+    { tab: "comments" as const, title: "审核批注", icon: MessageOutlined },
+    {
+      tab: "validation" as const,
+      title: t("imageAnnotationValidation.title"),
+      icon: WarningOutlined,
+      count: validationCount.value,
+    },
+  ].filter((item) => railTabs.value.includes(item.tab)),
 );
 // 样本恢复和新增批注会整体替换父级数组；显式空数组不能回落到预置批注。
 const commentItems = computed(
@@ -143,18 +223,13 @@ function isCommentTargetDeleted(comment: ImageAnnotationComment): boolean {
 }
 const expandedLabels = ref<Record<string, boolean>>({});
 const globalTagsExpanded = ref(false);
-const panelRoot = ref<HTMLElement>();
+const panelRoot = computed(() => dock.value?.element);
 const detailSlot = ref<HTMLElement>();
 const {
   style: detailStyle,
   dragging: detailDragging,
   start: startDetailDrag,
 } = useDraggableDetailPanel(() => props.canvasElement, detailSlot);
-const activeContentTitle = computed(() => {
-  if (activeTab.value === "validation")
-    return t("imageAnnotationValidation.title");
-  return activeTab.value === "results" ? "标注对象" : "审核批注";
-});
 const labels = computed(() => [
   ...new Set(
     props.results
@@ -166,7 +241,7 @@ const globalTags = computed(() =>
   props.results.filter((result) => result.isGlobalTag),
 );
 const filteredResults = computed(() => {
-  const normalizedKeyword = keyword.value.trim().toLowerCase();
+  const normalizedKeyword = keywords.value.results.trim().toLowerCase();
   return props.results.filter((result) => {
     return (
       !normalizedKeyword ||
@@ -205,21 +280,22 @@ const reviewingCard = computed(() =>
 const filteredReviewCards = computed<
   Array<ReviewCommentCard & { isReviewing: boolean }>
 >(() => {
-  const cards = filterReviewComments(reviewCards.value, keyword.value).map(
-    (card) => ({
-      ...card,
-      // 搜索只影响展示，不改变正在进行的审核批次。
-      isReviewing: Boolean(
-        props.isQualityMode && card.id === reviewingCard.value?.id,
-      ),
-    }),
-  );
+  const cards = filterReviewComments(
+    reviewCards.value,
+    keywords.value.comments,
+  ).map((card) => ({
+    ...card,
+    // 搜索只影响展示，不改变正在进行的审核批次。
+    isReviewing: Boolean(
+      props.isQualityMode && card.id === reviewingCard.value?.id,
+    ),
+  }));
   if (!props.isQualityMode) return cards;
   const currentCard = cards.find((card) => card.isReviewing);
   if (currentCard)
     return [currentCard, ...cards.filter((card) => !card.isReviewing)];
   // 搜索时仅保留命中的批注；空卡片只用于未搜索的审核列表，不写入样本数据。
-  if (keyword.value.trim()) return cards;
+  if (keywords.value.comments.trim()) return cards;
   return [
     {
       id: "current-review-placeholder",
@@ -244,9 +320,7 @@ function handleCommentDelete(commentId: string): void {
 
 /** 三类内容共用右侧区域；切换只改变展示，不改标注与审核快照。 */
 function handleTabChange(tab: PanelTab): void {
-  activeTab.value = tab;
-  panelOpen.value = true;
-  emit("panelOpenChange", true);
+  openPanel(tab);
 }
 /** 供审核工具栏直接打开审核批注内容区。 */
 function openComments(): void {
@@ -257,18 +331,21 @@ async function focusResult(
   result: ImageAnnotationResult,
   options?: { preserveTab?: boolean; openDetail?: boolean },
 ): Promise<void> {
-  if (options?.openDetail) detailOpen.value = true;
-  keyword.value = "";
+  if (options?.openDetail) {
+    if (props.dockable) openPanel("attributes");
+    else detailOpen.value = true;
+  }
+  keywords.value.results = "";
   if (result.isGlobalTag) {
     globalTagsExpanded.value = true;
   } else {
     expandedLabels.value = { ...expandedLabels.value, [result.label]: true };
   }
-  if (options?.preserveTab) {
-    panelOpen.value = true;
-    emit("panelOpenChange", true);
-  } else {
-    handleTabChange("results");
+  // 创建或显式编辑优先打开属性；普通选择继续保留当前功能。
+  if (!(options?.openDetail && props.dockable)) {
+    if (options?.preserveTab) {
+      if (!panelOpen.value) openPanel(activeTab.value ?? "results");
+    } else handleTabChange("results");
   }
   await nextTick();
   // Esc 或切换移动工具可能在等待渲染期间取消选择，不再把焦点交还旧对象。
@@ -276,15 +353,18 @@ async function focusResult(
   const resultButton = [
     ...(panelRoot.value?.querySelectorAll<HTMLElement>("[data-result-id]") ??
       []),
+    ...(props.canvasElement?.querySelectorAll<HTMLElement>(
+      "[data-result-id]",
+    ) ?? []),
   ].find((element) => element.dataset.resultId === result.id);
   resultButton?.focus({ preventScroll: true });
   resultButton?.scrollIntoView?.({ block: "nearest" });
 }
 /** 关闭内容面板时同步清除详情，避免关闭后仍有悬空详情区。 */
-function handlePanelClose(): void {
-  panelOpen.value = false;
-  emit("panelOpenChange", false);
-  emit("select", "");
+function handlePanelClose(tab: PanelTab): void {
+  closePanel(tab);
+  // 医疗共用组件保留旧的关闭即取消选择行为；2D布局操作不修改选择。
+  if (!props.dockable) emit("select", "");
 }
 /** 仅隐藏对象属性及占位，保留画布、列表和时间轴的对象选择。 */
 function handlePanelCloseDetail(): void {
@@ -293,7 +373,11 @@ function handlePanelCloseDetail(): void {
 /** 仅为当前选中对象切换属性，保留选择和功能页签。 */
 function toggleObjectDetail(): void {
   if (!selectedResult.value) return;
-  detailOpen.value = !detailOpen.value;
+  if (props.dockable) {
+    if (panels.value.some((pane) => pane.tab === "attributes"))
+      closePanel("attributes");
+    else openPanel("attributes");
+  } else detailOpen.value = !detailOpen.value;
 }
 /** 标签分组默认展开，用户折叠状态只保留在当前工作台会话。 */
 function isGroupExpanded(label: string): boolean {
@@ -323,8 +407,17 @@ function handleSelect(resultId: string): void {
 /** 同一对象重复编辑切换面板显隐；切换对象时展示新对象属性并保留选择。 */
 function handleResultEdit(resultId: string): void {
   if (props.storageBusy) return;
-  detailOpen.value = !(detailOpen.value && props.selectedResultId === resultId);
+  const wasSelected = props.selectedResultId === resultId;
+  const wasOpen = panels.value.some((pane) => pane.tab === "attributes");
+  // 先同步选择，避免父级定位回调把刚打开的非固定属性页切回对象列表。
   emit("select", resultId);
+  if (props.dockable) {
+    if (wasOpen && wasSelected) closePanel("attributes");
+    else openPanel("attributes");
+  } else
+    detailOpen.value = !(
+      detailOpen.value && props.selectedResultId === resultId
+    );
 }
 /** 点击可见图标只切换当前对象，避免改变其余标注的展示状态。 */
 function handleVisibilityChange(event: MouseEvent, resultId: string): void {
@@ -365,445 +458,417 @@ function handleQualityCommentSave(): void {
 function handleCommentSelect(labelName: string): void {
   emit("commentSelect", labelName);
 }
-defineExpose({ focusResult, openComments, toggleObjectDetail });
+/** 提交校验拦截时仅打开异常功能，保留当前选择。 */
+function openValidation(): void {
+  openPanel("validation");
+}
+defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
 </script>
 
 <template>
-  <aside
-    ref="panelRoot"
-    class="annotation-result-panel"
-    :class="{
-      'annotation-result-panel--closed': !panelOpen,
-      'annotation-result-panel--light': light,
-    }"
-    aria-label="标注对象面板"
+  <AnnotationPanelDock
+    ref="dock"
+    :open="panelOpen"
+    :dockable="dockable"
+    :resizable="resizable"
+    :light="light"
+    :active-tab="unfixedActiveTab"
+    :tabs="railDescriptors"
+    label="标注对象面板"
+    tabs-label="标注面板页签"
+    @resize-start="emit('resizeStart', $event)"
+    @select="handleTabChange"
   >
-    <div
-      v-if="selectedResult && panelOpen && detailOpen && !externalDetails"
-      ref="detailSlot"
-      class="arp-detail-slot"
-      :class="{ 'arp-detail-slot--dragging': detailDragging }"
-      :style="detailStyle"
-    >
-      <AnnotationDetailPanel
-        :light="props.light"
-        :result="selectedResult"
-        :label-options="labelOptions"
-        :is-global-tag="selectedResult.isGlobalTag"
-        :is-quality-mode="props.isQualityMode"
-        :readonly="props.readonly"
-        :show-quality-comment-action="props.isQualityMode"
-        :quality-comment="props.qualityComment"
-        :storage-busy="props.storageBusy"
-        :required-object-name="props.showValidation"
-        :show-attribute-sync="props.showAttributeSync"
-        :attribute-sync-disabled="props.attributeSyncDisabled"
-        @attribute-sync="emit('attributeSync')"
-        @drag-start="startDetailDrag"
-        @close="handlePanelCloseDetail"
-        @quality-comment="handleQualityCommentOpen"
-        @quality-comment-update="handleQualityCommentUpdate"
-        @quality-comment-save="handleQualityCommentSave"
-        @update="handleResultUpdate"
-      >
-        <template v-if="$slots.attributes" #attributes="slotProps">
-          <slot name="attributes" v-bind="slotProps" />
-        </template>
-      </AnnotationDetailPanel>
-    </div>
-    <div v-if="panelOpen" class="arp-content">
-      <header class="arp-header">
-        <strong>{{ activeContentTitle }}</strong>
-        <button
-          v-if="isQualityMode && activeTab === 'comments'"
-          class="arp-sample-comment"
-          type="button"
-          :title="t('imageAnnotationWorkbench.sampleComment')"
-          :aria-label="t('imageAnnotationWorkbench.sampleComment')"
-          :disabled="storageBusy"
-          @click="emit('sampleComment')"
-        >
-          <CommentOutlined />
-        </button>
-        <button
-          type="button"
-          class="arp-close-button"
-          :aria-label="closeLabel"
-          title="关闭"
-          @click="handlePanelClose"
-        >
-          <CloseCircleOutlined />
-        </button>
-      </header>
-      <slot v-if="activeTab === 'results'" name="llm-details" />
+    <template #detail>
       <div
-        v-if="!$slots['llm-details'] || activeTab !== 'results'"
-        class="arp-search-row"
+        v-if="
+          !dockable && selectedResult && panelDescriptors.length && detailOpen
+        "
+        ref="detailSlot"
+        class="arp-detail-slot"
+        :class="{ 'arp-detail-slot--dragging': detailDragging }"
+        :style="detailStyle"
       >
-        <div class="arp-search">
-          <SearchOutlined /><input
-            v-model="searchKeyword"
-            :aria-label="searchLabel"
-            :placeholder="searchPlaceholder"
-          />
-        </div>
-        <button
-          v-if="activeTab !== 'validation'"
-          type="button"
-          class="arp-filter-button"
-          aria-label="筛选"
-          title="筛选（暂未开放）"
+        <AnnotationDetailPanel
+          :light="props.light"
+          :result="selectedResult"
+          :label-options="labelOptions"
+          :is-global-tag="selectedResult.isGlobalTag"
+          :is-quality-mode="props.isQualityMode"
+          :readonly="props.readonly"
+          :show-quality-comment-action="props.isQualityMode"
+          :quality-comment="props.qualityComment"
+          :storage-busy="props.storageBusy"
+          :required-object-name="props.showValidation"
+          :show-attribute-sync="props.showAttributeSync"
+          :attribute-sync-disabled="props.attributeSyncDisabled"
+          @attribute-sync="emit('attributeSync')"
+          @drag-start="startDetailDrag"
+          @close="handlePanelCloseDetail"
+          @quality-comment="handleQualityCommentOpen"
+          @quality-comment-update="handleQualityCommentUpdate"
+          @quality-comment-save="handleQualityCommentSave"
+          @update="handleResultUpdate"
         >
-          <FilterOutlined />
-        </button>
+          <template v-if="$slots.attributes" #attributes="slotProps">
+            <slot name="attributes" v-bind="slotProps" />
+          </template>
+        </AnnotationDetailPanel>
       </div>
-      <template v-if="activeTab === 'results' && !$slots['llm-details']">
-        <div class="arp-list">
-          <div v-if="groupedResults.length" class="arp-groups-scroll">
-            <section
-              v-for="group in groupedResults"
-              :key="group.label"
-              class="arp-group"
-            >
-              <h3>
-                <span
-                  class="arp-group-dot"
-                  :style="{
-                    backgroundColor: group.color,
-                  }"
-                />{{ group.label }}
-                <em>({{ group.results.length }})</em>
-                <button
-                  type="button"
-                  class="arp-group-eye"
-                  :aria-label="`${group.label}可见性`"
-                  title="切换分组可见性"
-                  @click="handleGroupVisibilityChange(group.label)"
-                >
-                  <EyeOutlined v-if="isGroupVisible(group.label)" />
-                  <EyeInvisibleOutlined v-else />
-                </button>
-                <button
-                  type="button"
-                  class="arp-group-toggle"
-                  :aria-label="`${group.label}${isGroupExpanded(group.label) ? '折叠' : '展开'}`"
-                  @click="handleGroupToggle(group.label)"
-                >
-                  <CaretDownOutlined
-                    v-if="isGroupExpanded(group.label)"
-                  /><CaretRightOutlined v-else />
-                </button>
-              </h3>
-              <template v-if="isGroupExpanded(group.label)">
-                <div
-                  v-for="result in group.results"
-                  :key="result.id"
-                  class="arp-result-row"
-                >
-                  <button
-                    type="button"
-                    class="arp-result"
-                    :data-result-id="result.id"
-                    :class="{
-                      'arp-result--selected': result.id === selectedResultId,
-                    }"
-                    @click="handleSelect(result.id)"
-                  >
-                    <span class="arp-result-index">{{ result.order }}</span
-                    ><span class="arp-result-name"
-                      >{{ result.label }}{{ result.order }}</span
-                    ><span
-                      class="arp-result-source"
-                      :class="{
-                        'arp-result-source--ai': result.isAiSuggestion,
-                        'arp-result-source--manual': !result.isAiSuggestion,
-                      }"
-                      ><template v-if="result.isAiSuggestion"
-                        ><span>A</span><span>I</span></template
-                      ><template v-else
-                        ><span>人</span><span>工</span></template
-                      ></span
-                    >
-                    <EyeOutlined
-                      v-if="result.visible"
-                      class="arp-visible"
-                      @click="handleVisibilityChange($event, result.id)"
-                    /><EyeInvisibleOutlined
-                      v-else
-                      class="arp-visible"
-                      @click="handleVisibilityChange($event, result.id)"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    class="arp-result-edit font-sm"
-                    :disabled="props.storageBusy"
-                    :title="t('imageAnnotationWorkbench.editResult')"
-                    :aria-label="`${t('imageAnnotationWorkbench.editResult')} ${result.label}${result.order}`"
-                    @click="handleResultEdit(result.id)"
-                  >
-                    <EditOutlined />
-                  </button>
-                  <button
-                    v-if="!props.isQualityMode"
-                    type="button"
-                    class="arp-result-delete font-sm"
-                    :disabled="props.readonly || props.storageBusy"
-                    :title="t('imageAnnotationWorkbench.deleteResult')"
-                    :aria-label="`${t('imageAnnotationWorkbench.deleteResult')} ${result.label}${result.order}`"
-                    @click="handleResultDelete(result.id)"
-                  >
-                    <DeleteOutlined />
-                  </button>
-                </div>
-              </template>
-            </section>
-          </div>
-          <a-empty v-else class="arp-empty" description="暂无匹配的标注对象" />
-          <section
-            v-if="globalTags.length"
-            class="arp-global-group"
-            :class="{ 'arp-global-group--expanded': globalTagsExpanded }"
-          >
-            <button
-              type="button"
-              class="arp-global-header"
-              :aria-expanded="globalTagsExpanded"
-              @click="handleGlobalTagsToggle"
-            >
-              <span class="arp-group-dot" />
-              <span class="arp-global-title">全局标签</span>
-              <CaretDownOutlined v-if="globalTagsExpanded" />
-              <CaretRightOutlined v-else />
-            </button>
-            <div v-if="globalTagsExpanded" class="arp-global-items">
-              <button
-                v-for="tag in globalTags"
-                :key="tag.id"
-                type="button"
-                class="arp-result arp-global-result"
-                :data-result-id="tag.id"
-                :class="{
-                  'arp-result--selected': tag.id === selectedResultId,
-                }"
-                @click="handleSelect(tag.id)"
-              >
-                <span class="arp-result-index">{{ tag.order }}</span>
-                <span class="arp-result-name">{{ tag.labelName }}</span>
-              </button>
-            </div>
-          </section>
-        </div>
-      </template>
-      <AnnotationValidationList
-        v-else-if="activeTab === 'validation'"
-        :keyword="validationKeyword"
-        :issues="validationIssues"
-        @select="emit('validationSelect', $event)"
-      />
-      <div v-else class="arp-comments-list">
-        <a-empty
-          v-if="!filteredReviewCards.length"
-          class="arp-empty"
-          description="暂无匹配的批注"
+    </template>
+    <template #default>
+      <template v-for="pane in panelDescriptors" :key="pane.tab">
+        <AnnotationPanelDivider
+          v-if="dockable && pane.splitIndex >= 0"
+          :label="t('imageAnnotationWorkbench.panelMode.resizeHeight')"
+          @resize-start="startHeightResize($event, pane.splitIndex)"
+          @resize-key="handleHeightKeydown($event, pane.splitIndex)"
         />
-        <template v-else>
-          <article
-            v-for="card in filteredReviewCards"
-            :key="card.id"
-            class="arp-review-card"
+        <AnnotationFunctionPanel
+          :docked-style="pane.heightStyle"
+          :mode="pane.mode"
+          :title="pane.title"
+          :canvas-element="canvasElement"
+          :front="frontTab === pane.tab"
+          :light="light"
+          :dockable="dockable"
+          :floating-state="floatingStates[pane.tab]"
+          @activate="frontTab = pane.tab"
+        >
+          <div
+            v-if="pane.tab === 'attributes' && selectedResult"
+            class="arp-content arp-attributes-pane"
           >
-            <header class="arp-review-header">
-              <span v-if="card.isReviewing" class="arp-review-date font-sm">{{
-                t("imageAnnotationWorkbench.reviewInProgress")
-              }}</span>
-              <time
-                v-else
-                class="arp-review-date font-sm"
-                :datetime="card.createdAt"
-                :aria-label="t('imageAnnotationWorkbench.reviewDate')"
-                >{{
-                  card.createdAtDisplay ||
-                  t("imageAnnotationWorkbench.unknownReviewDate")
-                }}</time
-              >
-              <div class="arp-review-reviewer font-sm">
-                <span>{{ t("imageAnnotationWorkbench.reviewer") }}：</span>
-                <span class="arp-review-name">{{
-                  card.reviewer || t("imageAnnotationWorkbench.unknownReviewer")
-                }}</span>
-              </div>
-            </header>
-            <div v-if="!card.comments.length" class="arp-review-empty font-sm">
-              暂无
-            </div>
-            <section
-              v-for="comment in card.comments"
-              :key="comment.id"
-              class="arp-comment"
-              :class="{
-                'arp-comment--deleted': isCommentTargetDeleted(comment),
-              }"
-              @click="handleCommentSelect(comment.labelName)"
+            <AnnotationDetailPanel
+              :light="light"
+              :result="selectedResult"
+              :label-options="labelOptions"
+              :is-global-tag="selectedResult.isGlobalTag"
+              :is-quality-mode="isQualityMode"
+              :readonly="readonly"
+              :show-quality-comment-action="isQualityMode"
+              :quality-comment="qualityComment"
+              :storage-busy="storageBusy"
+              :required-object-name="showValidation"
+              :show-attribute-sync="showAttributeSync"
+              :attribute-sync-disabled="attributeSyncDisabled"
+              @attribute-sync="emit('attributeSync')"
+              @close="handlePanelClose('attributes')"
+              @quality-comment="handleQualityCommentOpen"
+              @quality-comment-update="handleQualityCommentUpdate"
+              @quality-comment-save="handleQualityCommentSave"
+              @update="handleResultUpdate"
             >
-              <div class="arp-comment-header flex-between">
-                <strong class="arp-comment-label font-base">{{
-                  comment.labelName
-                }}</strong>
-                <span
-                  class="arp-comment-type font-xs"
-                  :class="{
-                    'arp-comment-type--must-fix': comment.type === 'must-fix',
-                    'arp-comment-type--suggestion':
-                      comment.type === 'suggestion',
-                  }"
-                  >{{
-                    t(
-                      comment.type === "must-fix"
-                        ? "imageAnnotationWorkbench.mustFix"
-                        : "imageAnnotationWorkbench.suggestion",
-                    )
-                  }}</span
-                >
-              </div>
-              <div class="arp-comment-body">
-                <div class="arp-comment-reason font-sm">
-                  {{ comment.reason }}
-                </div>
+              <template #header-actions>
+                <AnnotationPanelModeButton
+                  class="arp-attribute-mode-button"
+                  :mode="pane.mode"
+                  :title="pane.title"
+                  :light="light"
+                  @change="setMode('attributes', $event)"
+                />
+              </template>
+              <template v-if="$slots.attributes" #attributes="slotProps"
+                ><slot name="attributes" v-bind="slotProps"
+              /></template>
+            </AnnotationDetailPanel>
+          </div>
+          <div v-else class="arp-content">
+            <AnnotationPanelHeader
+              :title="pane.title"
+              :close-label="pane.closeLabel"
+              close-title="关闭"
+              @close="handlePanelClose(pane.tab)"
+              ><template #before-actions>
                 <button
-                  v-if="card.isReviewing"
+                  v-if="isQualityMode && pane.tab === 'comments'"
+                  class="arp-sample-comment"
                   type="button"
-                  class="arp-comment-delete font-sm"
-                  :disabled="props.storageBusy"
-                  :title="t('imageAnnotationWorkbench.deleteComment')"
-                  :aria-label="`${t('imageAnnotationWorkbench.deleteComment')} ${comment.labelName}`"
-                  @click.stop="handleCommentDelete(comment.id)"
+                  :title="t('imageAnnotationWorkbench.sampleComment')"
+                  :aria-label="t('imageAnnotationWorkbench.sampleComment')"
+                  :disabled="storageBusy"
+                  @click="emit('sampleComment')"
                 >
-                  <DeleteOutlined />
-                </button>
+                  <CommentOutlined />
+                </button> </template
+              ><template #actions
+                ><AnnotationPanelModeButton
+                  v-if="dockable"
+                  class="arp-mode-button"
+                  :mode="pane.mode"
+                  :title="pane.title"
+                  :light="light"
+                  @change="setMode(pane.tab, $event)" /></template
+            ></AnnotationPanelHeader>
+            <AnnotationPanelSearch
+              v-if="pane.tab !== 'attributes'"
+              v-model="keywords[pane.tab]"
+              :label="pane.searchLabel"
+              :placeholder="pane.placeholder"
+              :show-filter="pane.tab !== 'validation'"
+              filter-label="筛选"
+              filter-title="筛选（暂未开放）"
+            />
+
+            <div v-if="pane.tab === 'attributes'" class="arp-attributes-empty">
+              {{ t("imageAnnotationTimeline.noObject") }}
+            </div>
+            <template v-else-if="pane.tab === 'results'">
+              <div class="arp-list">
+                <div v-if="groupedResults.length" class="arp-groups-scroll">
+                  <section
+                    v-for="group in groupedResults"
+                    :key="group.label"
+                    class="arp-group"
+                  >
+                    <h3>
+                      <span
+                        class="arp-group-dot"
+                        :style="{
+                          backgroundColor: group.color,
+                        }"
+                      />{{ group.label }}
+                      <em>({{ group.results.length }})</em>
+                      <button
+                        type="button"
+                        class="arp-group-eye"
+                        :aria-label="`${group.label}可见性`"
+                        title="切换分组可见性"
+                        @click="handleGroupVisibilityChange(group.label)"
+                      >
+                        <EyeOutlined v-if="isGroupVisible(group.label)" />
+                        <EyeInvisibleOutlined v-else />
+                      </button>
+                      <button
+                        type="button"
+                        class="arp-group-toggle"
+                        :aria-label="`${group.label}${isGroupExpanded(group.label) ? '折叠' : '展开'}`"
+                        @click="handleGroupToggle(group.label)"
+                      >
+                        <CaretDownOutlined
+                          v-if="isGroupExpanded(group.label)"
+                        /><CaretRightOutlined v-else />
+                      </button>
+                    </h3>
+                    <template v-if="isGroupExpanded(group.label)">
+                      <div
+                        v-for="result in group.results"
+                        :key="result.id"
+                        class="arp-result-row"
+                      >
+                        <button
+                          type="button"
+                          class="arp-result"
+                          :data-result-id="result.id"
+                          :class="{
+                            'arp-result--selected':
+                              result.id === selectedResultId,
+                          }"
+                          @click="handleSelect(result.id)"
+                        >
+                          <span class="arp-result-index">{{
+                            result.order
+                          }}</span
+                          ><span class="arp-result-name"
+                            >{{ result.label }}{{ result.order }}</span
+                          ><span
+                            class="arp-result-source"
+                            :class="{
+                              'arp-result-source--ai': result.isAiSuggestion,
+                              'arp-result-source--manual':
+                                !result.isAiSuggestion,
+                            }"
+                            ><template v-if="result.isAiSuggestion"
+                              ><span>A</span><span>I</span></template
+                            ><template v-else
+                              ><span>人</span><span>工</span></template
+                            ></span
+                          >
+                          <EyeOutlined
+                            v-if="result.visible"
+                            class="arp-visible"
+                            @click="handleVisibilityChange($event, result.id)"
+                          /><EyeInvisibleOutlined
+                            v-else
+                            class="arp-visible"
+                            @click="handleVisibilityChange($event, result.id)"
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          class="arp-result-edit font-sm"
+                          :disabled="props.storageBusy"
+                          :title="t('imageAnnotationWorkbench.editResult')"
+                          :aria-label="`${t('imageAnnotationWorkbench.editResult')} ${result.label}${result.order}`"
+                          @click="handleResultEdit(result.id)"
+                        >
+                          <EditOutlined />
+                        </button>
+                        <button
+                          v-if="!props.isQualityMode"
+                          type="button"
+                          class="arp-result-delete font-sm"
+                          :disabled="props.readonly || props.storageBusy"
+                          :title="t('imageAnnotationWorkbench.deleteResult')"
+                          :aria-label="`${t('imageAnnotationWorkbench.deleteResult')} ${result.label}${result.order}`"
+                          @click="handleResultDelete(result.id)"
+                        >
+                          <DeleteOutlined />
+                        </button>
+                      </div>
+                    </template>
+                  </section>
+                </div>
+                <a-empty
+                  v-else
+                  class="arp-empty"
+                  description="暂无匹配的标注对象"
+                />
+                <section
+                  v-if="globalTags.length"
+                  class="arp-global-group"
+                  :class="{ 'arp-global-group--expanded': globalTagsExpanded }"
+                >
+                  <button
+                    type="button"
+                    class="arp-global-header"
+                    :aria-expanded="globalTagsExpanded"
+                    @click="handleGlobalTagsToggle"
+                  >
+                    <span class="arp-group-dot" />
+                    <span class="arp-global-title">全局标签</span>
+                    <CaretDownOutlined v-if="globalTagsExpanded" />
+                    <CaretRightOutlined v-else />
+                  </button>
+                  <div v-if="globalTagsExpanded" class="arp-global-items">
+                    <button
+                      v-for="tag in globalTags"
+                      :key="tag.id"
+                      type="button"
+                      class="arp-result arp-global-result"
+                      :data-result-id="tag.id"
+                      :class="{
+                        'arp-result--selected': tag.id === selectedResultId,
+                      }"
+                      @click="handleSelect(tag.id)"
+                    >
+                      <span class="arp-result-index">{{ tag.order }}</span>
+                      <span class="arp-result-name">{{ tag.labelName }}</span>
+                    </button>
+                  </div>
+                </section>
               </div>
-            </section>
-          </article>
-        </template>
-      </div>
-    </div>
-    <nav class="arp-tabs" aria-label="标注面板页签" role="tablist">
-      <button
-        type="button"
-        role="tab"
-        aria-label="标注对象"
-        title="标注对象"
-        :aria-selected="activeTab === 'results'"
-        :class="{ 'arp-tab--active': activeTab === 'results' }"
-        @click="handleTabChange('results')"
-      >
-        <ScanOutlined />
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-label="审核批注"
-        title="审核批注"
-        :aria-selected="activeTab === 'comments'"
-        :class="{ 'arp-tab--active': activeTab === 'comments' }"
-        @click="handleTabChange('comments')"
-      >
-        <MessageOutlined />
-      </button>
-      <button
-        v-if="showValidation"
-        type="button"
-        role="tab"
-        :aria-label="t('imageAnnotationValidation.title')"
-        :title="t('imageAnnotationValidation.title')"
-        :aria-selected="activeTab === 'validation'"
-        :class="{ 'arp-tab--active': activeTab === 'validation' }"
-        @click="handleTabChange('validation')"
-      >
-        <span class="arp-validation-icon">
-          <WarningOutlined />
-          <sup
-            v-if="validationCount"
-            class="arp-validation-count font-xxs"
-            :aria-label="
-              t('imageAnnotationValidation.count', { count: validationCount })
-            "
-            >{{ validationCountDisplay }}</sup
-          >
-        </span>
-      </button>
-    </nav>
-  </aside>
+            </template>
+            <AnnotationValidationList
+              v-else-if="pane.tab === 'validation'"
+              :keyword="keywords.validation"
+              :issues="validationIssues"
+              @select="emit('validationSelect', $event)"
+            />
+            <div v-else class="arp-comments-list">
+              <a-empty
+                v-if="!filteredReviewCards.length"
+                class="arp-empty"
+                description="暂无匹配的批注"
+              />
+              <template v-else>
+                <article
+                  v-for="card in filteredReviewCards"
+                  :key="card.id"
+                  class="arp-review-card"
+                >
+                  <header class="arp-review-header">
+                    <span
+                      v-if="card.isReviewing"
+                      class="arp-review-date font-sm"
+                      >{{
+                        t("imageAnnotationWorkbench.reviewInProgress")
+                      }}</span
+                    >
+                    <time
+                      v-else
+                      class="arp-review-date font-sm"
+                      :datetime="card.createdAt"
+                      :aria-label="t('imageAnnotationWorkbench.reviewDate')"
+                      >{{
+                        card.createdAtDisplay ||
+                        t("imageAnnotationWorkbench.unknownReviewDate")
+                      }}</time
+                    >
+                    <div class="arp-review-reviewer font-sm">
+                      <span
+                        >{{ t("imageAnnotationWorkbench.reviewer") }}：</span
+                      >
+                      <span class="arp-review-name">{{
+                        card.reviewer ||
+                        t("imageAnnotationWorkbench.unknownReviewer")
+                      }}</span>
+                    </div>
+                  </header>
+                  <div
+                    v-if="!card.comments.length"
+                    class="arp-review-empty font-sm"
+                  >
+                    暂无
+                  </div>
+                  <section
+                    v-for="comment in card.comments"
+                    :key="comment.id"
+                    class="arp-comment"
+                    :class="{
+                      'arp-comment--deleted': isCommentTargetDeleted(comment),
+                    }"
+                    @click="handleCommentSelect(comment.labelName)"
+                  >
+                    <div class="arp-comment-header flex-between">
+                      <strong class="arp-comment-label font-base">{{
+                        comment.labelName
+                      }}</strong>
+                      <span
+                        class="arp-comment-type font-xs"
+                        :class="{
+                          'arp-comment-type--must-fix':
+                            comment.type === 'must-fix',
+                          'arp-comment-type--suggestion':
+                            comment.type === 'suggestion',
+                        }"
+                        >{{
+                          t(
+                            comment.type === "must-fix"
+                              ? "imageAnnotationWorkbench.mustFix"
+                              : "imageAnnotationWorkbench.suggestion",
+                          )
+                        }}</span
+                      >
+                    </div>
+                    <div class="arp-comment-body">
+                      <div class="arp-comment-reason font-sm">
+                        {{ comment.reason }}
+                      </div>
+                      <button
+                        v-if="card.isReviewing"
+                        type="button"
+                        class="arp-comment-delete font-sm"
+                        :disabled="props.storageBusy"
+                        :title="t('imageAnnotationWorkbench.deleteComment')"
+                        :aria-label="`${t('imageAnnotationWorkbench.deleteComment')} ${comment.labelName}`"
+                        @click.stop="handleCommentDelete(comment.id)"
+                      >
+                        <DeleteOutlined />
+                      </button>
+                    </div>
+                  </section>
+                </article>
+              </template>
+            </div>
+          </div>
+        </AnnotationFunctionPanel>
+      </template>
+    </template>
+  </AnnotationPanelDock>
 </template>
 
 <style scoped lang="less">
-// 列表仍各自滚动，隐藏轨道以免深色卡片出现系统白色滚动条。
-.arp-groups-scroll,
-.arp-comments-list,
-.arp-global-items {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-.annotation-result-panel {
-  /* 独立变量覆盖新增内容，避免浅色皮肤只覆盖旧面板选择器而漏掉异常列表。 */
-  --avl-background: var(--iaw-card-bg, #0b1220);
-  --avl-border: var(--iaw-card-border, #20314a);
-  --avl-text: var(--iaw-text, #dce6f5);
-  --avl-text-secondary: var(--iaw-text-secondary, #b7c4d7);
-  --avl-text-muted: var(--iaw-text-muted, #8798b1);
-  box-sizing: border-box;
-  position: absolute;
-  z-index: 10;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  width: var(--iaw-result-panel-width, 358px);
-  overflow: visible;
-  border: 1px solid var(--iaw-card-border, #20314a);
-  border-radius: var(--iaw-card-radius, 8px);
-  background: var(--iaw-card-bg, #0b1220);
-  color: var(--iaw-text, #dce6f5);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
-}
-.annotation-result-panel--closed {
-  width: var(--iaw-function-rail-width, 48px);
-}
-.annotation-result-panel--light {
-  --avl-background: var(--iaw-light-card, #fff);
-  --avl-border: var(--iaw-light-border, #e5e7eb);
-  --avl-text: var(--iaw-light-text-primary, #111827);
-  --avl-text-secondary: var(--iaw-light-text-secondary, #4b5563);
-  --avl-text-muted: var(--iaw-light-text-muted, #6b7280);
-}
-/* 角标锚定图标右上角，不占用页签尺寸或改变图标间距。 */
-.arp-validation-icon {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-}
-.arp-validation-count {
-  position: absolute;
-  top: -5px;
-  right: -7px;
-  display: flex;
-  min-width: 14px;
-  height: 14px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 3px;
-  border-radius: 8px;
-  background: var(--dm-error, #ff4d4f);
-  color: #fff;
-  line-height: 14px;
-  font-weight: 400;
-  box-shadow: 0 0 0 1px var(--avl-background);
-}
 .arp-detail-slot {
   position: absolute;
   z-index: 1;
@@ -832,482 +897,5 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
     );
     width: min(330px, calc(100cqw - 92px));
   }
-}
-.arp-tabs {
-  box-sizing: border-box;
-  display: flex;
-  width: var(--iaw-function-rail-width, 48px);
-  flex: 0 0 var(--iaw-function-rail-width, 48px);
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  padding-top: 0;
-  border-left: 1px solid var(--iaw-card-border, #20314a);
-  border-radius: 0 8px 8px 0;
-  background: var(--iaw-card-bg, #0b1220);
-}
-.annotation-result-panel--closed .arp-tabs {
-  width: 100%;
-  flex: 1;
-  border-left: 0;
-  border-radius: var(--iaw-card-radius, 8px);
-}
-.arp-tabs button {
-  box-sizing: border-box;
-  display: grid;
-  width: 100%;
-  height: var(--iaw-panel-header-height, 48px);
-  flex-shrink: 0;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--iaw-text-muted, #8798b1);
-  cursor: pointer;
-  font-size: 19px;
-}
-.arp-tabs button:hover {
-  color: var(--iaw-text-hover, #eef4ff);
-}
-.arp-tabs button.arp-tab--active {
-  color: var(--dm-primary-hover);
-}
-.arp-content {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 8px 0 0 8px;
-  background: var(--iaw-card-bg, #0b1220);
-}
-.arp-header {
-  box-sizing: border-box;
-  display: flex;
-  height: var(--iaw-panel-header-height, 48px);
-  min-height: var(--iaw-panel-header-height, 48px);
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--iaw-card-border, #20314a);
-}
-.arp-header strong {
-  font-size: 16px;
-}
-.arp-header .arp-close-button {
-  margin-left: auto;
-}
-.arp-sample-comment {
-  align-self: center;
-  line-height: 1;
-}
-.arp-close-button {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: var(--iaw-text-muted, #8798b1);
-  cursor: pointer;
-  font-size: 18px;
-}
-.arp-close-button:hover {
-  color: var(--iaw-text-hover, #eef4ff);
-}
-.arp-search-row {
-  box-sizing: border-box;
-  display: flex;
-  height: 48px;
-  flex: 0 0 48px;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-}
-.arp-search {
-  box-sizing: border-box;
-  display: flex;
-  min-width: 0;
-  height: 32px;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  border: 1px solid var(--iaw-control-border, #2a405d);
-  border-radius: 4px;
-  background: var(--iaw-section-bg, #0f1726);
-  color: var(--iaw-text-muted, #8798b1);
-}
-.arp-search input {
-  width: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--iaw-text, #dce6f5);
-  font-size: 13px;
-}
-.arp-search input::placeholder {
-  color: var(--iaw-text-muted, #8798b1);
-}
-.arp-filter-button {
-  box-sizing: border-box;
-  display: grid;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  place-items: center;
-  border: 1px solid var(--iaw-control-border, #2a405d);
-  border-radius: 4px;
-  background: var(--iaw-section-bg, #0f1726);
-  color: var(--iaw-text-muted, #8798b1);
-  cursor: default;
-  font-size: 17px;
-}
-.arp-list {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border-top: 1px solid var(--iaw-card-border, #20314a);
-}
-.arp-groups-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-.arp-group {
-  padding: 10px 12px 0;
-}
-.arp-group h3 {
-  display: flex;
-  align-items: center;
-  margin: 0 0 8px;
-  color: var(--iaw-text, #dce6f5);
-  font-size: 13px;
-  font-weight: 600;
-}
-.arp-group-eye,
-.arp-group-toggle {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  margin-left: 4px;
-  border: 0;
-  background: transparent;
-  color: var(--iaw-text-muted, #8798b1);
-  cursor: pointer;
-  font-size: 15px;
-}
-.arp-group-eye {
-  margin-left: auto;
-  border-radius: 4px;
-}
-.arp-group-toggle:hover {
-  color: var(--iaw-text-hover, #eef4ff);
-}
-.arp-group em {
-  color: var(--iaw-text-muted, #8798b1);
-  font-style: normal;
-  font-weight: normal;
-}
-.arp-group-dot {
-  width: 7px;
-  height: 7px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: var(--dm-primary);
-}
-.arp-result-row {
-  position: relative;
-}
-.arp-result-row .arp-result {
-  // 操作统一相对对象行定位，文字为两个24px按钮及间隔预留空间。
-  padding-right: 66px;
-}
-.arp-result-row:has(.arp-result-delete) .arp-result {
-  padding-right: 94px;
-}
-.arp-result-edit {
-  position: absolute;
-  top: 6px;
-  right: 34px;
-}
-.arp-result-row:has(.arp-result-delete) .arp-result-edit {
-  right: 62px;
-}
-.arp-result {
-  display: flex;
-  width: 100%;
-  height: 36px;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 5px;
-  padding: 0 9px;
-  border: 1px solid var(--iaw-item-border, #1d2f49);
-  border-radius: 3px;
-  background: var(--iaw-input-bg, #111c2d);
-  color: var(--iaw-text-secondary, #b7c4d7);
-  cursor: pointer;
-  text-align: left;
-}
-.arp-result--selected {
-  border-color: var(--dm-primary);
-  background: color-mix(
-    in srgb,
-    var(--dm-primary) 20%,
-    var(--iaw-card-bg, #0b1220)
-  );
-  color: #e6f4ff;
-}
-.arp-result-index {
-  display: grid;
-  width: 18px;
-  height: 18px;
-  place-items: center;
-  border-radius: 50%;
-  background: #293d58;
-  font-size: 11px;
-}
-.arp-result-name {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.arp-result-source {
-  display: inline-grid;
-  flex: 0 0 2em;
-  grid-template-columns: repeat(2, 1fr);
-  place-items: center;
-  width: 2em;
-  font-size: 11px;
-  font-weight: 600;
-}
-.arp-result-source--ai {
-  color: var(--dm-primary-hover, #4096ff);
-}
-.arp-result-source--manual {
-  color: var(--dm-success, #52c41a);
-}
-.arp-visible {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: inline-flex;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  color: var(--arp-action-color, var(--iaw-text-muted, #8798b1));
-}
-.arp-result-row:has(.arp-result-delete) .arp-visible {
-  right: 34px;
-}
-.arp-result-delete {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-}
-.arp-result-edit,
-.arp-result-delete,
-.arp-comment-delete {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--arp-action-color, var(--iaw-text-muted, #8798b1));
-  cursor: pointer;
-}
-.arp-empty {
-  margin: auto 0;
-}
-.arp-empty :deep(.ant-empty-description) {
-  color: var(--iaw-text-muted, #8798b1);
-}
-.arp-comments-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 12px;
-  border-top: 1px solid var(--iaw-card-border, #20314a);
-}
-.arp-review-empty {
-  padding: 14px 12px;
-  color: var(--arp-review-muted, var(--iaw-text-muted, #8798b1));
-  text-align: left;
-}
-.arp-review-card {
-  overflow: hidden;
-  border: 1px solid var(--arp-review-border, var(--iaw-control-border, #2a405d));
-  border-radius: 6px;
-  background: var(--arp-review-background, var(--iaw-card-bg, #0b1220));
-}
-.arp-review-card + .arp-review-card {
-  margin-top: 12px;
-}
-.arp-review-header {
-  padding: 12px;
-  border-bottom: 1px solid
-    var(--arp-review-border, var(--iaw-control-border, #2a405d));
-  background: var(--arp-review-header-background, var(--iaw-input-bg, #111c2d));
-}
-.arp-review-date {
-  display: block;
-  color: var(--arp-review-text, var(--iaw-text, #dce6f5));
-  font-variant-numeric: tabular-nums;
-  line-height: 1.6;
-}
-.arp-review-reviewer {
-  margin-top: 4px;
-  color: var(--arp-review-muted, var(--iaw-text-secondary, #b7c4d7));
-  line-height: 1.6;
-}
-.arp-review-name {
-  overflow-wrap: anywhere;
-}
-.arp-comment {
-  padding: 14px 12px;
-  color: var(--iaw-text, #dce6f5);
-  cursor: pointer;
-}
-.arp-comment:hover {
-  background: rgb(127 150 175 / 8%);
-}
-.arp-comment--deleted,
-.arp-comment--deleted:hover {
-  --arp-comment-color: var(--arp-deleted-text, #64748b);
-  background: var(--arp-deleted-background, #111827);
-}
-.arp-comment--deleted .arp-comment-header,
-.arp-comment--deleted .arp-comment-label,
-.arp-comment--deleted .arp-comment-reason,
-.arp-comment--deleted .arp-comment-type {
-  color: var(--arp-comment-color);
-}
-.arp-comment + .arp-comment {
-  border-top: 1px solid
-    var(--arp-review-border, var(--iaw-control-border, #2a405d));
-}
-.arp-comment-header {
-  gap: 8px;
-  color: #f0f5fb;
-}
-.arp-comment-label {
-  min-width: 0;
-  color: var(--iaw-text, #dce6f5);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.arp-comment-body {
-  position: relative;
-  margin-top: 8px;
-  // 始终预留操作区，按钮显隐不参与排版，保持卡片尺寸和文本换行一致。
-  padding-right: 32px;
-}
-.arp-comment-reason {
-  min-width: 0;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  line-height: 1.7;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.arp-comment-delete {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
-.arp-visible:hover,
-.arp-group-eye:hover:not(:disabled),
-.arp-result-edit:hover:not(:disabled),
-.arp-result-delete:hover:not(:disabled),
-.arp-comment-delete:hover:not(:disabled) {
-  background: rgb(127 150 175 / 12%);
-}
-.arp-result-edit:focus-visible,
-.arp-result-delete:focus-visible,
-.arp-comment-delete:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-.arp-result-edit:disabled,
-.arp-result-delete:disabled,
-.arp-comment-delete:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-.arp-comment-type {
-  display: inline-flex;
-  flex-shrink: 0;
-  margin-left: auto;
-  padding: 4px 10px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  line-height: 1.2;
-}
-.arp-comment-type--must-fix {
-  color: #f06b6b;
-}
-.arp-comment-type--suggestion {
-  color: #f2ad4b;
-}
-.arp-global-group {
-  flex: 0 0 auto;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--iaw-card-border, #20314a);
-  background: var(--iaw-card-bg, #0b1220);
-}
-.arp-global-group--expanded {
-  // 按内容向上展开，含标题和内边距的整体高度最多占列表可用空间的一半。
-  box-sizing: border-box;
-  display: flex;
-  min-height: 0;
-  max-height: 50%;
-  flex: 0 1 auto;
-  flex-direction: column;
-}
-.arp-global-header {
-  display: flex;
-  width: 100%;
-  height: 30px;
-  flex: 0 0 30px;
-  align-items: center;
-  gap: 7px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--iaw-text, #dce6f5);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-}
-.arp-global-header:hover {
-  color: #e6fffb;
-}
-.arp-global-title {
-  flex: 1;
-}
-.arp-global-result {
-  margin-top: 0;
-  margin-bottom: 0;
-}
-.arp-global-items {
-  flex: 0 1 auto;
-  min-height: 0;
-  padding: 6px 0 0;
-  overflow-y: auto;
-}
-.arp-global-result + .arp-global-result {
-  margin-top: 6px;
 }
 </style>

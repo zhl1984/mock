@@ -1,4 +1,5 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed, onMounted, reactive, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { message, Modal, Tag } from "ant-design-vue";
@@ -531,8 +532,8 @@ onMounted(() => {
           <component :is="card.icon" />
         </div>
         <div class="summary-card__content">
-          <span class="font-xs">{{ card.label }}</span>
-          <strong class="font-xxl">{{ card.value }}</strong>
+          <span class="statistic-card-title font-xs">{{ card.label }}</span>
+          <strong><StatisticValue :value="card.value" /></strong>
         </div>
       </div>
     </div>

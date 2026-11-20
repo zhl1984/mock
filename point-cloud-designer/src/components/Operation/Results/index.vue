@@ -52,22 +52,18 @@
                 </div>
             </div>
         </template>
-        <button
-            type="button"
-            class="pc-result-filter-button"
-            :class="{ 'pc-result-filter-button--active': hasFilters || panelVisible }"
+        <AnnotationPanelFilterButton
+            :label="$$('labelFilter')"
             :title="$$('labelFilter')"
-            :aria-label="$$('labelFilter')"
-            :aria-expanded="panelVisible"
-        >
-            <FilterOutlined />
-        </button>
+            :active="hasFilters"
+            :disabled="editor.state.status === StatusType.Play"
+        />
     </a-popover>
 </template>
 
 <script setup lang="ts">
     import { computed, ref, watch } from 'vue';
-    import { FilterOutlined } from '@ant-design/icons-vue';
+    import AnnotationPanelFilterButton from '../../../../../src/views/image-annotation-workbench/components/AnnotationPanelFilterButton.vue';
     import { useInjectEditor } from '../../../state';
     import { StatusType, SourceType } from 'pc-editor';
     import * as locale from './lang';
@@ -200,29 +196,6 @@
 </script>
 
 <style lang="less">
-    .pc-result-filter-button {
-        display: grid;
-        width: 36px;
-        height: 36px;
-        flex: 0 0 36px;
-        place-items: center;
-        padding: 0;
-        border: 1px solid #2a405d;
-        border-radius: 4px;
-        background: #0f1726;
-        color: #8798b1;
-        cursor: default;
-        font-size: 17px;
-    }
-
-    .pc-result-filter-button:hover,
-    .pc-result-filter-button:focus-visible,
-    .pc-result-filter-button--active {
-        color: #66a8ff;
-        border-color: #2f8cff;
-        background: #16385f;
-    }
-
     .pc-result-filter-popup {
         .ant-popover-inner {
             border: 1px solid #2a405d;

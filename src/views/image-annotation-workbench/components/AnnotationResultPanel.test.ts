@@ -604,9 +604,10 @@ describe("AnnotationResultPanel", () => {
     );
     commentsTab?.click();
     await nextTick();
-    expect(container.querySelector(".arp-header strong")?.textContent).toBe(
-      "审核批注",
-    );
+    expect(
+      container.querySelector(".arp-panel-stack .arp-header strong")
+        ?.textContent,
+    ).toBe("审核批注");
     // 未选中对象时快捷入口不改变隐藏状态。
     panel.value?.toggleObjectDetail();
     await nextTick();
@@ -617,9 +618,10 @@ describe("AnnotationResultPanel", () => {
     await panel.value?.focusResult(result, { openDetail: true });
     await nextTick();
 
-    expect(container.querySelector(".arp-header strong")?.textContent).toBe(
-      "标注对象",
-    );
+    expect(
+      container.querySelector(".arp-panel-stack .arp-header strong")
+        ?.textContent,
+    ).toBe("标注对象");
     expect(container.textContent).toContain("对象属性");
     const focusedResult = container.querySelector<HTMLElement>(
       '[data-result-id="result-1"]',
@@ -635,9 +637,10 @@ describe("AnnotationResultPanel", () => {
     await nextTick();
     await panel.value?.focusResult(result, { preserveTab: true });
     await nextTick();
-    expect(container.querySelector(".arp-header strong")?.textContent).toBe(
-      "审核批注",
-    );
+    expect(
+      container.querySelector(".arp-panel-stack .arp-header strong")
+        ?.textContent,
+    ).toBe("审核批注");
     // 快捷入口只切换详情，不取消选择，也不把审核批注页签切回对象列表。
     panel.value?.toggleObjectDetail();
     await nextTick();
@@ -646,8 +649,9 @@ describe("AnnotationResultPanel", () => {
     await nextTick();
     expect(container.querySelector(".arp-detail-slot")).not.toBeNull();
     expect(selectedResultId.value).toBe(result.id);
-    expect(container.querySelector(".arp-header strong")?.textContent).toBe(
-      "审核批注",
-    );
+    expect(
+      container.querySelector(".arp-panel-stack .arp-header strong")
+        ?.textContent,
+    ).toBe("审核批注");
   });
 });

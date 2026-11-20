@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { useMockFileStorage } from "@/test/mock-file-storage";
+import { getImageAnnotationPromptModels } from "./image-annotation-ai";
 import {
   runImageAnnotationAssistance,
   type ImageAnnotationAssistanceRequest,
@@ -20,6 +21,86 @@ const prompt: ImageAnnotationAssistanceRequest = {
   imageHeight: 300,
 };
 describe("AI 辅助标注配置", () => {
+  it("分割目录固定三个版本，仅3.0应用映射，置信度控制模拟结果", async () => {
+    expect(
+      (await getImageAnnotationPromptModels()).map((model) => model.name),
+    ).toEqual([
+      "Segment Anything 1.0",
+      "Segment Anything 2.0",
+      "Segment Anything 3.0",
+    ]);
+    const request = {
+      ...prompt,
+      modelId: "sam-3",
+      confidence: 0.5,
+      convertToPolygon: true,
+      mappings: [{ sourceLabel: "小轿车", targetLabel: "公交车" }],
+    };
+    expect(await runImageAnnotationAssistance(request)).toMatchObject([
+      { label: "公交车", shape: "polygon" },
+    ]);
+    expect(
+      await runImageAnnotationAssistance({ ...request, modelId: "sam-2" }),
+    ).toMatchObject([{ label: "行人" }]);
+    expect(
+      await runImageAnnotationAssistance({ ...request, confidence: 1 }),
+    ).toEqual([]);
+    await expect(
+      runImageAnnotationAssistance({ ...request, mappings: [] }),
+    ).rejects.toThrow();
+    await expect(
+      runImageAnnotationAssistance({
+        ...request,
+        mappings: [{ sourceLabel: "missing", targetLabel: "行人" }],
+      }),
+    ).rejects.toThrow();
+    await expect(
+      runImageAnnotationAssistance({ ...request, confidence: NaN }),
+    ).rejects.toThrow();
+  });
+  it("项目模型仅接受两个示例标签，在任意选区内生成两个AI对象", async () => {
+    for (const projectLabelIds of [["road-car"], ["road-car", "road-bus"]]) {
+      const region = { x: 67, y: 72, width: 3, height: 4 };
+      const result = await runImageAnnotationAssistance({
+        mode: "model",
+        modelId: "project",
+        confidence: 0,
+        projectLabelIds,
+        region,
+      });
+      expect(result).toHaveLength(2);
+      expect(result.map((item) => item.label)).toEqual(
+        projectLabelIds.length === 1
+          ? ["小轿车", "小轿车"]
+          : ["小轿车", "公交车"],
+      );
+      for (const item of result) {
+        expect(item).toMatchObject({
+          shape: "rectangle",
+          visible: true,
+          isAiSuggestion: true,
+        });
+        expect(item.x).toBeGreaterThanOrEqual(region.x);
+        expect(item.y).toBeGreaterThanOrEqual(region.y);
+        expect(item.x + item.width).toBeLessThanOrEqual(
+          region.x + region.width,
+        );
+        expect(item.y + item.height).toBeLessThanOrEqual(
+          region.y + region.height,
+        );
+      }
+    }
+    for (const projectLabelIds of [[], ["missing"], ["road-car", "missing"]]) {
+      await expect(
+        runImageAnnotationAssistance({
+          mode: "model",
+          modelId: "project",
+          confidence: 0,
+          projectLabelIds,
+        }),
+      ).rejects.toThrow("Invalid project labels");
+    }
+  });
   it("框与单点提示生成可编辑掩膜或按标签颜色渲染的多边形", async () => {
     const [mask] = await runImageAnnotationAssistance(prompt);
     expect(mask).toMatchObject({

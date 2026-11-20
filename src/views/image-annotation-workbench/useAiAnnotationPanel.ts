@@ -6,6 +6,8 @@ import {
   getImageAnnotationAiModels,
   getImageAnnotationPromptModels,
   type ImageAnnotationAiModel,
+  getImageAnnotationProjectLabels,
+  type ProjectAnnotationLabel,
 } from "@/api/image-annotation-ai";
 import type {
   AiAnnotationMode,
@@ -15,7 +17,6 @@ import type {
   ImageAnnotationAssistanceRequest,
 } from "@/api/image-annotation-assistance";
 import { IMAGE_ANNOTATION_LABELS } from "./labelColors";
-import { useAnnotationLabelColors } from "./useAnnotationLabelColors";
 
 export interface AiAnnotationPanelProps {
   light: boolean;
@@ -34,16 +35,23 @@ export function useAiAnnotationPanel(
   onRun: (request: ImageAnnotationAssistanceRequest) => void,
 ) {
   const { t } = useI18n();
-  const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
   const open = ref(false);
   const tab = ref<AiAnnotationMode>("model");
   const models = ref<ImageAnnotationAiModel[]>([]);
   const promptModels = ref<ImageAnnotationAiModel[]>([]);
-  const modelId = ref<string>();
+  const projectLabels = ref<ProjectAnnotationLabel[]>([]);
+  const selectedLabelIds = ref<string[]>([]);
   const promptModelId = ref<string>();
   const autoModelId = ref<string>();
-  const confidence = ref(0.5);
   const threshold = ref(0.5);
+  const promptConfidence = ref(0.5);
+  const promptMappings = ref<AiLabelMapping[]>([]);
+  const supportsPromptMapping = computed(() => promptModelId.value === "sam-3");
+  const promptSourceLabels = computed(
+    () =>
+      promptModels.value.find((model) => model.id === "sam-3")?.labels ?? [],
+  );
+  let promptMappingsInitialized = false;
   const label = ref(IMAGE_ANNOTATION_LABELS[0]);
   const convertToPolygon = ref(false);
   const startWithBox = ref(true);
@@ -62,20 +70,15 @@ export function useAiAnnotationPanel(
   );
   const width = computed(() => props.imageWidth ?? 2560);
   const height = computed(() => props.imageHeight ?? 1440);
-  const confidenceText = computed(() => confidence.value.toFixed(2));
   const thresholdText = computed(() => threshold.value.toFixed(2));
+  const promptConfidenceText = computed(() =>
+    promptConfidence.value.toFixed(2),
+  );
   const options = computed(() =>
     models.value.map((model) => ({ label: model.name, value: model.id })),
   );
   const promptOptions = computed(() =>
     promptModels.value.map((model) => ({ label: model.name, value: model.id })),
-  );
-  const labelOptions = computed(() =>
-    IMAGE_ANNOTATION_LABELS.map((value) => ({
-      label: value,
-      value,
-      color: getImageAnnotationLabelColor(value),
-    })),
   );
   const sourceLabels = computed(
     () =>
@@ -93,9 +96,12 @@ export function useAiAnnotationPanel(
     () =>
       busy.value ||
       (tab.value === "model"
-        ? !modelId.value || modelInvalid.value
+        ? !selectedLabelIds.value.length || modelInvalid.value
         : tab.value === "prompt"
-          ? !promptModelId.value || !label.value || promptInvalid.value
+          ? !promptModelId.value ||
+            !label.value ||
+            promptInvalid.value ||
+            (supportsPromptMapping.value && !promptMappings.value.length)
           : !autoModelId.value || autoInvalid.value || !mappings.value.length),
   );
   let requestVersion = 0;
@@ -112,15 +118,22 @@ export function useAiAnnotationPanel(
     }
     loadingModels.value = true;
     try {
-      const [available, prompts] = await Promise.all([
+      const [available, prompts, labels] = await Promise.all([
         getImageAnnotationAiModels(),
         getImageAnnotationPromptModels(),
+        getImageAnnotationProjectLabels(),
       ]);
       if (version !== requestVersion) return;
       models.value = available;
       promptModels.value = prompts;
-      if (!available.some((model) => model.id === modelId.value))
-        modelId.value = available[0]?.id;
+      if (!promptMappingsInitialized) {
+        resetPromptMappings();
+        promptMappingsInitialized = true;
+      }
+      projectLabels.value = labels;
+      selectedLabelIds.value = selectedLabelIds.value.filter((id) =>
+        labels.some((label) => label.id === id),
+      );
       if (!available.some((model) => model.id === autoModelId.value))
         autoModelId.value = available[0]?.id;
       if (!prompts.some((model) => model.id === promptModelId.value))
@@ -129,7 +142,8 @@ export function useAiAnnotationPanel(
       if (version === requestVersion) {
         models.value = [];
         promptModels.value = [];
-        modelId.value = undefined;
+        projectLabels.value = [];
+        selectedLabelIds.value = [];
         autoModelId.value = undefined;
         promptModelId.value = undefined;
         message.error(t("imageAnnotationAi.modelsFailed"));
@@ -143,8 +157,7 @@ export function useAiAnnotationPanel(
     regionResetKey.value++;
     canvasTask.value = undefined;
     if (tab.value === "model") {
-      modelId.value = models.value[0]?.id;
-      confidence.value = 0.5;
+      selectedLabelIds.value = [];
       modelRegion.value = undefined;
       modelInvalid.value = false;
     }
@@ -155,6 +168,8 @@ export function useAiAnnotationPanel(
       promptInvalid.value = false;
       convertToPolygon.value = false;
       startWithBox.value = true;
+      promptConfidence.value = 0.5;
+      resetPromptMappings();
     }
     if (tab.value === "auto") {
       autoModelId.value = models.value[0]?.id;
@@ -170,14 +185,21 @@ export function useAiAnnotationPanel(
       .filter((value) => IMAGE_ANNOTATION_LABELS.includes(value))
       .map((value) => ({ sourceLabel: value, targetLabel: value }));
   }
+  /** 3.0映射独立保留，切换低版本时不读取或丢弃这份草稿。 */
+  function resetPromptMappings(): void {
+    promptMappings.value = promptSourceLabels.value
+      .filter((value) => IMAGE_ANNOTATION_LABELS.includes(value))
+      .map((value) => ({ sourceLabel: value, targetLabel: value }));
+  }
   /** 推理提交到工作台统一管理身份、撤销和存储。 */
   function handleRun(): void {
     if (cannotRun.value) return;
-    if (tab.value === "model" && modelId.value)
+    if (tab.value === "model")
       onRun({
         mode: "model",
-        modelId: modelId.value,
-        confidence: confidence.value,
+        modelId: "project",
+        confidence: 0,
+        projectLabelIds: [...selectedLabelIds.value],
         region: modelRegion.value ? { ...modelRegion.value } : undefined,
       });
     if (tab.value === "auto" && autoModelId.value)
@@ -197,6 +219,7 @@ export function useAiAnnotationPanel(
   }
   /** 框选标注区域与视觉提示互斥，再次点击可取消。 */
   function handlePickRegion(): void {
+    if (busy.value) return;
     canvasTask.value = canvasTask.value === "region" ? undefined : "region";
   }
   /** 区域配置按页签隔离。 */
@@ -205,6 +228,13 @@ export function useAiAnnotationPanel(
     if (tab.value === "prompt") promptRegion.value = value;
     if (tab.value === "auto") autoRegion.value = value;
     canvasTask.value = undefined;
+  }
+  /** 项目标签多选与其他页签的单标签选择独立保留。 */
+  function toggleProjectLabel(id: string): void {
+    if (busy.value) return;
+    selectedLabelIds.value = selectedLabelIds.value.includes(id)
+      ? selectedLabelIds.value.filter((value) => value !== id)
+      : [...selectedLabelIds.value, id];
   }
   /** 提示须完整位于标注区域，错误不写入结果，允许重新选取。 */
   function handlePrompt(prompt: AiVisualPrompt): void {
@@ -227,8 +257,11 @@ export function useAiAnnotationPanel(
     onRun({
       mode: "prompt",
       modelId: promptModelId.value,
-      confidence: 0,
+      confidence: promptConfidence.value,
       label: label.value,
+      mappings: supportsPromptMapping.value
+        ? promptMappings.value.map((item) => ({ ...item }))
+        : undefined,
       prompt,
       region: promptRegion.value ? { ...promptRegion.value } : undefined,
       convertToPolygon: convertToPolygon.value,
@@ -246,6 +279,10 @@ export function useAiAnnotationPanel(
     }
   }
   watch(autoModelId, resetMappings);
+  // 切换模型终止旧视觉提示，避免新配置接收到旧指针的提交。
+  watch(promptModelId, () => {
+    canvasTask.value = undefined;
+  });
   watch(tab, () => {
     canvasTask.value = undefined;
   });
@@ -285,14 +322,18 @@ export function useAiAnnotationPanel(
   return {
     open,
     tab,
-    modelId,
+    projectLabels,
+    selectedLabelIds,
+    toggleProjectLabel,
     promptModelId,
     autoModelId,
-    confidence,
     threshold,
-    label,
+    promptConfidence,
+    promptConfidenceText,
+    promptMappings,
+    supportsPromptMapping,
+    promptSourceLabels,
     convertToPolygon,
-    startWithBox,
     mappings,
     modelRegion,
     promptRegion,
@@ -306,11 +347,9 @@ export function useAiAnnotationPanel(
     busy,
     width,
     height,
-    confidenceText,
     thresholdText,
     options,
     promptOptions,
-    labelOptions,
     sourceLabels,
     region,
     cannotRun,

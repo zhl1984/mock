@@ -1,41 +1,30 @@
 <template>
     <div class="pc-qc-comments">
-        <header class="arp-header">
-            <strong>{{ qc$('title') }}</strong>
-            <button
-                v-if="isQcMode"
-                class="arp-sample-comment"
-                type="button"
-                :title="qc$('sample')"
-                :aria-label="qc$('sample')"
-                :disabled="busy || !clipId"
-                @click="openSampleComment"
-                ><CommentOutlined
-            /></button>
-            <button
-                type="button"
-                class="arp-close-button"
-                :aria-label="qc$('closePanel')"
-                :title="qc$('close')"
-                @click="emit('close')"
-            >
-                <CloseCircleOutlined />
-            </button>
-        </header>
-        <div class="arp-search-row">
-            <div class="arp-search">
-                <SearchOutlined />
-                <input v-model="keyword" :aria-label="qc$('search')" :placeholder="qc$('placeholder')" />
-            </div>
-            <button
-                type="button"
-                class="arp-filter-button"
-                :aria-label="qc$('filter')"
-                :title="qc$('filter')"
-            >
-                <FilterOutlined />
-            </button>
-        </div>
+        <AnnotationPanelHeader
+            :title="qc$('title')"
+            :close-label="qc$('closePanel')"
+            :close-title="qc$('close')"
+            @close="emit('close')"
+            ><template #before-actions
+                ><button
+                    v-if="isQcMode"
+                    class="arp-sample-comment"
+                    type="button"
+                    :title="qc$('sample')"
+                    :aria-label="qc$('sample')"
+                    :disabled="busy || !clipId"
+                    @click="openSampleComment"
+                    ><CommentOutlined
+                /></button> </template
+            ><template #actions><slot name="header-actions" /></template
+        ></AnnotationPanelHeader>
+        <AnnotationPanelSearch
+            v-model="keyword"
+            :label="qc$('search')"
+            :placeholder="qc$('placeholder')"
+            show-filter
+            :filter-label="qc$('filter')"
+        />
         <div class="arp-comments-list">
             <div v-if="loading" class="arp-review-empty">{{ qc$('loading') }}</div>
             <button v-else-if="failed" class="arp-review-empty" @click="refresh">{{
@@ -105,16 +94,12 @@
 </template>
 
 <script setup lang="ts">
+    import AnnotationPanelHeader from '../../../../src/views/image-annotation-workbench/components/AnnotationPanelHeader.vue';
+    import AnnotationPanelSearch from '../../../../src/views/image-annotation-workbench/components/AnnotationPanelSearch.vue';
     import { computed, onBeforeUnmount, ref, watch } from 'vue';
     import { Event } from 'pc-editor';
     import * as qcLocale from '../Qc/lang';
-    import {
-        CloseCircleOutlined,
-        DeleteOutlined,
-        FilterOutlined,
-        SearchOutlined,
-        CommentOutlined,
-    } from '@ant-design/icons-vue';
+    import { DeleteOutlined, CommentOutlined } from '@ant-design/icons-vue';
     import { useInjectEditor } from '../../state';
     import QcCommentModal from '../Qc/QcCommentModal.vue';
     import useQcComments from '../Qc/useQcComments';
@@ -189,9 +174,7 @@
         if (!complete) return new Set<string>();
         return new Set(
             [...comments.value, ...historyComments.value]
-                .filter((comment) =>
-                    isQcCommentTargetDeleted(comment, tracks, objects),
-                )
+                .filter((comment) => isQcCommentTargetDeleted(comment, tracks, objects))
                 .map((comment) => comment.id),
         );
     });
@@ -277,256 +260,14 @@
     }
 </script>
 
-<style lang="less">
+<style scoped>
     .pc-qc-comments {
         display: flex;
+        min-width: 0;
         min-height: 0;
         height: 100%;
         flex: 1;
         flex-direction: column;
         overflow: hidden;
-        border-radius: 8px 0 0 8px;
-        color: #dce6f5;
-        background: #0b1220;
-        font-family: Avenir, Helvetica, Arial, sans-serif;
-        font-size: 14px;
-        // 与标注对象页共用 2D 基线，避免切换页签时继承旧版组件库行高。
-        line-height: normal;
-        font-synthesis: none;
-        text-rendering: optimizeLegibility;
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
-    }
-    .pc-qc-comments :where(button, input) {
-        font-family: inherit;
-    }
-    .pc-qc-comments .arp-header {
-        display: flex;
-        height: 55px;
-        min-height: 55px;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 0 12px;
-        border-bottom: 1px solid #20314a;
-    }
-    .pc-qc-comments .arp-header strong {
-        font-size: 16px;
-    }
-    .pc-qc-comments .arp-sample-comment {
-        box-sizing: border-box;
-        display: grid;
-        width: 30px;
-        height: 30px;
-        flex-shrink: 0;
-        padding: 0;
-        place-items: center;
-        align-self: center;
-        line-height: 1;
-        border: 1px solid #2a405d;
-        border-radius: 4px;
-        background: #111c2d;
-        color: #b7c4d7;
-        cursor: pointer;
-        font-size: 16px;
-    }
-    .pc-qc-comments .arp-sample-comment:hover:not(:disabled),
-    .pc-qc-comments .arp-sample-comment:focus-visible {
-        border-color: #1668dc;
-        color: #3c89e8;
-    }
-    .pc-qc-comments .arp-sample-comment:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
-    .pc-qc-comments .arp-close-button {
-        display: grid;
-        width: 24px;
-        height: 24px;
-        flex: 0 0 24px;
-        place-items: center;
-        border: 0;
-        background: transparent;
-        color: #9aacbf;
-        cursor: pointer;
-        font-size: 18px;
-    }
-    .pc-qc-comments .arp-header .arp-close-button {
-        margin-left: auto;
-    }
-    .pc-qc-comments .arp-close-button:hover {
-        color: #fff;
-    }
-    .pc-qc-comments .arp-search-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin: 14px 12px 8px;
-    }
-    .pc-qc-comments .arp-search {
-        display: flex;
-        min-width: 0;
-        height: 36px;
-        flex: 1;
-        align-items: center;
-        gap: 8px;
-        padding: 0 10px;
-        border: 1px solid #2a405d;
-        border-radius: 4px;
-        background: #0f1726;
-        color: #8798b1;
-    }
-    .pc-qc-comments .arp-search input {
-        width: 100%;
-        min-width: 0;
-        border: 0;
-        outline: 0;
-        background: transparent;
-        color: #dce6f5;
-        font-size: 13px;
-    }
-    .pc-qc-comments .arp-search input::placeholder {
-        color: #8798b1;
-    }
-    .pc-qc-comments .arp-filter-button {
-        display: grid;
-        width: 36px;
-        height: 36px;
-        flex: 0 0 36px;
-        place-items: center;
-        border: 1px solid #2a405d;
-        border-radius: 4px;
-        background: #0f1726;
-        color: #8798b1;
-        cursor: default;
-        font-size: 17px;
-    }
-    .pc-qc-comments .arp-comments-list {
-        min-height: 0;
-        flex: 1;
-        overflow-y: auto;
-        padding: 12px;
-        border-top: 1px solid #20314a;
-    }
-    .pc-qc-comments .arp-review-empty {
-        padding: 14px 12px;
-        color: #8798b1;
-        text-align: left;
-    }
-    .pc-qc-comments .arp-review-card {
-        overflow: hidden;
-        border: 1px solid #2a405d;
-        border-radius: 6px;
-        background: #0b1220;
-    }
-    .pc-qc-comments .arp-review-card + .arp-review-card {
-        margin-top: 12px;
-    }
-    .pc-qc-comments .arp-review-header {
-        padding: 12px;
-        border-bottom: 1px solid #2a405d;
-        background: #111c2d;
-    }
-    .pc-qc-comments .arp-review-date {
-        display: block;
-        color: #dce6f5;
-        font-variant-numeric: tabular-nums;
-        line-height: 1.6;
-        font-size: 13px;
-    }
-    .pc-qc-comments .arp-review-reviewer {
-        margin-top: 4px;
-        color: #b7c4d7;
-        line-height: 1.6;
-        font-size: 13px;
-    }
-    .pc-qc-comments .arp-review-name {
-        overflow-wrap: anywhere;
-    }
-    .pc-qc-comments .arp-comment {
-        padding: 14px 12px;
-        color: #dce6f5;
-        cursor: pointer;
-    }
-    .pc-qc-comments .arp-comment + .arp-comment {
-        border-top: 1px solid #2a405d;
-    }
-    .pc-qc-comments .arp-comment:hover {
-        background: rgb(127 150 175 / 8%);
-    }
-    .pc-qc-comments .arp-comment-header {
-        display: flex;
-        // 与2D的flex-between一致：名称相对较高的类型标记居中，正文位置不变。
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        color: #f0f5fb;
-    }
-    .pc-qc-comments .arp-comment-label {
-        min-width: 0;
-        color: #dce6f5;
-        font-weight: 600;
-        overflow-wrap: anywhere;
-        font-size: 14px;
-    }
-    .pc-qc-comments .arp-comment-body {
-        position: relative;
-        margin-top: 8px;
-        padding-right: 32px;
-    }
-    .pc-qc-comments .arp-comment-reason {
-        min-width: 0;
-        color: #b7c4d7;
-        line-height: 1.7;
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-        font-size: 13px;
-    }
-    .pc-qc-comments .arp-comment-delete {
-        position: absolute;
-        top: 0;
-        right: 0;
-        display: grid;
-        width: 24px;
-        height: 24px;
-        place-items: center;
-        padding: 0;
-        border: 0;
-        border-radius: 4px;
-        background: transparent;
-        color: #8798b1;
-        cursor: pointer;
-        font-size: 13px;
-    }
-    .pc-qc-comments .arp-comment-type {
-        display: inline-flex;
-        flex-shrink: 0;
-        margin-left: auto;
-        padding: 4px 10px;
-        border: 1px solid currentColor;
-        border-radius: 999px;
-        line-height: 1.2;
-        font-size: 12px;
-    }
-    .pc-qc-comments .arp-comment-type--must-fix {
-        color: #f06b6b;
-    }
-    .pc-qc-comments .arp-comment-type--suggestion {
-        color: #f2ad4b;
-    }
-    /* 保留原批注内容，以与 2D 相同的灰色区分已删除对象。 */
-    .pc-qc-comments .arp-comment--deleted,
-    .pc-qc-comments .arp-comment--deleted:hover {
-        background: #111827;
-    }
-    .pc-qc-comments .arp-comment--deleted .arp-comment-header,
-    .pc-qc-comments .arp-comment--deleted .arp-comment-label,
-    .pc-qc-comments .arp-comment--deleted .arp-comment-reason,
-    .pc-qc-comments .arp-comment--deleted .arp-comment-type {
-        color: #64748b;
-    }
-    .pc-qc-comments .arp-comment-delete:hover {
-        background: rgb(127 150 175 / 12%);
-        color: #ff7875;
     }
 </style>

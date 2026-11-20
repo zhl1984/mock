@@ -254,9 +254,10 @@ const statusLabel = computed(() =>
   white-space: nowrap;
 }
 .iaw-samples button {
+  box-sizing: border-box;
   display: inline-flex;
-  width: 28px;
-  height: 28px;
+  width: var(--iaw-header-button-size, 28px);
+  height: var(--iaw-header-button-size, 28px);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -376,8 +377,8 @@ const statusLabel = computed(() =>
 }
 .iaw-sample-input {
   box-sizing: border-box;
-  width: 60px;
-  height: 28px;
+  width: var(--iaw-sample-input-width, 60px);
+  height: var(--iaw-header-button-size, 28px);
   flex-shrink: 0;
   padding: 0 8px;
   border: 1px solid var(--iaw-control-border, #2a405d);
@@ -386,7 +387,7 @@ const statusLabel = computed(() =>
   color: var(--iaw-text-secondary, #b7c4d7);
   font-family: inherit;
   font-weight: 400;
-  line-height: 26px;
+  line-height: calc(var(--iaw-header-button-size, 28px) - 2px);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }

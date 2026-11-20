@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed, ref } from "vue";
 import { ReloadOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
@@ -11,6 +12,7 @@ import { useUserStore } from "@/stores/user";
 import CalculationRuleHint from "./CalculationRuleHint.vue";
 import ExecutiveProjectOverview from "./ExecutiveProjectOverview.vue";
 import PersonnelOverview from "@/views/project-overview/components/PersonnelOverview.vue";
+import { getOverviewDates } from "@/views/project-overview/personnel-statistics";
 import ProjectPerformanceOverview from "@/views/project-overview/components/ProjectPerformanceOverview.vue";
 
 type DashboardPeriod = "today" | "7d" | "30d";
@@ -144,29 +146,11 @@ const lineTooltipLabels = computed<Record<string, string>>(() => ({
   [t("projectOverview.metrics.resultAccuracy")]:
     `${t("projectOverview.metrics.resultAccuracy")}（${t("operatorDashboard.units.percent")}）`,
 }));
-const weekLabels = [
-  "09-14",
-  "09-15",
-  "09-16",
-  "09-17",
-  "09-18",
-  "09-19",
-  "09-20",
-];
-const labels = computed(() => {
-  if (period.value === "today") return ["09-20"];
-  if (period.value === "7d") return weekLabels;
-  return Array.from({ length: 30 }, (_, index) => {
-    const day = index + 22;
-    return day <= 31
-      ? `08-${String(day).padStart(2, "0")}`
-      : `09-${String(day - 31).padStart(2, "0")}`;
-  });
-});
+const labels = computed(() => getOverviewDates(period.value));
 
 /** 月度横轴仅展示日号，较短周期保留月-日，Hover 明细始终使用完整日期。 */
 function formatAxisDate(value: string): string {
-  return period.value === "30d" ? value.slice(-2) : value;
+  return period.value === "30d" ? value.slice(-2) : value.slice(5);
 }
 
 /** 根据横轴密度和同日系列数约束柱宽，避免五项质检柱占满相邻日期的分类区间。 */
@@ -372,17 +356,17 @@ const workPanels = computed<TrendPanel[]>(() => [
       {
         name: t("operatorDashboard.metrics.annotationSubmitted"),
         data: [32, 48, 41, 56, 63, 38, 51],
-        color: "#13c2c2",
+        color: isProjectOverview.value ? "#52c41a" : "#13c2c2",
       },
       {
         name: t("operatorDashboard.metrics.repairSubmitted"),
         data: [3, 6, 4, 8, 5, 2, 7],
-        color: "#1677ff",
+        color: isProjectOverview.value ? "#fadb14" : "#1677ff",
       },
       {
         name: t("operatorDashboard.metrics.annotating"),
         data: [8, 6, 10, 7, 12, 9, 11],
-        color: "#69b1ff",
+        color: isProjectOverview.value ? "#1677ff" : "#69b1ff",
       },
     ]),
   },
@@ -423,22 +407,22 @@ const workPanels = computed<TrendPanel[]>(() => [
         {
           name: t("operatorDashboard.metrics.qualitySubmitted"),
           data: [21, 32, 26, 38, 43, 29, 34],
-          color: "#52c41a",
+          color: isProjectOverview.value ? "#1677ff" : "#52c41a",
         },
         {
           name: t("operatorDashboard.metrics.qualityPassed"),
           data: [18, 29, 23, 34, 39, 25, 30],
-          color: "#95de64",
+          color: isProjectOverview.value ? "#52c41a" : "#95de64",
         },
         {
           name: t("operatorDashboard.metrics.reReviewPassed"),
           data: [2, 3, 2, 4, 3, 2, 3],
-          color: "#b37feb",
+          color: isProjectOverview.value ? "#fadb14" : "#b37feb",
         },
         {
           name: t("operatorDashboard.metrics.qualityRejected"),
           data: [3, 3, 3, 4, 4, 4, 4],
-          color: "#faad14",
+          color: isProjectOverview.value ? "#ff4d4f" : "#faad14",
         },
         {
           // 自动通过当前无样本，仍保留全零序列以占据图例和每个日期的柱位。
@@ -700,10 +684,11 @@ function handleRefresh(): void {
               :key="item.label"
               class="operator-chart-card__summary-item"
             >
-              <span class="operator-chart-card__summary-label font-xs"
+              <span
+                class="operator-chart-card__summary-label statistic-card-title font-xs"
                 ><span>{{ item.label }}</span
                 ><CalculationRuleHint :rule="item.rule" /></span
-              ><strong class="font-xxl">{{ item.value }}</strong>
+              ><strong><StatisticValue :value="item.value" /></strong>
             </div>
           </div>
           <div
@@ -738,7 +723,7 @@ function handleRefresh(): void {
         ></a-card>
       </div>
     </section>
-    <PersonnelOverview v-if="isProjectOverview" />
+    <PersonnelOverview v-if="isProjectOverview" :period="period" />
     <ProjectPerformanceOverview v-if="isProjectOverview" />
     <section v-if="!isProjectOverview" class="operator-section">
       <div class="operator-section__heading">

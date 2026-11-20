@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { EChartsOption } from "echarts";
@@ -139,8 +140,8 @@ const completionPercentDisplay = computed(() =>
       >
         <DmCharts :option="chartOption" aria-hidden="true" />
         <div class="pts-center" aria-hidden="true">
-          <strong class="font-xxl">{{ rows.length }}</strong>
-          <span class="font-xs">{{
+          <strong><StatisticValue :value="rows.length" /></strong>
+          <span class="statistic-card-title font-xs">{{
             t("taskManagement.projectTasks.statistics.total")
           }}</span>
         </div>
@@ -169,17 +170,17 @@ const completionPercentDisplay = computed(() =>
     </h2>
     <div class="pts-data-summary">
       <div>
-        <h3 class="pts-title font-xs">
+        <h3 class="pts-data-summary-label font-md">
           {{ t("taskManagement.projectTasks.statistics.dataTotal") }}
         </h3>
-        <p class="pts-data-total font-xxl">{{ totalDisplay }}</p>
+        <p class="pts-data-total font-xxxl">{{ totalDisplay }}</p>
       </div>
       <div class="pts-data-progress">
-        <h3 class="pts-title font-xs">
+        <h3 class="pts-data-summary-label font-md">
           {{ t("taskManagement.projectTasks.statistics.percentage") }}
         </h3>
         <p
-          class="pts-data-completion pts-data-total font-xxl"
+          class="pts-data-completion pts-data-total font-xxxl"
           :aria-label="t('taskManagement.projectTasks.statistics.progress')"
         >
           {{ completionPercentDisplay }}
@@ -187,7 +188,7 @@ const completionPercentDisplay = computed(() =>
       </div>
     </div>
     <div class="pts-data-visualization">
-      <dl class="pts-data-legend font-md">
+      <dl class="pts-data-legend font-base">
         <div
           v-for="segment in dataLegend"
           :key="segment.key"
@@ -203,7 +204,7 @@ const completionPercentDisplay = computed(() =>
             />
             {{ segment.name }}
           </dt>
-          <dd class="font-xxl font-bold">{{ segment.valueDisplay }}</dd>
+          <dd class="font-xl font-bold">{{ segment.valueDisplay }}</dd>
         </div>
       </dl>
       <div
@@ -280,7 +281,7 @@ const completionPercentDisplay = computed(() =>
   font-weight: 600;
   line-height: 32px;
 }
-.pts-center span {
+.pts-center > span {
   color: var(--dm-text-3);
   line-height: 20px;
 }
@@ -326,6 +327,12 @@ const completionPercentDisplay = computed(() =>
   gap: 24px;
   margin-top: 16px;
 }
+/* 图表汇总使用独立字号与字重，避免指标卡公共组件覆盖强调层级。 */
+.pts-data-summary-label {
+  margin: 0;
+  color: var(--dm-text);
+  font-weight: 400;
+}
 .pts-data-total {
   margin: 8px 0 0;
   color: var(--dm-text);
@@ -345,7 +352,7 @@ const completionPercentDisplay = computed(() =>
 .pts-data-item dd {
   margin: 0;
   color: var(--dm-text);
-  line-height: 32px;
+  line-height: 28px;
 }
 .pts-data-item dt {
   display: flex;
@@ -360,10 +367,10 @@ const completionPercentDisplay = computed(() =>
   margin-top: 48px;
 }
 .pts-data-swatch {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 2px;
-  flex: 0 0 12px;
+  flex: 0 0 10px;
 }
 .pts-data-bar {
   display: flex;

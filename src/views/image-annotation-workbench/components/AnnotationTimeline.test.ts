@@ -58,6 +58,81 @@ function currentFrame(container: HTMLElement) {
 }
 
 describe("AnnotationTimeline", () => {
+  it("右键平移时间轴并夹紧边界，不切帧，整张卡片屏蔽浏览器菜单", async () => {
+    const { container, state, frameChange } = mountTimeline(100);
+    const viewport = container.querySelector<HTMLElement>(".atl-track-scroll")!;
+    const cell = container.querySelector<HTMLElement>(".atl-frame-cell")!;
+    const capture = vi.fn();
+    const release = vi.fn();
+    Object.defineProperties(viewport, {
+      clientWidth: { value: 400 },
+      scrollWidth: { value: 2000, configurable: true },
+      setPointerCapture: { value: capture },
+      hasPointerCapture: { value: () => true },
+      releasePointerCapture: { value: release },
+    });
+    /** 模拟浏览器在捕获后向视口发送同一指针的事件。 */
+    function pointer(target: HTMLElement, type: string, x: number, id = 1) {
+      const event = new MouseEvent(type, {
+        button: 2,
+        clientX: x,
+        bubbles: true,
+        cancelable: true,
+      });
+      Object.defineProperty(event, "pointerId", { value: id });
+      target.dispatchEvent(event);
+      return event;
+    }
+    viewport.scrollLeft = 100;
+    expect(pointer(cell, "pointerdown", 300).defaultPrevented).toBe(true);
+    expect(capture).toHaveBeenCalledWith(1);
+    pointer(viewport, "pointermove", 200);
+    expect(viewport.scrollLeft).toBe(200);
+    pointer(viewport, "pointermove", 500);
+    expect(viewport.scrollLeft).toBe(0);
+    pointer(viewport, "pointermove", -3000);
+    expect(viewport.scrollLeft).toBe(1600);
+    pointer(viewport, "pointerup", -3000);
+    expect(release).toHaveBeenCalledWith(1);
+    pointer(viewport, "pointermove", 200);
+    expect(viewport.scrollLeft).toBe(1600);
+    expect(frameChange).not.toHaveBeenCalled();
+
+    // 查看模式仍可平移，取消、失焦及捕获丢失后不再响应位移。
+    state.readonly = true;
+    await nextTick();
+    for (const end of ["pointercancel", "lostpointercapture", "blur"]) {
+      viewport.scrollLeft = 100;
+      pointer(cell, "pointerdown", 300);
+      pointer(viewport, "pointermove", 200, 2);
+      expect(viewport.scrollLeft).toBe(100);
+      pointer(viewport, "pointermove", 200);
+      expect(viewport.scrollLeft).toBe(200);
+      if (end === "blur") window.dispatchEvent(new Event("blur"));
+      else pointer(viewport, end, 200);
+      pointer(viewport, "pointermove", 100);
+      expect(viewport.scrollLeft).toBe(200);
+    }
+    Object.defineProperty(viewport, "scrollWidth", { value: 400 });
+    viewport.scrollLeft = 0;
+    pointer(cell, "pointerdown", 300);
+    pointer(viewport, "pointermove", 100);
+    expect(viewport.scrollLeft).toBe(0);
+    pointer(viewport, "pointerup", 100);
+    for (const target of [
+      cell,
+      container.querySelector<HTMLElement>(".atl-toolbar")!,
+    ]) {
+      const menu = new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(menu);
+      expect(menu.defaultPrevented).toBe(true);
+    }
+    expect(frameChange).not.toHaveBeenCalled();
+  });
+
   it("全帧删除只在二次确认后发出固定对象ID，取消、无选择和审核不删除", async () => {
     const { container, state, deleteTrack } = mountTimeline();
     const button = () =>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -129,11 +130,13 @@ const performanceItems = computed(() =>
           <component :is="item.icon" />
         </div>
         <div class="mpo-content">
-          <div class="mpo-label font-xs">
+          <div class="mpo-label statistic-card-title font-xs">
             <span>{{ item.label }}</span>
             <CalculationRuleHint :rule="item.rule" />
           </div>
-          <div class="mpo-value font-xxl">{{ item.displayValue }}</div>
+          <div class="mpo-value">
+            <StatisticValue :value="item.displayValue" />
+          </div>
         </div>
       </div>
     </div>

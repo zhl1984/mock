@@ -30,6 +30,8 @@ export async function loadAnnotationFrame(
   if (!sample || !Number.isInteger(frame) || frame < 1)
     throw new Error("Invalid annotation sample or frame");
   await loadSampleImage(sample.imageUrl);
+  // UI模拟每帧资源准备时间；共用缓存底图时仍能逐帧展示自动加载进度。
+  await new Promise<void>((resolve) => window.setTimeout(resolve, 100));
   return {
     sampleId,
     frame,

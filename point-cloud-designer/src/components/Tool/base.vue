@@ -43,7 +43,8 @@
     <LabelDisplaySettings :visible="labelSettingsOpen" @close="labelSettingsOpen = false" />
 </template>
 <script setup lang="ts">
-    import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
+    import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
+    import { useSettingsPopoverPosition } from '../../../../src/views/image-annotation-workbench/useSettingsPopoverPosition';
     import { useInjectEditor } from '../../state';
     import Setting from './Setting.vue';
     import LabelDisplaySettings from './LabelDisplaySettings.vue';
@@ -59,24 +60,16 @@
         labelSettingsOpen.value = true;
     }
     const trigger = ref<HTMLButtonElement>();
-    const settingsHeight = ref<number>();
-    const workspaceBottomInset = ref(0);
-    const settingsStyle = computed(() => ({
-        '--pc-settings-height': settingsHeight.value ? `${settingsHeight.value}px` : undefined,
-        '--pc-workspace-bottom': `${workspaceBottomInset.value}px`,
-    }));
-    let canvasObserver: ResizeObserver | undefined;
-    /** 以整个中央工作区为基准，同步75%高度上限和底边定位。 */
-    function updateSettingsHeight(): void {
-        const canvas = trigger.value
-            ?.closest('.content-container')
-            ?.querySelector('.main-container');
-        if (canvas && trigger.value) {
-            const bounds = canvas.getBoundingClientRect();
-            settingsHeight.value = bounds.height * 0.75;
-            workspaceBottomInset.value = window.innerHeight - bounds.bottom;
-        }
-    }
+    const { style: settingsStyle, update: updateSettingsPosition } = useSettingsPopoverPosition(
+        trigger,
+        () => trigger.value?.closest('.content-container')?.querySelector('.main-container'),
+        () => trigger.value?.closest('.tool-container'),
+        0.75,
+    );
+    // 再次打开时重算锚点，避免宿主平移后沿用旧的坐标。
+    watch(settingsOpen, (open) => {
+        if (open) updateSettingsPosition();
+    });
     /** 与2D一致，Esc关闭浮层并将键盘焦点返回触发按钮。 */
     function handleEscape(event: KeyboardEvent): void {
         if (event.key !== 'Escape' || !settingsOpen.value) return;
@@ -85,18 +78,10 @@
         trigger.value?.focus();
     }
     onMounted(() => {
-        updateSettingsHeight();
-        const canvas = trigger.value
-            ?.closest('.content-container')
-            ?.querySelector('.main-container');
-        canvasObserver = new ResizeObserver(updateSettingsHeight);
-        if (canvas) canvasObserver.observe(canvas);
-        const workspace = trigger.value?.closest('.content-container');
-        if (workspace) canvasObserver.observe(workspace);
+        updateSettingsPosition();
         document.addEventListener('keydown', handleEscape);
     });
     onBeforeUnmount(() => {
-        canvasObserver?.disconnect();
         document.removeEventListener('keydown', handleEscape);
     });
 </script>
@@ -176,11 +161,14 @@
     }
     .pc-workbench-settings-popover {
         --pc-settings-bg: #0f1726;
-        --pc-settings-border: #2a405d;
+        --pc-settings-border: #20314a;
         // 覆盖浮层默认 top；缩放时跟随工作区底边，时间轴开关不改变面板位置。
         position: fixed !important;
         top: auto !important;
-        bottom: var(--pc-workspace-bottom);
+        left: var(--wsp-left) !important;
+        right: auto !important;
+        bottom: var(--wsp-bottom) !important;
+        padding: 0 !important;
         color: #dce6f5;
         font-family: Avenir, Helvetica, Arial, sans-serif;
         -webkit-font-smoothing: antialiased;
@@ -191,20 +179,18 @@
     .pc-workbench-settings-popover .ant-popover-inner {
         position: relative;
         box-sizing: border-box;
-        max-height: var(--pc-settings-height);
+        width: min(280px, calc(100vw - var(--wsp-left, 72px) - 12px));
+        max-height: var(--wsp-height);
         border: 1px solid var(--pc-settings-border);
         border-radius: 8px;
         background: var(--pc-settings-bg);
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
     }
-    .pc-workbench-settings-popover.ant-popover-placement-rightBottom {
-        padding-left: 15px;
-    }
     .pc-workbench-settings-popover .ant-popover-inner-content {
         box-sizing: border-box;
         // Popover内部另有包装层，直接以面板高度限位，不依赖百分比高度传递。
-        max-height: calc(var(--pc-settings-height) - 2px);
-        padding: 16px 12px 16px 12px;
+        max-height: calc(var(--wsp-height) - 2px);
+        padding: 0;
         overflow-y: auto;
         overflow-x: hidden;
         overscroll-behavior: contain;
@@ -222,19 +208,19 @@
     .pc-workbench-settings-popover .ant-popover-inner::before,
     .pc-workbench-settings-popover .ant-popover-inner::after {
         position: absolute;
-        top: calc(100% - 18px);
-        left: -10px;
+        top: calc(100% - var(--wsp-arrow-bottom, 24px));
+        left: calc(-1 * var(--wsp-arrow-width, 12px));
         width: 0;
         height: 0;
         content: '';
         transform: translateY(-50%);
         border-top: 10px solid transparent;
         border-bottom: 10px solid transparent;
-        border-right: 10px solid var(--pc-settings-border);
+        border-right: var(--wsp-arrow-width, 12px) solid var(--pc-settings-border);
         pointer-events: none;
     }
     .pc-workbench-settings-popover .ant-popover-inner::after {
-        left: -9px;
+        left: calc(1px - var(--wsp-arrow-width, 12px));
         border-top-width: 9px;
         border-bottom-width: 9px;
         border-right-color: var(--pc-settings-bg);

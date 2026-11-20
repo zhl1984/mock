@@ -177,6 +177,9 @@ watch(
         :aria-label="t('medicalWorkbench.measurement.title')"
       >
         <div class="mmt-options">
+          <h3 class="mmt-title">
+            {{ t("medicalWorkbench.measurement.title") }}
+          </h3>
           <button
             v-for="item in MEASUREMENT_TOOLS"
             :key="item"
@@ -204,17 +207,37 @@ watch(
   z-index: 30;
   top: 0;
   left: 46px;
-  width: 166px;
+  box-sizing: border-box;
+  width: 280px;
+  max-width: calc(100vw - 84px);
   border: 1px solid var(--iaw-control-border);
   border-radius: 8px;
   background: var(--iaw-card-bg);
+  color: var(--iaw-text);
+  font-family: Avenir, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
   box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
 }
 .mmt-options {
+  box-sizing: border-box;
   max-height: var(--mmt-content-height);
-  padding: 4px;
+  padding: 12px;
   overflow-y: auto;
+  scrollbar-width: none;
   border-radius: inherit;
+}
+.mmt-options::-webkit-scrollbar {
+  display: none;
+}
+.mmt-title {
+  margin: -12px -12px 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--iaw-control-border);
+  color: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
 }
 /* 和矩形面板相同的双层三角，保留连续边框与主题背景。 */
 .mmt-menu::before,

@@ -126,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+    import { guardPointCloudSubmission } from '../Operation/usePointCloudValidation';
     import {
         CloseCircleOutlined,
         FullscreenExitOutlined,
@@ -205,6 +206,7 @@
 
     /** 提交当前审核结论，保留当前样本并将本轮批注归入历史。 */
     async function handleReviewSubmit() {
+        if (!(await guardPointCloudSubmission(editor))) return;
         if (await finishReview('pass')) editor.showMsg('success', qc$('passed'));
     }
 

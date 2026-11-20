@@ -342,17 +342,20 @@
         display: flex;
         flex-direction: column;
         gap: 12px;
-        padding: 16px 12px 16px 12px;
+        padding: 12px;
         box-sizing: border-box;
         max-height: var(--pc-ai-height);
         overflow-y: auto;
         border-radius: inherit;
     }
     h3 {
-        margin: 0 0 4px;
+        margin: -12px -12px 0;
+        padding: 12px;
+        border-bottom: 1px solid var(--iaw-card-border, #20314a);
         color: inherit;
-        font-size: 14px;
+        font-size: 16px;
         font-weight: 700;
+        line-height: 22px;
     }
     .pc-ai-slider {
         display: grid;
@@ -363,7 +366,8 @@
         font-size: 13px;
     }
     .pc-ai-slider label {
-        padding-left: 8px;
+        font-size: 14px;
+        font-weight: 400;
     }
     output {
         text-align: right;

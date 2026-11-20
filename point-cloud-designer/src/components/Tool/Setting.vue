@@ -468,27 +468,24 @@
     // The 3D app uses Ant 2; keep the Ant 4 settings geometry and palette local to this popover.
     .pc-workbench-settings-popover .setting {
         box-sizing: border-box;
-        width: 264px;
-        max-width: calc(100vw - 96px);
+        width: 100%;
         color: #dce6f5;
-        font-size: 0.8125rem;
+        font-size: 14px;
+        font-weight: 400;
         line-height: 1.5714286;
         .pcs-title {
-            padding-bottom: 12px;
+            padding: 12px;
             border-bottom: 1px solid var(--pc-settings-border);
-            text-align: center;
-            font-size: 1rem;
-            font-weight: 400;
-            line-height: 1.5714286;
+            text-align: left;
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 22px;
         }
         .pcs-section {
-            padding: 12px 0;
+            padding: 12px;
         }
         .pcs-section + .pcs-section {
             border-top: 1px solid var(--pc-settings-border);
-        }
-        .pcs-section:last-child {
-            padding-bottom: 0;
         }
         .pcs-section h3 {
             margin: 0 0 4px;
@@ -611,7 +608,7 @@
             background: #0b1220;
             border-color: #2a405d;
             color: inherit;
-            font-size: inherit;
+            font-size: 13px;
             box-shadow: none;
         }
         .ant-input-number {

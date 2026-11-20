@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { CloseCircleOutlined } from "@ant-design/icons-vue";
+import AnnotationPanelHeader from "./AnnotationPanelHeader.vue";
 import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import type { RadioChangeEvent } from "ant-design-vue/es/radio/interface";
 
@@ -326,9 +326,14 @@ function handleHeaderPointerDown(event: PointerEvent): void {
     :class="{ 'annotation-detail-panel--light': light }"
     aria-label="对象属性"
   >
-    <header class="adp-header" @pointerdown="handleHeaderPointerDown">
-      <div class="adp-heading">
-        <strong>对象属性</strong>
+    <AnnotationPanelHeader
+      class="adp-header"
+      title="对象属性"
+      close-label="关闭对象属性"
+      close-title="关闭"
+      @drag-start="handleHeaderPointerDown"
+      @close="emit('close')"
+      ><template #title-actions>
         <button
           v-if="showAttributeSync && !isGlobalTag && !isQualityMode"
           type="button"
@@ -353,18 +358,9 @@ function handleHeaderPointerDown(event: PointerEvent): void {
               d="M8 5h8M8 10h8M8 15h8M8 20h8M4 19C1 14 1 9 5 4M2 5l3-1 .5 3M20 5c3 5 3 10-1 15M22 19l-3 1-.5-3"
             />
           </svg>
-        </button>
-      </div>
-      <button
-        type="button"
-        class="adp-close-button"
-        aria-label="关闭对象属性"
-        title="关闭"
-        @click="emit('close')"
-      >
-        <CloseCircleOutlined />
-      </button>
-    </header>
+        </button> </template
+      ><template #actions><slot name="header-actions" /></template
+    ></AnnotationPanelHeader>
     <div class="adp-form">
       <label class="adp-field"
         ><span>标签</span
@@ -588,232 +584,5 @@ function handleHeaderPointerDown(event: PointerEvent): void {
 </template>
 
 <style lang="less">
-// body 浮层仅以专属类限定，避免改变工具栏或管理端的其他下拉菜单。
-.iaw-property-select-dropdown.ant-select-dropdown {
-  --adp-menu-bg: #111c2d;
-  --adp-menu-border: #2a405d;
-  --adp-menu-text: #dce6f5;
-  --adp-menu-hover: #14243a;
-  --adp-menu-selected: #12345a;
-  --adp-menu-selected-text: #69b1ff;
-  padding: 4px;
-  border: 1px solid var(--adp-menu-border);
-  border-radius: 8px;
-  background: var(--adp-menu-bg);
-  font-family: Avenir, Helvetica, Arial, sans-serif;
-
-  &.iaw-property-select-dropdown--light {
-    --adp-menu-bg: #fff;
-    --adp-menu-border: #d9d9d9;
-    --adp-menu-text: #1f1f1f;
-    --adp-menu-hover: #f5f5f5;
-    --adp-menu-selected: #e6f4ff;
-    --adp-menu-selected-text: #1677ff;
-  }
-
-  .ant-select-item {
-    min-height: 32px;
-    padding: 5px 12px;
-    border-radius: 4px;
-    color: var(--adp-menu-text);
-    font-size: inherit;
-    line-height: 22px;
-  }
-  .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
-    background: var(--adp-menu-hover);
-  }
-  .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
-    background: var(--adp-menu-selected);
-    color: var(--adp-menu-selected-text);
-    font-weight: 600;
-  }
-}
-</style>
-
-<style scoped lang="less">
-/* 浅色共用皮肤对输入框边框有important规则，必填错误需要更具体的选择器覆盖。 */
-.annotation-detail-panel .adp-form :deep(.ant-input.adp-name--error) {
-  border-color: var(--dm-error, #ff4d4f) !important;
-}
-.adp-required {
-  color: var(--dm-error, #ff4d4f);
-}
-.annotation-detail-panel {
-  box-sizing: border-box;
-  display: flex;
-  width: 330px;
-  height: auto;
-  max-height: 100%;
-  flex: 0 0 330px;
-  flex-direction: column;
-  overflow: hidden;
-  pointer-events: auto;
-  border: 1px solid var(--iaw-card-border, #20314a);
-  border-radius: var(--iaw-card-radius, 8px);
-  background: var(--iaw-card-bg, #0b1220);
-  color: var(--iaw-text, #dce6f5);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
-}
-.adp-header {
-  display: flex;
-  box-sizing: border-box;
-  height: var(--iaw-panel-header-height, 48px);
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--iaw-card-border, #20314a);
-  cursor: grab;
-  user-select: none;
-  touch-action: none;
-}
-.adp-header strong {
-  font-size: 16px;
-}
-.adp-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-/* 同步按钮显式接收组件主题，不依赖旧浅色皮肤逐个覆盖新增按钮。 */
-.annotation-detail-panel--light {
-  --adp-sync-color: var(--iaw-light-text-secondary, #595959);
-  --adp-sync-border: var(--dm-border, #d9d9d9);
-}
-.adp-sync-button {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  place-items: center;
-  border: 1px solid var(--adp-sync-border, var(--iaw-control-border, #2a405d));
-  border-radius: 4px;
-  background: transparent;
-  color: var(--adp-sync-color, var(--iaw-text, #dce6f5));
-  cursor: pointer;
-}
-.adp-sync-button:hover:not(:disabled) {
-  color: #1677ff;
-  border-color: #1677ff;
-}
-.adp-sync-button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.adp-close-button {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: var(--iaw-text-muted, #8798b1);
-  cursor: pointer;
-  font-size: 18px;
-}
-.adp-close-button:hover {
-  color: var(--iaw-text-hover, #eef4ff);
-}
-.adp-form {
-  min-height: 0;
-  flex: 0 1 auto;
-  overflow-y: auto;
-  padding: 16px 12px 16px 12px;
-  // 隐藏滚动条但保留原生滚动和控件聚焦时的自动滚入。
-  scrollbar-width: none;
-}
-.adp-form::-webkit-scrollbar {
-  display: none;
-}
-.adp-quality-comment-divider {
-  height: 1px;
-  margin: 0 0 14px;
-  background: var(--iaw-control-border, #2a405d);
-}
-.adp-quality-comment-header {
-  padding: 0 12px;
-  color: inherit;
-}
-.adp-quality-comment-header strong {
-  font-size: 16px;
-}
-.adp-quality-comment-section .adp-form {
-  padding-top: 16px;
-  padding-bottom: 0;
-}
-.annotation-detail-panel > .adp-form:first-of-type {
-  padding-bottom: 0;
-}
-.adp-field {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-bottom: 16px;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  font-size: 12px;
-}
-.adp-field > :deep(span),
-.adp-fieldset legend {
-  font-size: 14px;
-}
-.adp-field :deep(.ant-input),
-.adp-field :deep(.ant-input-number),
-.adp-field :deep(.ant-input-number-input),
-.adp-field :deep(.ant-select-selector) {
-  border-color: var(--iaw-control-border, #2a405d) !important;
-  background: var(--iaw-input-bg, #111c2d) !important;
-  color: var(--iaw-text, #dce6f5) !important;
-  font-size: 13px;
-}
-.adp-field :deep(.ant-input-number) {
-  width: 100%;
-}
-.adp-field :deep(.ant-input) {
-  height: 34px;
-}
-.adp-field :deep(textarea.ant-input) {
-  height: auto;
-  min-height: 34px;
-  resize: vertical;
-}
-.adp-fieldset {
-  margin: 0 0 12px;
-  padding: 0;
-  border: 0;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  font-size: 12px;
-}
-.adp-fieldset legend {
-  margin-bottom: 8px;
-}
-.adp-option {
-  margin: 0 14px 8px 0;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  font-size: 13px;
-}
-.adp-option :deep(.ant-radio-wrapper),
-.adp-option :deep(.ant-checkbox-wrapper) {
-  font-size: 13px;
-}
-.adp-footer {
-  flex-shrink: 0;
-  padding: 14px 12px 14px 12px;
-  border-top: 1px solid var(--iaw-card-border, #20314a);
-  background: var(--iaw-card-bg, #0b1220);
-}
-.adp-quality-comment-button {
-  width: 100%;
-  height: 34px;
-  border: 1px solid var(--dm-primary);
-  border-radius: 4px;
-  background: var(--dm-primary);
-  color: #fff;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-}
-.adp-quality-comment-button:hover {
-  border-color: var(--dm-primary-hover);
-  background: var(--dm-primary-hover);
-}
+@import "../panel-properties.less";
 </style>

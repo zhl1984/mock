@@ -1,4 +1,5 @@
 import type {
+  ImageAnnotationComment,
   ImageAnnotationPoint,
   ImageAnnotationResult,
 } from "@/views/image-annotation-workbench/types";
@@ -43,6 +44,7 @@ export interface MedicalSnapshot {
   annotations: MedicalAnnotation[];
   measurements?: MedicalMeasurementEntry[];
   status: "saved" | "submitted";
+  comments?: ImageAnnotationComment[];
 }
 
 export interface MedicalContext {

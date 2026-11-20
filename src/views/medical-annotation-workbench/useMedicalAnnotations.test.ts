@@ -306,3 +306,64 @@ it("旧测量从对象集合迁移，保存后不会再次作为标注对象出�
     measurements: [{ id: "legacy-measurement" }],
   });
 });
+
+it("医疗批注与样本一起保存恢复，失败保留草稿且不混入其他样本", async () => {
+  const state = useMedicalAnnotations();
+  await state.load(context);
+  const comment = {
+    id: "review-comment-1",
+    order: 1,
+    labelName: "肺结节 1",
+    reason: "检查病灶边界",
+    type: "must-fix" as const,
+    review: {
+      id: "review-round-1",
+      createdAt: "2026-11-20T01:00:00.000Z",
+      reviewer: "审核员",
+    },
+  };
+  state.changeComments([comment]);
+  expect(state.isSaved.value).toBe(false);
+  await state.save();
+  const restored = useMedicalAnnotations();
+  await restored.load(context);
+  expect(restored.comments.value).toEqual([comment]);
+  await restored.load({ ...context, itemId: "another-medical-sample" });
+  expect(restored.comments.value).toEqual([]);
+  restored.changeComments([comment]);
+  failMockFileWrites();
+  await expect(restored.save()).rejects.toThrow();
+  expect(restored.comments.value).toEqual([comment]);
+  expect(restored.isSaved.value).toBe(false);
+});
+
+it("删除标注不删除审核记录，损坏的批注快照不能覆盖已有文件", async () => {
+  const comment = {
+    id: "old-review",
+    order: 1,
+    labelName: "肺结节 1",
+    reason: "请核对其他层",
+    type: "suggestion" as const,
+  };
+  await writeTestMockRecord(key(context), {
+    status: "saved",
+    annotations: [rectangle],
+    comments: [comment],
+  });
+  const state = useMedicalAnnotations();
+  await state.load(context);
+  state.change([]);
+  state.changeMeasurements([]);
+  expect(state.comments.value).toEqual([comment]);
+  await state.save();
+  expect(await readTestMockRecord(key(context))).toMatchObject({
+    comments: [comment],
+  });
+  expect(
+    isMedicalSnapshot({
+      status: "saved",
+      annotations: [],
+      comments: [{ id: "invalid" }],
+    }),
+  ).toBe(false);
+});

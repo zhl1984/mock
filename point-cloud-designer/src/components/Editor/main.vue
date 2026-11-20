@@ -3,9 +3,7 @@
         <div class="layout-wrap">
             <Layout>
                 <template #main-view>
-                    <MainView>
-                        <template #editClass><EditClass /></template>
-                    </MainView>
+                    <MainView> </MainView>
                 </template>
                 <template #img-view><ImgView /></template>
                 <template #side-view="{ expandedAxis, expand, close }">
@@ -24,7 +22,6 @@
     import MainView from '../MainView/index.vue';
     import ImgView from '../ImgView/index.vue';
     import SideView from '../SideView/index.vue';
-    import EditClass from '../EditClass/bs/main.vue';
     import TimeLine from '../TimeLine/index.vue';
     import { useInjectEditor } from '../../state';
     const editor = useInjectEditor();
