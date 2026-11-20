@@ -759,7 +759,7 @@ export default {
     modal: {
       description:
         "规则按标签组和标签范围配置；每个条件只能从所选标签的属性中选择字段。",
-      actions: { back: "取消", cancel: "取消", save: "确认" },
+      actions: { back: "关闭", cancel: "取消", save: "确认" },
       fields: { name: "规则名称", type: "规则类型", description: "描述" },
       placeholders: {
         name: "例如：实性模糊结节分级约束",

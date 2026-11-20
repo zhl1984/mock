@@ -458,7 +458,6 @@ watch(
       >
       <a-button
         v-if="isReadonly"
-        type="primary"
         size="large"
         :loading="submitting"
         :disabled="detailLoading"

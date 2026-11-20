@@ -45,9 +45,8 @@ const whileInvalid = ref(false);
 const thenInvalid = ref(false);
 const submitting = ref(false);
 const formRef = ref<FormInstance>();
-// 原型表单控件采用 38px 高度，仅覆盖本编辑器主体，不改变公共控件或 footer。
 const formTheme = {
-  token: { controlHeight: 38 },
+  token: { controlHeight: 32 },
   components: {
     Form: { marginLG: 20, paddingXS: 5 },
   },
