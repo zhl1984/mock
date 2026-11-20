@@ -14,6 +14,29 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 平台演示采用隔离的协议演练，不复制需鉴权的真实业务页面。具体业务校验与 API 请求仍由原 layout 维护。
 
+### 道路点云对象属性联调
+
+`road/pc`（label）收到宿主 `ROAD_PANEL_SYNC` 后，点击对象行只发送 `ROAD_PANEL_INTENT` 的 `select-object`；对象区“编辑属性”独立发送 `open-object-properties`。宿主不能因普通选择或新建标注自动展开属性浮窗；显式打开后仍复用 `road/pc-property` 及既有属性快照、字段更新和保存协议。查看和质检模式可打开查看，编辑权限仍取宿主限制。
+
+`open-object-properties` 只属于 road 的动作类型与事件扩展，公共 common 面板默认不发送该意图；其他工作台继续使用各自原有的属性入口和协议。
+
+两类意图均携带当前快照的 `{ taskId, itemId, frameId, revision }`，不得复用已过期的上下文。宿主先验证上下文及目标对象，再选择目标并展开详情；未知对象或过期消息直接拒绝，不创建替代对象。联调示例中 `context` 和 `objectId` 必须取当前宿主确认快照：
+
+```ts
+// 普通选择只同步高亮及当前对象，不展开详情。
+const selectIntent = {
+  context: { ...snapshot.context },
+  action: { type: "select-object", objectId },
+};
+// 仅显式编辑属性请求展开，保持与选择动作分离。
+const propertyIntent = {
+  context: { ...snapshot.context },
+  action: { type: "open-object-properties", objectId },
+};
+```
+
+验证顺序：选择对象与连续建框不弹窗；点击另一对象的编辑属性打开对应详情；关闭后再次选择不重开；只读可查看；切帧后的旧意图不生效。全局标签与检验结果定位沿用既有显式入口。
+
 医疗 `health/label-panel` 向宿主 fe-health 发送 `LABEL_CATALOG`，载荷为 `{ labels: [{ id, name }] }`。面板在发送前仅保留配置中 `labelType === "NORMAL"` 的项，并保持原顺序；GLOBAL、ACTION_SEGMENT 及缺失或未知类型不发送。联调时可使用混合类型标签配置，确认宿主的类型选项仅含普通标签；没有普通标签时收到 `{ labels: [] }`。
 
 整段语义和操作片段面板收到有效 `SCENARIO_DATA_INIT` 前持续显示 loading，切换样本重新等待；不会提前显示空态或可编辑表单。初次标注也需要显式发送 `null`，非法载荷不会结束等待。面板仍正常发送 READY，请场景收到后及时初始化。

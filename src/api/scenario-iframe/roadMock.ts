@@ -220,6 +220,7 @@ export function createRoadMockHost(
     return [
       "select-label",
       "select-object",
+      "open-object-properties",
       "select-annotation",
       "label-visibility",
       "object-visibility",
@@ -257,6 +258,11 @@ export function createRoadMockHost(
       case "select-object":
         if (action.objectId !== null && !object) return snapshot();
         selectObject(action.objectId);
+        break;
+      case "open-object-properties":
+        // Mock 只确认查看目标，浮窗显隐仍由真实 PC 宿主管理。
+        if (!object) return snapshot();
+        selectObject(object.id);
         break;
       case "label-visibility":
         objects

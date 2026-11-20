@@ -643,7 +643,7 @@
       {
         "type": "ROAD_PANEL_INTENT",
         "target": "scenario",
-        "payload": "intent",
+        "payload": "{ context: { taskId, itemId, frameId, revision }, action }；点击对象发送 select-object，编辑属性发送 open-object-properties { objectId }。前者只选择，后者由宿主校验并展开属性，只读可查看。",
         "event": "road-intent"
       }
     ],

@@ -86,6 +86,7 @@ export interface RoadSnapshot extends ControlledPanelSnapshot {
 
 /** UI 仅发出意图，宿主执行后用全量快照确认结果。 */
 export type RoadAction =
+  | { type: "open-object-properties"; objectId: string | number }
   | { type: "open-global-properties"; labelId: number }
   | {
       type: "update-classification";

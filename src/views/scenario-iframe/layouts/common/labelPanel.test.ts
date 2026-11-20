@@ -131,11 +131,24 @@ async function mountControlled(disabled = false) {
 }
 
 describe("公共 LabelPanel 双接入兼容", () => {
+  it("普通受控工作台的编辑属性不发送 road 专属意图", async () => {
+    const { dispatch } = await mountControlled();
+    button(i18n.global.t("scenarioTemplates.editProperty")).click();
+    await nextTick();
+    expect(dispatch).not.toHaveBeenCalled();
+    button("车辆对象").click();
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+      { type: "select-object", objectId: null },
+      snapshot(true).context,
+    );
+  });
+
   it("旧入口保留同步、选择、显隐、删除保存顺序和卸载注销", async () => {
     let receive: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
     const unregister = vi.fn();
     const activate = vi.fn();
     const visibility = vi.fn();
+    const propertyOpen = vi.fn();
     const ready = vi.fn();
     const mutations: string[] = [];
     mount(LabelPanel, {
@@ -149,6 +162,7 @@ describe("公共 LabelPanel 双接入兼容", () => {
       onLabelReady: ready,
       onAnnotationActivate: activate,
       onAnnotationVisibility: visibility,
+      onPropertyOpen: propertyOpen,
       onAnnotationRemove: () => mutations.push("remove"),
       onAnnotationsSaveRequest: () => mutations.push("save"),
     });
@@ -167,6 +181,11 @@ describe("公共 LabelPanel 双接入兼容", () => {
     await nextTick();
     button("车辆1").click();
     expect(activate).toHaveBeenLastCalledWith({ annotationId: "a" });
+    activate.mockClear();
+    button(i18n.global.t("scenarioTemplates.editProperty")).click();
+    await nextTick();
+    expect(activate).not.toHaveBeenCalled();
+    expect(propertyOpen).toHaveBeenCalledOnce();
     button(i18n.global.t("scenarioTemplates.hideObject")).click();
     await nextTick();
     expect(visibility).toHaveBeenLastCalledWith({
