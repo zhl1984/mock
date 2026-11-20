@@ -60,6 +60,21 @@ export function isMedicalSnapshot(value: unknown): value is MedicalSnapshot {
   const snapshot = value as Partial<MedicalSnapshot>;
   return (
     (snapshot.status === "saved" || snapshot.status === "submitted") &&
+    (snapshot.comments === undefined ||
+      (Array.isArray(snapshot.comments) &&
+        snapshot.comments.every(
+          (item) =>
+            item &&
+            typeof item.id === "string" &&
+            typeof item.order === "number" &&
+            typeof item.labelName === "string" &&
+            typeof item.reason === "string" &&
+            (item.type === "must-fix" || item.type === "suggestion") &&
+            (item.review === undefined ||
+              (typeof item.review.id === "string" &&
+                typeof item.review.createdAt === "string" &&
+                typeof item.review.reviewer === "string")),
+        ))) &&
     Array.isArray(snapshot.annotations) &&
     snapshot.annotations.every(
       (item) =>

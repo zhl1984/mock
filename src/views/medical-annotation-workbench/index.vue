@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import "@/styles/components/designer-modal.less";
+import { CloseCircleOutlined } from "@ant-design/icons-vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { ConfigProvider, message } from "ant-design-vue";
+import { ConfigProvider, Modal, message } from "ant-design-vue";
 import AnnotationWorkbenchHeader from "@/views/image-annotation-workbench/components/AnnotationWorkbenchHeader.vue";
 import AnnotationCanvas from "@/views/image-annotation-workbench/components/AnnotationCanvas.vue";
 import type {
@@ -25,6 +34,13 @@ import MedicalMeasurementTools from "./components/MedicalMeasurementTools.vue";
 import MedicalMeasurementLayer from "./components/MedicalMeasurementLayer.vue";
 import type { MedicalMeasurement, MedicalMeasurementTool } from "./types";
 
+import { useWorkbenchLayout } from "@/views/image-annotation-workbench/useWorkbenchLayout";
+import { validateAnnotationObjectNames } from "@/views/image-annotation-workbench/validation";
+
+import AnnotationWorkbenchSettings from "@/views/image-annotation-workbench/components/AnnotationWorkbenchSettings.vue";
+import { createAnnotationDisplaySettings } from "@/views/image-annotation-workbench/displaySettings";
+import { useMedicalReview } from "./useMedicalReview";
+
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
@@ -37,12 +53,24 @@ const tools = ref<HTMLElement>();
 const canvas = ref<InstanceType<typeof AnnotationCanvas>>();
 const resultPanel = ref<InstanceType<typeof AnnotationResultPanel>>();
 const resultPanelOpen = ref(true);
+const workspace = ref<HTMLElement>();
+const canvasColumn = ref<HTMLElement>();
+const { style: layoutStyle, startResize } = useWorkbenchLayout(
+  () => workspace.value,
+  () => canvasColumn.value,
+  () => resultPanelOpen.value,
+);
+const validationIssues = computed(() =>
+  validateAnnotationObjectNames(annotations.value),
+);
 const activeTool = ref<ImageAnnotationTool>("move");
 const measurementTool = ref<MedicalMeasurementTool>("length");
 const measuring = ref(false);
 const measurementMenu = ref<InstanceType<typeof MedicalMeasurementTools>>();
 const canvasTool = computed(() => (measuring.value ? null : activeTool.value));
 const showLabels = ref(true);
+const displaySettings = ref(createAnnotationDisplaySettings());
+const settingsOpen = ref(false);
 const samples = ref<AnnotationTaskSample[]>([]);
 const sampleIndex = ref(0);
 const inputSample = ref<string | number>(1);
@@ -72,6 +100,23 @@ const busy = computed(
   () => initializing.value || navigationBusy.value || state.busy.value,
 );
 const currentSample = computed(() => samples.value[sampleIndex.value]);
+const review = useMedicalReview(
+  state,
+  () => busy.value,
+  () => currentSample.value?.id,
+  resultPanel,
+  select,
+);
+const {
+  qualityMode,
+  qualityDraft,
+  activeReviewId,
+  reviewer,
+  sampleCommentOpen,
+  sampleContent,
+  sampleType,
+  rejectOpen,
+} = review;
 const currentAnnotations = computed(() =>
   annotations.value.filter(
     (item) => !item.isGlobalTag && item.slice === currentSlice.value,
@@ -102,7 +147,7 @@ function chooseSelection(): void {
 }
 /** 测量只进入独立辅助集合，不生成对象标签、序号或属性卡片。 */
 function createMeasurement(measurement: MedicalMeasurement): void {
-  if (busy.value || loading.value || failed.value) return;
+  if (busy.value || qualityMode.value || loading.value || failed.value) return;
   const item = {
     id: crypto.randomUUID(),
     visible: true,
@@ -115,6 +160,7 @@ function createMeasurement(measurement: MedicalMeasurement): void {
 }
 /** 整体拖动和控制点编辑仅替换独立测量，不修改右侧对象列表。 */
 function updateMeasurement(id: string, measurement: MedicalMeasurement): void {
+  if (qualityMode.value) return;
   state.changeMeasurements(
     measurements.value.map((item) =>
       item.id === id ? { ...item, measurement } : item,
@@ -237,6 +283,7 @@ function select(id: string): void {
 }
 /** 删除属于对象级历史操作，离层对象同样可撤销。 */
 function remove(id: string): void {
+  if (qualityMode.value) return;
   // 全局标签是固定属性入口，不允许Delete快捷键删除。
   if (annotations.value.find((item) => item.id === id)?.isGlobalTag) return;
   state.change(annotations.value.filter((item) => item.id !== id));
@@ -244,7 +291,7 @@ function remove(id: string): void {
 }
 /** 共用属性卡片只更新标签、名称和备注，沿用医疗历史记录。 */
 function updateResult(patch: Partial<ImageAnnotationResult>): void {
-  if (!selectedId.value) return;
+  if (!selectedId.value || qualityMode.value) return;
   // 只接收共用属性卡片允许修改的字段，不接受层号或几何变更。
   const { label, labelName, customText1 } = patch;
   state.update(selectedId.value, {
@@ -275,6 +322,7 @@ function visibility(id: string): void {
 }
 /** 画布百分比几何保持原层与名称。 */
 function transform(id: string, geometry: ImageAnnotationGeometry): void {
+  if (qualityMode.value) return;
   state.update(id, geometry);
 }
 /** 保存成功才更新顶部状态，失败保留可重试编辑。 */
@@ -288,12 +336,32 @@ async function save(): Promise<void> {
 }
 /** 提交仅写入原型当前样本状态，真实后台任务不受影响。 */
 async function submit(): Promise<void> {
+  if (validationIssues.value.length) {
+    resultPanel.value?.openValidation();
+    message.error(t("imageAnnotationValidation.submitFailed"));
+    return;
+  }
   try {
     await state.save("submitted");
     message.success(t("medicalWorkbench.submitted"));
   } catch {
     message.error(t("medicalWorkbench.saveFailed"));
   }
+}
+/** 审核通过与提交共用必填校验，保留待修复批注及选择。 */
+async function passReview(): Promise<void> {
+  if (validationIssues.value.length) {
+    resultPanel.value?.openValidation();
+    message.error(t("imageAnnotationValidation.submitFailed"));
+    return;
+  }
+  await review.pass();
+}
+/** 校验定位所属CT层并打开属性，不修改标注。 */
+function selectValidation(id: string): void {
+  select(id);
+  const item = annotations.value.find((entry) => entry.id === id);
+  if (item) void resultPanel.value?.focusResult(item, { openDetail: true });
 }
 /** 首次激活由画布打开配置；重复点击只切换面板，不取消矩形选中。 */
 function rectangle(): void {
@@ -313,6 +381,7 @@ function keydown(event: KeyboardEvent): void {
     event.repeat ||
     busy.value ||
     helpOpen.value ||
+    settingsOpen.value ||
     (target instanceof Element &&
       target.closest(
         'input,textarea,select,[contenteditable="true"],[role="dialog"],[role="slider"]',
@@ -336,14 +405,20 @@ function keydown(event: KeyboardEvent): void {
     chooseSelection();
     selectedId.value = undefined;
   }
-  if (event.key === "2") rectangle();
-  if (event.key === "3") measurementMenu.value?.toggle();
+  if (event.key === "2" && !qualityMode.value) rectangle();
+  if (!qualityMode.value && event.key === "3") measurementMenu.value?.toggle();
+  if (event.key.toLowerCase() === "n")
+    displaySettings.value = {
+      ...displaySettings.value,
+      onlySelected: !displaySettings.value.onlySelected,
+    };
   if (event.key.toLowerCase() === "m") showLabels.value = !showLabels.value;
   if (event.key === "Escape") {
     selectedId.value = undefined;
     selectedMeasurementId.value = undefined;
   }
   if (
+    !qualityMode.value &&
     (event.key === "Delete" || event.key === "Backspace") &&
     selectedMeasurementId.value
   ) {
@@ -368,6 +443,29 @@ function keydown(event: KeyboardEvent): void {
     moveSample(event.key === "PageDown" ? 1 : -1);
   }
 }
+const modalClass = computed(
+  () =>
+    "designer-modal designer-modal--2d" +
+    (isLightTheme.value ? " designer-modal--light" : ""),
+);
+/** 清除标注和独立测量，审核记录保留，确认前不改变样本。 */
+function clearData(): void {
+  Modal.confirm({
+    title: t("medicalWorkbench.review.clearTitle"),
+    content: t("medicalWorkbench.review.clearPrompt"),
+    okText: t("medicalWorkbench.review.confirm"),
+    cancelText: t("medicalWorkbench.review.cancel"),
+    wrapClassName: modalClass.value,
+    onOk() {
+      state.change(annotations.value.filter((item) => item.isGlobalTag));
+      state.changeMeasurements([]);
+    },
+  });
+}
+// 切审核模式收起绘制草稿，防止只读状态继续生成测量。
+watch(qualityMode, (enabled) => {
+  if (enabled) chooseSelection();
+});
 /** 浏览器关闭前保护尚未保存的标注，不把草稿冒充已落盘。 */
 function beforeUnload(event: BeforeUnloadEvent): void {
   if (!isSaved.value) {
@@ -404,11 +502,12 @@ onBeforeUnmount(() => {
         'annotation-workbench--light': isLightTheme,
       }"
       :aria-busy="busy"
+      :style="layoutStyle"
     >
       <AnnotationWorkbenchHeader
         v-model:input-sample="inputSample"
         :is-saved="isSaved"
-        :is-quality-mode="false"
+        :is-quality-mode="qualityMode"
         :elapsed-time-text="elapsedTime"
         :can-go-previous="sampleIndex > 0"
         :can-go-next="sampleIndex < samples.length - 1"
@@ -425,10 +524,12 @@ onBeforeUnmount(() => {
         @redo="state.redo"
         @save="save"
         @submit="submit"
+        @reject="rejectOpen = true"
+        @pass="passReview"
         @theme-change="isLightTheme = !isLightTheme"
         @help-open-change="helpOpen = $event"
       />
-      <section class="maw-workspace">
+      <section ref="workspace" class="maw-workspace">
         <aside
           ref="tools"
           class="iaw-tools"
@@ -452,7 +553,7 @@ onBeforeUnmount(() => {
             :class="{
               'iaw-tool--active': !measuring && activeTool === 'rectangle',
             }"
-            :disabled="busy"
+            :disabled="busy || qualityMode"
             @click="rectangle"
           >
             <span
@@ -465,13 +566,29 @@ onBeforeUnmount(() => {
             :tool="measurementTool"
             :active="measuring"
             :light="isLightTheme"
-            :busy="busy"
+            :busy="busy || qualityMode"
             :canvas-element="canvas?.element"
             @select="chooseMeasurement"
             @open-change="handleMeasurementOpenChange"
           />
+          <AnnotationWorkbenchSettings
+            medical
+            :light="isLightTheme"
+            :quality-mode="qualityMode"
+            :timeline-visible="false"
+            :clear-disabled="qualityMode"
+            :busy="busy"
+            :display-settings="displaySettings"
+            :show-labels="showLabels"
+            @quality-mode-change="review.setMode"
+            @display-settings-change="displaySettings = $event"
+            @show-labels-change="showLabels = $event"
+            @open-change="settingsOpen = $event"
+            @clear-data="clearData"
+          />
         </aside>
         <div
+          ref="canvasColumn"
           class="maw-canvas-column"
           :class="{ 'maw-canvas-column--panel-open': resultPanelOpen }"
         >
@@ -492,7 +609,8 @@ onBeforeUnmount(() => {
             :labels="labels"
             wheel-navigation
             medical-navigation
-            :readonly="busy"
+            :readonly="busy || qualityMode"
+            :display-settings="displaySettings"
             :light="isLightTheme"
             :tools-element="tools"
             @create="create"
@@ -507,7 +625,7 @@ onBeforeUnmount(() => {
                 :selected-id="selectedMeasurementId"
                 :active-tool="measuring ? measurementTool : undefined"
                 :selectable="!measuring && activeTool === 'move'"
-                :disabled="busy || loading || failed || helpOpen"
+                :disabled="busy || qualityMode || loading || failed || helpOpen"
                 :slice="currentSlice"
                 :image-url="imageUrl"
                 :zoom="zoom"
@@ -537,13 +655,29 @@ onBeforeUnmount(() => {
         </div>
         <AnnotationResultPanel
           ref="resultPanel"
+          dockable
+          resizable
+          show-validation
+          :validation-issues="validationIssues"
           :results="annotations"
           :selected-result-id="selectedId"
           :storage-busy="busy"
           :light="isLightTheme"
           :canvas-element="canvas?.element"
           :label-options="labels"
-          :comments="[]"
+          :comments="state.comments.value"
+          :is-quality-mode="qualityMode"
+          :readonly="qualityMode"
+          :active-review-id="activeReviewId"
+          :current-reviewer="reviewer"
+          :quality-comment="qualityDraft"
+          @validation-select="selectValidation"
+          @resize-start="startResize"
+          @quality-comment-update="review.updateDraft"
+          @quality-comment-save="review.saveObjectComment"
+          @sample-comment="review.openSampleComment"
+          @comment-select="review.selectComment"
+          @delete-comment="review.deleteComment"
           @select="select"
           @delete-result="remove"
           @update-result="updateResult"
@@ -556,13 +690,62 @@ onBeforeUnmount(() => {
             <a-textarea
               :value="result.customText1 ?? ''"
               :rows="3"
-              :disabled="busy"
+              :disabled="busy || qualityMode"
               :placeholder="t('medicalWorkbench.notesPlaceholder')"
               @update:value="updateNotes"
             />
           </template>
         </AnnotationResultPanel>
       </section>
+      <a-modal
+        v-model:open="sampleCommentOpen"
+        :title="t('imageAnnotationWorkbench.sampleComment')"
+        centered
+        :wrap-class-name="modalClass"
+        :mask-closable="!busy"
+        :closable="!busy"
+      >
+        <template #closeIcon><CloseCircleOutlined /></template>
+        <a-form layout="vertical"
+          ><a-form-item :label="t('medicalWorkbench.review.content')"
+            ><a-textarea
+              v-model:value="sampleContent"
+              :rows="1"
+              :maxlength="1000" /></a-form-item
+          ><a-form-item :label="t('medicalWorkbench.review.type')"
+            ><a-radio-group v-model:value="sampleType"
+              ><a-radio value="must-fix">{{
+                t("medicalWorkbench.review.required")
+              }}</a-radio
+              ><a-radio value="suggestion">{{
+                t("medicalWorkbench.review.suggested")
+              }}</a-radio></a-radio-group
+            ></a-form-item
+          ></a-form
+        >
+        <template #footer
+          ><a-button :disabled="busy" @click="sampleCommentOpen = false">{{
+            t("medicalWorkbench.review.cancel")
+          }}</a-button
+          ><a-button
+            type="primary"
+            :disabled="busy || !sampleContent.trim()"
+            @click="review.saveSampleComment"
+            >{{ t("medicalWorkbench.review.save") }}</a-button
+          ></template
+        >
+      </a-modal>
+      <a-modal
+        v-model:open="rejectOpen"
+        :title="t('medicalWorkbench.review.rejectTitle')"
+        :ok-text="t('medicalWorkbench.review.confirm')"
+        :cancel-text="t('medicalWorkbench.review.cancel')"
+        centered
+        :wrap-class-name="modalClass"
+        @ok="review.reject"
+        ><template #closeIcon><CloseCircleOutlined /></template>
+        <p>{{ t("medicalWorkbench.review.rejectPrompt") }}</p></a-modal
+      >
     </main>
   </ConfigProvider>
 </template>
@@ -575,11 +758,11 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100vh;
+  height: 100%;
   min-height: 0;
   min-width: 0;
-  padding: 10px;
-  gap: 10px;
+  padding: var(--iaw-card-gap);
+  gap: var(--iaw-card-gap);
   overflow: hidden;
   background: var(--iaw-page-bg);
   color: var(--iaw-text);
@@ -590,11 +773,11 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1;
   min-height: 0;
-  gap: 10px;
+  gap: var(--iaw-card-gap);
 }
 .maw-canvas-column {
   // 面板使用2D悬浮布局；滚动条随画布边界一起避开对象栏。
-  --maw-panel-space: 58px;
+  --maw-panel-space: calc(var(--iaw-function-rail-width) + var(--iaw-card-gap));
   position: relative;
   display: flex;
   flex: 1;
@@ -603,7 +786,7 @@ onBeforeUnmount(() => {
   margin-right: var(--maw-panel-space);
 }
 .maw-canvas-column--panel-open {
-  --maw-panel-space: calc(var(--iaw-result-panel-width) + 10px);
+  --maw-panel-space: calc(var(--iaw-result-panel-width) + var(--iaw-card-gap));
 }
 .maw-canvas-column :deep(.annotation-canvas) {
   width: 100%;

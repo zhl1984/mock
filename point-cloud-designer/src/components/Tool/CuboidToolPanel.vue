@@ -154,7 +154,7 @@
         position: absolute;
         z-index: 30;
         box-sizing: border-box;
-        width: 276px;
+        width: 280px;
         border: 1px solid var(--ctp-border);
         border-radius: 8px;
         background: var(--ctp-bg);
@@ -190,17 +190,22 @@
         flex-direction: column;
         gap: 12px;
         max-height: var(--ctp-max-height);
-        padding: 16px 12px 16px 12px;
+        padding: 12px;
         overflow-y: auto;
         border-radius: inherit;
     }
     .ctp-content h3 {
-        margin: 0 0 4px;
+        margin: -12px -12px 0;
+        padding: 12px;
+        border-bottom: 1px solid var(--iaw-card-border, #20314a);
         color: inherit;
-        font-size: 14px;
+        font-size: 16px;
         font-weight: 700;
+        line-height: 22px;
     }
     .ctp-label {
+        font-size: 14px;
+        font-weight: 400;
         line-height: 20px;
     }
     .ctp-select {

@@ -4,9 +4,9 @@ import {
   createDefaultRoadAttributes,
 } from "./annotationAttributes";
 
-/** 时间轴原型帧数；实际加载范围由异步帧资源Mock完成事件决定。 */
+/** 100帧共用样本底图；实际加载范围由异步帧资源Mock完成事件决定。 */
 export const IMAGE_ANNOTATION_TIMELINE = {
-  totalFrames: 16,
+  totalFrames: 100,
 };
 
 /** 顶部样本与帧资源 API 共用固定清单，避免切换名称与底图不一致。 */

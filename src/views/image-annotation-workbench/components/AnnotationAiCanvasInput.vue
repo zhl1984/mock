@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
 import type {
   AiRegion,
   AiVisualPrompt,
@@ -12,6 +12,8 @@ const props = defineProps<{
   task?: AiCanvasTask;
   region?: AiRegion;
 }>();
+// 每个实例独立遮罩孔，允许多个工作台并行打开且不串用选区。
+const maskId = `ai-region-${useId()}`;
 const emit = defineEmits<{
   region: [value: AiRegion];
   prompt: [value: AiVisualPrompt];
@@ -70,7 +72,15 @@ function handleUp(event: PointerEvent): void {
   event.stopPropagation();
   const task = props.task;
   const point = pointAt(event);
-  const region = draft.value;
+  const region =
+    start && point
+      ? {
+          x: Math.min(start.x, point.x),
+          y: Math.min(start.y, point.y),
+          width: Math.abs(start.x - point.x),
+          height: Math.abs(start.y - point.y),
+        }
+      : draft.value;
   cancel();
   if (task === "point" && point) emit("prompt", { kind: "point", point });
   if (region && region.width > 0.1 && region.height > 0.1) {
@@ -120,7 +130,33 @@ onBeforeUnmount(cancel);
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      <rect v-if="region" v-bind="region" class="aici-region" />
+      <defs v-if="task === 'region'">
+        <mask
+          :id="maskId"
+          maskUnits="userSpaceOnUse"
+          x="0"
+          y="0"
+          width="100"
+          height="100"
+        >
+          <rect x="0" y="0" width="100" height="100" fill="white" />
+          <rect v-if="draft" v-bind="draft" fill="black" />
+        </mask>
+      </defs>
+      <rect
+        v-if="task === 'region'"
+        x="0"
+        y="0"
+        width="100"
+        height="100"
+        class="aici-shade"
+        :mask="`url(#${maskId})`"
+      />
+      <rect
+        v-if="region && task !== 'region'"
+        v-bind="region"
+        class="aici-region"
+      />
       <rect v-if="draft" v-bind="draft" class="aici-draft" />
     </svg>
   </Teleport>
@@ -138,6 +174,9 @@ onBeforeUnmount(cancel);
 }
 .aici--active {
   pointer-events: auto;
+}
+.aici-shade {
+  fill: rgb(70 70 70 / 55%);
 }
 .aici-region,
 .aici-draft {

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { ConfigProvider, message } from "ant-design-vue";
+import { ConfigProvider, Spin, message } from "ant-design-vue";
 import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import "@/styles/components/designer-modal.less";
 import { i18n } from "@/locales";
@@ -205,10 +205,12 @@ const resultPanel = ref<InstanceType<typeof AnnotationResultPanel>>();
 const isLightTheme = ref(true);
 const workbenchRoot = ref<HTMLElement>();
 const stageColumn = ref<HTMLElement>();
-const { style: workbenchLayoutStyle } = useWorkbenchLayout(
-  () => stageColumn.value,
-  () => annotationCanvas.value?.element,
-);
+const { style: workbenchLayoutStyle, startResize: startResultPanelResize } =
+  useWorkbenchLayout(
+    () => stageColumn.value,
+    () => annotationCanvas.value?.element,
+    () => isResultPanelOpen.value,
+  );
 const copiedObject = ref<ImageAnnotationResult>();
 const clipboardEnabled = computed(
   () =>
@@ -764,6 +766,9 @@ async function handleAiRun(
   const version = ++aiRequestVersion;
   aiRunning.value = true;
   try {
+    // 设计演示保留短暂可见的推理过程；加载遮罩阻止期间的重复操作。
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 700));
+    if (version !== aiRequestVersion || aiUnavailable.value) return;
     const inputs = await runImageAnnotationAssistance(request);
     if (version !== aiRequestVersion || aiUnavailable.value) return;
     const created = sequence.addAiResults(inputs);
@@ -875,6 +880,14 @@ function handlePasteResult(result: ImageAnnotationResult): void {
   handleResultSelect(created.id, true);
 }
 
+/** 画布按钮与N快捷键共用显示偏好，不修改对象自身的可见性。 */
+function handleOnlySelectedChange(value: boolean): void {
+  displaySettings.value = { ...displaySettings.value, onlySelected: value };
+}
+/** 保留对象和标签组的显隐，仅在画布展示层应用总开关。 */
+function handleShowAnnotationsChange(value: boolean): void {
+  displaySettings.value = { ...displaySettings.value, showAnnotations: value };
+}
 /** 视图切换两种模式共用；工具及删除仅标注可用，输入和弹窗优先处理按键。 */
 function handleToolShortcut(event: KeyboardEvent): void {
   handleClipboardShortcut(event);
@@ -947,10 +960,7 @@ function handleToolShortcut(event: KeyboardEvent): void {
   if (event.key.toLowerCase() === "n") {
     event.preventDefault();
     // 与结果设置共用会话偏好，取消选择后由画布自动恢复全部对象。
-    displaySettings.value = {
-      ...displaySettings.value,
-      onlySelected: !displaySettings.value.onlySelected,
-    };
+    handleOnlySelectedChange(!displaySettings.value.onlySelected);
     return;
   }
   if (event.key.toLowerCase() === "y") {
@@ -1413,6 +1423,7 @@ function handleToolDragStart(
           <AnnotationCanvas
             ref="annotationCanvas"
             :key="sampleId"
+            show-view-controls
             :show-labels="showCanvasLabels"
             :show-measurement="showMeasurement"
             :display-settings="displaySettings"
@@ -1434,6 +1445,9 @@ function handleToolDragStart(
             :selected-result-id="selectedResultId"
             :readonly="editingDisabled"
             :result-panel-open="isResultPanelOpen"
+            @show-labels-change="showCanvasLabels = $event"
+            @only-selected-change="handleOnlySelectedChange"
+            @show-annotations-change="handleShowAnnotationsChange"
             @retry="moveToFrame(currentFrame)"
             @create="handleCreateResult"
             @paste="handlePasteResult"
@@ -1477,6 +1491,8 @@ function handleToolDragStart(
         </div>
         <AnnotationResultPanel
           ref="resultPanel"
+          dockable
+          resizable
           show-validation
           :validation-issues="validationIssues"
           :light="isLightTheme"
@@ -1496,6 +1512,7 @@ function handleToolDragStart(
             reason: qualityOpinion,
             type: qualityCommentType,
           }"
+          @resize-start="startResultPanelResize"
           @attribute-sync="handleAttributeSyncOpen"
           @select="handleResultSelect"
           @panel-open-change="isResultPanelOpen = $event"
@@ -1615,11 +1632,30 @@ function handleToolDragStart(
         <template #closeIcon><CloseCircleOutlined /></template>
         {{ t("imageAnnotationWorkbench.rejectMessage") }}
       </a-modal>
+      <div
+        v-if="aiRunning"
+        class="iaw-ai-loading"
+        role="status"
+        aria-live="polite"
+        :aria-label="t('imageAnnotationAi.running')"
+      >
+        <Spin size="large" :tip="t('imageAnnotationAi.running')" />
+      </div>
     </main>
   </ConfigProvider>
 </template>
 
 <style scoped lang="less">
+// 覆盖整个工作台，在演示推理期间统一阻止鼠标操作。
+.iaw-ai-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 35%);
+  cursor: wait;
+}
 @import "./workbench-shared.less";
 .image-annotation-workbench {
   // 与点云 Editor 卡片、Tool 和 Header 采用同一组尺寸及深色配色。
@@ -1649,6 +1685,7 @@ function handleToolDragStart(
   --iaw-toolbar-top-padding: 8px;
   --iaw-tool-state-size: 32px;
   --iaw-header-button-size: 32px;
+  --iaw-sample-input-width: 64px;
   --iaw-function-rail-width: 48px;
   --iaw-panel-header-height: 48px;
   container: image-workbench / inline-size;

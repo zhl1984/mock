@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Component } from "vue";
+import StatisticValue from "./StatisticValue.vue";
 
 // 页面负责数值口径与格式化，公共组件只统一指标的视觉展示。
 defineProps<{ label: string; value: string | number; icon: Component }>();
@@ -11,8 +12,8 @@ defineProps<{ label: string; value: string | number; icon: Component }>();
       ><component :is="icon"
     /></span>
     <div class="sm-content">
-      <div class="sm-label font-xs">{{ label }}</div>
-      <div class="sm-value font-xxl">{{ value }}</div>
+      <div class="sm-label statistic-card-title font-xs">{{ label }}</div>
+      <div class="sm-value"><StatisticValue :value="value" /></div>
     </div>
   </div>
 </template>

@@ -1,81 +1,109 @@
 import { computed, onBeforeUnmount, ref, watch, type CSSProperties } from "vue";
 
-/** 内容区保持200～400px；返回包含图标栏及两侧1px边框的卡片总宽度。 */
-export function getResultPanelWidth(
-  availableWidth: number,
-  canvasHeight: number,
-  gap: number,
-  functionRailWidth = 48,
-): number {
-  // 图标栏和边框不挤占内容面板的最小宽度，也须从画布可用宽度中扣除。
-  const frameWidth = functionRailWidth + 2;
-  const contentWidth = Math.min(
-    400,
-    Math.max(200, availableWidth - gap - frameWidth - (canvasHeight * 16) / 9),
-  );
-  return contentWidth + frameWidth;
-}
-
-/** 依据真实画布高度适配面板，时间轴及宿主尺寸变化均重新测量。 */
+/** 三端共用320px默认内容宽度，画布适配剩余空间，后续仅手动调宽。 */
 export function useWorkbenchLayout(
   stage: () => HTMLElement | undefined,
   canvas: () => HTMLElement | undefined,
+  panelOpen: () => boolean = () => true,
 ) {
-  const panelWidth = ref(358);
-  let observer: ResizeObserver | undefined;
-  let animationFrame: number | undefined;
+  const panelWidth = ref(370);
+  const manualWidth = ref(320);
+  const resizing = ref(false);
+  let drag:
+    | { pointerId: number; clientX: number; width: number; handle: HTMLElement }
+    | undefined;
 
-  /** 不使用画布宽度反馈计算，避免面板调整反过来驱动比例振荡。 */
+  /** 只计入内容、图标栏及边框，不读取容器或画布宽高。 */
   function updateLayout(): void {
     const container = stage();
-    const canvasElement = canvas();
-    if (!container || !canvasElement) return;
-    const width = container.getBoundingClientRect().width;
-    const height = canvasElement.getBoundingClientRect().height;
-    // 隐藏或尚未布局时保留上次有效宽度，重新显示后由观察器恢复。
-    if (width <= 0 || height <= 0) return;
+    if (!container) return;
     const style = getComputedStyle(container);
-    const gap = Number.parseFloat(style.rowGap) || 12;
     const railWidth =
       Number.parseFloat(style.getPropertyValue("--iaw-function-rail-width")) ||
       48;
-    panelWidth.value = getResultPanelWidth(width, height, gap, railWidth);
+    panelWidth.value = manualWidth.value + railWidth + 2;
   }
 
-  /** 将样式写入移到下一帧，避免ResizeObserver同轮读写触发循环警告。 */
-  function scheduleLayout(): void {
-    if (animationFrame !== undefined) return;
-    animationFrame = requestAnimationFrame(() => {
-      animationFrame = undefined;
-      updateLayout();
-    });
+  /** 左边缘位移反向应用到内容宽度；手动尺寸不受后续自动测量覆盖。 */
+  function resize(event: PointerEvent): void {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.preventDefault();
+    manualWidth.value = Math.min(
+      400,
+      Math.max(200, drag.width + drag.clientX - event.clientX),
+    );
+    updateLayout();
   }
 
-  watch(
-    [stage, canvas],
-    () => {
-      observer?.disconnect();
-      const container = stage();
-      const canvasElement = canvas();
-      if (!container || !canvasElement) return;
-      // 同时观察容器宽度和画布高度，兼容时间轴开关及全屏切换。
-      if (typeof ResizeObserver !== "undefined") {
-        observer = new ResizeObserver(scheduleLayout);
-        observer.observe(container);
-        observer.observe(canvasElement);
-      }
-      updateLayout();
-    },
-    { flush: "post", immediate: true },
-  );
+  /** 清理捕获和全局事件，关闭面板、失焦及卸载也能结束拖动。 */
+  function stopResize(): void {
+    const previous = drag;
+    drag = undefined;
+    resizing.value = false;
+    window.removeEventListener("pointermove", resize);
+    window.removeEventListener("pointerup", finishResize);
+    window.removeEventListener("pointercancel", finishResize);
+    window.removeEventListener("blur", stopResize);
+    previous?.handle.removeEventListener("lostpointercapture", finishResize);
+    if (previous?.handle.hasPointerCapture(previous.pointerId))
+      previous.handle.releasePointerCapture(previous.pointerId);
+  }
+
+  /** 其他指针的释放不打断当前调宽。 */
+  function finishResize(event: PointerEvent): void {
+    if (drag?.pointerId === event.pointerId) stopResize();
+  }
+
+  /** 仅展开面板的主指针左键可启动，不拦截右键或其他工具交互。 */
+  function startResize(event: PointerEvent): void {
+    if (
+      !panelOpen() ||
+      event.button !== 0 ||
+      event.isPrimary === false ||
+      !(event.target instanceof HTMLElement) ||
+      !stage()
+    )
+      return;
+    stopResize();
+    updateLayout();
+    event.preventDefault();
+    const railWidth =
+      Number.parseFloat(
+        getComputedStyle(stage()!).getPropertyValue(
+          "--iaw-function-rail-width",
+        ),
+      ) || 48;
+    drag = {
+      pointerId: event.pointerId,
+      clientX: event.clientX,
+      width: panelWidth.value - railWidth - 2,
+      handle: event.target,
+    };
+    resizing.value = true;
+    drag.handle.setPointerCapture(event.pointerId);
+    drag.handle.addEventListener("lostpointercapture", finishResize);
+    window.addEventListener("pointermove", resize);
+    window.addEventListener("pointerup", finishResize);
+    window.addEventListener("pointercancel", finishResize);
+    window.addEventListener("blur", stopResize);
+  }
+
+  // 收起时热区会卸载，及时结束窗口级拖动监听。
+  watch(panelOpen, (open) => {
+    if (!open) stopResize();
+  });
+
+  // 宿主就绪或替换时同步图标栏规格，窗口和时间轴不再触发尺寸计算。
+  watch([stage, canvas], updateLayout, { flush: "post", immediate: true });
 
   onBeforeUnmount(() => {
-    observer?.disconnect();
-    if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
+    stopResize();
   });
 
   const style = computed<CSSProperties>(() => ({
     "--iaw-result-panel-width": `${panelWidth.value}px`,
+    "--iaw-panel-width-transition": resizing.value ? "none" : undefined,
+    userSelect: resizing.value ? "none" : undefined,
   }));
-  return { style };
+  return { style, startResize };
 }

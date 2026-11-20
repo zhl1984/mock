@@ -12,6 +12,7 @@ import { useSkeletonToolLabels } from "../useSkeletonToolLabels";
 import { useSkeletonDrawing } from "../useSkeletonDrawing";
 import AnnotationSkeletonLayer from "./AnnotationSkeletonLayer.vue";
 import AnnotationToolPanel from "./AnnotationToolPanel.vue";
+import AnnotationCanvasControls from "./AnnotationCanvasControls.vue";
 import AnnotationMaskLayer from "./AnnotationMaskLayer.vue";
 import AnnotationPastePreview from "./AnnotationPastePreview.vue";
 import AnnotationPointMarker from "./AnnotationPointMarker.vue";
@@ -41,6 +42,8 @@ const props = defineProps<{
   results: ImageAnnotationResult[];
   selectedResultId?: string;
   showLabels?: boolean;
+  /** 仅2D入口启用视图操作，不改变医疗共用画布。 */
+  showViewControls?: boolean;
   showMeasurement?: boolean;
   resultPanelOpen?: boolean;
   frame?: number;
@@ -75,6 +78,9 @@ const emit = defineEmits<{
   maskError: [];
   paste: [result: ImageAnnotationResult];
   sliceStep: [direction: number];
+  showLabelsChange: [value: boolean];
+  onlySelectedChange: [value: boolean];
+  showAnnotationsChange: [value: boolean];
 }>();
 const { t } = useI18n();
 const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
@@ -219,11 +225,15 @@ const {
   cancel: cancelTransform,
 } = useAnnotationTransform(props, imageViewport, handleTransformCommit);
 // 立体框复用多点图元控制点，保持相同的尺寸、颜色及拖拽行为。
-const selectedVertexResult = computed(
-  () => selectedPolygon.value ?? selectedCuboid.value,
+const selectedVertexResult = computed(() =>
+  props.displaySettings?.showAnnotations === false
+    ? undefined
+    : (selectedPolygon.value ?? selectedCuboid.value),
 );
-const selectedBox = computed(
-  () => selectedRectangle.value ?? selectedSkeleton.value,
+const selectedBox = computed(() =>
+  props.displaySettings?.showAnnotations === false
+    ? undefined
+    : (selectedRectangle.value ?? selectedSkeleton.value),
 );
 // 外框直接使用节点极值；线宽与普通矩形、骨骼连线共用设置，随底图同步缩放。
 const selectedBoxStyle = computed(() => {
@@ -330,9 +340,16 @@ const isolatedResultId = computed(() =>
       )?.id
     : undefined,
 );
-/** 展示和命中共用隔离条件，不修改原对象的visible或Mask覆盖计算。 */
+// 保留全部业务数据，仅通过最外层显示门控控制当前工作台的标注图层。
+const annotationsVisible = computed(
+  () => props.displaySettings?.showAnnotations !== false,
+);
+/** 总开关先屏蔽所有对象，之后再按选中隔离；不修改visible或Mask覆盖数据。 */
 function isResultDisplayed(id: string): boolean {
-  return !isolatedResultId.value || id === isolatedResultId.value;
+  return (
+    props.displaySettings?.showAnnotations !== false &&
+    (!isolatedResultId.value || id === isolatedResultId.value)
+  );
 }
 const visibleResults = computed(() =>
   transformedResults.value.filter(
@@ -769,7 +786,12 @@ function handlePanPointerDown(event: PointerEvent): void {
   if (paste.place(event)) return;
   // Mask 在捕获阶段做真实像素命中，允许绘制覆盖其他类型对象。
   if (event.button !== 2) {
-    if (!panStart.value && !transforming.value && maskEditing.start(event))
+    if (
+      annotationsVisible.value &&
+      !panStart.value &&
+      !transforming.value &&
+      maskEditing.start(event)
+    )
       closeToolPanel();
     return;
   }
@@ -928,6 +950,31 @@ function handlePointerUp(event: PointerEvent): void {
       shape: "rectangle",
     });
 }
+// 正在落笔、变形或平移时保持坐标基准，避免按钮缩放中断交互。
+const viewControlsDisabled = computed(
+  () =>
+    props.loading ||
+    props.loadFailed ||
+    transforming.value ||
+    maskEditing.active.value ||
+    !!drawingStart.value ||
+    !!panStart.value,
+);
+/** 缩放按钮与滚轮使用相同的50%至300%范围，每次调整10%。 */
+function changeViewZoom(delta: number): void {
+  if (viewControlsDisabled.value) return;
+  zoom.value = Math.min(
+    3,
+    Math.max(0.5, Math.round((zoom.value + delta) * 10) / 10),
+  );
+}
+/** 自适应恢复初始适配比例和中心位置，不改变标注及绘制草稿。 */
+function fitView(): void {
+  if (viewControlsDisabled.value) return;
+  finishPan();
+  zoom.value = 1;
+  panOffset.value = { x: 0, y: 0 };
+}
 /** 左键双击恢复2D初始适配视图，标注数据与未完成的逐点草稿保持不变。 */
 function handleDoubleClick(event: MouseEvent): void {
   // 医疗沿用自身导航；资源未就绪或正在拖拽图形时不改变坐标基准。
@@ -942,9 +989,7 @@ function handleDoubleClick(event: MouseEvent): void {
   )
     return;
   event.preventDefault();
-  finishPan();
-  zoom.value = 1;
-  panOffset.value = { x: 0, y: 0 };
+  fitView();
 }
 /** 滚轮缩放范围限制为 50% 至 300%。 */
 function handleWheel(event: WheelEvent): void {
@@ -1120,6 +1165,22 @@ defineExpose({
     tabindex="0"
     @keydown="handleKeyDown"
   >
+    <AnnotationCanvasControls
+      v-if="showViewControls"
+      :light="light"
+      :show-labels="showLabels !== false"
+      :only-selected="displaySettings?.onlySelected === true"
+      :show-annotations="displaySettings?.showAnnotations !== false"
+      :view-disabled="viewControlsDisabled"
+      :zoom-in-disabled="zoom >= 3"
+      :zoom-out-disabled="zoom <= 0.5"
+      @zoom-in="changeViewZoom(0.1)"
+      @zoom-out="changeViewZoom(-0.1)"
+      @fit="fitView"
+      @show-labels-change="emit('showLabelsChange', $event)"
+      @only-selected-change="emit('onlySelectedChange', $event)"
+      @show-annotations-change="emit('showAnnotationsChange', $event)"
+    />
     <AnnotationToolPanel
       v-if="toolPanelOpen && panelTool"
       :key="panelTool"
@@ -1272,13 +1333,13 @@ defineExpose({
             </g>
           </g>
           <polyline
-            v-if="polygonPoints.length"
+            v-if="annotationsVisible && polygonPoints.length"
             :points="previewPolygon"
             class="ac-geometry ac-polygon-draft"
             :style="activeLabelStyle"
           />
           <g
-            v-if="cuboidFront"
+            v-if="annotationsVisible && cuboidFront"
             class="ac-geometry ac-geometry--draft ac-geometry--cuboid"
             :style="activeLabelStyle"
           >
@@ -1317,13 +1378,17 @@ defineExpose({
           @point-pointer-down="handleSkeletonPointPointerDown"
         />
         <AnnotationSkeletonLayer
-          v-if="skeletonDefinition && skeletonDraftPoints.length"
+          v-if="
+            annotationsVisible &&
+            skeletonDefinition &&
+            skeletonDraftPoints.length
+          "
           :definition="skeletonDefinition"
           :points="skeletonDraftPoints"
           :zoom="zoom"
         />
         <span
-          v-for="(point, index) in polygonPoints"
+          v-for="(point, index) in annotationsVisible ? polygonPoints : []"
           :key="`draft-vertex-${index}`"
           class="ac-polygon-vertex ac-polygon-vertex--draft"
           :style="polygonVertexStyle(point, activeLabel)"
@@ -1356,7 +1421,7 @@ defineExpose({
           :selected="result.id === selectedResultId"
         />
         <AnnotationMaskLayer
-          v-if="maskDraft"
+          v-if="annotationsVisible && maskDraft"
           :mask="maskDraft"
           :color="getImageAnnotationLabelColor(maskEditingLabel ?? activeLabel)"
           selected
@@ -1449,7 +1514,12 @@ defineExpose({
           />
         </div>
         <span
-          v-if="draft && tool !== 'skeleton-point' && !cuboidFront"
+          v-if="
+            annotationsVisible &&
+            draft &&
+            tool !== 'skeleton-point' &&
+            !cuboidFront
+          "
           class="ac-result ac-result--draft"
           :style="{
             left: `${draft.x}%`,
@@ -1461,7 +1531,7 @@ defineExpose({
         />
         <slot name="image-overlay" :viewport="imageViewport" :zoom="zoom" />
         <AnnotationPastePreview
-          v-if="pastePreview"
+          v-if="annotationsVisible && pastePreview"
           :result="pastePreview"
           :zoom="zoom"
         />
@@ -1545,7 +1615,7 @@ defineExpose({
   overflow: visible;
   background: transparent;
   outline: 0;
-  transition: margin-right 0.2s ease;
+  transition: var(--iaw-panel-width-transition, margin-right 0.2s ease);
 }
 .ac-frame-state {
   position: absolute;

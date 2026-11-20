@@ -115,6 +115,8 @@ const trackScroll = ref<HTMLElement>();
 const trackArea = ref<HTMLElement>();
 const viewportWidth = ref(400);
 const dragging = ref(false);
+const panning = ref(false);
+let pan: { pointerId: number; clientX: number; scrollLeft: number } | undefined;
 let resizeObserver: ResizeObserver | undefined;
 
 // 刻度尺可延展到20或可视区边缘，灰格数量始终严格取样本总帧数。
@@ -246,7 +248,53 @@ function handlePointerEnd(): void {
   dragging.value = false;
 }
 
+/** 右键捕获在滚动视口，避免帧按钮收到此次按下并切换当前帧。 */
+function handlePanStart(event: PointerEvent): void {
+  const viewport = trackScroll.value;
+  if (event.button !== 2 || !viewport || pan) return;
+  event.preventDefault();
+  event.stopPropagation();
+  handlePointerEnd();
+  pan = {
+    pointerId: event.pointerId,
+    clientX: event.clientX,
+    scrollLeft: viewport.scrollLeft,
+  };
+  panning.value = true;
+  viewport.setPointerCapture(event.pointerId);
+}
+
+/** 平移只更新滚动位置，不能触发左键拖动切帧；首尾显式夹紧。 */
+function handlePanMove(event: PointerEvent): void {
+  const viewport = trackScroll.value;
+  if (!pan || pan.pointerId !== event.pointerId || !viewport) return;
+  event.preventDefault();
+  event.stopPropagation();
+  viewport.scrollLeft = Math.min(
+    Math.max(0, viewport.scrollWidth - viewport.clientWidth),
+    Math.max(0, pan.scrollLeft + pan.clientX - event.clientX),
+  );
+}
+
+/** 释放捕获并清空右键状态，失焦或卸载也不会遗留拖动。 */
+function stopPanning(): void {
+  const previous = pan;
+  pan = undefined;
+  panning.value = false;
+  const viewport = trackScroll.value;
+  if (previous && viewport?.hasPointerCapture(previous.pointerId))
+    viewport.releasePointerCapture(previous.pointerId);
+}
+
+/** 只结束本次捕获的指针，其他触点不干扰正在平移的视口。 */
+function handlePanEnd(event: PointerEvent): void {
+  if (!pan || pan.pointerId !== event.pointerId) return;
+  event.stopPropagation();
+  stopPanning();
+}
+
 onMounted(() => {
+  window.addEventListener("blur", stopPanning);
   // 右侧面板开关会改变可视宽度，观察容器而非仅监听窗口变化。
   if (typeof ResizeObserver !== "undefined" && trackScroll.value) {
     resizeObserver = new ResizeObserver(([entry]) => {
@@ -255,7 +303,11 @@ onMounted(() => {
     resizeObserver.observe(trackScroll.value);
   }
 });
-onBeforeUnmount(() => resizeObserver?.disconnect());
+onBeforeUnmount(() => {
+  stopPanning();
+  window.removeEventListener("blur", stopPanning);
+  resizeObserver?.disconnect();
+});
 </script>
 
 <template>
@@ -267,6 +319,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
       'annotation-timeline--light': light,
     }"
     :aria-label="t('imageAnnotationTimeline.ariaLabel')"
+    @contextmenu.prevent
   >
     <header class="atl-toolbar">
       <strong class="atl-title font-base">{{
@@ -332,7 +385,13 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
       <div
         ref="trackScroll"
         class="atl-track-scroll"
+        :class="{ 'atl-track-scroll--panning': panning }"
         @wheel="handleTimelineWheel"
+        @pointerdown.capture="handlePanStart"
+        @pointermove.capture="handlePanMove"
+        @pointerup.capture="handlePanEnd"
+        @pointercancel.capture="handlePanEnd"
+        @lostpointercapture="handlePanEnd"
       >
         <div
           ref="trackArea"
@@ -416,7 +475,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   background: var(--atl-panel);
   color: var(--atl-text);
   box-shadow: 0 3px 12px rgb(31 35 41 / 6%);
-  transition: margin-right 0.2s ease;
+  transition: var(--iaw-panel-width-transition, margin-right 0.2s ease);
 }
 .annotation-timeline--panel-open {
   margin-right: calc(
@@ -490,7 +549,10 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.atl-track-scroll::-webkit-scrollbar {
+  display: none;
 }
 .atl-track-area {
   position: relative;
@@ -513,6 +575,12 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   padding: 0;
   border: 0;
   cursor: pointer;
+}
+.atl-track-scroll--panning,
+.atl-track-scroll--panning .atl-frame,
+.atl-track-scroll--panning .atl-frame-cell {
+  cursor: grabbing;
+  user-select: none;
 }
 .atl-frame {
   padding-bottom: 3px;

@@ -1,4 +1,5 @@
 ﻿<script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed } from "vue";
 import {
   ClockCircleFilled,
@@ -90,8 +91,12 @@ const percent = (value: number) =>
             <component :is="item.icon" />
           </div>
           <div>
-            <div class="edo-label font-xs">{{ $t(item.label) }}</div>
-            <div class="edo-value font-xxl">{{ item.displayValue }}</div>
+            <div class="edo-label statistic-card-title font-xs">
+              {{ $t(item.label) }}
+            </div>
+            <div class="edo-value">
+              <StatisticValue :value="item.displayValue" />
+            </div>
           </div>
         </div>
       </div>
@@ -103,18 +108,20 @@ const percent = (value: number) =>
         </div>
         <div class="edo-composition-values">
           <div>
-            <strong class="font-xxl">{{
-              formatAutoUnit(displayedComposition.manual, 0)
-            }}</strong>
-            <span class="font-xs">{{
+            <strong
+              ><StatisticValue
+                :value="formatAutoUnit(displayedComposition.manual, 0)"
+            /></strong>
+            <span class="statistic-card-title font-xs">{{
               $t("executiveDashboard.dataOverview.composition.manual")
             }}</span>
           </div>
           <div>
-            <strong class="font-xxl">{{
-              formatAutoUnit(displayedComposition.model, 0)
-            }}</strong>
-            <span class="font-xs">{{
+            <strong
+              ><StatisticValue
+                :value="formatAutoUnit(displayedComposition.model, 0)"
+            /></strong>
+            <span class="statistic-card-title font-xs">{{
               $t("executiveDashboard.dataOverview.composition.model")
             }}</span>
           </div>
@@ -169,7 +176,7 @@ const percent = (value: number) =>
   font-size: 20px;
 }
 .edo-label,
-.edo-composition-values span,
+.edo-composition-values > div > span,
 .edo-progress-label,
 .edo-progress-legend {
   color: var(--dm-text-2);

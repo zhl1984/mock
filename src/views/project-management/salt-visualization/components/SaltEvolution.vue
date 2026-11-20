@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -172,19 +173,19 @@ onBeforeUnmount(() => {
     <!-- 完整工作台保留 GIF 的三个核心指标；紧凑预览避免重复占用详情高度。 -->
     <div v-if="!compact" class="se-metrics">
       <div class="se-metric pd-16">
-        <p class="se-muted font-xs">
+        <p class="se-muted statistic-card-title font-xs">
           {{ t("projectManagement.saltVisualization.totalLabeled") }}
         </p>
-        <strong class="font-xxl">{{ round.annotations.length }}</strong>
+        <strong><StatisticValue :value="round.annotations.length" /></strong>
         <p class="se-muted font-sm">
           {{ sampleSummary }}
         </p>
       </div>
       <div class="se-metric pd-16">
-        <p class="se-muted font-xs">
+        <p class="se-muted statistic-card-title font-xs">
           {{ t("projectManagement.saltVisualization.coverage") }}
         </p>
-        <strong class="font-xxl">{{ coverage }}<span>%</span></strong>
+        <strong><StatisticValue :value="coverage" unit="%" /></strong>
         <p class="se-muted font-sm">
           {{
             t("projectManagement.saltVisualization.coveredOfTotal", {
@@ -195,19 +196,22 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <div class="se-metric pd-16">
-        <p class="se-muted font-xs">
+        <p class="se-muted statistic-card-title font-xs">
           {{ t("projectManagement.saltVisualization.radiusChange") }}
         </p>
         <!-- 箭头统计的是历史点半径变化数量，不是当前轮新增样本数。 -->
-        <strong v-if="activeIndex" class="font-xxl flex items-center gap-20"
-          ><span><ArrowUpOutlined /> {{ round.expandedCount }}</span
+        <strong v-if="activeIndex" class="flex items-center gap-20"
           ><span
-            ><ArrowDownOutlined /> {{ round.contractedCount }}</span
-          ></strong
-        >
-        <strong v-else class="font-xxl">{{
-          t("projectManagement.saltVisualization.initialState")
-        }}</strong>
+            ><ArrowUpOutlined />
+            <StatisticValue :value="round.expandedCount" /></span
+          ><span
+            ><ArrowDownOutlined />
+            <StatisticValue :value="round.contractedCount" /></span
+        ></strong>
+        <strong v-else
+          ><StatisticValue
+            :value="t('projectManagement.saltVisualization.initialState')"
+        /></strong>
         <p class="se-muted font-sm">
           {{ t("projectManagement.saltVisualization.radiusHint") }}
         </p>

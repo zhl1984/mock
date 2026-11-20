@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import {
-  Button,
-  Select,
-  SelectOption,
-  Slider,
-  Switch,
-  Tabs,
-  TabPane,
-} from "ant-design-vue";
+import { Button, Select, Slider, Switch, Tabs, TabPane } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import AnnotationToolPanelShell from "./AnnotationToolPanelShell.vue";
 import AnnotationAiRegion from "./AnnotationAiRegion.vue";
@@ -29,32 +21,32 @@ const triggerButton = ref<HTMLButtonElement>();
 const {
   open,
   tab,
-  modelId,
+  projectLabels,
+  selectedLabelIds,
+  toggleProjectLabel,
   promptModelId,
   autoModelId,
-  confidence,
   threshold,
-  label,
+  promptConfidence,
+  promptConfidenceText,
+  promptMappings,
+  supportsPromptMapping,
+  promptSourceLabels,
   convertToPolygon,
-  startWithBox,
   mappings,
   modelRegion,
-  promptRegion,
   autoRegion,
   regionResetKey,
   modelInvalid,
-  promptInvalid,
   autoInvalid,
   canvasTask,
   loadingModels,
   busy,
   width,
   height,
-  confidenceText,
   thresholdText,
   options,
   promptOptions,
-  labelOptions,
   sourceLabels,
   region,
   cannotRun,
@@ -97,6 +89,7 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
     </button>
     <Teleport v-if="open && canvasElement" :to="canvasElement">
       <AnnotationToolPanelShell
+        v-if="canvasTask !== 'region'"
         class="aip-panel"
         :title="t('imageAnnotationAi.title')"
         :light="light"
@@ -111,37 +104,40 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
           <TabPane key="auto" :tab="t('imageAnnotationAi.tabs.auto')" />
         </Tabs>
         <template v-if="tab === 'model'">
-          <label class="atp-label font-sm" for="aip-model">{{
-            t("imageAnnotationAi.model")
+          <label id="aip-project-labels" class="atp-label font-sm">{{
+            t("imageAnnotationAi.label")
           }}</label>
-          <Select
-            id="aip-model"
-            v-model:value="modelId"
-            class="atp-select font-sm"
-            :aria-label="t('imageAnnotationAi.model')"
-            :options="options"
-            :loading="loadingModels"
-            :disabled="busy"
-            :placeholder="t('imageAnnotationAi.modelPlaceholder')"
-            :get-popup-container="popupContainer"
-          />
           <div
-            class="annotation-slider-row annotation-slider-row--peer font-sm"
-            :class="{ 'annotation-slider-row--light': light }"
+            class="aip-project-labels"
+            role="group"
+            aria-labelledby="aip-project-labels"
+            :aria-busy="loadingModels"
           >
-            <label id="aip-confidence-label">{{
-              t("imageAnnotationAi.confidence")
-            }}</label>
-            <Slider
-              v-model:value="confidence"
-              aria-labelledby="aip-confidence-label"
-              :aria-label-for-handle="t('imageAnnotationAi.confidence')"
-              :min="0"
-              :max="1"
-              :step="0.01"
+            <button
+              v-for="option in projectLabels"
+              :key="option.id"
+              type="button"
+              class="aip-project-label font-sm"
+              :aria-pressed="selectedLabelIds.includes(option.id)"
               :disabled="busy"
-            />
-            <output>{{ confidenceText }}</output>
+              @click="toggleProjectLabel(option.id)"
+            >
+              <i :style="{ background: option.color }" aria-hidden="true" />{{
+                option.label
+              }}
+            </button>
+            <span
+              v-if="!projectLabels.length"
+              class="aip-project-empty font-sm"
+              role="status"
+              >{{
+                t(
+                  loadingModels
+                    ? "imageAnnotationAi.labelsLoading"
+                    : "imageAnnotationAi.labelsEmpty",
+                )
+              }}</span
+            >
           </div>
           <AnnotationAiRegion
             :key="regionResetKey"
@@ -168,48 +164,35 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
             :loading="loadingModels"
             :get-popup-container="popupContainer"
           />
-          <label class="atp-label font-sm" for="aip-label">{{
-            t("imageAnnotationAi.label")
-          }}</label>
-          <Select
-            id="aip-label"
-            v-model:value="label"
-            class="atp-select font-sm"
-            :aria-label="t('imageAnnotationAi.label')"
-            :disabled="busy"
-            :get-popup-container="popupContainer"
-          >
-            <SelectOption
-              v-for="option in labelOptions"
-              :key="option.value"
-              :value="option.value"
-              ><span class="aip-label-option"
-                ><i :style="{ background: option.color }" />{{
-                  option.label
-                }}</span
-              ></SelectOption
-            >
-          </Select>
-          <AnnotationAiRegion
-            :key="regionResetKey"
-            v-model:value="promptRegion"
-            :image-width="width"
-            :image-height="height"
-            :disabled="busy"
-            :picking="canvasTask === 'region'"
-            @invalid="promptInvalid = $event"
-            @pick="handlePickRegion"
-          />
           <label class="aip-switch font-sm"
             ><Switch v-model:checked="convertToPolygon" :disabled="busy" />{{
               t("imageAnnotationAi.convertPolygon")
             }}</label
           >
-          <label class="aip-switch font-sm"
-            ><Switch v-model:checked="startWithBox" :disabled="busy" />{{
-              t("imageAnnotationAi.startWithBox")
-            }}</label
+          <AnnotationAiMappings
+            v-if="supportsPromptMapping"
+            v-model:value="promptMappings"
+            :source-labels="promptSourceLabels"
+            :disabled="busy"
+          />
+          <div
+            class="annotation-slider-row annotation-slider-row--peer font-sm"
+            :class="{ 'annotation-slider-row--light': light }"
           >
+            <label id="aip-prompt-confidence-label">{{
+              t("imageAnnotationAi.confidence")
+            }}</label>
+            <Slider
+              v-model:value="promptConfidence"
+              aria-labelledby="aip-prompt-confidence-label"
+              :aria-label-for-handle="t('imageAnnotationAi.confidence')"
+              :min="0"
+              :max="1"
+              :step="0.01"
+              :disabled="busy"
+            />
+            <output>{{ promptConfidenceText }}</output>
+          </div>
         </template>
         <template v-else>
           <label class="atp-label font-sm" for="aip-auto-model">{{
@@ -305,26 +288,67 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
 .aip-tabs :deep(.ant-tabs-content-holder) {
   display: none;
 }
+/* 页签占满内容区，均分宽度，选中指示线仍由Tabs跟随当前页签。 */
+.aip-tabs :deep(.ant-tabs-nav-list) {
+  width: 100%;
+}
 .aip-tabs :deep(.ant-tabs-tab) {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
   padding: 8px 0;
 }
 .aip-tabs :deep(.ant-tabs-tab + .ant-tabs-tab) {
-  margin-left: 24px;
+  margin-left: 0;
 }
 .aip-switch {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.aip-label-option {
+.aip-project-labels {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
-.aip-label-option i {
+.aip-project-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--iaw-control-border, #2a405d);
+  border-radius: 4px;
+  background: var(--iaw-input-bg, #111c2d);
+  color: var(--iaw-text, #dce6f5);
+  cursor: pointer;
+}
+.aip-project-label i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+.aip-project-label[aria-pressed="true"] {
+  border-color: var(--dm-primary, #1677ff);
+}
+.aip-project-label:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.aip-project-label:focus-visible {
+  outline: 2px solid var(--dm-primary, #1677ff);
+  outline-offset: 2px;
+}
+.aip-project-empty {
+  color: var(--iaw-text-muted, #8798b1);
+}
+.aip-panel.atp--light .aip-project-label {
+  color: var(--dm-text, #202632);
+  background: #fff;
+  border-color: var(--dm-border, #d9d9d9);
+}
+.aip-panel.atp--light .aip-project-label[aria-pressed="true"] {
+  border-color: var(--dm-primary, #1677ff);
 }
 .aip-panel :deep(.ant-btn) {
   box-shadow: none;

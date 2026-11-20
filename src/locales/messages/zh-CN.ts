@@ -36,6 +36,14 @@ export default {
     tabTitle: "顺昌4D点云标注设计器",
   },
   imageAnnotationWorkbench: {
+    panelMode: {
+      attributes: "对象属性",
+      resizeHeight: "调整区域高度",
+      button: "{title}面板状态：{mode}",
+      floating: "悬窗",
+      fixed: "固定",
+      unfixed: "常规",
+    },
     skeletonInfo: {
       title: "骨骼点信息",
       predicted: "预测",

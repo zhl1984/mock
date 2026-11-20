@@ -1,7 +1,16 @@
 {
+  "projectLabels": [
+    { "id": "road-car", "label": "小轿车", "color": "#1677ff" },
+    { "id": "road-bus", "label": "公交车", "color": "#fa8c16" }
+  ],
   "promptModels": [
-    { "id": "sam-2", "name": "Segment Anything 2.0（模拟）" },
-    { "id": "sam", "name": "Segment Anything（模拟）" }
+    { "id": "sam", "name": "Segment Anything 1.0", "labels": [] },
+    { "id": "sam-2", "name": "Segment Anything 2.0", "labels": [] },
+    {
+      "id": "sam-3",
+      "name": "Segment Anything 3.0",
+      "labels": ["小轿车", "公交车"]
+    }
   ],
   "models": [
     {

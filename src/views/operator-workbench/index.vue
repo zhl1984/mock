@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Grid, message } from "ant-design-vue";
@@ -445,16 +446,20 @@ onBeforeUnmount(() => {
             </p>
             <div class="ow-project-stats">
               <div>
-                <span class="font-xs">{{ project.taskLabelDisplay }}</span
-                ><strong class="font-xxl">{{
-                  project.availableTaskCount
-                }}</strong>
+                <span class="statistic-card-title font-xs">{{
+                  project.taskLabelDisplay
+                }}</span
+                ><strong
+                  ><StatisticValue :value="project.availableTaskCount"
+                /></strong>
               </div>
               <div>
-                <span class="font-xs">{{ project.sampleLabelDisplay }}</span
-                ><strong class="font-xxl">{{
-                  project.availableSampleCount
-                }}</strong>
+                <span class="statistic-card-title font-xs">{{
+                  project.sampleLabelDisplay
+                }}</span
+                ><strong
+                  ><StatisticValue :value="project.availableSampleCount"
+                /></strong>
               </div>
             </div>
             <footer class="ow-project-footer flex-between">
@@ -718,7 +723,7 @@ onBeforeUnmount(() => {
   gap: 16px;
   margin-top: 20px;
 }
-.ow-project-stats span {
+.ow-project-stats > div > span {
   color: var(--dm-text-3);
 }
 .ow-project-stats strong {

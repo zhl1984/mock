@@ -10,16 +10,19 @@ import type {
   MedicalSnapshot,
 } from "./types";
 import utils from "@/utils";
+import type { ImageAnnotationComment } from "@/views/image-annotation-workbench/types";
 
 type EditingSnapshot = {
   annotations: MedicalAnnotation[];
   measurements: MedicalMeasurementEntry[];
+  comments: ImageAnnotationComment[];
 };
 
 /** 标注与辅助测量独立存储，共用样本级历史及保存事务。 */
 export function useMedicalAnnotations() {
   const annotations = ref<MedicalAnnotation[]>([]);
   const measurements = ref<MedicalMeasurementEntry[]>([]);
+  const comments = ref<ImageAnnotationComment[]>([]);
   const selectedId = ref<string>();
   const selectedMeasurementId = ref<string>();
   const busy = ref(false);
@@ -33,6 +36,7 @@ export function useMedicalAnnotations() {
       JSON.stringify({
         annotations: annotations.value,
         measurements: measurements.value,
+        comments: comments.value,
       }) === saved.value,
   );
 
@@ -41,6 +45,7 @@ export function useMedicalAnnotations() {
     return utils.cloneDeep({
       annotations: annotations.value,
       measurements: measurements.value,
+      comments: comments.value,
     });
   }
   /** 成功读取后再替换当前样本；失败保留旧编辑和保存身份。 */
@@ -51,6 +56,7 @@ export function useMedicalAnnotations() {
       identity = context;
       annotations.value = data.annotations;
       measurements.value = data.measurements ?? [];
+      comments.value = data.comments ?? [];
       saved.value = JSON.stringify(snapshot());
       history.value = [];
       future.value = [];
@@ -89,6 +95,11 @@ export function useMedicalAnnotations() {
     if (!record()) return;
     measurements.value = utils.cloneDeep(next);
   }
+  /** 批注与样本统一保存，失败保留编辑；切层不改变其关联。 */
+  function changeComments(next: ImageAnnotationComment[]): void {
+    if (!record()) return;
+    comments.value = utils.cloneDeep(next);
+  }
   /** 对象属性与几何更新仍保留其所属层。 */
   function update(id: string, patch: Partial<MedicalAnnotation>): void {
     change(
@@ -101,6 +112,7 @@ export function useMedicalAnnotations() {
   function restore(data: EditingSnapshot): void {
     annotations.value = data.annotations;
     measurements.value = data.measurements;
+    comments.value = data.comments;
     if (!annotations.value.some((item) => item.id === selectedId.value))
       selectedId.value = undefined;
     if (
@@ -134,6 +146,7 @@ export function useMedicalAnnotations() {
     const payload = {
       annotations: data.annotations,
       ...(data.measurements.length ? { measurements: data.measurements } : {}),
+      ...(data.comments.length ? { comments: data.comments } : {}),
       status,
     };
     try {
@@ -146,6 +159,8 @@ export function useMedicalAnnotations() {
   return {
     annotations,
     measurements,
+    comments,
+    changeComments,
     selectedId,
     selectedMeasurementId,
     history,

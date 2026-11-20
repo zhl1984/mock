@@ -22,6 +22,41 @@ afterEach(() => {
 
 /** 读取默认项目的真实业务快照，确保具身入口随静态构建分发。 */
 describe("静态部署内置 mock", () => {
+  it("普通HTTP缺少structuredClone时仍可读写内置样例，副本隔离与CAS不变", async () => {
+    vi.stubGlobal("structuredClone", undefined);
+    const { readBundledMockRecord } = await import("./bundled-mock-storage");
+    const initial = readBundledMockRecord("image-annotation-mock:sample-1");
+    expect(initial).toMatchObject({ results: expect.any(Array) });
+    const storage = await import("./mock-storage");
+    const rows = (value: unknown): value is Array<{ values: number[] }> =>
+      Array.isArray(value) && value.every((item) => Array.isArray(item.values));
+    const source = [{ values: [1] }];
+    await storage.writeMockStorage("upload-task-mock", source);
+    source[0]!.values.push(2);
+    const copy = await storage.readMockStorage("upload-task-mock", rows);
+    expect(copy).toEqual([{ values: [1] }]);
+    copy![0]!.values.push(3);
+    expect(await storage.readMockStorage("upload-task-mock", rows)).toEqual([
+      { values: [1] },
+    ]);
+    expect(
+      await storage.compareAndSwapMockStorage(
+        "upload-task-mock",
+        [{ values: [1] }],
+        [],
+      ),
+    ).toBe(true);
+    expect(
+      await storage.compareAndSwapMockStorage(
+        "upload-task-mock",
+        [{ values: [1] }],
+        source,
+      ),
+    ).toBe(false);
+    expect(await storage.readMockStorage("upload-task-mock", rows)).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("在代理返回 HTML 时仍直接读取项目、任务及标注样例，不访问网络或浏览器保存", async () => {
     const { getProjectDesignRows } = await import("./project-design");
     const { loadEmbodiedEpisode } = await import(

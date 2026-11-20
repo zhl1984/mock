@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed } from "vue";
 import {
   AlertFilled,
@@ -53,11 +54,11 @@ const displayedHealth = computed(() =>
             <component :is="item.icon" />
           </div>
           <div>
-            <div class="epo-label font-xs">
+            <div class="epo-label statistic-card-title font-xs">
               {{ $t(`executiveDashboard.projectOverview.health.${item.key}`) }}
             </div>
-            <div class="epo-value font-xxl">
-              {{ formatThousands(item.value, 0) }}
+            <div class="epo-value">
+              <StatisticValue :value="formatThousands(item.value, 0)" />
             </div>
           </div>
         </div>

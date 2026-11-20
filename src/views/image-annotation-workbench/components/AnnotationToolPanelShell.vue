@@ -113,8 +113,8 @@ onBeforeUnmount(() => {
     @wheel.stop
   >
     <ConfigProvider :theme="panelTheme">
-      <div class="atp-content font-base">
-        <h3 class="atp-title font-base font-bold">{{ title }}</h3>
+      <div class="atp-content">
+        <h3 class="atp-title">{{ title }}</h3>
         <slot />
       </div>
     </ConfigProvider>
@@ -125,17 +125,21 @@ onBeforeUnmount(() => {
 .annotation-tool-panel {
   --atp-bg: var(--iaw-section-bg, #0f1726);
   --atp-border: var(--iaw-control-border, #2a405d);
+  --atp-divider: var(--iaw-card-border, #20314a);
   position: absolute;
   z-index: 30;
   left: 0;
   box-sizing: border-box;
-  width: 276px;
+  width: 280px;
   max-width: 100%;
   max-height: 100%;
   border: 1px solid var(--atp-border);
   border-radius: 8px;
   background: var(--atp-bg);
   color: var(--iaw-text, #dce6f5);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
   box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
 }
 /* 两层三角形成连续的细边框，横向跨越卡片之间的 12px 间距。 */
@@ -165,7 +169,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 12px;
   max-height: var(--atp-content-height, 100%);
-  padding: 16px 12px 16px 12px;
+  padding: 12px;
   overflow-y: auto;
   scrollbar-width: none;
   border-radius: inherit;
@@ -174,9 +178,18 @@ onBeforeUnmount(() => {
   display: none;
 }
 .atp-title {
-  margin: 0 0 4px;
+  margin: -12px -12px 0;
+  padding: 12px;
+  border-bottom: 1px solid var(--atp-divider);
+  color: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
 }
-.atp-content :deep(.atp-label) {
+.atp-content :deep(.atp-label),
+.atp-content :deep(.aip-switch) {
+  font-size: 14px;
+  font-weight: 400;
   line-height: 20px;
 }
 .atp-content :deep(.atp-select) {
@@ -185,6 +198,7 @@ onBeforeUnmount(() => {
 .atp--light {
   --atp-bg: #fff;
   --atp-border: var(--dm-border, #d9d9d9);
+  --atp-divider: var(--dm-border, #d9d9d9);
   color: var(--dm-text, #262626);
 }
 </style>

@@ -59,5 +59,26 @@
       "labelName": "肺结节 2"
     }
   ],
+  "measurements": [
+    {
+      "id": "2300d3ec-689c-4f6d-a08a-315b7947e7bd",
+      "visible": true,
+      "slice": 8,
+      "measurement": {
+        "tool": "circle",
+        "points": [
+          {
+            "x": 11.466821885913852,
+            "y": 29.56926658905704
+          },
+          {
+            "x": 14.260768335273575,
+            "y": 31.89755529685681
+          }
+        ],
+        "text": ""
+      }
+    }
+  ],
   "status": "saved"
 }

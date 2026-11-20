@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticValue from "@/components/StatisticValue.vue";
 import { computed } from "vue";
 import {
   AlertFilled,
@@ -47,8 +48,10 @@ const items = computed(() =>
           <component :is="item.icon" />
         </div>
         <div>
-          <div class="ero-label font-xs">{{ $t(item.label) }}</div>
-          <div class="ero-value font-xxl">{{ item.value }}</div>
+          <div class="ero-label statistic-card-title font-xs">
+            {{ $t(item.label) }}
+          </div>
+          <div class="ero-value"><StatisticValue :value="item.value" /></div>
         </div>
       </div>
     </div>

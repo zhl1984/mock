@@ -9,6 +9,8 @@ export interface AnnotationDisplaySettings {
   opacity: number;
   borderWidth: number;
   onlySelected?: boolean;
+  /** 总显隐只屏蔽展示和命中，不覆盖对象自身的可见性。 */
+  showAnnotations?: boolean;
   labelFields?: LabelDisplaySelection;
   showAttributeNames?: boolean;
   commonLabelFields?: LabelDisplayField[];
@@ -23,6 +25,7 @@ export function createAnnotationDisplaySettings(): AnnotationDisplaySettings {
     opacity: 0,
     borderWidth: 1,
     onlySelected: false,
+    showAnnotations: true,
     showAttributeNames: false,
     commonLabelFields: [...DEFAULT_COMMON_LABEL_FIELDS],
   };

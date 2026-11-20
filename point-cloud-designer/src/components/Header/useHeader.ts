@@ -1,3 +1,4 @@
+import { guardPointCloudSubmission } from '../Operation/usePointCloudValidation';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useInjectEditor } from '../../state';
 import { Event, IFrame, StatusType } from 'pc-editor';
@@ -94,7 +95,8 @@ export default function useHeader() {
             !!(bsState as any).demoMode ||
             bsState.recordId === 'demo-record' ||
             !!bm?.clips?.length;
-        return isDemo && clipCount > 1;
+        // 与2D一致：单样本仍展示序号和前后按钮，由导航组件处理首尾禁用。
+        return isDemo && clipCount > 0;
     });
 
     let taskType = computed(() => {
@@ -516,6 +518,7 @@ export default function useHeader() {
     }
 
     async function onCommitSample() {
+        if (!(await guardPointCloudSubmission(editor))) return;
         if ((bsState as any).demoMode || bsState.recordId === 'demo-record') {
             bsState.submitting = true;
             try {
@@ -531,6 +534,7 @@ export default function useHeader() {
     }
 
     async function onSubmit() {
+        if (!(await guardPointCloudSubmission(editor))) return;
         // Demo: local validation + local save
         if ((bsState as any).demoMode || bsState.recordId === 'demo-record') {
             bsState.submitting = true;

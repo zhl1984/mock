@@ -143,5 +143,5 @@ export function useDraggableDetailPanel(
       height: `${layout.value.height}px`,
     };
   });
-  return { style, dragging, start };
+  return { style, dragging, start, stop };
 }

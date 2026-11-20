@@ -3,8 +3,15 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { EChartsOption } from "echarts";
 import DmCharts from "@/components/Charts/index.vue";
+import {
+  getPersonnelTrend,
+  type OverviewPeriod,
+} from "../personnel-statistics";
 
-const labels = ["09-14", "09-15", "09-16", "09-17", "09-18", "09-19", "09-20"];
+const props = withDefaults(defineProps<{ period?: OverviewPeriod }>(), {
+  period: "7d",
+});
+const trend = computed(() => getPersonnelTrend(props.period));
 const { t } = useI18n();
 const chartOption = computed<EChartsOption>(() => ({
   animation: true,
@@ -13,13 +20,21 @@ const chartOption = computed<EChartsOption>(() => ({
   tooltip: { trigger: "axis" },
   legend: { top: 0, right: 0, icon: "roundRect" },
   grid: { top: 42, left: 12, right: 12, bottom: 10, containLabel: true },
-  xAxis: { type: "category", data: labels },
+  xAxis: {
+    type: "category",
+    data: trend.value.dates,
+    axisLabel: {
+      formatter: (date: string) =>
+        props.period === "30d" ? date.slice(-2) : date.slice(5),
+      hideOverlap: true,
+    },
+  },
   yAxis: { type: "value", min: 0, minInterval: 1 },
   series: [
     {
       name: t("projectOverview.personnel.annotationActive"),
       type: "bar",
-      data: [12, 14, 13, 16, 15, 17, 16],
+      data: trend.value.annotation,
       itemStyle: { color: "#1677ff", borderRadius: [3, 3, 0, 0] },
     },
   ],
@@ -30,7 +45,7 @@ const qualityOption = computed<EChartsOption>(() => ({
     {
       name: t("projectOverview.personnel.qualityActive"),
       type: "bar",
-      data: [8, 9, 10, 9, 11, 10, 12],
+      data: trend.value.quality,
       itemStyle: { color: "#722ed1", borderRadius: [3, 3, 0, 0] },
     },
   ],

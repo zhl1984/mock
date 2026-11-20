@@ -1,5 +1,16 @@
 // 2D与医疗共用工具栏和对象面板皮肤，由现有Vite Less流程编译。
 .annotation-workbench {
+  --iaw-card-gap: 12px;
+  --iaw-tool-button-size: 48px;
+  --iaw-toolbar-width: 48px;
+  --iaw-toolbar-gap: 0px;
+  --iaw-toolbar-padding: 0px;
+  --iaw-toolbar-top-padding: 8px;
+  --iaw-tool-state-size: 32px;
+  --iaw-header-button-size: 32px;
+  --iaw-sample-input-width: 64px;
+  --iaw-function-rail-width: 48px;
+  --iaw-panel-header-height: 48px;
   --iaw-card-radius: 8px;
   --iaw-page-bg: #070b12;
   --iaw-card-bg: #0b1220;
@@ -16,8 +27,8 @@
   --iaw-hover-bg: #14243a;
   --iaw-hover-border: #213f68;
   --iaw-text-hover: #eef4ff;
-  // 以 PRD 宿主实际分配的空间布局，容器查询也随侧栏拖宽即时生效。
-  --iaw-result-panel-width: clamp(220px, 32cqw, 358px);
+  // 默认320px内容，另计48px功能栏和两侧边框；只由手动调宽覆盖。
+  --iaw-result-panel-width: 370px;
 }
 .iaw-tools {
   box-sizing: border-box;
@@ -279,6 +290,9 @@
   background: var(--iaw-light-card);
   color: var(--dm-text);
   box-shadow: none;
+}
+.annotation-workbench--light :deep(.annotation-result-panel--dockable) {
+  background: transparent;
 }
 
 .annotation-workbench--light :deep(.arp-content),

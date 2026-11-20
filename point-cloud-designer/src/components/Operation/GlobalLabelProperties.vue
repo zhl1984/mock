@@ -1,29 +1,29 @@
 <template>
     <section
         ref="panel"
-        class="pc-global-properties main-class-edit edit-class-common"
-        :style="style"
-        @pointerdown.stop
+        class="pc-global-properties main-class-edit edit-class-common annotation-detail-panel"
+        :class="{ 'pc-global-properties--docked': docked }"
+        :style="docked ? undefined : style"
     >
-        <header class="edit-class-header" @pointerdown="handleDrag">
-            <strong class="edit-class-title">{{ propertyText('object-properties-title') }}</strong>
-            <CloseCircleOutlined
-                class="close"
-                role="button"
-                :aria-label="$$('close-panel')"
-                @click="emit('close')"
-            />
-        </header>
-        <div class="view-class-wrap">
-            <label class="pc-property-field"
+        <AnnotationPanelHeader
+            class="adp-header"
+            :title="propertyText('object-properties-title')"
+            :close-label="$$('close-panel')"
+            close-title="关闭"
+            @drag-start="handleDrag"
+            @close="emit('close')"
+            ><template #actions><slot name="header-actions" /></template
+        ></AnnotationPanelHeader>
+        <div class="adp-form">
+            <label class="adp-field"
                 ><span>{{ propertyText('property-label') }}</span
                 ><a-input :value="$$('global-tag')" disabled
             /></label>
-            <label class="pc-property-field"
+            <label class="adp-field"
                 ><span>{{ propertyText('property-object-name') }}</span
                 ><a-input :value="name" disabled
             /></label>
-            <div v-for="field in fields" :key="field.key" class="pc-property-field">
+            <div v-for="field in fields" :key="field.key" class="adp-field">
                 <span>{{ $$(field.title) }}</span>
                 <a-radio-group
                     v-if="field.options"
@@ -55,7 +55,7 @@
 
 <script setup lang="ts">
     import { ref } from 'vue';
-    import { CloseCircleOutlined } from '@ant-design/icons-vue';
+    import AnnotationPanelHeader from '../../../../src/views/image-annotation-workbench/components/AnnotationPanelHeader.vue';
     import type { RadioChangeEvent } from 'ant-design-vue';
     import { useInjectEditor } from '../../state';
     import { useDraggablePanel } from '../EditClass/useDraggablePanel';
@@ -64,7 +64,12 @@
     import * as propertyLocale from '../EditClass/lang';
     import type { GlobalField, GlobalFieldKey } from './globalLabelTypes';
 
-    defineProps<{ name: string; fields: GlobalField[]; values: Record<GlobalFieldKey, string> }>();
+    const props = defineProps<{
+        docked?: boolean;
+        name: string;
+        fields: GlobalField[];
+        values: Record<GlobalFieldKey, string>;
+    }>();
     const emit = defineEmits<{
         (event: 'close'): void;
         (event: 'radio-change', key: GlobalFieldKey, value: RadioChangeEvent): void;
@@ -79,18 +84,8 @@
 
     /** 关闭图标不启动拖动，其他标题位置复用点云属性面板限位。 */
     function handleDrag(event: PointerEvent) {
-        if (event.target instanceof Element && event.target.closest('.close')) return;
+        if (props.docked || (event.target instanceof Element && event.target.closest('button')))
+            return;
         start(event);
     }
 </script>
-
-<style scoped lang="less">
-    .pc-global-properties .pc-property-field :deep(.ant-radio-group) {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0 4px;
-    }
-    .pc-global-properties .ant-input:disabled {
-        color: #8798b1;
-    }
-</style>

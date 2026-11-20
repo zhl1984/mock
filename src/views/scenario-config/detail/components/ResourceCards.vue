@@ -5,6 +5,7 @@ import {
   NodeIndexOutlined,
 } from "@ant-design/icons-vue";
 import { computed } from "vue";
+import StatisticValue from "@/components/StatisticValue.vue";
 import { useText } from "../useText";
 export interface CardItem {
   key: string;
@@ -53,10 +54,11 @@ const actionLabel = computed(() =>
       <p class="font-xs">{{ item.description }}</p>
       <div :class="['wrc-stats', { 'wrc-stats--asset': kind === 'assets' }]">
         <div v-for="stat in item.stats" :key="stat.label">
-          <strong class="font-md" :title="String(stat.value)">{{
-            stat.value
-          }}</strong
-          ><span class="font-xs">{{ tr(stat.label) }}</span>
+          <strong :title="String(stat.value)"
+            ><StatisticValue :value="stat.value" /></strong
+          ><span class="statistic-card-title font-xs">{{
+            tr(stat.label)
+          }}</span>
         </div>
       </div>
       <a-space class="wrc-actions" :size="16"
@@ -121,14 +123,14 @@ const actionLabel = computed(() =>
 .wrc-stats--asset {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.wrc-stats strong,
-.wrc-stats span {
+.wrc-stats > div > strong,
+.wrc-stats > div > span {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wrc-stats span {
+.wrc-stats > div > span {
   color: var(--dm-text-3);
   margin-top: 4px;
 }

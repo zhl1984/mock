@@ -70,6 +70,7 @@ function mountEditable() {
     nextGhostResults: [] as ImageAnnotationResult[],
     motionPaths: [] as AnnotationMotionPath[],
     showLabels: true,
+    showViewControls: false,
     showMeasurement: false,
     displaySettings: undefined as AnnotationDisplaySettings | undefined,
     medicalNavigation: false,
@@ -89,6 +90,21 @@ function mountEditable() {
         onTransform: transform,
         onCreate: create,
         onSelect: select,
+        onShowLabelsChange: (value: boolean) => {
+          state.showLabels = value;
+        },
+        onOnlySelectedChange: (value: boolean) => {
+          state.displaySettings = {
+            ...(state.displaySettings ?? createAnnotationDisplaySettings()),
+            onlySelected: value,
+          };
+        },
+        onShowAnnotationsChange: (value: boolean) => {
+          state.displaySettings = {
+            ...(state.displaySettings ?? createAnnotationDisplaySettings()),
+            showAnnotations: value,
+          };
+        },
       }),
   });
   app.use(i18n).mount(container);
@@ -136,6 +152,72 @@ function mountEditable() {
 }
 
 describe("AnnotationCanvas", () => {
+  it("视图按钮缩放有边界，自适应复位，且不会创建或选择对象", async () => {
+    const { container, state, viewport, create, select, stage, pointer } =
+      mountEditable();
+    state.showViewControls = true;
+    await nextTick();
+    const buttons = container.querySelectorAll<HTMLButtonElement>(
+      ".ac-view-controls button",
+    );
+    const [zoomIn, zoomOut, fit] = buttons;
+    for (let i = 0; i < 30; i++) {
+      zoomIn.click();
+      await nextTick();
+    }
+    expect(viewport.style.transform).toContain("scale(3)");
+    expect(zoomIn.disabled).toBe(true);
+    for (let i = 0; i < 30; i++) {
+      zoomOut.click();
+      await nextTick();
+    }
+    expect(viewport.style.transform).toContain("scale(0.5)");
+    expect(zoomOut.disabled).toBe(true);
+    pointer(stage, "pointerdown", 90, 50, 2);
+    pointer(stage, "pointermove", 110, 70, 2);
+    pointer(stage, "pointerup", 110, 70, 2);
+    await nextTick();
+    fit.click();
+    await nextTick();
+    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1)");
+    expect(create).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
+    state.loading = true;
+    await nextTick();
+    expect([...buttons].slice(0, 3).every((button) => button.disabled)).toBe(
+      true,
+    );
+  });
+
+  it("显示按钮复用受控状态，审核可用，默认不影响共享画布", async () => {
+    const { container, state, create, select } = mountEditable();
+    expect(container.querySelector(".ac-view-controls")).toBeNull();
+    state.showViewControls = true;
+    state.readonly = true;
+    state.displaySettings = createAnnotationDisplaySettings();
+    await nextTick();
+    const buttons = container.querySelectorAll<HTMLButtonElement>(
+      ".ac-view-controls button",
+    );
+    const labels = buttons[3];
+    const onlySelected = buttons[4];
+    expect(buttons[0].hasAttribute("aria-pressed")).toBe(false);
+    expect(labels.getAttribute("aria-pressed")).toBe("true");
+    labels.click();
+    onlySelected.click();
+    await nextTick();
+    expect(state.showLabels).toBe(false);
+    expect(state.displaySettings.onlySelected).toBe(true);
+    expect(onlySelected.getAttribute("aria-pressed")).toBe("true");
+    // 模拟设置面板或快捷键从外部更新，按钮立即回显同一状态。
+    state.showLabels = true;
+    state.displaySettings.onlySelected = false;
+    await nextTick();
+    expect(labels.getAttribute("aria-pressed")).toBe("true");
+    expect(onlySelected.getAttribute("aria-pressed")).toBe("false");
+    expect(create).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
+  });
   it.each([false, true])(
     "仅显示选中隔离全部图元，取消和重选恢复且不改显隐数据，审核=%s",
     async (readonly) => {
@@ -249,6 +331,38 @@ describe("AnnotationCanvas", () => {
         state.displaySettings.onlySelected = false;
         await nextTick();
         expect(container.querySelectorAll(".ac-result")).toHaveLength(7);
+        expect(JSON.stringify(state.results)).toBe(original);
+        // 总开关优先于对象显隐及选中隔离，隐藏后控制点和跨帧信息不能残留。
+        state.showViewControls = true;
+        state.displaySettings.onlySelected = true;
+        await nextTick();
+        const toggle = container.querySelectorAll<HTMLButtonElement>(
+          ".ac-view-controls button",
+        )[5];
+        expect(toggle.getAttribute("aria-pressed")).toBe("true");
+        toggle.click();
+        await nextTick();
+        expect(toggle.getAttribute("aria-pressed")).toBe("false");
+        for (const id of [base.id, "skeleton", "polygon", "cuboid", "mask"]) {
+          state.selectedResultId = id;
+          await nextTick();
+          expect(
+            container.querySelectorAll(
+              ".ac-result, .asl-point, .annotation-mask-layer, .ac-geometry-ghost, .ac-motion-path, .ac-motion-marker, .ac-polygon-vertex, .ac-selection-box",
+            ),
+          ).toHaveLength(0);
+        }
+        state.results[7].visible = true;
+        await nextTick();
+        expect(container.querySelectorAll(".ac-result")).toHaveLength(0);
+        state.results[7].visible = false;
+        state.displaySettings.onlySelected = false;
+        toggle.click();
+        await nextTick();
+        expect(container.querySelectorAll(".ac-result")).toHaveLength(7);
+        expect(
+          container.querySelectorAll(".annotation-mask-layer"),
+        ).toHaveLength(1);
         expect(JSON.stringify(state.results)).toBe(original);
       } finally {
         context.mockRestore();

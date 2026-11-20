@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 /** 真实受控设置浮层；父级回写模拟工作台共享给快捷键和画布的状态。 */
-async function mountSettings() {
+async function mountSettings(medical = false) {
   const state = reactive({
     light: true,
     qualityMode: false,
@@ -34,7 +34,17 @@ async function mountSettings() {
   });
   const clearData = vi.fn();
   const container = document.createElement("div");
-  document.body.append(container);
+  const workspace = document.createElement("main");
+  workspace.className = `annotation-workbench ${medical ? "medical-annotation-workbench" : "image-annotation-workbench"}`;
+  const stage = document.createElement("section");
+  stage.className = medical ? "maw-canvas-column" : "iaw-stage-column";
+  stage.getBoundingClientRect = () => new DOMRect(72, 72, 1200, 600);
+  const tools = document.createElement("aside");
+  tools.className = "iaw-tools";
+  tools.getBoundingClientRect = () => new DOMRect(12, 72, 48, 600);
+  workspace.append(stage, tools);
+  tools.append(container);
+  document.body.append(workspace);
   const app = createApp({
     setup: () => () =>
       h(AnnotationWorkbenchSettings, {
@@ -65,6 +75,18 @@ async function mountSettings() {
 }
 
 describe("2D工作台显示设置", () => {
+  it.each([false, true])(
+    "2D/医疗%s均以对应画布左边和底边定位",
+    async (medical) => {
+      await mountSettings(medical);
+      const overlay = document.querySelector<HTMLElement>(".aws-popover")!;
+      expect(overlay.style.getPropertyValue("--wsp-left")).toBe("72px");
+      expect(overlay.style.getPropertyValue("--wsp-bottom")).toBe(
+        `${window.innerHeight - 672}px`,
+      );
+      expect(overlay.style.getPropertyValue("--wsp-arrow-width")).toBe("12px");
+    },
+  );
   it("从设置浮层打开标签配置后，Esc 放弃草稿且不提前应用", async () => {
     const { state, panel } = await mountSettings();
     panel

@@ -24,15 +24,22 @@
                 <span>{{ $$(tag.title) }}</span>
             </button>
         </div>
-        <Teleport v-if="selectedTag" to=".main-view">
+        <Teleport v-if="selectedTag" :to="propertyPanel?.host.value || '.main-view'">
             <GlobalLabelProperties
+                v-show="!propertyPanel || propertyPanel.host.value"
+                :docked="Boolean(propertyPanel)"
                 :name="$$(selectedTag)"
                 :fields="selectedFields"
                 :values="values"
-                @close="selectedTag = ''"
+                @close="closeProperties"
                 @radio-change="handleRadioChange"
                 @lane-change="handleLaneCountChange"
-            />
+                ><template v-if="propertyPanel" #header-actions
+                    ><PanelModeButton
+                        :mode="propertyPanel.mode.value"
+                        :title="propertyText('object-properties-title')"
+                        @change="propertyPanel.setMode" /></template
+            ></GlobalLabelProperties>
         </Teleport>
     </section>
 </template>
@@ -46,14 +53,23 @@
     import useUI from '../../hook/useUI';
     import * as locale from '../Instance/lang';
     import GlobalLabelProperties from './GlobalLabelProperties.vue';
+    import PanelModeButton from './PanelModeButton.vue';
+    import { usePropertyPanel } from './propertyPanelContext';
+    import * as propertyLocale from '../EditClass/lang';
 
     import type { GlobalField, GlobalFieldKey } from './globalLabelTypes';
 
     const editor = useInjectEditor();
+    const propertyPanel = usePropertyPanel();
+    const propertyText = editor.bindLocale(propertyLocale);
     const $$ = editor.bindLocale(locale);
     const { canEdit } = useUI();
     const expanded = ref(false);
     const selectedTag = ref<'' | 'environment' | 'road'>('');
+    // Switching samples or returning to ordinary objects also releases the global attribute target.
+    watch(selectedTag, (tag) => {
+        if (propertyPanel) propertyPanel.globalSelected.value = Boolean(tag);
+    });
     const defaults: Record<GlobalFieldKey, string> = {
         weather: '晴天',
         timeOfDay: '白天',
@@ -130,13 +146,23 @@
 
     /** 点击全局条目替换普通对象浮层，不改变画布对象选择。 */
     function selectTag(id: 'environment' | 'road') {
-        editor.state.config.showClassView = false;
         selectedTag.value = id;
+        if (propertyPanel) {
+            propertyPanel.globalSelected.value = true;
+            propertyPanel.open();
+        } else editor.state.config.showClassView = false;
     }
 
     /** 重新选择画布或列表对象时让原对象属性接管显示。 */
     function closeForObject() {
         selectedTag.value = '';
+        if (propertyPanel) propertyPanel.globalSelected.value = false;
+    }
+
+    /** 关闭仅隐藏窗口，保留全局标签选择及字段草稿。 */
+    function closeProperties(): void {
+        if (propertyPanel) propertyPanel.close();
+        else selectedTag.value = '';
     }
 
     /** 显示文案随语言切换，存储枚举沿用2D值以免切换语言丢失选中。 */
@@ -170,93 +196,3 @@
             editor.businessManager.setFrameClassification(frames, { ...values });
     }
 </script>
-
-<style scoped lang="less">
-    .arp-global-group {
-        flex: 0 0 auto;
-        padding: 10px 12px 12px;
-        border-top: 1px solid var(--pc-card-border, #20314a);
-        background: var(--pc-card-background, #0b1220);
-    }
-    .arp-global-group--expanded {
-        box-sizing: border-box;
-        display: flex;
-        min-height: 0;
-        max-height: 50%;
-        flex: 0 1 auto;
-        flex-direction: column;
-    }
-    .arp-global-header {
-        display: flex;
-        width: 100%;
-        height: 30px;
-        flex: 0 0 30px;
-        align-items: center;
-        gap: 7px;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: #dce6f5;
-        cursor: pointer;
-        font-size: 13px;
-        font-weight: 600;
-        text-align: left;
-    }
-    .arp-global-header:hover {
-        color: #e6fffb;
-    }
-    .arp-global-title {
-        flex: 1;
-    }
-    .arp-global-items {
-        min-height: 0;
-        flex: 0 1 auto;
-        padding: 6px 0 0;
-        overflow-y: auto;
-    }
-    .arp-global-result {
-        margin-top: 0;
-        margin-bottom: 0;
-    }
-    .arp-global-result + .arp-global-result {
-        margin-top: 6px;
-    }
-    .arp-group-dot {
-        width: 7px;
-        height: 7px;
-        flex: 0 0 7px;
-        margin-right: 7px;
-        border-radius: 50%;
-        background: #1677ff;
-    }
-    .arp-result {
-        display: flex;
-        width: 100%;
-        height: 36px;
-        align-items: center;
-        gap: 8px;
-        padding: 0 9px;
-        border: 1px solid #1d2f49;
-        border-radius: 3px;
-        background: #111c2d;
-        color: #b7c4d7;
-        cursor: pointer;
-        text-align: left;
-        font-size: 13px;
-    }
-    .arp-result--selected {
-        border-color: #1668dc;
-        background: #102340;
-        color: #e6f4ff;
-    }
-    .arp-result-index {
-        display: grid;
-        width: 18px;
-        height: 18px;
-        flex: 0 0 18px;
-        place-items: center;
-        border-radius: 50%;
-        background: #293d58;
-        font-size: 11px;
-    }
-</style>

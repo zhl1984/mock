@@ -12,6 +12,19 @@ export interface ImageAnnotationAiRequest {
   modelId: string;
   confidence: number;
 }
+/** 项目模型当前只提供用户指定的两个示例标签，不读取模板模型配置。 */
+export interface ProjectAnnotationLabel {
+  id: string;
+  label: string;
+  color: string;
+}
+/** 示例目录沿用既有mock通道，旧版样例使用内置固定枚举。 */
+export async function getImageAnnotationProjectLabels(): Promise<
+  ProjectAnnotationLabel[]
+> {
+  await readAiSeed();
+  return seed.projectLabels.map((label) => ({ ...label }));
+}
 interface Detection {
   label: string;
   confidence: number;
@@ -91,24 +104,16 @@ export async function getImageAnnotationAiModels(): Promise<
   }));
 }
 
-/** 分割模型同样读取设计样例，旧版样例不包含该字段时使用内置目录。 */
+/** 固定分割版本目录，旧文件不影响本轮设计三个版本的入口。 */
 export async function getImageAnnotationPromptModels(): Promise<
   ImageAnnotationAiModel[]
 > {
-  const data = await readAiSeed();
-  const models = data.promptModels ?? seed.promptModels;
-  if (
-    !Array.isArray(models) ||
-    !models.length ||
-    models.some(
-      (model) =>
-        !model ||
-        typeof model.id !== "string" ||
-        typeof model.name !== "string",
-    )
-  )
-    throw new Error("Invalid prompt models");
-  return models.map(({ id, name }) => ({ id, name }));
+  await readAiSeed();
+  return seed.promptModels.map(({ id, name, labels }) => ({
+    id,
+    name,
+    labels: [...labels],
+  }));
 }
 
 /** 按模型和最低置信度筛选模拟框；身份和当前帧归属由工作台一次性分配。 */

@@ -22,9 +22,40 @@ beforeEach(async () => {
   api = await import("./image-annotation-workbench");
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("2D 内置样本图片", () => {
+  it("缓存图片仍逐帧等待准备时间，第100帧共用底图且无位移", async () => {
+    vi.useFakeTimers();
+    let completed = false;
+    const first = api.loadAnnotationFrame("sample-1", 1).then((resource) => {
+      completed = true;
+      return resource;
+    });
+    images[0]!.onload();
+    await vi.advanceTimersByTimeAsync(99);
+    expect(completed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const source = await first;
+    completed = false;
+    const last = api.loadAnnotationFrame("sample-1", 100).then((resource) => {
+      completed = true;
+      return resource;
+    });
+    await vi.advanceTimersByTimeAsync(99);
+    expect(completed).toBe(false);
+    expect(images).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await last).toMatchObject({
+      frame: 100,
+      imageUrl: source.imageUrl,
+      sceneOffset: 0,
+    });
+  });
+
   it("二十个样本使用各自的项目资源，等待图片加载且不伪造静态底图位移", async () => {
     const urls = new Set<string>();
     for (let index = 0; index < 20; index++) {

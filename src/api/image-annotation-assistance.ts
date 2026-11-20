@@ -2,6 +2,7 @@ import {
   getImageAnnotationPromptModels,
   runImageAnnotationAi,
   type ImageAnnotationAiRequest,
+  getImageAnnotationProjectLabels,
 } from "./image-annotation-ai";
 import {
   encodeMask,
@@ -39,6 +40,33 @@ export interface ImageAnnotationAssistanceRequest
   convertToPolygon?: boolean;
   imageWidth?: number;
   imageHeight?: number;
+  projectLabelIds?: string[];
+}
+
+/** 项目预标注示例在区域内生成两个对象，标签仅允许来自固定示例目录。 */
+async function simulateProject(
+  request: ImageAnnotationAssistanceRequest,
+): Promise<Array<Omit<ImageAnnotationResult, "id" | "order">>> {
+  const options = await getImageAnnotationProjectLabels();
+  const ids = [...new Set(request.projectLabelIds ?? [])];
+  if (
+    !ids.length ||
+    ids.some((id) => !options.some((option) => option.id === id))
+  )
+    throw new Error("Invalid project labels");
+  const labels = options.filter((option) => ids.includes(option.id));
+  const region = request.region ?? { x: 0, y: 0, width: 100, height: 100 };
+  // 使用选区相对比例，避免旧固定候选在任意用户选区内无结果或越界。
+  return [0, 1].map((index) => ({
+    label: labels[index % labels.length]!.label,
+    x: region.x + region.width * (index === 0 ? 0.1 : 0.55),
+    y: region.y + region.height * (index === 0 ? 0.15 : 0.4),
+    width: region.width * 0.3,
+    height: region.height * 0.45,
+    shape: "rectangle",
+    visible: true,
+    isAiSuggestion: true,
+  }));
 }
 
 /** 标注区域必须完整且位于图片内，空区域由调用方省略表示整图。 */
@@ -58,10 +86,26 @@ async function simulatePrompt(
   request: ImageAnnotationAssistanceRequest,
 ): Promise<Array<Omit<ImageAnnotationResult, "id" | "order">>> {
   const models = await getImageAnnotationPromptModels();
+  const model = models.find((item) => item.id === request.modelId);
+  const mapping =
+    request.modelId === "sam-3" ? request.mappings?.[0] : undefined;
+  const label = mapping?.targetLabel ?? request.label;
   if (
-    !models.some((model) => model.id === request.modelId) ||
-    !request.label ||
-    !IMAGE_ANNOTATION_LABELS.includes(request.label) ||
+    !model ||
+    !label ||
+    !IMAGE_ANNOTATION_LABELS.includes(label) ||
+    !Number.isFinite(request.confidence) ||
+    request.confidence < 0 ||
+    request.confidence > 1 ||
+    (request.modelId === "sam-3" &&
+      (!request.mappings?.length ||
+        new Set(request.mappings.map((item) => item.sourceLabel)).size !==
+          request.mappings.length ||
+        request.mappings.some(
+          (item) =>
+            !model.labels?.includes(item.sourceLabel) ||
+            !IMAGE_ANNOTATION_LABELS.includes(item.targetLabel),
+        ))) ||
     !request.prompt
   )
     throw new Error("Invalid segmentation request");
@@ -107,10 +151,12 @@ async function simulatePrompt(
   });
   const result = {
     ...box,
-    label: request.label,
+    label,
     visible: true,
     isAiSuggestion: true,
   };
+  // 示例置信度为0.9，高于该值时返回空结果，使滑块配置实际生效。
+  if (request.confidence > 0.9) return [];
   if (request.convertToPolygon)
     return [{ ...result, shape: "polygon", points }];
   const imageWidth = request.imageWidth ?? 2560;
@@ -149,6 +195,8 @@ export async function runImageAnnotationAssistance(
   if (request.region && !isAiRegionValid(request.region))
     throw new Error("Invalid region");
   if (request.mode === "prompt") return simulatePrompt(request);
+  if (request.mode === "model" && request.projectLabelIds)
+    return simulateProject(request);
   // 两种检测方式共用区域过滤，只接受完整框，不通过裁切改变对象尺寸。
   const region = request.region;
   const detections = (await runImageAnnotationAi(request)).filter(

@@ -8,6 +8,8 @@ import {
   CheckCircleFilled,
 } from "@ant-design/icons-vue";
 import type { Metric, ModuleKey } from "@/api/scenario-workbench/types";
+import StatisticValue from "@/components/StatisticValue.vue";
+import { formatThousands } from "@/utils/format";
 import { useText } from "../useText";
 withDefaults(
   defineProps<{
@@ -26,14 +28,6 @@ const icons = [
   RobotFilled,
   CheckCircleFilled,
 ];
-// 数字采用源原型 DIN 风格，其余文字使用宿主字体工具类。
-const valueStyle = {
-  fontFamily: '"DIN Alternate", "Arial Narrow", sans-serif',
-  fontSize: "0.24rem",
-  fontWeight: 700,
-  color: "var(--dm-text)",
-  lineHeight: "32px",
-};
 /** 只有总览指标导航到模块，子模块统计不制造无效按钮。 */
 function open(item: Metric): void {
   if (item.path) emit("navigate", item.path);
@@ -52,21 +46,25 @@ function open(item: Metric): void {
       class="wmg-item"
       @click="open(item)"
     >
-      <span class="wmg-icon statistic-card-icon font-lg"
+      <span class="wmg-icon statistic-card-icon font-xl"
         ><component :is="icons[index % icons.length]"
       /></span>
       <div class="wmg-content">
-        <span class="font-xs">{{ tr(item.label) }}</span>
+        <span class="wmg-label statistic-card-title font-xs">{{
+          tr(item.label)
+        }}</span>
         <a-statistic
+          class="wmg-statistic"
           :value="item.value"
           :precision="item.precision ?? 0"
-          :value-style="valueStyle"
-          ><template #suffix
-            ><span v-if="item.suffix" class="font-xxl wmg-unit">{{
-              item.suffix
-            }}</span></template
-          ></a-statistic
         >
+          <template #formatter>
+            <StatisticValue
+              :value="formatThousands(item.value, item.precision ?? 0)"
+              :unit="item.suffix"
+            />
+          </template>
+        </a-statistic>
         <small v-if="showDetails" class="font-xs">{{ tr(item.detail) }}</small>
       </div>
     </component>
@@ -102,17 +100,17 @@ function open(item: Metric): void {
   place-items: center;
   color: var(--dm-primary);
   background: var(--dm-primary-bg);
-  border: 7px solid var(--dm-bg-layout);
   border-radius: 50%;
 }
 .wmg-content {
   min-width: 0;
   text-align: left;
 }
-.wmg-content > span {
+.wmg-label {
   display: block;
   color: var(--dm-text-2);
   line-height: 20px;
+  margin-bottom: 12px;
 }
 .wmg-content small {
   display: block;
@@ -120,8 +118,11 @@ function open(item: Metric): void {
   color: var(--dm-text-3);
   line-height: 18px;
 }
-.wmg-unit {
-  color: var(--dm-text-3);
+/* 数值内容由公共组件展示，Ant Design 容器沿用同一字体及常规字重。 */
+.wmg-statistic :deep(.ant-statistic-content) {
+  font-family: var(--dm-font-family);
+  font-weight: 400;
+  line-height: 24px;
 }
 @media (max-width: 1200px) {
   .wmg-item {

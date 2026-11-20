@@ -16,7 +16,9 @@
                     'arp-result-source--ai': data.isModel,
                     'arp-result-source--manual': !data.isModel,
                 }"
-                >{{ data.isModel ? 'AI' : $$('source-human') }}</span
+                ><span v-for="(character, index) in sourceCharacters" :key="index">{{
+                    character
+                }}</span></span
             >
             <EyeOutlined
                 v-if="data.visible"
@@ -73,6 +75,9 @@
         ): void;
     }>();
     const $$ = useInjectEditor().bindLocale(locale);
+    const sourceCharacters = computed(() =>
+        Array.from(props.data.isModel ? 'AI' : $$('source-human')),
+    );
     // 演示轨迹的纯数字名称补上类别，自定义对象名称保持原样。
     const displayName = computed(() =>
         /^\d+$/.test(props.data.name) ? props.label + props.data.name : props.data.name,
@@ -94,123 +99,3 @@
         emit('action', 'delete', props.data);
     }
 </script>
-
-<style scoped lang="less">
-    .arp-result-row {
-        position: relative;
-    }
-    .arp-result-row .arp-result {
-        // 与2D共用行定位基准和操作预留宽度，避免边框参与按钮间距。
-        padding-right: 66px;
-    }
-    .arp-result-row:has(.arp-result-delete) .arp-result {
-        padding-right: 94px;
-    }
-    .arp-result-edit {
-        position: absolute;
-        top: 6px;
-        right: 34px;
-    }
-    .arp-result-row:has(.arp-result-delete) .arp-result-edit {
-        right: 62px;
-    }
-    .arp-result {
-        display: flex;
-        width: 100%;
-        height: 36px;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 5px;
-        padding: 0 9px;
-        border: 1px solid #1d2f49;
-        border-radius: 3px;
-        background: #111c2d;
-        color: #b7c4d7;
-        cursor: pointer;
-        text-align: left;
-        font-family: inherit;
-        font-size: 14px;
-    }
-    .arp-result--selected {
-        border-color: #1668dc;
-        background: #102340;
-        color: #e6f4ff;
-    }
-    .arp-result-index {
-        display: grid;
-        width: 18px;
-        height: 18px;
-        flex: 0 0 18px;
-        place-items: center;
-        border-radius: 50%;
-        background: #293d58;
-        font-size: 11px;
-    }
-    .arp-result-name {
-        flex: 1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .arp-result-source {
-        flex: 0 0 auto;
-        font-size: 11px;
-        font-weight: 600;
-    }
-    .arp-result-source--ai {
-        color: #64a8ff;
-    }
-    .arp-result-source--manual {
-        color: #2f8cff;
-    }
-    .arp-visible {
-        position: absolute;
-        top: 6px;
-        right: 6px;
-        display: inline-flex;
-        width: 24px;
-        height: 24px;
-        flex: 0 0 24px;
-        align-items: center;
-        justify-content: center;
-        border-radius: 4px;
-        color: #8798b1;
-    }
-    .arp-result-row:has(.arp-result-delete) .arp-visible {
-        right: 34px;
-    }
-    .arp-result-delete {
-        position: absolute;
-        top: 6px;
-        right: 6px;
-    }
-    .arp-result-edit,
-    .arp-result-delete {
-        display: grid;
-        width: 24px;
-        height: 24px;
-        place-items: center;
-        padding: 0;
-        border: 0;
-        border-radius: 4px;
-        background: transparent;
-        color: #8798b1;
-        cursor: pointer;
-        font-size: 13px;
-    }
-    .arp-visible:hover,
-    .arp-result-edit:hover:not(:disabled),
-    .arp-result-delete:hover:not(:disabled) {
-        background: rgb(127 150 175 / 12%);
-        color: #66a8ff;
-    }
-    .arp-result-delete:hover:not(:disabled) {
-        color: #ff7875;
-    }
-    .arp-result button:disabled,
-    .arp-result-edit:disabled,
-    .arp-result-delete:disabled {
-        cursor: not-allowed;
-        opacity: 0.45;
-    }
-</style>
