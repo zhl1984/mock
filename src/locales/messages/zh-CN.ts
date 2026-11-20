@@ -2832,6 +2832,8 @@ export default {
     home: "返回首页",
   },
   annotationObjects: {
+    validationContext: "标注对象“{name}”：{message}",
+    notReady: "标注对象数据或标签配置尚未就绪，请等待加载完成后重试",
     labels: "对象标签",
     results: "当前片段标注结果",
     count: "{count} 个",
@@ -2854,6 +2856,11 @@ export default {
     deleteContent: "确认删除“{name}”及其关联的绘图标注？",
   },
   actionSegments: {
+    globalNotReady: "全局标签数据或配置尚未就绪，请等待加载完成后重试",
+    pending: "操作片段待确认，请在属性面板点击“确认完成片段”",
+    notReady: "操作片段数据或视频信息尚未就绪，请等待加载完成后重试",
+    invalidRange: "操作片段时间范围无效，请检查开始、结束时间及视频范围",
+    requiredLabel: "操作片段未选择动作标签，请在属性面板选择",
     title: "操作片段",
     unselected: "未选择动作标签",
     empty: "暂无操作片段，请新建片段开始标注。",

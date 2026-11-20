@@ -314,7 +314,7 @@ function collect(submit: boolean): ScenarioCollectResponse {
   if (!loaded.value || !initialized.value)
     return {
       valid: false,
-      errors: [{ message: t("scenarioIframeLayout.loadFailed") }],
+      errors: [{ message: t("annotationObjects.notReady") }],
     };
   if (submit) {
     submitted.value = true;

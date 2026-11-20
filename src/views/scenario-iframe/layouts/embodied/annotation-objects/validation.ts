@@ -3,6 +3,7 @@ import type { ScenarioCollectError } from "@/views/scenario-iframe/type";
 import { validateSchemaValues } from "@/views/scenario-iframe/templates/propertyForm";
 import { toDynamicFormSchema } from "@/views/scenario-iframe/layouts/2d/data";
 import { trackKey } from "./relations";
+import { i18n } from "@/locales";
 import type { ObjectRecord } from "./types";
 
 /**
@@ -80,5 +81,17 @@ export function validateObjects(
         ),
       );
   }
-  return errors;
+  // 收集结果可能包含隐藏对象，提示附带名称或稳定身份，方便定位。
+  return errors.map((error) => {
+    const item = items.find((entry) =>
+      error.field?.startsWith(`${entry.key}.`),
+    );
+    return {
+      ...error,
+      message: i18n.global.t("annotationObjects.validationContext", {
+        name: item?.name || item?.key || "",
+        message: error.message,
+      }),
+    };
+  });
 }

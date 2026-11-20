@@ -1,5 +1,7 @@
 # 具身智能全局标签面板
 
+提交校验提示应明确所属面板和失败原因。操作片段区分待确认、动作标签缺失及时间范围无效，错误携带片段字段路径；加载未就绪不混用提交失败提示。状态徽标仍保留简短文案。
+
 ## 视频位置与帧模式
 
 场景在操作片段、动作属性面板 READY 后发送 `SCENARIO_VIDEO_METADATA { duration, totalFrameCount, avgFps }`，单位分别为秒、总帧数、场景归一后的帧率。当前位置为 `SCENARIO_CURRENT_TIME { type: "time" | "fps", time, fps }`，fps 表示当前 1 基帧号，不表示帧率；旧 `{ time }` 保持秒模式兼容。
