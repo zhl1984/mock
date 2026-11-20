@@ -98,7 +98,7 @@ function collectGlobalLabels(): ScenarioCollectResponse {
   if (!loaded.value || loading.value || !initialized.value) {
     return {
       valid: false,
-      errors: [{ message: t("scenarioIframeLayout.loadFailed") }],
+      errors: [{ message: t("actionSegments.globalNotReady") }],
     };
   }
   return {

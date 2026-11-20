@@ -155,7 +155,7 @@ const stops = ["annotation-draft", "annotation-submit"].map((purpose) =>
     )
       return {
         valid: false,
-        errors: [{ message: t("scenarioIframeLayout.loadFailed") }],
+        errors: [{ message: t("actionSegments.notReady") }],
       };
     if (
       purpose === "annotation-submit" &&
@@ -170,7 +170,31 @@ const stops = ["annotation-draft", "annotation-submit"].map((purpose) =>
     )
       return {
         valid: false,
-        errors: [{ message: t("actionProperty.pending") }],
+        // 不将标签和时间错误混为“待确认”，并保留片段字段路径。
+        errors: items.value.flatMap((item, index) => {
+          const field = `segmentList.${index}`;
+          const errors: { field: string; message: string }[] = [];
+          if (item.status !== "confirmed")
+            errors.push({
+              field: `${field}.status`,
+              message: t("actionSegments.pending"),
+            });
+          if (item.labelId === null)
+            errors.push({
+              field: `${field}.labelId`,
+              message: t("actionSegments.requiredLabel"),
+            });
+          if (
+            !(video.value
+              ? validVideoRange(item.start, item.end, video.value, true)
+              : validRange(item.start, item.end, true))
+          )
+            errors.push({
+              field: `${field}.range`,
+              message: t("actionSegments.invalidRange"),
+            });
+          return errors;
+        }),
       };
     return { data: segmentData.collect() };
   }),
