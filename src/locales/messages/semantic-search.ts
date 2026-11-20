@@ -23,6 +23,8 @@ export default {
   invalidResponse: "服务返回的数据格式不正确",
   realScanSummary: "扫描到 {count} 张图片，忽略 {failed} 个非图片文件",
   vectorTestPassed: "连接成功，真实文本编码返回 {dimension} 维向量",
+  vectorModelTestPassed:
+    "连接成功，模型 {model}，真实文本编码返回 {dimension} 维向量",
   storageTestPassed: "存储连接成功，写入、读取及删除测试均通过",
   rerank: "二次重排",
   rerankLimit: "重排召回数量",
@@ -49,7 +51,14 @@ export default {
   rerankFailed: "重排失败，可重试或重新检索",
   rerankProgress:
     "已处理 {completed}/{total} · 保留 {kept} · 剔除 {removed} · 失败 {failed}",
-  rerankDisabled: "请先在检索服务配置中启用重排服务",
+  rerankDisabled: "请先在模型管理中开启重排模型",
+  vectorDisabled: "请先在模型管理中开启图文向量模型",
+  searchConfiguration: "检索配置",
+  vectorSearch: "向量检索",
+  searchConfigurationInvalid:
+    "相似度和相关度须在 0 到 1 之间，历史保留期须为 1 到 3650 天的整数",
+  scenePromptSaveFailed: "场景已保存，提示词保存失败，请重试",
+  scenePromptLabel: "提示词",
   rerankEmpty: "无符合门槛的结果",
   rerankClearThreshold: "清除门槛",
   rerankSelectionRemoved: "已移除 {count} 张不在当前结果中的勾选",
@@ -116,7 +125,6 @@ export default {
   query: "检索描述",
   queryPlaceholder: "描述你想查找的画面，例如：夜间道路上的车辆",
   search: "检索",
-  searchOptions: "检索选项",
   reset: "重置",
   threshold: "相似度门槛",
   thresholdTip: "基于实际图文向量的余弦相似度进行筛选，相似度不是置信度。",

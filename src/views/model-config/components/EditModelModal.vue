@@ -49,6 +49,10 @@ const props = defineProps<{
   page?: boolean;
   submitting?: boolean;
   readonly?: boolean;
+  searchService?: boolean;
+  searchModelName?: string;
+  searchDetails?: Pick<EditModelForm, "designers" | "purpose">;
+  confirmDisabled?: boolean;
 }>();
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
@@ -126,8 +130,12 @@ async function loadLabelTree(): Promise<void> {
   }
 }
 
-/** 打开弹窗时根据模型卡片数据初始化表单，API 密钥始终保持空白。 */
+/** 打开表单时回填当前模型；检索服务只回填已保存的非敏感信息。 */
 function handleOpenChange(open: boolean): void {
+  if (open && props.searchDetails) {
+    form.designers = [...props.searchDetails.designers];
+    form.purpose = props.searchDetails.purpose;
+  }
   if (open && props.model) {
     Object.assign(form, {
       apiKey: props.model.apiKey,
@@ -199,7 +207,7 @@ function handleSelectLabel(
 
 /** 提交表单副本，避免父组件持有可被继续修改的响应式对象。 */
 async function handleSubmit(): Promise<void> {
-  if (props.readonly || props.submitting) return;
+  if (props.readonly || props.submitting || props.confirmDisabled) return;
   try {
     await formRef.value?.validate();
   } catch {
@@ -256,6 +264,7 @@ function handleCancel(): void {
       :class="{ 'app-form-page-form': page }"
     >
       <a-form-item
+        v-if="!props.searchService"
         :label="t('modelConfig.connectModal.name')"
         name="name"
         class="form-half"
@@ -272,6 +281,13 @@ function handleCancel(): void {
           :disabled="props.readonly"
           :placeholder="t('modelConfig.connectModal.namePlaceholder')"
         />
+      </a-form-item>
+      <a-form-item
+        v-else-if="!props.readonly"
+        :label="t('modelConfig.connectModal.name')"
+        class="form-half"
+      >
+        <a-input :value="props.searchModelName" size="large" disabled />
       </a-form-item>
       <a-form-item
         v-if="!page"
@@ -303,7 +319,11 @@ function handleCancel(): void {
           :disabled="props.readonly"
         />
       </a-form-item>
+      <div v-if="$slots.endpoint" class="form-full">
+        <slot name="endpoint" />
+      </div>
       <a-form-item
+        v-else
         :label="t('modelConfig.connectModal.endpoint')"
         name="endpoint"
         class="form-full page-wide-field"
@@ -328,7 +348,7 @@ function handleCancel(): void {
         <a-input-password
           v-model:value="form.apiKey"
           size="large"
-          :disabled="props.readonly"
+          :disabled="props.readonly || props.searchService"
           :placeholder="t('modelConfig.connectModal.apiKeyPlaceholder')"
           autocomplete="new-password"
         />
@@ -338,20 +358,24 @@ function handleCancel(): void {
         v-if="page"
         :label="t('modelConfig.connectModal.designers')"
         name="designers"
-        required
-        :rules="[
-          {
-            required: true,
-            type: 'array',
-            min: 1,
-            message: t('modelConfig.connectModal.requiredDesigners'),
-          },
-        ]"
+        :required="!props.searchService"
+        :rules="
+          props.searchService
+            ? []
+            : [
+                {
+                  required: true,
+                  type: 'array',
+                  min: 1,
+                  message: t('modelConfig.connectModal.requiredDesigners'),
+                },
+              ]
+        "
         class="form-full designer-form-item"
       >
         <ModelDesignerCards
           :model-value="form.designers"
-          :disabled="props.readonly"
+          :disabled="props.readonly || props.submitting"
           @update:model-value="handleDesignersChange"
         />
       </a-form-item>
@@ -375,7 +399,7 @@ function handleCancel(): void {
           }}</strong>
           <a-switch
             :checked="form.supportsIteration"
-            :disabled="props.readonly"
+            :disabled="props.readonly || props.searchService"
             @change="handleToggleIteration"
           />
         </div>
@@ -390,9 +414,13 @@ function handleCancel(): void {
           v-model:value="form.purpose"
           class="app-description-textarea"
           :rows="1"
-          :disabled="props.readonly"
+          :disabled="props.readonly || props.submitting"
         />
       </a-form-item>
+
+      <div v-if="$slots.serviceOptions" class="form-full">
+        <slot name="serviceOptions" />
+      </div>
 
       <div v-if="!page" class="labels-section form-full">
         <div class="labels-heading">
@@ -490,7 +518,7 @@ function handleCancel(): void {
         type="primary"
         size="large"
         :loading="props.submitting"
-        :disabled="props.submitting"
+        :disabled="props.submitting || props.confirmDisabled"
         @click="handleSubmit"
         >{{ t("common.confirmAction") }}</a-button
       >

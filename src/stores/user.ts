@@ -117,12 +117,14 @@ export function getEffectiveMenuTree(member: MemberInfo): MenuTreeNode[] {
       "merchant-management",
       "search-settings",
     ].some((key) => granted.has(key));
-  /** 配置随既有运维权限开放；清单导出继续单独校验原始授权。 */
+  /** 商户列表及清单导出须保留服务端的独立授权。 */
   function filterNewPermissions(nodes: MenuTreeNode[]): MenuTreeNode[] {
     return nodes
       .filter(
         (node) =>
           (node.permissionKey !== "search-settings" || searchSettingsGranted) &&
+          (node.permissionKey !== "merchant-management" ||
+            granted.has(node.permissionKey)) &&
           (node.permissionKey !== "semantic-candidates-export" ||
             granted.has(node.permissionKey)),
       )

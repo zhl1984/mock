@@ -11,10 +11,32 @@ import {
 } from "vue";
 import { createI18n } from "vue-i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia } from "pinia";
 
 import zhCN from "@/locales/messages/zh-CN";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import type { ModelRecord } from "./types";
+import type { SearchSettings } from "@/api/semantic-search/types";
+
+const searchMocks = vi.hoisted(() => ({
+  admin: false,
+  load: vi.fn(),
+  save: vi.fn(),
+}));
+
+vi.mock("@/api/semantic-search", async (original) => ({
+  ...(await original<typeof import("@/api/semantic-search")>()),
+  loadSearchState: searchMocks.load,
+  saveSettings: searchMocks.save,
+}));
+
+vi.mock("@/views/search-settings/useSearchSettingsAccess", () => ({
+  useSearchSettingsAccess: () => ({
+    admin: ref(searchMocks.admin),
+    role: ref("R0"),
+    permissions: ref([]),
+  }),
+}));
 
 const {
   createModelConfigApi,
@@ -235,6 +257,7 @@ function mount(component: Parameters<typeof createApp>[0]): HTMLDivElement {
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp(component);
+  app.use(createPinia());
   app.use(
     createI18n({
       legacy: false,
@@ -264,6 +287,7 @@ function setInputValue(input: HTMLInputElement, value: string): void {
 }
 
 beforeEach(() => {
+  searchMocks.admin = false;
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -298,6 +322,54 @@ afterEach(() => {
 });
 
 describe("model management list", () => {
+  it("saves only the selected search model's activation and keeps the previous action on failure", async () => {
+    searchMocks.admin = true;
+    const initial: SearchSettings = {
+      endpoint: "https://example.test/vector",
+      model: "vector",
+      threshold: 0.64,
+      historyDays: 45,
+      connections: [],
+      generation: { enabled: true, endpoint: "generation", model: "current" },
+      reranker: {
+        enabled: false,
+        endpoint: "rank",
+        model: "rank",
+        threshold: 0.72,
+      },
+    };
+    let settings = initial;
+    searchMocks.load.mockImplementation(async () => ({ settings }));
+    searchMocks.save.mockRejectedValueOnce(new Error("保存失败"));
+    searchMocks.save.mockImplementationOnce(
+      async (_role: string, next: SearchSettings) => {
+        settings = next;
+      },
+    );
+
+    const container = mount(ModelManagement);
+    const buttons = () =>
+      [...container.querySelectorAll("tbody tr")]
+        .find((row) => row.textContent?.includes("重排模型"))
+        ?.querySelectorAll("button");
+    const action = (label: string) =>
+      [...(buttons() ?? [])].find(
+        (item) => item.textContent?.replace(/\s/g, "") === label,
+      );
+    await vi.waitFor(() => expect(action("开启")).toBeDefined());
+    action("开启")?.click();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("保存失败"),
+    );
+    expect(action("开启")?.disabled).toBe(false);
+    action("开启")?.click();
+    await vi.waitFor(() => expect(action("关闭")).toBeDefined());
+    expect(settings).toEqual({
+      ...initial,
+      reranker: { ...initial.reranker, enabled: true },
+    });
+  });
+
   it("renders the model columns without a GPU entry and keeps model creation available", async () => {
     const pageEvents = {
       create: 0,

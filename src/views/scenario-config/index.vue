@@ -67,7 +67,7 @@ const columns = computed<DmTableColumn<ScenarioDesign>[]>(() => [
     key: "actions",
     className: "table-actions-cell",
     fixed: "right",
-    width: 140,
+    width: 180,
   },
 ]);
 
@@ -93,6 +93,11 @@ function handleCreate(): void {
 /** 查看进入场景工作台，保留列表和工作台的独立路由历史。 */
 function handleOpenScenario(scenario: ScenarioDesign): void {
   void router.push({ name: "scenario-detail", params: { id: scenario.id } });
+}
+
+/** 用当前场景 ID 打开与新增页共用的表单。 */
+function handleEditScenario(scenario: ScenarioDesign): void {
+  void router.push({ name: "scenario-edit", params: { id: scenario.id } });
 }
 
 onMounted(loadScenarios);
@@ -155,6 +160,9 @@ function handleDeleteScenario(scenario: ScenarioDesign): void {
             <div class="table-actions">
               <a-button type="link" @click="handleOpenScenario(record)">
                 {{ t("scenarioConfig.actions.view") }}
+              </a-button>
+              <a-button type="link" @click="handleEditScenario(record)">
+                {{ t("scenarioConfig.actions.edit") }}
               </a-button>
               <a-button
                 type="link"

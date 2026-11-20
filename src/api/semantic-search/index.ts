@@ -205,6 +205,8 @@ export async function runSearch(
   )
     throw new Error(tr("invalidQuery"));
   return mutate((state) => {
+    if (state.settings.vectorEnabled === false)
+      throw new Error(tr("vectorDisabled"));
     const datasets = state.datasets.filter((d) =>
       query.datasetIds.includes(d.id),
     );
@@ -282,8 +284,9 @@ export async function getSearchHistory(
   return state.histories.filter(
     (h) =>
       h.userId === userId &&
-      Date.parse(h.createdAt) >
-        Date.now() - state.settings.historyDays * 86400000,
+      (state.settings.vectorEnabled === false ||
+        Date.parse(h.createdAt) >
+          Date.now() - state.settings.historyDays * 86400000),
   );
 }
 /** 删除历史不清空候选来源或生成数据集。 */
@@ -457,6 +460,8 @@ export async function buildDatasetVectors(
     return;
   }
   await mutate((state) => {
+    if (state.settings.vectorEnabled === false && !complete)
+      throw new Error(tr("vectorDisabled"));
     const item = state.datasets.find((d) => d.id === id);
     if (!item) throw new Error(tr("notFound"));
     if (complete) {

@@ -171,6 +171,26 @@ export async function createScenarioDesignApi(
   return created;
 }
 
+/** 更新基础信息，保持场景 ID 与关联资源计数。 */
+export async function updateScenarioDesignApi(
+  id: number,
+  input: ScenarioDesignInput,
+): Promise<void> {
+  const name = input.name.trim();
+  if (!name) throw new Error("Scenario name is required");
+  const snapshot = await readSnapshot();
+  if (!snapshot.list.some((item) => item.id === id))
+    throw new Error("Scenario not found");
+  await writeMockStorage(STORAGE_KEY, {
+    ...snapshot,
+    list: snapshot.list.map((item) =>
+      item.id === id
+        ? { ...item, name, description: input.description.trim() }
+        : item,
+    ),
+  });
+}
+
 /** 删除确认后的 mock 场景并保存新列表，不修改真实场景或其关联资源。 */
 export async function deleteScenarioDesignApi(id: number): Promise<void> {
   const snapshot = await readSnapshot();

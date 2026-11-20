@@ -19,7 +19,11 @@ vi.mock("@/api/semantic-search", async (importOriginal) => ({
 import { i18n } from "@/locales";
 import { useUserStore } from "@/stores/user";
 import Page from "./index.vue";
-import type { SearchState } from "@/api/semantic-search";
+import {
+  loadSearchState,
+  saveSettings,
+  type SearchState,
+} from "@/api/semantic-search";
 let dispose = () => {};
 beforeEach(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -38,6 +42,8 @@ afterEach(() => {
 });
 describe("场景检索页面交互", () => {
   it("检索、跨页选择、入池和重新检索形成闭环，旧选择不混入新结果", async () => {
+    const { settings } = await loadSearchState();
+    await saveSettings("R0", { ...settings, threshold: 0.2, suppress: true });
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: "/scene-search", component: Page }],
@@ -61,23 +67,7 @@ describe("场景检索页面交互", () => {
         ).length,
       ).toBeGreaterThan(0),
     );
-    container
-      .querySelector<HTMLButtonElement>('button[aria-label="检索选项"]')!
-      .click();
-    await vi.waitFor(() =>
-      expect(document.body.querySelector(".ssp-options")).not.toBeNull(),
-    );
-    const options = document.body.querySelector(".ssp-options")!;
-    expect(options.textContent).toContain("重排召回数量");
-    expect(options.textContent).toContain("重排相关度");
-    expect(options.textContent).toContain("相似度去重");
-    const suppress =
-      options.querySelector<HTMLButtonElement>('[role="switch"]')!;
-    suppress.click();
-    await nextTick();
-    expect(suppress.getAttribute("aria-checked")).toBe("true");
-    suppress.click();
-    await nextTick();
+    expect(container.querySelector('button[aria-label="检索选项"]')).toBeNull();
     const input = container.querySelector<HTMLInputElement>(
       'input[aria-label="检索描述"]',
     )!;
@@ -104,6 +94,10 @@ describe("场景检索页面交互", () => {
       "semantic-search-design-v1",
     )) as SearchState;
     const allCount = stored.histories[0]!.hits.length;
+    expect(stored.histories[0]?.query).toMatchObject({
+      threshold: 0.2,
+      suppress: true,
+    });
     const selectPage = container.querySelector<HTMLButtonElement>(
       'button[aria-label="选择当前页"]',
     )!;

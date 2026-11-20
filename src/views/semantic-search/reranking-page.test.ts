@@ -22,7 +22,7 @@ vi.mock("@/api/semantic-search/annotation", async (importOriginal) => ({
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/stores/user", () => ({
-  useUserStore: () => ({ user: { id: "u" } }),
+  useUserStore: () => ({ user: { id: "u" }, menus: [] }),
 }));
 vi.mock("./useRecommendations", async () => {
   const { ref } = await import("vue");

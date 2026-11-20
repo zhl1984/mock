@@ -93,6 +93,8 @@ export interface Candidate {
 export interface SearchSettings {
   endpoint: string;
   model: string;
+  /** Optional model management fields, separate from inference configuration. */
+  modelDetails?: Record<string, { designers: string[]; description: string }>;
   /** 旧配置未设置时保持图文向量开启。 */
   vectorEnabled?: boolean;
   /** 独立生成服务；旧配置未包含此字段时由前端使用默认配置。 */
@@ -103,6 +105,9 @@ export interface SearchSettings {
   reranker?: RerankerSettings;
   threshold: number;
   historyDays: number;
+  /** 旧配置默认不去重，未勾选图片时默认重排前 50 张。 */
+  suppress?: boolean;
+  rerankLimit?: 20 | 50 | 100;
   connections: {
     id: string;
     name: string;

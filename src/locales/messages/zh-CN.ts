@@ -2536,6 +2536,7 @@ export default {
     },
     actions: {
       create: "新增场景",
+      editScene: "编辑场景",
       retry: "重试",
       back: "返回场景配置",
       view: "查看",

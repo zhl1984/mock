@@ -13,7 +13,6 @@ import { deepEach } from "@/utils/tree";
 import {
   ApartmentOutlined,
   SearchOutlined,
-  SettingOutlined,
   AppstoreOutlined,
   AppstoreAddOutlined,
   BarChartOutlined,
@@ -102,13 +101,10 @@ const businessRoutes: RouteRecordRaw[] = [
     component: () => import("@/views/search-settings/index.vue"),
     meta: {
       layout: "main",
-      menu: true,
+      menu: false,
+      permissionKeys: ["search-settings"],
       requiresAuth: true,
-      titleKey: "semanticSearch.settings",
-      groupKey: "navigation.groups.merchant",
-      groupOrder: 50,
-      order: 30,
-      icon: SettingOutlined,
+      titleKey: "semanticSearch.searchConfiguration",
     },
   },
 
@@ -629,6 +625,18 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/scenario-config/:id/edit",
+    name: "scenario-edit",
+    component: () => import("@/views/scenario-config/create/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["scenario-config"],
+      requiresAuth: true,
+      titleKey: "scenarioConfig.actions.editScene",
+    },
+  },
+  {
     path: "/scenario-config/:id/:module(assets|workflows|models|evaluations|projects|tasks)?",
     name: "scenario-detail",
     component: () => import("@/views/scenario-config/detail/index.vue"),
@@ -637,7 +645,7 @@ const businessRoutes: RouteRecordRaw[] = [
       menu: false,
       permissionKeys: ["scenario-config"],
       requiresAuth: true,
-      titleKey: "scenarioWorkbench.title",
+      titleKey: "scenarioWorkbench.sceneDetail",
     },
   },
   {
