@@ -188,7 +188,7 @@ function handleCloseDataset(): void {
         :style="{ boxShadow: token.boxShadowTertiary }"
       >
         <div class="sd-list-header">
-          <div class="sd-list-heading items-center gap-8">
+          <div class="sd-list-heading items-end gap-8">
             <h2 class="font-xl font-bold m-0">
               {{ t("scenarioDetail.datasetsPage.listTitle") }}
             </h2>
