@@ -8,6 +8,15 @@
     <div class="top-line"></div>
 
     <section class="form-panel">
+      <button
+        class="lp-mode-switch"
+        type="button"
+        :aria-label="switchModeLabel"
+        :disabled="submitting"
+        @click="handleSwitchMode"
+      >
+        <component :is="switchModeIcon" class="lp-mode-icon" />
+      </button>
       <div class="card-brand">
         <img class="card-logo" :src="logoSrc" alt="" />
         <h1 class="card-title">{{ t("login.platformName") }}</h1>
@@ -15,15 +24,6 @@
           {{ isAdmin ? t("login.adminSubtitle") : t("login.subtitle") }}
         </p>
       </div>
-      <a-tabs
-        v-model:active-key="loginMode"
-        class="login-tabs"
-        @change="error = ''"
-      >
-        <a-tab-pane key="sms" :tab="t('login.smsTab')" />
-        <a-tab-pane key="password" :tab="t('login.passwordTab')" />
-      </a-tabs>
-
       <div class="login-form-viewport">
         <div
           class="login-form-track"
@@ -202,6 +202,20 @@ const userStore = useUserStore();
 const isAdmin = route.name === "admin-login";
 
 const loginMode = ref<"sms" | "password">("sms");
+const switchModeLabel = computed(() =>
+  t(loginMode.value === "sms" ? "login.switchToPassword" : "login.switchToSms"),
+);
+const switchModeIcon = computed(() =>
+  loginMode.value === "sms" ? LockOutlined : MobileOutlined,
+);
+
+/** 仅切换展示方式并清除旧错误，保留输入和验证码倒计时。 */
+function handleSwitchMode(): void {
+  // 登录期间保持提交上下文稳定，避免响应对应到另一种表单。
+  if (submitting.value) return;
+  loginMode.value = loginMode.value === "sms" ? "password" : "sms";
+  error.value = "";
+}
 const loginForm = reactive({
   account: "",
   password: "",
@@ -529,45 +543,54 @@ async function submitSms() {
   font-weight: 400;
 }
 
-.login-tabs {
-  margin: 8px 40px 0;
-}
-
-.login-tabs :deep(.ant-tabs-nav) {
-  margin-bottom: 0;
-}
-
-.login-tabs :deep(.ant-tabs-nav::before) {
-  border-bottom-color: #e2e8f0;
-}
-
-.login-tabs :deep(.ant-tabs-nav-list) {
-  width: 100%;
-}
-
-.login-tabs :deep(.ant-tabs-tab) {
-  flex: 1;
+.lp-mode-switch {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  margin: 0;
-  padding: 12px 0 14px;
-  font-size: 16px;
-}
-
-.login-tabs :deep(.ant-tabs-tab-btn) {
-  color: #94a3b8;
-  font-weight: 600;
-  transition: color 0.32s ease;
-}
-
-.login-tabs :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-  color: #2563eb;
-}
-
-.login-tabs :deep(.ant-tabs-ink-bar) {
-  background: #2563eb;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 50%;
+  /* 独立的轻量圆形入口，颜色跟随主题且不裁切图标。 */
+  background: var(--dm-fill-4);
+  color: var(--dm-text-2);
+  cursor: pointer;
   transition:
-    left 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.lp-mode-switch:hover,
+.lp-mode-switch:focus-visible {
+  color: var(--dm-primary);
+  background: var(--dm-item-hover-bg);
+}
+.lp-mode-switch:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: -3px;
+}
+.lp-mode-switch:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.lp-mode-icon {
+  font-size: 0.16rem;
+  /* 仅放大图标，保持圆形按钮尺寸和点击区域稳定。 */
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lp-mode-switch:not(:disabled):hover .lp-mode-icon,
+.lp-mode-switch:not(:disabled):focus-visible .lp-mode-icon {
+  transform: scale(1.15);
+}
+.lp-mode-heading {
+  margin: 8px 40px 0;
+  padding: 12px 0 14px;
+  border-bottom: 1px solid var(--dm-border-2);
+  color: var(--dm-primary);
+  font-weight: 600;
 }
 
 .login-form-viewport {
@@ -585,20 +608,21 @@ async function submitSms() {
   transform: translate3d(-50%, 0, 0);
 }
 
-.login-tabs :deep(.ant-tabs-content-holder) {
-  display: none;
-}
-
 .login-form {
   flex: none;
   width: 50%;
-  padding: 24px 40px 30px;
+  padding: 30px 40px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-form-track,
-  .login-tabs :deep(.ant-tabs-ink-bar),
-  .login-tabs :deep(.ant-tabs-tab-btn) {
+  .lp-mode-icon {
+    transition: none;
+  }
+  .lp-mode-switch:not(:disabled):hover .lp-mode-icon,
+  .lp-mode-switch:not(:disabled):focus-visible .lp-mode-icon {
+    transform: none;
+  }
+  .login-form-track {
     transition: none;
   }
 }
