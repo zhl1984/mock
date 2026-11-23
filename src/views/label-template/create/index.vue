@@ -228,7 +228,6 @@ onBeforeRouteLeave(() => !submitting.value || created.value);
             :disabled="submitting"
             :maxlength="200"
             :placeholder="t('labelTemplate.create.placeholders.description')"
-            show-count
           />
         </a-form-item>
       </a-form>
