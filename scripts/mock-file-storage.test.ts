@@ -25,6 +25,31 @@ describe("项目 mock 文件接口", () => {
     ).toEqual([]);
   });
 
+  it("原子保存不存在的运维目录，拒绝重复初始化", async () => {
+    const api = createMockFileApi(root);
+    const key = "platform-dataset-catalog-v1";
+    expect(
+      (
+        await api({
+          method: "PUT",
+          key,
+          expectedData: null,
+          data: { datasets: [], assets: {} },
+        })
+      ).body.data,
+    ).toBe(true);
+    expect(
+      (
+        await api({
+          method: "PUT",
+          key,
+          expectedData: null,
+          data: { datasets: ["stale"], assets: {} },
+        })
+      ).body.data,
+    ).toBe(false);
+  });
+
   it("同键写入后总是完整 JSON，损坏记录失败且保留原值", async () => {
     const api = createMockFileApi(root);
     await Promise.all([

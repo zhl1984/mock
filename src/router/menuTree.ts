@@ -181,6 +181,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         children: [],
       },
       {
+        menuName: "数据集管理",
+        menuType: 2,
+        permissionKey: "platform-datasets",
+        children: [],
+      },
+      {
         menuName: "模型管理",
         menuType: 2,
         permissionKey: "model-config",

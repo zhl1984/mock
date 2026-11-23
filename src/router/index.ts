@@ -834,6 +834,41 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/platform-datasets",
+    name: "platform-datasets",
+    component: () => import("@/views/platform-datasets/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "platformDatasets.title",
+    },
+  },
+  {
+    path: "/platform-datasets/import",
+    name: "platform-datasets-import",
+    component: () => import("@/views/platform-datasets/import/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      permissionKeys: ["platform-datasets"],
+      titleKey: "platformDatasets.importTitle",
+    },
+  },
+  {
+    path: "/platform-datasets/:id",
+    name: "platform-datasets-detail",
+    component: () => import("@/views/platform-datasets/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      requiresAuth: true,
+      permissionKeys: ["platform-datasets"],
+      titleKey: "platformDatasets.detailTitle",
+    },
+  },
+  {
     path: "/merchant-management/create",
     name: "merchant-management-create",
     component: () => import("@/views/merchant-management/form/index.vue"),

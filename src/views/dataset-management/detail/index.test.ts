@@ -7,6 +7,10 @@ import type { DatasetReferenceCopy } from "@/api/dataset-catalog";
 import type { Dataset } from "@/api/dataset";
 import type { SearchDataset } from "@/api/semantic-search";
 import type { ImportDesignRecord } from "@/api/dataset-import-design";
+import {
+  getLlmDesignDataset,
+  getLlmVideoDesignDataset,
+} from "@/api/llm-image-project/demo-dataset";
 const mocks = vi.hoisted(() => ({
   samples: vi.fn(),
   published: vi.fn(),
@@ -16,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   initialize: vi.fn(),
   designUpdate: vi.fn(),
   designRefresh: vi.fn(),
+  saveDemoScenes: vi.fn(),
+  refreshCatalog: vi.fn(),
   scenes: vi.fn(),
   breadcrumb: vi.fn(),
   routerPush: vi.fn(),
@@ -31,6 +37,7 @@ const datasetState = reactive({
   referenceCopies: [] as DatasetReferenceCopy[],
   initialize: mocks.initialize,
   refreshImportDesignRecords: mocks.designRefresh,
+  refreshCatalog: mocks.refreshCatalog,
 });
 const searchState = reactive({
   datasets: [] as SearchDataset[],
@@ -53,6 +60,10 @@ vi.mock("@/api/dataset-annotations", () => ({
   getDatasetAnnotationResults: mocks.published,
 }));
 vi.mock("@/api/dataset", () => ({ getDatasetSamplesApi: mocks.samples }));
+vi.mock("@/api/dataset-catalog", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/dataset-catalog")>()),
+  updateLlmDemoScenes: mocks.saveDemoScenes,
+}));
 vi.mock("@/api/semantic-search", () => ({
   updateDataset: mocks.update,
   buildDatasetVectors: mocks.build,
@@ -655,7 +666,10 @@ describe("数据集详情信息合并", () => {
     "本地设计数据集%s可打开图片且不挂载无效检索配置",
     async (id) => {
       route.params.id = String(id);
-      datasetState.datasets[0]!.id = id;
+      const sample =
+        id === 920011 ? getLlmDesignDataset() : getLlmVideoDesignDataset();
+      datasetState.datasets = [{ ...sample, name: "详情数据集" }];
+      mocks.scenes.mockResolvedValue([{ id: 11, name: "治安防控" }]);
       mocks.samples.mockResolvedValue({
         list: [
           {
@@ -675,6 +689,11 @@ describe("数据集详情信息合并", () => {
       );
       expect(page.textContent).not.toContain("检索设置");
       expect(mocks.refresh).not.toHaveBeenCalled();
+      if (id === 920011) {
+        expect(page.querySelector("#demo-dataset-scenes")).not.toBeNull();
+      } else {
+        expect(page.textContent).not.toContain("治安防控");
+      }
       page
         .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
         .click();
@@ -684,6 +703,43 @@ describe("数据集详情信息合并", () => {
       expect(mocks.published).toHaveBeenCalledWith(id, "9200100");
     },
   );
+  it("内置图像数据集可移除默认关联并重新选择场景", async () => {
+    route.params.id = "920011";
+    datasetState.datasets = [{ ...getLlmDesignDataset(), name: "详情数据集" }];
+    mocks.scenes.mockResolvedValue([
+      { id: 11, name: "治安防控" },
+      { id: 1, name: "自动驾驶" },
+    ]);
+    let saved: number[] = [];
+    mocks.saveDemoScenes.mockImplementation(async (sceneIds: number[]) => {
+      saved = sceneIds;
+    });
+    mocks.refreshCatalog.mockImplementation(async () => {
+      datasetState.datasets = [
+        { ...datasetState.datasets[0]!, sceneIds: saved },
+      ];
+    });
+    const page = await mountPage();
+    page
+      .querySelector(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    const initial = '.ant-select-item-option-selected[title="治安防控"]';
+    await vi.waitFor(() =>
+      expect(document.querySelector(initial)).not.toBeNull(),
+    );
+    document.querySelector<HTMLElement>(initial)!.click();
+    await vi.waitFor(() =>
+      expect(mocks.saveDemoScenes).toHaveBeenCalledWith([]),
+    );
+    await vi.waitFor(() => expect(document.querySelector(initial)).toBeNull());
+    document
+      .querySelector<HTMLElement>('.ant-select-item-option[title="自动驾驶"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(mocks.saveDemoScenes).toHaveBeenCalledWith([1]),
+    );
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
   it("普通平台数据集不新增未提供的检索设置", async () => {
     route.params.id = "101";
     datasetState.datasets[0]!.id = 101;

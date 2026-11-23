@@ -3,6 +3,7 @@ import { formatDateTime } from "@/utils/format";
 import type { Dataset, DatasetSample } from "./dataset";
 import type { SearchDataset } from "./semantic-search/types";
 import type { ImportDesignRecord } from "./dataset-import-design";
+import { LLM_DEMO_DATASET_ID } from "./llm-image-project/demo-dataset";
 import {
   readMockStorage,
   writeMockStorage,
@@ -31,6 +32,8 @@ export interface DatasetCatalog {
   schema: 1;
   identities: Record<string, DatasetIdentity>;
   copies: DatasetReferenceCopy[];
+  /** 缺省时使用内置场景，空数组表示用户已清空关联。 */
+  llmDemoSceneIds?: number[];
 }
 const KEY = "dataset-catalog-v1";
 const tr = (key: string) => i18n.global.t(`datasetManagement.copy.${key}`);
@@ -46,6 +49,11 @@ function isCatalog(value: unknown): value is DatasetCatalog {
     typeof state.identities === "object" &&
     !Array.isArray(state.identities) &&
     Array.isArray(state.copies) &&
+    (state.llmDemoSceneIds === undefined ||
+      (Array.isArray(state.llmDemoSceneIds) &&
+        state.llmDemoSceneIds.every(
+          (id) => Number.isSafeInteger(id) && id > 0,
+        ))) &&
     Object.values(state.identities).every(
       (identity) =>
         identity &&
@@ -143,6 +151,14 @@ export async function saveDatasetIdentity(
   });
 }
 
+/** 保存内置样例的关联场景，不改同 ID 的远端数据集。 */
+export async function updateLlmDemoScenes(sceneIds: number[]): Promise<void> {
+  const selection = [...sceneIds];
+  await saveCatalog((state) => {
+    state.llmDemoSceneIds = selection;
+  });
+}
+
 /** 将身份和已保存副本合入共享集合，服务原始对象及内部ID保持不变。 */
 export function applyDatasetCatalog(
   datasets: readonly Dataset[],
@@ -153,6 +169,9 @@ export function applyDatasetCatalog(
   return [...rows.values()].map((dataset) => ({
     ...dataset,
     ...catalog.identities[dataset.id],
+    ...(dataset.id === LLM_DEMO_DATASET_ID && catalog.llmDemoSceneIds
+      ? { sceneIds: catalog.llmDemoSceneIds }
+      : {}),
   }));
 }
 

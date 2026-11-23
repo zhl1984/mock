@@ -10,10 +10,12 @@ import type { Dataset } from "./dataset";
 const mocks = vi.hoisted(() => ({ samples: vi.fn() }));
 vi.mock("./dataset", () => ({ getDatasetSamplesApi: mocks.samples }));
 import {
+  applyDatasetCatalog,
   createDatasetIdentity,
   copyDatasetReference,
   getDatasetCatalog,
   saveDatasetIdentity,
+  updateLlmDemoScenes,
   updateReferenceSettings,
 } from "./dataset-catalog";
 const source: Dataset = {
@@ -38,6 +40,25 @@ beforeEach(async () => {
   });
 });
 describe("数据集身份及URL引用复制", () => {
+  it("重新读取目录后保留内置样例的关联场景，清空后不恢复默认值", async () => {
+    const demo = { ...source, id: 920011, sceneIds: [11] };
+    const datasets = [demo, source];
+    expect(applyDatasetCatalog(datasets, await getDatasetCatalog())).toEqual(
+      datasets,
+    );
+
+    await updateLlmDemoScenes([11, 1]);
+    expect(applyDatasetCatalog(datasets, await getDatasetCatalog())).toEqual([
+      { ...demo, sceneIds: [11, 1] },
+      source,
+    ]);
+
+    await updateLlmDemoScenes([]);
+    expect(applyDatasetCatalog(datasets, await getDatasetCatalog())).toEqual([
+      { ...demo, sceneIds: [] },
+      source,
+    ]);
+  });
   it("确认时间生成14位ID且保留操作人和精确时间", async () => {
     const identity = createDatasetIdentity("张三", clicked);
     expect(identity).toEqual({

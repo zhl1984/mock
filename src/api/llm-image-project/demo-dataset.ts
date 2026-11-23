@@ -8,6 +8,7 @@ export const LLM_VIDEO_DEMO_DATASET_ID = 920012;
 export function getLlmDesignDataset(): Dataset {
   return {
     id: LLM_DEMO_DATASET_ID,
+    sceneIds: [11], // 本地场景列表的「治安防控」。
     name: llmText("demoDataset"),
     dataType: "IMAGE",
     status: "SUCCESS",
@@ -25,6 +26,7 @@ export function getLlmVideoDesignDataset(): Dataset {
   return {
     ...getLlmDesignDataset(),
     id: LLM_VIDEO_DEMO_DATASET_ID,
+    sceneIds: undefined,
     name: llmText("demoVideoDataset"),
     dataType: "VIDEO",
     description: llmText("demoVideoDescription"),

@@ -1,3 +1,4 @@
+import platformDatasets from "./platform-datasets";
 import llmImageProject from "./llm-image-project";
 import llmImageForm from "./llm-image-form";
 import llmImageWorkbench from "./llm-image-workbench";
@@ -18,6 +19,7 @@ import {
 } from "./image-annotation-workbench";
 
 export default {
+  platformDatasets,
   llmImageProject,
   llmImageForm,
   llmImageWorkbench,

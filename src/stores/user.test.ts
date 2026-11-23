@@ -131,6 +131,24 @@ describe("user store local design menus", () => {
     expect(getLeafPermissionKeys(store.menus)).not.toContain("search-settings");
   });
 
+  it("平台数据集只在系统管理员菜单中出现", () => {
+    const store = useUserStore();
+    const permission: MenuTreeNode = {
+      id: 81,
+      parentId: 0,
+      menuName: "数据集管理",
+      menuType: 2,
+      permissionKey: "platform-datasets",
+      children: [],
+    };
+    store.setUser(createMember("merchant", [permission]));
+    expect(getLeafPermissionKeys(store.menus)).not.toContain(
+      "platform-datasets",
+    );
+    store.setUser({ ...createMember("system"), roleCode: "R0" });
+    expect(getLeafPermissionKeys(store.menus)).toContain("platform-datasets");
+  });
+
   it("设计菜单在生产中心按固定顺序补齐全部页面入口", () => {
     const store = useUserStore();
     store.setUser(
