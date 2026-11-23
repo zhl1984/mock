@@ -1,12 +1,12 @@
 <template>
-    <div class="pc-editor" :style="operationStyle">
+    <div class="pc-editor annotation-workbench" :style="operationStyle">
         <div class="pc-editor-layout">
-            <div class="business-container"><Header /></div>
+            <Header />
             <div class="content-container-wrap">
                 <div ref="workspace" class="content-container">
-                    <div class="tool-container">
+                    <aside class="tool-container iaw-tools" aria-label="标注工具栏">
                         <Tool />
-                    </div>
+                    </aside>
                     <Main ref="main" />
                     <div class="operation-container">
                         <Operation
@@ -107,14 +107,15 @@
 
 <style lang="less">
     .pc-editor {
-        --pc-workspace-gap: 12px;
-        --pc-card-radius: 8px;
-        --pc-card-border: #20314a;
-        --pc-card-background: #0b1220;
+        container: image-workbench / inline-size;
+        --pc-workspace-gap: var(--iaw-card-gap);
+        --pc-card-radius: var(--iaw-card-radius);
+        --pc-card-border: var(--iaw-card-border);
+        --pc-card-background: var(--iaw-card-bg);
         width: 100%;
         height: 100%;
         position: relative;
-        background: #070b12;
+        background: var(--iaw-page-bg);
 
         .pc-editor-layout {
             box-sizing: border-box;
@@ -125,21 +126,6 @@
             min-height: 0;
             gap: var(--pc-workspace-gap);
             padding: var(--pc-workspace-gap);
-
-            .business-container {
-                flex: 0 0 48px;
-                height: 48px;
-                min-width: 0;
-                border: 1px solid var(--pc-card-border);
-                border-radius: var(--pc-card-radius);
-                background: var(--pc-card-background);
-
-                > .pc-flow {
-                    border-bottom: none;
-                    border-radius: inherit;
-                    background: transparent;
-                }
-            }
 
             .content-container-wrap {
                 position: relative;
@@ -157,21 +143,13 @@
                 position: absolute;
                 top: 0px;
                 left: 0px;
-                width: 48px;
-                min-width: 48px;
-                max-width: 48px;
-                bottom: 0px;
-                flex: 0 0 48px;
-                transform: none;
-                background: var(--pc-card-background);
-                border: 1px solid var(--pc-card-border);
-                border-radius: var(--pc-card-radius);
+                bottom: 0;
             }
 
             .main-container {
                 position: absolute;
                 top: 0px;
-                left: calc(48px + var(--pc-workspace-gap));
+                left: calc(var(--iaw-toolbar-width) + var(--pc-workspace-gap));
                 right: calc(var(--pc-operation-width) + var(--pc-workspace-gap));
                 bottom: 0px;
             }

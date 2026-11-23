@@ -43,6 +43,24 @@ function mountColors(provided = true) {
 }
 
 describe("2D模板标签颜色", () => {
+  it("挂载自动加载，窗口聚焦刷新，卸载后不再发起请求", async () => {
+    readColors.mockResolvedValue([
+      { id: "body", label: "人体", color: "#123456" },
+    ]);
+    const view = mountColors();
+    await vi.waitFor(() => expect(view.element.textContent).toBe("#123456"));
+    expect(readColors).toHaveBeenCalledTimes(1);
+    readColors.mockResolvedValue([
+      { id: "body", label: "人体", color: "#abcdef" },
+    ]);
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(view.element.textContent).toBe("#abcdef"));
+    expect(readColors).toHaveBeenCalledTimes(2);
+    cleanups.pop()!();
+    window.dispatchEvent(new Event("focus"));
+    expect(readColors).toHaveBeenCalledTimes(2);
+  });
+
   it("ID优先于旧名称和颜色快照，普通标签按名称匹配", async () => {
     readColors.mockResolvedValue([
       { id: "old", label: "人体", color: "#000000" },
@@ -97,6 +115,7 @@ describe("2D模板标签颜色", () => {
   });
 
   it("并发刷新不会被较早的响应覆盖", async () => {
+    readColors.mockResolvedValueOnce([]);
     let resolveFirst!: (
       value: Awaited<ReturnType<typeof getImageAnnotationTemplateColors>>,
     ) => void;

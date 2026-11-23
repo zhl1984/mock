@@ -244,14 +244,4 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
   flex: 0 0 8px;
   border-radius: 50%;
 }
-.atp-methods {
-  display: flex;
-}
-.atp-methods :deep(.ant-radio-button-wrapper) {
-  flex: 1;
-  padding: 0 6px;
-  text-align: center;
-  white-space: nowrap;
-  font-size: inherit;
-}
 </style>

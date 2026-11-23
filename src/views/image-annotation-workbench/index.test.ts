@@ -199,6 +199,53 @@ function click(page: HTMLElement, label: string): void {
 }
 
 describe("图像标注保存操作", () => {
+  it("模板颜色请求失败不阻塞初始化、绘制、AI入口及审核模式", async () => {
+    const templateApi = await import("@/api/image-annotation-skeleton");
+    const readColors = vi
+      .spyOn(templateApi, "getImageAnnotationTemplateColors")
+      .mockRejectedValue(new Error("template unavailable"));
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const page = mountPage();
+    await vi.waitFor(() => {
+      expect(readColors).toHaveBeenCalled();
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe(
+        "false",
+      );
+    });
+    const initialCount = Number(
+      page
+        .querySelector("[data-result-count]")
+        ?.getAttribute("data-result-count"),
+    );
+    click(page, "绘制测试矩形");
+    await nextTick();
+    expect(
+      Number(
+        page
+          .querySelector("[data-result-count]")
+          ?.getAttribute("data-result-count"),
+      ),
+    ).toBe(initialCount + 1);
+    const aiButton = page.querySelector<HTMLButtonElement>(
+      'button[aria-label="AI标注"]',
+    );
+    expect(aiButton).not.toBeNull();
+    expect(aiButton!.disabled).toBe(false);
+    click(page, "工作台配置");
+    await vi.waitFor(() =>
+      expect(document.querySelector("#aws-quality-mode")).not.toBeNull(),
+    );
+    const quality =
+      document.querySelector<HTMLButtonElement>("#aws-quality-mode")!;
+    expect(quality.disabled).toBe(false);
+    quality.click();
+    await nextTick();
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "image-annotation-quality",
+    });
+    expect(message.error).not.toHaveBeenCalled();
+  });
+
   it("生产环境缺少structuredClone时完成初始化，允许绘制并可切换审核模式", async () => {
     vi.stubEnv("DEV", false);
     vi.stubGlobal("structuredClone", undefined);

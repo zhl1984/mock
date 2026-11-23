@@ -21,6 +21,7 @@ import {
 import type { ImageAnnotationComment, ImageAnnotationResult } from "../types";
 import { createInitialImageAnnotationComments } from "../mock-data";
 import AnnotationDetailPanel from "./AnnotationDetailPanel.vue";
+import AnnotationObjectToolIcon from "./AnnotationObjectToolIcon.vue";
 import AnnotationValidationList from "./AnnotationValidationList.vue";
 import AnnotationFunctionPanel from "./AnnotationFunctionPanel.vue";
 import AnnotationPanelDock from "./AnnotationPanelDock.vue";
@@ -666,13 +667,14 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
                           }"
                           @click="handleSelect(result.id)"
                         >
-                          <span class="arp-result-index">{{
-                            result.order
-                          }}</span
-                          ><span class="arp-result-name"
+                          <AnnotationObjectToolIcon
+                            :shape="result.shape"
+                            :color="getImageAnnotationLabelColor(result)"
+                          />
+                          <span class="arp-result-name font-sm"
                             >{{ result.label }}{{ result.order }}</span
                           ><span
-                            class="arp-result-source"
+                            class="arp-result-source font-xs"
                             :class="{
                               'arp-result-source--ai': result.isAiSuggestion,
                               'arp-result-source--manual':
@@ -752,8 +754,13 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
                       }"
                       @click="handleSelect(tag.id)"
                     >
-                      <span class="arp-result-index">{{ tag.order }}</span>
-                      <span class="arp-result-name">{{ tag.labelName }}</span>
+                      <AnnotationObjectToolIcon
+                        global-tag
+                        :color="getImageAnnotationLabelColor(tag)"
+                      />
+                      <span class="arp-result-name font-sm">{{
+                        tag.labelName
+                      }}</span>
                     </button>
                   </div>
                 </section>

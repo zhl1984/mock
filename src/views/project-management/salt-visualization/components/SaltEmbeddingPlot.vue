@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { theme } from "ant-design-vue";
 import type { CustomSeriesOption, EChartsOption } from "echarts";
@@ -74,6 +74,9 @@ const option = computed<EChartsOption>(() => {
             },
             // 动画改变覆盖边界，不移动中心，保持跨轮次的空间可比性。
             transition: ["shape"],
+            ...(props.compact
+              ? { enterFrom: { shape: { rx: 0, ry: 0 } } }
+              : {}),
           },
           {
             type: "line",
@@ -118,7 +121,9 @@ const option = computed<EChartsOption>(() => {
     }),
   };
   return {
-    animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    animation: !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
+      .matches,
+    ...(props.compact ? { animationDuration: 600 } : {}),
     animationDurationUpdate: 750,
     grid: { left: 28, right: 28, top: 24, bottom: props.compact ? 14 : 38 },
     // 投影固定在 0–100；坐标轴不暗示原始特征的物理单位。
@@ -202,13 +207,11 @@ const option = computed<EChartsOption>(() => {
   };
 });
 
-// 局部 setOption 保留缩放窗口与数据身份，轮次变化时仅插值圆域和标注。
-// 不向通用 useEcharts 增加业务开关，保持其他图表的整份替换行为不变。
-// 初始选项只交给生命周期管理器一次，后续轮次在下面的 watch 中更新。
-const { containerRef, getInstance } = useEcharts(option.value);
-watch(option, (value) =>
-  getInstance()?.setOption(value, { replaceMerge: ["series"] }),
-);
+// 详情预览首次可见时绘制；轮次更新保留缩放窗口和系列身份。
+const { containerRef, getInstance } = useEcharts(option, undefined, {
+  deferUntilVisible: () => Boolean(props.compact),
+  updateOptions: { replaceMerge: ["series"] },
+});
 
 /** 同时重置两个投影维度的缩放，保留当前轮次。 */
 function resetView() {

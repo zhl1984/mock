@@ -473,7 +473,7 @@ describe("project tasks page", () => {
     ).toEqual(["640", "240", "940", "320"]);
     expect(
       [...container.querySelectorAll("[data-project-statistic] dt")].map(
-        (element) => element.textContent,
+        (element) => element.textContent?.trim(),
       ),
     ).toEqual(["已完成", "待开始", "标注中", "质检中"]);
     expect(container.querySelector(".pts-data-completion")?.textContent).toBe(

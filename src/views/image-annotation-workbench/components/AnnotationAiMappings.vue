@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { Button, Select } from "ant-design-vue";
-import { DeleteOutlined, ArrowRightOutlined } from "@ant-design/icons-vue";
+import {
+  DeleteOutlined,
+  ArrowRightOutlined,
+  PlusOutlined,
+} from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import type { AiLabelMapping } from "@/api/image-annotation-assistance";
 import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
@@ -15,8 +19,13 @@ const props = defineProps<{
 const emit = defineEmits<{ "update:value": [value: AiLabelMapping[]] }>();
 const { t } = useI18n();
 const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
-const source = ref<string>();
-const target = ref<string>();
+interface MappingDraft {
+  id: number;
+  sourceLabel?: string;
+  targetLabel?: string;
+}
+const drafts = ref<MappingDraft[]>([]);
+let nextDraftId = 0;
 const targetOptions = computed(() =>
   IMAGE_ANNOTATION_LABELS.map((value) => ({
     value,
@@ -24,10 +33,19 @@ const targetOptions = computed(() =>
     color: getImageAnnotationLabelColor(value),
   })),
 );
-const sourceOptions = computed(() =>
-  props.sourceLabels
-    .filter((label) => !props.value.some((item) => item.sourceLabel === label))
-    .map((value) => ({ value, label: value })),
+const draftRows = computed(() =>
+  drafts.value.map((draft) => ({
+    ...draft,
+    options: props.sourceLabels
+      .filter(
+        (label) =>
+          !props.value.some((item) => item.sourceLabel === label) &&
+          !drafts.value.some(
+            (item) => item.id !== draft.id && item.sourceLabel === label,
+          ),
+      )
+      .map((value) => ({ value, label: value })),
+  })),
 );
 const rows = computed(() =>
   props.value.map((item) => ({
@@ -36,24 +54,43 @@ const rows = computed(() =>
   })),
 );
 
-/** 仅允许未映射的来源新增一行，避免同一候选重复创建对象。 */
+/** 只有主动点击添加才展示空白行，草稿不写入运行配置。 */
 function handleAdd(): void {
+  if (props.disabled) return;
+  drafts.value.push({ id: nextDraftId++ });
+}
+/** 两项选择完整才提交，来源在所有已有映射和草稿中保持唯一。 */
+function handleDraftChange(
+  id: number,
+  field: "sourceLabel" | "targetLabel",
+  value: unknown,
+): void {
+  if (props.disabled || typeof value !== "string") return;
+  const draft = drafts.value.find((item) => item.id === id);
+  if (!draft) return;
   if (
-    !source.value ||
-    !target.value ||
-    !sourceOptions.value.some((item) => item.value === source.value)
+    field === "sourceLabel" &&
+    !draftRows.value
+      .find((item) => item.id === id)
+      ?.options.some((option) => option.value === value)
   )
     return;
+  draft[field] = value;
+  if (!draft.sourceLabel || !draft.targetLabel) return;
   emit("update:value", [
     ...props.value,
-    { sourceLabel: source.value, targetLabel: target.value },
+    { sourceLabel: draft.sourceLabel, targetLabel: draft.targetLabel },
   ]);
-  source.value = undefined;
-  target.value = undefined;
+  drafts.value = drafts.value.filter((item) => item.id !== id);
+}
+/** 空白及未完成行可直接删除，不影响已配置的映射。 */
+function handleDeleteDraft(id: number): void {
+  if (props.disabled) return;
+  drafts.value = drafts.value.filter((item) => item.id !== id);
 }
 /** 修改映射不改变已有标注，只作用于下次运行。 */
 function handleTarget(sourceLabel: string, targetLabel: unknown): void {
-  if (typeof targetLabel !== "string") return;
+  if (props.disabled || typeof targetLabel !== "string") return;
   emit(
     "update:value",
     props.value.map((item) =>
@@ -63,11 +100,19 @@ function handleTarget(sourceLabel: string, targetLabel: unknown): void {
 }
 /** 移除后来源重新进入待添加下拉框。 */
 function handleDelete(sourceLabel: string): void {
+  if (props.disabled) return;
   emit(
     "update:value",
     props.value.filter((item) => item.sourceLabel !== sourceLabel),
   );
 }
+// 模型目录变化后，旧模型未完成的草稿不能进入新模型配置。
+watch(
+  () => props.sourceLabels,
+  () => {
+    drafts.value = [];
+  },
+);
 /** 下拉浮层留在工具卡片内，防止点击选项触发外部关闭。 */
 function popupContainer(trigger: HTMLElement): HTMLElement {
   return trigger.closest<HTMLElement>(".annotation-tool-panel") ?? trigger;
@@ -75,9 +120,19 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
 </script>
 <template>
   <div class="annotation-ai-mappings">
-    <label class="atp-label font-sm">{{
-      t("imageAnnotationAi.mapping")
-    }}</label>
+    <div class="aim-heading">
+      <label class="atp-label font-sm">{{
+        t("imageAnnotationAi.mapping")
+      }}</label>
+      <Button
+        type="text"
+        :disabled="disabled"
+        :aria-label="t('imageAnnotationAi.addMapping')"
+        :title="t('imageAnnotationAi.addMapping')"
+        @click="handleAdd"
+        ><PlusOutlined
+      /></Button>
+    </div>
     <div v-for="row in rows" :key="row.sourceLabel" class="aim-row">
       <span class="aim-source font-sm"
         ><i :style="{ background: row.color }" />{{ row.sourceLabel }}</span
@@ -104,33 +159,39 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
         ><DeleteOutlined
       /></Button>
     </div>
-    <div class="aim-row">
+    <div v-for="draft in draftRows" :key="draft.id" class="aim-row">
       <Select
-        v-model:value="source"
-        :options="sourceOptions"
+        :value="draft.sourceLabel"
+        :options="draft.options"
         :disabled="disabled"
         :get-popup-container="popupContainer"
         :placeholder="t('imageAnnotationAi.sourceLabel')"
         :aria-label="t('imageAnnotationAi.sourceLabel')"
         class="font-sm"
+        @update:value="handleDraftChange(draft.id, 'sourceLabel', $event)"
       />
       <ArrowRightOutlined class="aim-arrow" />
       <Select
-        v-model:value="target"
+        :value="draft.targetLabel"
         :options="targetOptions"
         :disabled="disabled"
         :get-popup-container="popupContainer"
         :placeholder="t('imageAnnotationAi.targetLabel')"
         :aria-label="t('imageAnnotationAi.targetLabel')"
         class="font-sm"
+        @update:value="handleDraftChange(draft.id, 'targetLabel', $event)"
       />
       <Button
         type="text"
-        :disabled="disabled || !source || !target"
-        :aria-label="t('imageAnnotationAi.addMapping')"
-        @click="handleAdd"
-        >+</Button
-      >
+        :disabled="disabled"
+        :aria-label="
+          t('imageAnnotationAi.deleteMapping', {
+            label: draft.sourceLabel ?? '',
+          })
+        "
+        @click="handleDeleteDraft(draft.id)"
+        ><DeleteOutlined
+      /></Button>
     </div>
   </div>
 </template>
@@ -139,6 +200,16 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.aim-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.aim-heading :deep(.ant-btn) {
+  width: 24px;
+  height: 24px;
+  padding: 0;
 }
 .aim-row {
   display: grid;

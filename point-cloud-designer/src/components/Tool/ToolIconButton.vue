@@ -1,9 +1,12 @@
 <template>
-    <span
-        :class="['item', { active, disabled }]"
+    <button
+        type="button"
+        class="item"
+        :class="{ 'iaw-tool--active': active }"
         :style="buttonStyle"
         :title="title"
-        :aria-disabled="disabled ? 'true' : 'false'"
+        :disabled="disabled"
+        :aria-label="title"
         @click="onClick"
     >
         <span
@@ -13,7 +16,7 @@
         ></span>
         <i v-else :class="icon"></i>
         <span class="msg" v-show="hasMsg">+</span>
-    </span>
+    </button>
 </template>
 
 <script setup lang="ts">

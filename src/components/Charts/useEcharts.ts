@@ -9,7 +9,7 @@ import {
   watch,
   type MaybeRefOrGetter,
 } from "vue";
-import type { ECharts, EChartsOption } from "echarts";
+import type { ECharts, EChartsOption, SetOptionOpts } from "echarts";
 
 import { getOrCreateChart } from "./echarts";
 import type {
@@ -24,16 +24,23 @@ import type {
  *
  * @param optionSource 图表配置。仅监听引用变化，默认 `notMerge` 整份替换。
  * @param eventsSource 可选事件表，引用变化时重新绑定。
+ * @param settings 可选配置，用于延迟首帧或保留更新时的交互状态。
  */
 export function useEcharts(
   optionSource: MaybeRefOrGetter<EChartsOption>,
   eventsSource?: MaybeRefOrGetter<ChartEventHandlers | undefined>,
+  settings?: {
+    deferUntilVisible?: () => boolean;
+    updateOptions?: SetOptionOpts;
+  },
 ) {
   const containerRef = ref<HTMLElement>();
   let chart: ECharts | undefined;
   let resizeObserver: ResizeObserver | undefined;
   let intersectionObserver: IntersectionObserver | undefined;
   let resizeFrame = 0;
+  let inView = false;
+  let hasDrawn = false;
   const boundHandlers = new Map<ChartEventName, BoundChartEventHandler>();
 
   /** 判断实例是否仍可用于 setOption / resize。 */
@@ -74,10 +81,23 @@ export function useEcharts(
     });
   }
 
-  /** 用整份 option 替换当前图表，不合并旧 series / legend。 */
+  /** 可见后绘制首帧，后续默认整份替换，业务可按需保留缩放等状态。 */
   function applyOption(): void {
-    if (!isChartAlive()) return;
-    chart?.setOption(toValue(optionSource), { notMerge: true });
+    const el = containerRef.value;
+    if (!el) return;
+    if (
+      !hasDrawn &&
+      settings?.deferUntilVisible?.() &&
+      typeof IntersectionObserver !== "undefined"
+    ) {
+      if (!inView || !hasValidSize(el)) return;
+    }
+    if (!isChartAlive()) initChart(el);
+    chart?.setOption(
+      toValue(optionSource),
+      (hasDrawn && settings?.updateOptions) || { notMerge: true },
+    );
+    hasDrawn = true;
   }
 
   /** 在下一帧按容器当前尺寸重绘，合并同一帧内多次 Observer 回调。 */
@@ -86,7 +106,18 @@ export function useEcharts(
     resizeFrame = requestAnimationFrame(() => {
       resizeFrame = 0;
       const el = containerRef.value;
-      if (!el || !hasValidSize(el) || !isChartAlive()) return;
+      if (!el || !hasValidSize(el)) return;
+      if (!hasDrawn) {
+        applyOption();
+        return;
+      }
+      // 初次进入视口时观察器也会报告尺寸，避免同尺寸 resize 跳过入场动画。
+      if (
+        settings?.deferUntilVisible?.() &&
+        chart?.getWidth() === el.clientWidth &&
+        chart?.getHeight() === el.clientHeight
+      )
+        return;
       chart?.resize();
     });
   }
@@ -97,6 +128,7 @@ export function useEcharts(
     intersectionObserver?.disconnect();
     resizeObserver = undefined;
     intersectionObserver = undefined;
+    inView = false;
     if (resizeFrame) {
       cancelAnimationFrame(resizeFrame);
       resizeFrame = 0;
@@ -121,23 +153,17 @@ export function useEcharts(
 
     if (typeof IntersectionObserver !== "undefined") {
       intersectionObserver = new IntersectionObserver((entries) => {
-        // 仅在重新可见时 resize；持续不可见时尺寸通常为 0，无需绘制。
-        if (entries.some((entry) => entry.isIntersecting)) {
-          resize();
-        }
+        inView = entries.some((entry) => entry.isIntersecting);
+        if (inView) resize();
       });
       intersectionObserver.observe(el);
     }
   }
 
-  /** 为当前容器创建或复用实例，并写入初始 option / events。 */
-  function initChart(): void {
-    const el = containerRef.value;
-    if (!el) return;
+  /** 为当前容器创建或复用实例，并绑定业务事件。 */
+  function initChart(el: HTMLElement): void {
     chart = getOrCreateChart(el);
     bindEvents();
-    applyOption();
-    resize();
   }
 
   /** 卸载时释放实例，避免泄漏 canvas 与事件监听。 */
@@ -148,18 +174,17 @@ export function useEcharts(
       chart?.dispose();
     }
     chart = undefined;
+    hasDrawn = false;
   }
 
   onMounted(() => {
-    initChart();
     bindObservers();
+    applyOption();
+    resize();
   });
 
-  // keep-alive 首次挂载也会触发 activated，init 已在 mounted 完成，这里只恢复观察并补尺寸。
+  // 恢复观察并补尺寸，已绘制的实例保留当前图例与缩放状态。
   onActivated(() => {
-    if (!isChartAlive()) {
-      initChart();
-    }
     bindObservers();
     void nextTick(() => {
       resize();

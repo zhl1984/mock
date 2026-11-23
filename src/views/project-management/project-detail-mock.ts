@@ -1,5 +1,7 @@
 import { getCreatedProjectDesignDetail } from "@/api/project-design";
 import {
+  LANE_LINE_PROJECT_CODE,
+  laneLineProjectDesignSeed,
   MEDICAL_PROJECT_CODE,
   medicalProjectDesignSeed,
 } from "@/api/project-design-seed";
@@ -7,6 +9,7 @@ import type { ProjectDetailDisplay } from "./types";
 import { getProjectDetailDesignChanges } from "@/api/project-detail-design";
 
 const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetailDisplay> = {
+  [LANE_LINE_PROJECT_CODE]: laneLineProjectDesignSeed,
   [MEDICAL_PROJECT_CODE]: medicalProjectDesignSeed,
   PJ202609230001: {
     projectId: 9001,

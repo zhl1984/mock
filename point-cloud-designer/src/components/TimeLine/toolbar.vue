@@ -1,12 +1,12 @@
 <template>
     <a-config-provider :auto-insert-space-in-button="false">
-        <header class="pc-timeline-toolbar">
-            <strong class="pc-timeline-title">{{ editor.lang('timeLine') }}</strong>
-            <div class="pc-timeline-controls">
+        <header class="atl-toolbar">
+            <strong class="atl-title font-md">{{ editor.lang('timeLine') }}</strong>
+            <div class="annotation-timeline-controls font-sm">
                 <a-tooltip :title="editor.lang('speedDown', { n: state.playSpeed })">
-                    <span class="pc-atc-tooltip"
+                    <span class="atc-tooltip-trigger"
                         ><a-button
-                            class="pc-atc-icon"
+                            class="font-md atc-icon"
                             :disabled="speedDownDisabled"
                             :aria-label="$$('timeline-slower')"
                             @click="onChangeSpeed(-1)"
@@ -14,7 +14,7 @@
                     ></span>
                 </a-tooltip>
                 <a-button
-                    class="pc-atc-icon pc-atc-replay"
+                    class="font-md atc-icon atc-replay"
                     :disabled="!canOperate()"
                     :title="editor.lang('replay')"
                     :aria-label="editor.lang('replay')"
@@ -22,7 +22,7 @@
                     ><template #icon><ReloadOutlined /></template
                 ></a-button>
                 <a-button
-                    class="pc-atc-icon"
+                    class="font-md atc-icon"
                     :disabled="isPreDisabled"
                     :title="editor.lang('pre')"
                     :aria-label="editor.lang('pre')"
@@ -31,16 +31,16 @@
                 ></a-button>
                 <a-input
                     v-model:value="inputFrame"
-                    class="pc-atc-frame"
+                    class="atc-frame font-sm"
                     inputmode="numeric"
                     :aria-label="$$('timeline-current')"
                     :disabled="frameDisabled"
                     @pressEnter="handleFrameCommit"
                     @blur="handleFrameCommit"
                 />
-                <span class="pc-atc-total">/ {{ total }}</span>
+                <span class="atc-total font-sm">/ {{ total }}</span>
                 <a-button
-                    class="pc-atc-icon"
+                    class="font-md atc-icon"
                     :disabled="isNextDisabled"
                     :title="editor.lang('next')"
                     :aria-label="editor.lang('next')"
@@ -48,9 +48,9 @@
                     ><template #icon><StepForwardFilled /></template
                 ></a-button>
                 <a-tooltip :title="playTitle"
-                    ><span class="pc-atc-tooltip"
+                    ><span class="atc-tooltip-trigger"
                         ><a-button
-                            class="pc-atc-icon pc-atc-play"
+                            class="font-md atc-icon atc-play"
                             :aria-label="playTitle"
                             :disabled="!canOperate()"
                             @click="onAction(state.play ? 'Stop' : 'Play')"
@@ -58,9 +58,9 @@
                                 ><component :is="playIcon" /></template></a-button></span
                 ></a-tooltip>
                 <a-tooltip :title="editor.lang('speedUp', { n: state.playSpeed })"
-                    ><span class="pc-atc-tooltip"
+                    ><span class="atc-tooltip-trigger"
                         ><a-button
-                            class="pc-atc-icon"
+                            class="font-md atc-icon"
                             :disabled="speedUpDisabled"
                             :aria-label="$$('timeline-faster')"
                             @click="onChangeSpeed(1)"
@@ -68,7 +68,7 @@
                 ></a-tooltip>
                 <a-button
                     v-if="canEdit()"
-                    class="pc-atc-command"
+                    class="atc-command font-sm"
                     :disabled="interpolateDisabled"
                     :title="$$('timeline-interpolate-tip')"
                     :aria-label="$$('btn-interpolate')"
@@ -77,7 +77,7 @@
                 >
                 <a-checkbox
                     v-if="canEdit()"
-                    class="pc-atc-toggle"
+                    class="atc-toggle font-sm"
                     :checked="isKeyframe"
                     :disabled="keyframeDisabled"
                     :aria-label="$$('btn-keyframe')"
@@ -85,7 +85,7 @@
                     >{{ $$('btn-keyframe') }}</a-checkbox
                 >
                 <a-checkbox
-                    class="pc-atc-toggle"
+                    class="atc-toggle font-sm"
                     :checked="frameState.stackMode"
                     :disabled="disable"
                     :aria-label="$$('btn-stack')"
@@ -95,7 +95,7 @@
             </div>
             <a-button
                 v-if="canEdit()"
-                class="pc-timeline-delete"
+                class="atl-delete"
                 :disabled="deleteTrackDisabled"
                 :title="$$('timeline-delete-track')"
                 :aria-label="$$('timeline-delete-track')"
@@ -380,165 +380,16 @@
     });
     const frameDisabled = computed(() => !canChangeFrame() || props.state.play);
 </script>
-<style lang="less">
-    .pc-timeline-toolbar {
-        display: grid;
-        grid-template-columns: minmax(72px, 1fr) minmax(0, max-content) minmax(0, 1fr);
-        height: 36px;
-        flex: 0 0 36px;
-        align-items: center;
-        padding: 0 12px;
-        overflow-x: auto;
-    }
-    .pc-timeline-title {
-        font-size: 14px;
-        line-height: normal;
-        color: var(--pc-timeline-text);
-    }
-    .pc-timeline-delete.ant-btn {
-        justify-self: end;
-        width: 25px;
-        height: 25px;
-        padding: 0;
-        border: 1px solid var(--pc-timeline-control-border, #2a405d);
-        border-radius: 5px;
-        background: var(--pc-timeline-panel, #0b1220);
-        color: var(--pc-timeline-text);
-    }
-    .pc-timeline-delete.ant-btn:disabled {
-        color: var(--pc-timeline-disabled, #4f5d72);
-    }
-    .pc-timeline-delete.ant-btn:not(:disabled):hover {
-        color: #1677ff;
-        border-color: currentColor;
-    }
-    .pc-timeline-controls {
-        display: flex;
-        width: max-content;
-        max-width: 100%;
-        align-items: center;
-        gap: 6px;
-        padding: 1px 0;
-        overflow-x: auto;
-        scrollbar-width: none;
-        font-size: 12px;
-        line-height: normal;
-    }
-    .pc-timeline-controls::-webkit-scrollbar {
-        display: none;
-    }
-    .pc-atc-tooltip {
-        display: inline-flex;
-        flex-shrink: 0;
-    }
-    .pc-timeline-controls .pc-atc-icon,
-    .pc-timeline-controls .pc-atc-command,
-    .pc-timeline-controls .pc-atc-toggle,
-    .pc-timeline-controls .pc-atc-frame {
-        box-sizing: border-box;
-        height: 25px;
-        flex-shrink: 0;
-        border: 1px solid var(--pc-timeline-control-border);
-        border-radius: 5px;
-        background: var(--pc-timeline-panel);
-        color: var(--pc-timeline-text);
-        box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
-        font-family: inherit;
-        font-weight: 400;
-    }
-    .pc-timeline-controls .pc-atc-icon {
-        display: inline-flex;
-        width: 25px;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        font-size: 16px;
-    }
-    .pc-atc-icon .anticon {
-        font-size: inherit;
-        display: block;
-        width: 1em;
-        height: 1em;
-        line-height: 0;
-        transform: scale(1.143);
-    }
-    .pc-atc-replay .anticon {
-        font-size: 14px;
-    }
-    .pc-timeline-controls .pc-atc-icon:disabled,
-    .pc-timeline-controls .pc-atc-command:disabled,
-    .pc-timeline-controls .pc-atc-frame:disabled,
-    .pc-timeline-controls .pc-atc-toggle.ant-checkbox-wrapper-disabled {
-        color: var(--pc-timeline-disabled);
-    }
-    .pc-timeline-controls .pc-atc-play:not(:disabled) {
-        color: #69a9ff;
-    }
-    .pc-timeline-controls .pc-atc-frame {
-        width: 60px;
-        padding: 0 8px;
-        line-height: 23px;
-        text-align: center;
-        font-size: 14px;
-    }
-    .pc-atc-total {
-        display: inline-flex;
-        height: 25px;
-        min-width: 30px;
-        align-items: center;
-        flex-shrink: 0;
-        color: var(--pc-timeline-muted);
-        line-height: 1;
-        white-space: nowrap;
-        font-size: 14px;
-    }
-    .pc-timeline-controls .pc-atc-command {
-        width: auto;
-        padding: 0 10px;
-        line-height: 23px;
-        font-size: inherit;
-    }
-    .pc-timeline-controls .pc-atc-toggle {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        margin: 0;
-        padding: 0 5px;
-        white-space: nowrap;
-        font-size: inherit;
-        line-height: 1.5714286;
-    }
-    /* Ant4在复选框尾部保留清理伪元素；同样的flex项保证文案与按钮宽度一致。 */
-    .pc-atc-toggle::after {
-        display: block;
-        content: '';
-    }
-    .pc-atc-toggle .ant-checkbox {
-        top: 0;
-    }
-    .pc-atc-toggle .ant-checkbox-inner {
-        width: 14px;
-        height: 14px;
-        border-radius: 4px;
-        background: #0b1220;
-        border-color: #2a405d;
-    }
-    .pc-atc-toggle .ant-checkbox-checked .ant-checkbox-inner {
-        background: #1668dc;
-        border-color: #1668dc;
-    }
-    .pc-atc-toggle .ant-checkbox + span {
-        padding: 0;
-    }
-    .pc-atc-toggle .ant-checkbox-inner::after {
-        width: 4px;
-        height: 7px;
-    }
-    .pc-atc-toggle .ant-checkbox-disabled + span {
-        color: var(--pc-timeline-disabled);
-    }
-    .pc-timeline-controls .ant-btn:hover:not(:disabled) {
-        color: #4096ff;
-        border-color: #4096ff;
-    }
+
+<style scoped lang="less">
+// Ant 2 uses a pseudo-element for the checkbox state; match the common control tokens.
+.atc-toggle :deep(.ant-checkbox-inner) {
+    border-radius: 4px;
+    background: var(--atl-panel);
+    border-color: var(--atl-control-border);
+}
+.atc-toggle :deep(.ant-checkbox-checked .ant-checkbox-inner) {
+    background: var(--dm-primary);
+    border-color: var(--dm-primary);
+}
 </style>

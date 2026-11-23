@@ -6,6 +6,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import DmAppTable from "@/components/Table/index.vue";
+import { LANE_LINE_PROJECT_CODE } from "@/api/project-design-seed";
 import { getProjectTaskDataStatisticsMock } from "@/api/project-task-statistics";
 import ProjectTaskStatistics from "./components/ProjectTaskStatistics.vue";
 import ProjectDailyProduction from "./components/ProjectDailyProduction.vue";
@@ -182,7 +183,16 @@ function getTaskActionText(row: ProjectTaskRow): string {
     : getTypeText(row.type);
 }
 
+/** 根据项目和任务类型打开相应的工作台或任务详情。 */
 function openTaskDetail(row: ProjectTaskRow): void {
+  // 车道线项目的批次直接进入独立工作台，并保留项目和任务上下文。
+  if (projectCode.value === LANE_LINE_PROJECT_CODE) {
+    void router.push({
+      name: "lane-line-designer",
+      query: { projectId: projectCode.value, taskId: row.id },
+    });
+    return;
+  }
   const taskRouteName =
     row.type === "annotation"
       ? managerEntry.value

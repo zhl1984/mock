@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { Button, Select, Slider, Switch, Tabs, TabPane } from "ant-design-vue";
+import {
+  Button,
+  RadioButton,
+  RadioGroup,
+  Select,
+  Slider,
+  Switch,
+} from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import AnnotationToolPanelShell from "./AnnotationToolPanelShell.vue";
 import AnnotationAiRegion from "./AnnotationAiRegion.vue";
@@ -35,9 +42,11 @@ const {
   convertToPolygon,
   mappings,
   modelRegion,
+  promptRegion,
   autoRegion,
   regionResetKey,
   modelInvalid,
+  promptInvalid,
   autoInvalid,
   canvasTask,
   loadingModels,
@@ -91,6 +100,7 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
       <AnnotationToolPanelShell
         v-if="canvasTask !== 'region'"
         class="aip-panel"
+        :width="350"
         :title="t('imageAnnotationAi.title')"
         :light="light"
         :tools-element="toolsElement"
@@ -98,11 +108,24 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
         :anchor-element="triggerButton"
         @close="handleOpenChange(false)"
       >
-        <Tabs v-model:active-key="tab" class="aip-tabs" :animated="false">
-          <TabPane key="model" :tab="t('imageAnnotationAi.tabs.model')" />
-          <TabPane key="prompt" :tab="t('imageAnnotationAi.tabs.prompt')" />
-          <TabPane key="auto" :tab="t('imageAnnotationAi.tabs.auto')" />
-        </Tabs>
+        <span id="aip-model-type-label" class="atp-label">{{
+          t("imageAnnotationAi.modelType")
+        }}</span>
+        <RadioGroup
+          v-model:value="tab"
+          class="atp-methods font-sm"
+          aria-labelledby="aip-model-type-label"
+        >
+          <RadioButton value="model">{{
+            t("imageAnnotationAi.tabs.model")
+          }}</RadioButton>
+          <RadioButton value="prompt">{{
+            t("imageAnnotationAi.tabs.prompt")
+          }}</RadioButton>
+          <RadioButton value="auto">{{
+            t("imageAnnotationAi.tabs.auto")
+          }}</RadioButton>
+        </RadioGroup>
         <template v-if="tab === 'model'">
           <label id="aip-project-labels" class="atp-label font-sm">{{
             t("imageAnnotationAi.label")
@@ -164,11 +187,14 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
             :loading="loadingModels"
             :get-popup-container="popupContainer"
           />
-          <label class="aip-switch font-sm"
-            ><Switch v-model:checked="convertToPolygon" :disabled="busy" />{{
-              t("imageAnnotationAi.convertPolygon")
-            }}</label
-          >
+          <label class="aip-switch font-sm">
+            <span>{{ t("imageAnnotationAi.convertPolygon") }}</span>
+            <Switch
+              v-model:checked="convertToPolygon"
+              :disabled="busy"
+              :aria-label="t('imageAnnotationAi.convertPolygon')"
+            />
+          </label>
           <AnnotationAiMappings
             v-if="supportsPromptMapping"
             v-model:value="promptMappings"
@@ -193,6 +219,16 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
             />
             <output>{{ promptConfidenceText }}</output>
           </div>
+          <AnnotationAiRegion
+            :key="regionResetKey"
+            v-model:value="promptRegion"
+            :image-width="width"
+            :image-height="height"
+            :disabled="busy"
+            :picking="canvasTask === 'region'"
+            @invalid="promptInvalid = $event"
+            @pick="handlePickRegion"
+          />
         </template>
         <template v-else>
           <label class="atp-label font-sm" for="aip-auto-model">{{
@@ -253,15 +289,7 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
             :aria-pressed="!!canvasTask && tab === 'prompt'"
             @click="handleRun"
           >
-            {{
-              tab === "prompt"
-                ? t(
-                    canvasTask
-                      ? "imageAnnotationAi.cancelInput"
-                      : "imageAnnotationAi.addPrompts",
-                  )
-                : t("imageAnnotationAi.run")
-            }}
+            {{ t("imageAnnotationAi.run") }}
           </Button>
         </footer>
       </AnnotationToolPanelShell>
@@ -279,32 +307,17 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
 
 <style scoped lang="less">
 @import "../annotation-slider.less";
-.aip-panel {
-  width: 460px;
-}
-.aip-tabs :deep(.ant-tabs-nav) {
-  margin-bottom: 0;
-}
-.aip-tabs :deep(.ant-tabs-content-holder) {
-  display: none;
-}
-/* 页签占满内容区，均分宽度，选中指示线仍由Tabs跟随当前页签。 */
-.aip-tabs :deep(.ant-tabs-nav-list) {
+// 标签映射的下拉框随窄面板收缩，长选项由控件自身省略显示。
+.aip-panel :deep(.ant-select) {
   width: 100%;
-}
-.aip-tabs :deep(.ant-tabs-tab) {
-  flex: 1 1 0;
   min-width: 0;
-  justify-content: center;
-  padding: 8px 0;
-}
-.aip-tabs :deep(.ant-tabs-tab + .ant-tabs-tab) {
-  margin-left: 0;
+  max-width: 100%;
 }
 .aip-switch {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 .aip-project-labels {
   display: flex;

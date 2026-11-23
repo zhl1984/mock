@@ -1,0 +1,23 @@
+.chart-draw-bar {
+  display: flex;
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chart-draw-bar--waiting {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  .chart-draw-bar--playing {
+    animation: chart-draw-bar 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes chart-draw-bar {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}

@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import StatisticValue from "@/components/StatisticValue.vue";
+import { vDrawBar } from "@/components/Charts/drawBar";
 import { computed } from "vue";
 import {
   ClockCircleFilled,
@@ -136,15 +137,17 @@ const percent = (value: number) =>
           >
         </div>
         <div class="edo-progress">
-          <i
-            :style="{
-              width: `${total ? (displayedComposition.manual / total) * 100 : 0}%`,
-            }"
-          /><i
-            :style="{
-              width: `${total ? (displayedComposition.model / total) * 100 : 0}%`,
-            }"
-          />
+          <div v-draw-bar class="chart-draw-bar">
+            <i
+              :style="{
+                width: `${total ? (displayedComposition.manual / total) * 100 : 0}%`,
+              }"
+            /><i
+              :style="{
+                width: `${total ? (displayedComposition.model / total) * 100 : 0}%`,
+              }"
+            />
+          </div>
         </div>
         <div class="edo-progress-legend">
           <span>{{ percent(displayedComposition.manual) }}</span

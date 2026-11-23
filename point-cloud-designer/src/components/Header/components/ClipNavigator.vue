@@ -1,7 +1,7 @@
 <template>
-    <div class="clip-navigator" :title="titleText">
+    <div class="clip-navigator iaw-samples" :title="titleText">
         <button
-            class="clip-navigator__arrow"
+            class="font-sm"
             type="button"
             :disabled="disabled || clipIndex <= 0"
             :title="prevLabel"
@@ -11,7 +11,7 @@
             <LeftOutlined />
         </button>
         <input
-            class="clip-navigator__input"
+            class="iaw-sample-input font-base"
             :disabled="disabled"
             v-model="inputValue"
             inputmode="numeric"
@@ -19,9 +19,9 @@
             @keydown.enter="commitValue"
             @blur="commitValue"
         />
-        <span class="clip-navigator__total">/ {{ total }}</span>
+        <span class="iaw-sample-total font-base">/ {{ total }}</span>
         <button
-            class="clip-navigator__arrow"
+            class="font-sm"
             type="button"
             :disabled="disabled || clipIndex >= total - 1"
             :title="nextLabel"
@@ -99,81 +99,3 @@
             emit('change', props.clipIndex + 2);
     }
 </script>
-
-<style scoped lang="less">
-    .clip-navigator {
-        height: 32px;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        color: #b7c4d7;
-        font-family: Avenir, Helvetica, Arial, sans-serif;
-        font-size: 13px;
-        line-height: normal;
-        max-width: 100%;
-        flex-shrink: 0;
-    }
-
-    .clip-navigator__input {
-        box-sizing: border-box;
-        width: 64px;
-        height: 32px;
-        flex-shrink: 0;
-        padding: 0 8px;
-        border: 1px solid #2a405d;
-        border-radius: 4px;
-        outline: none;
-        background: #111c2d;
-        color: #b7c4d7;
-        font: inherit;
-        font-weight: 400;
-        line-height: 30px;
-        text-align: center;
-        font-variant-numeric: tabular-nums;
-    }
-    .clip-navigator__input:hover:not(:disabled),
-    .clip-navigator__input:focus {
-        border-color: #1668dc;
-        box-shadow: none;
-    }
-    .clip-navigator__total {
-        display: inline-flex;
-        align-items: center;
-        height: 32px;
-        flex-shrink: 0;
-        line-height: 1;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-    }
-
-    .clip-navigator__arrow {
-        width: 32px;
-        height: 32px;
-        flex-shrink: 0;
-        padding: 0;
-        border: 1px solid #2a405d;
-        border-radius: 4px;
-        background: #111c2d;
-        color: #b7c4d7;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font: inherit;
-        font-weight: 400;
-        line-height: 1;
-        white-space: nowrap;
-        cursor: pointer;
-    }
-
-    .clip-navigator__arrow:hover:not(:disabled),
-    .clip-navigator__arrow:focus-visible {
-        color: #2f8cff;
-        border-color: #1668dc;
-    }
-
-    .clip-navigator__arrow:disabled,
-    .clip-navigator__input:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
-</style>

@@ -1,0 +1,186 @@
+.iaw-tools {
+  box-sizing: border-box;
+  display: flex;
+  width: var(--iaw-toolbar-width, 54px);
+  flex: 0 0 var(--iaw-toolbar-width, 54px);
+  flex-direction: column;
+  align-items: center;
+  // 点击区域本身包含选中底色四周留白，不再额外增加按钮间距。
+  gap: var(--iaw-toolbar-gap, 10px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: var(--iaw-toolbar-padding, 8px) 0;
+  padding-top: var(--iaw-toolbar-top-padding, var(--iaw-toolbar-padding, 8px));
+  // 使用内描边保留完整48px内容宽度，避免48px按钮挤出横向滚动条。
+  border: 0;
+  border-radius: var(--iaw-card-radius, 8px);
+  background: var(--iaw-card-bg, #0b1220);
+  box-shadow:
+    inset 0 0 0 1px var(--iaw-card-border, #20314a),
+    0 3px 12px rgb(0 0 0 / 18%);
+}
+.iaw-tools::-webkit-scrollbar {
+  display: none;
+}
+
+// 设置按钮渲染在子组件内，需跨过页面的 scoped 样式边界。
+.iaw-tools button,
+.iaw-tools :deep(.iaw-settings-trigger) {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  width: var(--iaw-tool-button-size, 36px);
+  height: var(--iaw-tool-button-size, 36px);
+  min-height: var(--iaw-tool-button-size, 36px);
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--iaw-tool-text, #a7b5c9);
+  cursor: pointer;
+}
+
+.iaw-tools button::before,
+.iaw-tools :deep(.iaw-settings-trigger::before) {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: var(--iaw-tool-state-size, 36px);
+  height: var(--iaw-tool-state-size, 36px);
+  content: "";
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--iaw-tool-state-border, transparent);
+  border-radius: 8px;
+  background: var(--iaw-tool-state-bg, transparent);
+  box-shadow: var(--iaw-tool-state-shadow, none);
+  pointer-events: none;
+}
+
+.iaw-tools button:disabled {
+  color: var(--iaw-text-disabled, #4f5d72);
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.iaw-tool-icon {
+  display: block;
+  width: 21px;
+  height: 21px;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+}
+
+.iaw-tool-icon--move {
+  mask-image: url("../../assets/image-annotation-tools/move.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/move.png");
+}
+
+.iaw-tool-icon--rectangle {
+  mask-image: url("../../assets/image-annotation-tools/rectangle.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/rectangle.png");
+}
+
+.iaw-tool-icon--cuboid {
+  width: 22px;
+  height: 22px;
+  mask-image: url("../../assets/image-annotation-tools/cuboid.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/cuboid.png");
+}
+
+.iaw-tool-icon--polygon {
+  mask-image: url("../../assets/image-annotation-tools/polygon.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/polygon.png");
+}
+
+.iaw-tool-icon--line {
+  mask-image: url("../../assets/image-annotation-tools/line.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/line.png");
+}
+
+.iaw-tool-icon--skeleton-point {
+  mask-image: url("../../assets/image-annotation-tools/skeleton-point.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/skeleton-point.png");
+}
+
+.iaw-tool-icon--point {
+  mask-image: url("../../assets/image-annotation-tools/point.png");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/point.png");
+}
+
+.iaw-tool-icon--mask {
+  mask-image: url("../../assets/image-annotation-tools/brush.svg");
+  -webkit-mask-image: url("../../assets/image-annotation-tools/brush.svg");
+}
+
+.iaw-tools .iaw-tool--active {
+  --iaw-tool-state-border: var(--dm-primary);
+  --iaw-tool-state-bg: color-mix(
+    in srgb,
+    var(--dm-primary) 20%,
+    var(--iaw-card-bg, #0b1220)
+  );
+  color: var(--dm-primary-hover);
+  --iaw-tool-state-shadow: inset 0 0 18px
+    color-mix(in srgb, var(--dm-primary) 8%, transparent);
+}
+
+.annotation-workbench:not(.annotation-workbench--light) {
+  .iaw-tools .iaw-tool--active {
+    --iaw-tool-state-border: #2f72f6;
+    --iaw-tool-state-bg: #2f72f6;
+    color: #fff;
+    --iaw-tool-state-shadow: none;
+  }
+  .iaw-tools button:hover:not(:disabled):not(.iaw-tool--active) {
+    --iaw-tool-state-border: #1e3b5d;
+    --iaw-tool-state-bg: #101c2d;
+    color: var(--iaw-text-hover);
+  }
+}
+
+.annotation-workbench--light .iaw-tools {
+  background: var(--iaw-light-card);
+  box-shadow: inset 0 0 0 1px var(--iaw-light-border);
+}
+
+.annotation-workbench--light .iaw-tools button,
+.annotation-workbench--light .iaw-tools :deep(.iaw-settings-trigger) {
+  color: var(--iaw-light-text-muted);
+}
+
+.annotation-workbench--light .iaw-tools button:not(:disabled) .iaw-tool-icon {
+  background: #000;
+}
+
+.annotation-workbench--light .iaw-tools button:disabled {
+  color: var(--iaw-light-text-disabled);
+  opacity: 0.55;
+}
+
+.annotation-workbench--light .iaw-tools .iaw-tool--active {
+  --iaw-tool-state-border: var(--dm-primary);
+  --iaw-tool-state-bg: var(--dm-primary-bg);
+  color: var(--dm-primary);
+}
+
+.annotation-workbench .iaw-tools :deep(.iaw-settings-trigger:hover),
+.annotation-workbench .iaw-tools :deep(.iaw-settings-trigger:focus-visible),
+.annotation-workbench .iaw-tools :deep(.iaw-settings-trigger--active) {
+  --iaw-tool-state-border: transparent;
+  --iaw-tool-state-bg: color-mix(in srgb, var(--dm-primary) 12%, transparent);
+  color: var(--dm-primary);
+}

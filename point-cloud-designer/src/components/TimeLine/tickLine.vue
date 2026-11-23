@@ -1,10 +1,10 @@
 ﻿<template>
-    <div ref="ruler" class="pc-timeline-ruler">
+    <div ref="ruler" class="atl-ruler">
         <button
             v-for="item in rulerFrames"
             :key="item.frame"
             type="button"
-            class="pc-timeline-frame"
+            class="atl-frame font-xxs"
             :class="item.className"
             :style="frameStyle"
             :disabled="item.disabled"
@@ -15,7 +15,7 @@
             <span v-if="item.marked">{{ item.frame }}</span>
         </button>
     </div>
-    <span v-if="frames.length" class="pc-timeline-playhead" :style="playheadStyle" />
+    <span v-if="frames.length" class="atl-playhead" :style="playheadStyle" />
 </template>
 <script lang="ts" setup>
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -67,8 +67,8 @@
                     marked: frame === 1 || frame % 5 === 0,
                     disabled: index >= props.frames.length || props.config.disabled,
                     className: {
-                        'pc-timeline-frame--loaded': loaded,
-                        'pc-timeline-frame--major': frame % 5 === 0,
+                        'atl-frame--loaded': loaded,
+                        'atl-frame--major': frame % 5 === 0,
                     },
                 };
             },
@@ -102,67 +102,3 @@
     });
     onBeforeUnmount(() => resizeObserver?.disconnect());
 </script>
-<style lang="less">
-    .pc-timeline-ruler {
-        display: flex;
-        height: 34px;
-    }
-    .pc-timeline-frame {
-        position: relative;
-        flex: 0 0 auto;
-        height: 34px;
-        padding: 0 0 3px;
-        border: 0;
-        background: var(--pc-timeline-ruler);
-        color: var(--pc-timeline-text);
-        cursor: pointer;
-        font-family: inherit;
-        font-size: 10px;
-        line-height: normal;
-    }
-    .pc-timeline-frame:disabled {
-        cursor: default;
-    }
-    .pc-timeline-frame--loaded {
-        background: var(--pc-timeline-loaded);
-    }
-    .pc-timeline-frame::after {
-        position: absolute;
-        bottom: 0;
-        left: 50%;
-        width: 1px;
-        height: 4px;
-        background: var(--pc-timeline-text);
-        opacity: 0.55;
-        content: '';
-    }
-    .pc-timeline-frame--major::after {
-        height: 9px;
-    }
-    .pc-timeline-frame:focus-visible {
-        z-index: 2;
-        outline: 1px solid #1677ff;
-        outline-offset: -1px;
-    }
-    .pc-timeline-playhead {
-        position: absolute;
-        z-index: 3;
-        top: 7px;
-        bottom: 0;
-        width: 1px;
-        background: #fff;
-        transform: translateX(-50%);
-        pointer-events: none;
-    }
-    .pc-timeline-playhead::before {
-        position: absolute;
-        top: 0;
-        left: 50%;
-        width: 15px;
-        height: 21px;
-        background: #fff;
-        clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
-        content: '';
-        transform: translateX(-50%);
-    }
-</style>

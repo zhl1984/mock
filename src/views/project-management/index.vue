@@ -15,6 +15,9 @@ import {
 } from "@ant-design/icons-vue";
 import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
+import ProjectExportModal, {
+  type ProjectExportFormat,
+} from "./components/ProjectExportModal.vue";
 import type {
   DmFilterOption,
   DmTableColumn,
@@ -42,6 +45,8 @@ const tableMode = "client";
 const useLocalProjectMock = tableMode === "client";
 
 const loading = ref(false);
+const exportModalOpen = ref(false);
+const exportTarget = shallowRef<ProjectListItem>();
 const keyword = ref("");
 const tableData = ref<ProjectListItem[]>([]);
 const annotationTypeNames = shallowRef(new Map<number, string>());
@@ -55,7 +60,11 @@ const localAnnotationTypeNames = new Map<number, string>([
   [7, "大模型"],
 ]);
 const deadlineSortOrder = ref<"ascend" | "descend">();
-const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+const pagination = reactive({
+  current: 1,
+  pageSize: useLocalProjectMock ? 20 : 10,
+  total: 0,
+});
 const stats = ref<ProjectStatistics>({
   total: 0,
   PROCESSING: 0,
@@ -202,7 +211,7 @@ const columns = computed<DmTableColumn<ProjectDisplayRow>[]>(() => [
     title: t("projectManagement.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 180,
+    width: 240,
     fixed: "right",
   },
 ]);
@@ -470,6 +479,28 @@ function handleSaltRecords(record: ProjectListItem) {
   });
 }
 
+/** 打开当前项目的格式配置，不影响列表选择和已有项目操作。 */
+function handleExportProject(record: ProjectListItem) {
+  exportTarget.value = record;
+  exportModalOpen.value = true;
+}
+
+/** 反馈当前项目的配置确认结果，实际文件导出接口待接入。 */
+function handleConfirmExport(format: ProjectExportFormat) {
+  if (!exportTarget.value) return;
+  const formatKeys: Record<ProjectExportFormat, string> = {
+    COCO: "coco",
+    PASCAL_VOC: "voc",
+    YOLO: "yolo",
+  };
+  message.info(
+    t("projectManagement.export.configured", {
+      format: t(`projectManagement.export.formats.${formatKeys[format]}`),
+    }),
+  );
+  exportTarget.value = undefined;
+}
+
 /** 从当前本地项目列表和统计中移除指定项目。 */
 async function deleteProjectLocally(record: ProjectListItem) {
   const nextTableData = tableData.value.filter(
@@ -637,12 +668,21 @@ onMounted(() => {
                 size="small"
                 @click="handleDeleteProject(record)"
                 >{{ t("projectManagement.actions.delete") }}</a-button
+              ><a-button
+                type="link"
+                size="small"
+                @click="handleExportProject(record)"
+                >{{ t("projectManagement.actions.export") }}</a-button
               >
             </div>
           </template></template
         >
       </DmAppTable>
     </section>
+    <ProjectExportModal
+      v-model:open="exportModalOpen"
+      @confirm="handleConfirmExport"
+    />
   </div>
 </template>
 

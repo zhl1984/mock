@@ -13,15 +13,15 @@
         </button>
         <div v-if="expanded" class="arp-global-items">
             <button
-                v-for="(tag, index) in tags"
+                v-for="tag in tags"
                 :key="tag.id"
                 type="button"
                 class="arp-result arp-global-result"
                 :class="{ 'arp-result--selected': selectedTag === tag.id }"
                 @click="selectTag(tag.id)"
             >
-                <span class="arp-result-index">{{ index + 1 }}</span>
-                <span>{{ $$(tag.title) }}</span>
+                <AnnotationObjectToolIcon global-tag :color="tag.color" />
+                <span class="arp-result-name font-sm">{{ $$(tag.id) }}</span>
             </button>
         </div>
         <Teleport v-if="selectedTag" :to="propertyPanel?.host.value || '.main-view'">
@@ -45,6 +45,8 @@
 </template>
 
 <script setup lang="ts">
+    import AnnotationObjectToolIcon from '../../../../src/views/image-annotation-workbench/components/AnnotationObjectToolIcon.vue';
+    import { getImageAnnotationLabelColor } from '../../../../src/views/image-annotation-workbench/labelColors';
     import { computed, reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue';
     import { Event as EditorEvent } from 'pc-editor';
     import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons-vue';
@@ -82,10 +84,11 @@
         intersectionType: '十字',
     };
     const values = reactive({ ...defaults });
-    const tags: { id: 'environment' | 'road'; title: 'environment' | 'road' }[] = [
-        { id: 'environment', title: 'environment' },
-        { id: 'road', title: 'road' },
-    ];
+    // 配色取标签的业务名称，切换界面语言时仍保留同一颜色。
+    const tags = (['environment', 'road'] as const).map((id) => ({
+        id,
+        color: getImageAnnotationLabelColor(locale.zh[id]),
+    }));
     const environmentFields = computed<GlobalField[]>(() => [
         { key: 'weather', title: 'weather', options: options('weather-options') },
         { key: 'timeOfDay', title: 'time-of-day', options: options('time-of-day-options') },

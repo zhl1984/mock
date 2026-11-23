@@ -18,14 +18,31 @@ const props = withDefaults(
     showEmpty?: boolean;
     /** 空状态文案；未传时使用「暂无数据」。 */
     emptyText?: string;
+    /** 首次进入视口时播放绘制动画，适用于统计页。 */
+    animateOnView?: boolean;
   }>(),
-  { showEmpty: false, events: undefined, emptyText: undefined },
+  {
+    showEmpty: false,
+    events: undefined,
+    emptyText: undefined,
+    animateOnView: false,
+  },
 );
 
 const { t } = useI18n();
 
 /** 按 base → 图表类型默认 → 业务 option 合并，供实例整份 setOption。 */
-const mergedOption = computed(() => mergeChartOption(props.option));
+const mergedOption = computed(() => {
+  const option = mergeChartOption(props.option);
+  if (props.animateOnView) {
+    option.animation = !globalThis.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    option.animationDuration = props.option.animationDuration ?? 600;
+    option.animationEasing = props.option.animationEasing ?? "cubicOut";
+  }
+  return option;
+});
 
 /** 业务未传 emptyText 时回退到组件默认空文案。 */
 const emptyDescription = computed(
@@ -35,6 +52,7 @@ const emptyDescription = computed(
 const { containerRef, getInstance, resize } = useEcharts(
   mergedOption,
   () => props.events,
+  { deferUntilVisible: () => props.animateOnView },
 );
 
 // 从空状态切回画布后补一次 resize，避免隐藏态把实例尺寸留在 0。

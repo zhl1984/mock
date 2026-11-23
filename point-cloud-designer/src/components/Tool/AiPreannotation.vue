@@ -3,8 +3,8 @@
         v-if="visible"
         ref="trigger"
         type="button"
-        class="pc-ai-trigger"
-        :class="{ 'pc-ai-trigger-active': open }"
+        class="pc-ai-trigger font-sm font-bold"
+        :class="{ 'iaw-tool--active': open }"
         :disabled="disabled"
         :title="$$('ai_title')"
         :aria-label="$$('ai_title')"
@@ -273,36 +273,6 @@
 </script>
 
 <style scoped lang="less">
-    .pc-ai-trigger {
-        display: grid;
-        place-items: center;
-        flex: 0 0 36px;
-        width: 36px;
-        height: 36px;
-        padding: 0;
-        border: 1px solid transparent;
-        border-radius: 8px;
-        background: transparent;
-        color: #a7b5c9;
-        cursor: pointer;
-        font-size: 15px;
-        font-weight: 700;
-        line-height: 1;
-    }
-    .pc-ai-trigger:hover:not(:disabled) {
-        border-color: #1e3b5d;
-        background: #101c2d;
-        color: #eef4ff;
-    }
-    .pc-ai-trigger-active {
-        border-color: #2f72f6;
-        background: #2f72f6;
-        color: #fff;
-    }
-    .pc-ai-trigger:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-    }
     .pc-ai-panel {
         position: absolute;
         z-index: 30;

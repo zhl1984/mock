@@ -1,19 +1,19 @@
 <template>
-    <div class="pc-flow">
+    <header class="iaw-header">
         <div v-if="nonKeyframeTip" class="pc-flow__tip">{{ nonKeyframeTip }}</div>
-        <div class="pc-flow__left">
+        <div class="iaw-actions">
             <HeaderStatusPill :label="saveStatus" :tone="saveStatusTone" dot />
-            <span class="pc-flow__divider" aria-hidden="true"></span>
-            <span class="pc-flow__mode" :class="modeClass">
-                <span class="pc-flow__mode-dot" aria-hidden="true"></span>
+            <span class="iaw-divider" aria-hidden="true"></span>
+            <span class="iaw-mode font-base" :class="modeClass">
+                <span class="iaw-mode-dot" aria-hidden="true"></span>
                 {{ modeLabel }}
             </span>
-            <span class="pc-flow__divider" aria-hidden="true"></span>
-            <time class="pc-flow__elapsed" :aria-label="$$('elapsed-time')">
+            <span class="iaw-divider" aria-hidden="true"></span>
+            <time class="iaw-elapsed-time font-base" :aria-label="$$('elapsed-time')">
                 {{ elapsedTimeText }}
             </time>
         </div>
-        <div class="pc-flow__center">
+        <div class="iaw-samples">
             <ClipNavigator
                 v-if="demoClipVisible"
                 :clip-index="clipIndex"
@@ -38,7 +38,7 @@
                 @blur="onIndexBlur"
             />
         </div>
-        <div class="pc-flow__right">
+        <div class="iaw-header-tools">
             <template v-if="!isQcMode">
                 <HeaderActionIcon
                     :title="$$('btn-undo')"
@@ -89,12 +89,12 @@
                     <template #icon><CheckCircleOutlined /></template>
                 </HeaderActionIcon>
             </template>
-            <HeaderActionIcon :title="$$('btn-shortcut')" :disabled="blocking" @click="onHelp">
+            <HeaderActionIcon utility :title="$$('btn-shortcut')" :disabled="blocking" @click="onHelp">
                 <template #icon><QuestionCircleOutlined /></template>
             </HeaderActionIcon>
             <HeaderActionIcon
+                utility
                 :title="iState.fullScreen ? $$('btn-full-exit') : $$('btn-full')"
-                :active="iState.fullScreen"
                 @click="onFullScreen"
             >
                 <template #icon>
@@ -122,7 +122,7 @@
             <template #closeIcon><CloseCircleOutlined /></template>
             {{ qc$('rejectMessage') }}
         </a-modal>
-    </div>
+    </header>
 </template>
 
 <script setup lang="ts">
@@ -216,7 +216,7 @@
     });
     const modeLabel = computed(() => $$(isQcMode.value ? 'qc-mode-badge' : 'annotate-mode'));
     // 模式圆点独立于保存状态配色，质检使用紫色区分。
-    const modeClass = computed(() => (isQcMode.value ? 'pc-flow__mode--qc' : ''));
+    const modeClass = computed(() => (isQcMode.value ? 'iaw-mode--review' : ''));
     const elapsedSeconds = ref(0);
     let elapsedStartedAt = 0;
     let elapsedTimer: number | undefined;
@@ -244,117 +244,20 @@
     });
 </script>
 
-<style lang="less">
-    .pc-flow {
-        height: 100%;
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        position: relative;
-        padding: 0 14px;
-        background: #0b1220;
-        border-bottom: 1px solid #1d2b42;
-        color: #dce6f5;
-
-        .pc-flow__left,
-        .pc-flow__right {
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-width: 0;
-        }
-
-        .pc-flow__left {
-            left: 14px;
-            max-width: calc(50% - 130px);
-        }
-
-        .pc-flow__center {
-            position: relative;
-            z-index: 3;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            min-width: 220px;
-            flex-shrink: 0;
-        }
-
-        .pc-flow__left,
-        .pc-flow__right {
-            z-index: 1;
-        }
-
-        .pc-flow__right {
-            right: 14px;
-            max-width: calc(50% - 130px);
-            justify-content: flex-end;
-        }
-
-        .pc-flow__tip {
-            position: absolute;
-            left: 50%;
-            bottom: -22px;
-            z-index: 2;
-            transform: translateX(-50%);
-            padding: 2px 10px;
-            border-radius: 4px;
-            background: rgba(28, 42, 64, 0.92);
-            border: 1px solid #2a4060;
-            color: #9eb4d0;
-            font-size: 12px;
-            white-space: nowrap;
-            pointer-events: none;
-        }
-
-        .pc-flow__divider {
-            width: 1px;
-            height: 20px;
-            flex-shrink: 0;
-            margin: 0 2px;
-            background: var(--pc-header-divider, #20314a);
-        }
-
-        .pc-flow__mode {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            color: var(--pc-header-text, #b7c4d7);
-            font-size: 12px;
-            line-height: 30px;
-            white-space: nowrap;
-        }
-
-        .pc-flow__mode-dot {
-            width: 7px;
-            height: 7px;
-            flex-shrink: 0;
-            border-radius: 50%;
-            background: var(--pc-header-mode-dot, #1668dc);
-            box-shadow: 0 0 7px var(--pc-header-mode-glow, rgba(22, 104, 220, 0.7));
-        }
-
-        .pc-flow__mode--qc {
-            --pc-header-mode-dot: #9254de;
-            --pc-header-mode-glow: rgba(146, 84, 222, 0.7);
-        }
-
-        .pc-flow__elapsed {
-            min-width: 52px;
-            color: var(--pc-header-text, #b7c4d7);
-            font-size: 14px;
-            font-variant-numeric: tabular-nums;
-            line-height: 30px;
-            text-align: center;
-            white-space: nowrap;
-        }
-
-        .qc-header-btn {
-            flex-shrink: 0;
-        }
+<style scoped lang="less">
+    .pc-flow__tip {
+        position: absolute;
+        left: 50%;
+        bottom: -22px;
+        z-index: 2;
+        transform: translateX(-50%);
+        padding: 2px 10px;
+        border-radius: 4px;
+        background: rgba(28, 42, 64, 0.92);
+        border: 1px solid #2a4060;
+        color: #9eb4d0;
+        font-size: 12px;
+        white-space: nowrap;
+        pointer-events: none;
     }
 </style>

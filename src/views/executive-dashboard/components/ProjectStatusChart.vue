@@ -112,6 +112,7 @@ const chartOption = computed<EChartsOption>(() => {
     </h3>
     <div class="psc-body">
       <DmCharts
+        animate-on-view
         class="psc-canvas"
         :class="chartCanvasClass"
         :option="chartOption"

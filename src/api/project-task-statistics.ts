@@ -1,5 +1,9 @@
 import dayjs from "dayjs";
-import { MEDICAL_PROJECT_CODE } from "./project-design-seed";
+import {
+  LANE_LINE_PROJECT_CODE,
+  LANE_LINE_SAMPLE_TOTAL,
+  MEDICAL_PROJECT_CODE,
+} from "./project-design-seed";
 import { POINT_CLOUD_PROJECT_CODE } from "./point-cloud-project-task";
 
 export type ProjectTaskDataStatistics = {
@@ -19,6 +23,8 @@ export type ProjectDailyProduction = {
 export function getProjectDailyProductionMock(
   projectCode: string,
 ): ProjectDailyProduction[] {
+  // 首批样例尚无历史产量，沿用图表日期并以零值展示。
+  const laneLine = projectCode === LANE_LINE_PROJECT_CODE;
   // 尚无项目上下文时保持空态，不展示其他项目的默认产量。
   if (!projectCode) return [];
   // TODO: Load daily completed-sample counts for the latest 30 days from the backend.
@@ -34,7 +40,9 @@ export function getProjectDailyProductionMock(
     const dayIndex = date.diff(dayjs("2020-01-01"), "day");
     return {
       date: date.format("YYYY-MM-DD"),
-      samples: weights[((dayIndex % 7) + 7) % 7]! + (offset % 7) * 18,
+      samples: laneLine
+        ? 0
+        : weights[((dayIndex % 7) + 7) % 7]! + (offset % 7) * 18,
     };
   });
 }
@@ -43,6 +51,16 @@ export function getProjectDailyProductionMock(
 export function getProjectTaskDataStatisticsMock(
   projectCode?: string,
 ): ProjectTaskDataStatistics {
+  // 单批样例中的所有样本均在标注阶段。
+  if (projectCode === LANE_LINE_PROJECT_CODE) {
+    return {
+      pending: 0,
+      annotation: LANE_LINE_SAMPLE_TOTAL,
+      review: 0,
+      rework: 0,
+      completed: 0,
+    };
+  }
   // 医疗项目三批共380份独立检查，标注与审核任务不会重复累计总量。
   if (projectCode === MEDICAL_PROJECT_CODE) {
     return {

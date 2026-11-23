@@ -49,6 +49,38 @@ function mountPanel() {
   return { panel, props, run, open };
 }
 describe("项目模型面板", () => {
+  it.each(["sam", "sam-2", "sam-3"])(
+    "%s支持框选区域回填并随分割请求提交，重置清空",
+    async (modelId) => {
+      const { panel, run } = mountPanel();
+      await panel.handleOpenChange(true);
+      panel.tab.value = "prompt";
+      panel.promptModelId.value = modelId;
+      await nextTick();
+      panel.handlePickRegion();
+      expect(panel.canvasTask.value).toBe("region");
+      const region = { x: 10, y: 15, width: 40, height: 45 };
+      panel.handleRegion(region);
+      expect(panel.canvasTask.value).toBeUndefined();
+      expect(panel.promptRegion.value).toEqual(region);
+      expect(panel.open.value).toBe(true);
+      expect(panel.modelRegion.value).toBeUndefined();
+      expect(panel.autoRegion.value).toBeUndefined();
+      panel.promptInvalid.value = true;
+      expect(panel.cannotRun.value).toBe(true);
+      panel.promptInvalid.value = false;
+      panel.handlePrompt({
+        kind: "box",
+        box: { x: 20, y: 25, width: 10, height: 15 },
+      });
+      expect(run).toHaveBeenLastCalledWith(
+        expect.objectContaining({ modelId, region }),
+      );
+      panel.handleReset();
+      expect(panel.promptRegion.value).toBeUndefined();
+      expect(panel.promptInvalid.value).toBe(false);
+    },
+  );
   it("分割3.0映射独立保留，低版本不提交隐藏映射，置信度随请求提交", async () => {
     const { panel, run } = mountPanel();
     await panel.handleOpenChange(true);

@@ -42,6 +42,10 @@ export default {
   imageAnnotationAi,
   imageAnnotationValidation,
   imageAnnotationSync,
+  laneLineDesigner: {
+    title: "车道线标注设计器",
+    batchName: "车道线标注项目·第1批标注任务",
+  },
   pointCloudDesigner: {
     tabTitle: "顺昌4D点云标注设计器",
   },
@@ -1830,8 +1834,22 @@ export default {
       taskBuilding: "建设中",
       saltRecords: "记录",
       delete: "删除",
+      export: "导出",
       copyName: "复制项目名称",
       copyProjectCode: "复制项目ID",
+    },
+    export: {
+      title: "导出项目",
+      format: "选择格式",
+      required: "请选择导出格式",
+      cancel: "取消",
+      confirm: "确认",
+      configured: "已确认 {format} 导出配置",
+      formats: {
+        coco: "COCO",
+        voc: "Pascal VOC 图片数据集",
+        yolo: "YOLO 图片数据集",
+      },
     },
     detail: {
       searchPlaceholder: "搜索任务",
@@ -2747,7 +2765,7 @@ export default {
       total: "项目总数",
       health: { normal: "正常进行", attention: "持续关注", risk: "风险预警" },
       status: {
-        pending: "待启动",
+        pending: "待开始",
         running: "进行中",
         paused: "已暂停",
         completed: "已完成",

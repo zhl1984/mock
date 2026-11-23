@@ -98,43 +98,13 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 尺寸沿用主题按钮；灰阶配色避免引入第二套强调色。 */
 .annotation-workbench-tools {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
-.awt-button {
-  box-sizing: border-box;
-  display: grid;
-  width: var(--iaw-header-button-size, 30px);
-  height: var(--iaw-header-button-size, 30px);
-  flex-shrink: 0;
-  padding: 0;
-  place-items: center;
-  border: 1px solid #2a405d;
-  border-radius: 4px;
-  background: #111c2d;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  cursor: pointer;
-  line-height: 1;
-}
 /* 弹窗宿主脱离按钮流，避免零宽宿主仍触发额外的 flex gap。 */
 .awt-help-panel {
   position: absolute;
-}
-.awt--light .awt-button {
-  border-color: var(--dm-border);
-  background: #fff;
-  color: #595959;
-}
-.awt-button:hover,
-.awt-button:focus-visible {
-  border-color: var(--dm-primary);
-  color: var(--dm-primary);
-}
-.awt-button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 </style>

@@ -5,6 +5,8 @@ import { ConfigProvider } from "ant-design-vue";
 const props = defineProps<{
   title: string;
   light?: boolean;
+  /** 显式宽度为固定外框宽度；未指定的绘制面板仍适配画布上限。 */
+  width?: number;
   toolsElement?: HTMLElement;
   canvasElement?: HTMLElement;
   /** AI 使用自己的按钮定位；绘制面板沿用工具栏当前选中按钮。 */
@@ -18,6 +20,10 @@ const contentHeight = ref<number>();
 let observer: ResizeObserver | undefined;
 const panelStyle = computed(() => ({
   top: `${top.value}px`,
+  width: `${props.width ?? 280}px`,
+  // 百分比max-width会优先压窄width，AI须同步约束最小和最大宽度。
+  minWidth: props.width === undefined ? undefined : `${props.width}px`,
+  maxWidth: props.width === undefined ? "100%" : `${props.width}px`,
   "--atp-arrow-top": `${arrowTop.value}px`,
   "--atp-content-height": contentHeight.value
     ? `${contentHeight.value}px`
@@ -130,8 +136,6 @@ onBeforeUnmount(() => {
   z-index: 30;
   left: 0;
   box-sizing: border-box;
-  width: 280px;
-  max-width: 100%;
   max-height: 100%;
   border: 1px solid var(--atp-border);
   border-radius: 8px;
@@ -194,6 +198,17 @@ onBeforeUnmount(() => {
 }
 .atp-content :deep(.atp-select) {
   width: 100%;
+}
+/* AI模型与绘制方式复用等宽分段按钮，由同一主题提供选中边框和配色。 */
+.atp-content :deep(.atp-methods) {
+  display: flex;
+}
+.atp-content :deep(.atp-methods .ant-radio-button-wrapper) {
+  flex: 1;
+  padding: 0 6px;
+  text-align: center;
+  white-space: nowrap;
+  font-size: inherit;
 }
 .atp--light {
   --atp-bg: #fff;

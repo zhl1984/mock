@@ -243,9 +243,10 @@ describe("ProjectManagement", () => {
     expect(container.textContent).toContain("道路2D项目");
     expect(
       container.querySelector(".project-codes")?.textContent?.split(","),
-    ).toHaveLength(9);
+    ).toHaveLength(10);
     expect(container.textContent).toContain("医学影像项目");
     expect(container.textContent).toContain("城市点云项目");
+    expect(container.textContent).toContain("车道线标注项目");
     expect(container.textContent).toContain("客服文本项目");
     expect(container.textContent).toContain("大模型评测项目");
     expect(container.textContent).toContain("视频分析项目");
@@ -280,10 +281,10 @@ describe("ProjectManagement", () => {
 
     expect(
       container.querySelector(".project-codes")?.textContent?.split(","),
-    ).toHaveLength(9);
-    expect(container.textContent).toContain("全部项目9");
+    ).toHaveLength(10);
+    expect(container.textContent).toContain("全部项目10");
     expect(container.textContent).toContain("系统处理中2");
-    expect(container.textContent).toContain("进行中4");
+    expect(container.textContent).toContain("进行中5");
     expect(container.textContent).toContain("已完成2");
     expect(container.textContent).toContain("异常1");
   });
@@ -344,7 +345,7 @@ describe("ProjectManagement", () => {
     expect(deleteProjectApi).not.toHaveBeenCalled();
     expect(
       container.querySelector(".project-codes")?.textContent?.split(","),
-    ).toHaveLength(8);
+    ).toHaveLength(9);
   });
 
   it("copies the project name and project ID from their list cells", async () => {
@@ -383,7 +384,7 @@ describe("ProjectManagement", () => {
     const copyButtons = container.querySelectorAll<HTMLButtonElement>(
       ".project-copy-button",
     );
-    expect(copyButtons).toHaveLength(18);
+    expect(copyButtons).toHaveLength(20);
     copyButtons[4]?.click();
     await Promise.resolve();
     expect(clipboardWriteText).toHaveBeenCalledWith("道路2D项目");

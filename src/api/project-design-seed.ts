@@ -1,6 +1,33 @@
 import type { ProjectListItem } from "@/api/project";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
 
+export const LANE_LINE_PROJECT_CODE = "PJ202611210001";
+export const LANE_LINE_SAMPLE_TOTAL = 20;
+
+// 单批次的点云样例，与设计器内的 20 个单帧样本对应。
+export const laneLineProjectDesignSeed: ProjectDetailDisplay = {
+  projectId: 9020261121,
+  projectCode: LANE_LINE_PROJECT_CODE,
+  projectName: "车道线标注项目",
+  projectDesc: "道路点云车道线标注",
+  projectType: "point-cloud-3d",
+  deadline: "2026-11-30",
+  annotationTypeId: 2,
+  sceneId: 2,
+  sceneName: "自动驾驶",
+  ownerUserId: 1001,
+  ownerUserName: "本地设计管理员",
+  datasetId: 9020261121,
+  datasetName: "车道线点云样本集",
+  dataType: "POINT_CLOUD",
+  batchSize: LANE_LINE_SAMPLE_TOTAL,
+  dataCount: LANE_LINE_SAMPLE_TOTAL,
+  projectStatus: "RUNNING",
+  iterationEnabled: false,
+  iterationConfig: null,
+  annotatorUserIds: [1001],
+};
+
 export const MEDICAL_PROJECT_CODE = "PJ202610210001";
 
 /** 独立医疗样例与道路项目隔离，完整配置用于编辑页及任务入口回显。 */
@@ -172,4 +199,5 @@ export const projectDesignSeeds: ProjectListItem[] = [
     projectStatus: "FAILED",
     iterationEnabled: true,
   },
+  laneLineProjectDesignSeed,
 ];

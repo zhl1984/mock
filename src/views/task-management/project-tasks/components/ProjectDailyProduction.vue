@@ -168,6 +168,7 @@ const option = computed<EChartsOption>(() => ({
     <div class="pdp-canvas" @wheel.capture="handleWheel">
       <DmCharts
         ref="chartRef"
+        animate-on-view
         :option="option"
         :show-empty="!production.length"
       />

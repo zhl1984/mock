@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
     @contextmenu.prevent
   >
     <header class="atl-toolbar">
-      <strong class="atl-title font-base">{{
+      <strong class="atl-title font-md">{{
         t("imageAnnotationTimeline.title")
       }}</strong>
       <AnnotationTimelineControls
@@ -368,7 +368,7 @@ onBeforeUnmount(() => {
       }}</Modal
     >
     <div class="atl-body">
-      <div class="atl-labels font-xs">
+      <div class="atl-labels font-sm">
         <label class="atl-auto-load">
           <span>{{ t("imageAnnotationTimeline.autoLoad") }}</span>
           <a-switch
@@ -446,215 +446,17 @@ onBeforeUnmount(() => {
   </section>
 </template>
 
+<style lang="less" src="../workbench-timeline.less"></style>
 <style scoped lang="less">
 .annotation-timeline {
-  --atl-label-color: var(--dm-primary);
-  --atl-panel: var(--iaw-card-bg, #0b1220);
-  --atl-border: var(--iaw-card-border, #20314a);
-  --atl-text: var(--iaw-text, #dce6f5);
-  --atl-muted: var(--iaw-text-secondary, #b7c4d7);
-  --atl-disabled: var(--iaw-text-disabled, #4f5d72);
-  --atl-control-border: var(--iaw-control-border, #2a405d);
-  --atl-gray: #434a55;
-  --atl-grid-border: var(--iaw-card-bg, #0b1220);
-  --atl-ruler: var(--iaw-section-bg, #0f1726);
-  --atl-loaded: #455366;
-  --atl-pointer: #fff;
-  box-sizing: border-box;
-  display: flex;
-  height: 106px;
-  min-height: 106px;
-  flex: 0 0 106px;
-  flex-direction: column;
   margin-right: calc(
     var(--iaw-function-rail-width, 48px) + var(--iaw-card-gap, 12px)
   );
-  overflow: hidden;
-  border: 1px solid var(--atl-border);
-  border-radius: var(--iaw-card-radius, 8px);
-  background: var(--atl-panel);
-  color: var(--atl-text);
-  box-shadow: 0 3px 12px rgb(31 35 41 / 6%);
   transition: var(--iaw-panel-width-transition, margin-right 0.2s ease);
 }
 .annotation-timeline--panel-open {
   margin-right: calc(
     var(--iaw-result-panel-width, 358px) + var(--iaw-card-gap, 12px)
   );
-}
-.atl-toolbar {
-  display: grid;
-  grid-template-columns: minmax(72px, 1fr) minmax(0, max-content) minmax(0, 1fr);
-  height: 36px;
-  flex: 0 0 36px;
-  align-items: center;
-  padding: 0 12px;
-  // 保留帧控制的完整尺寸，极窄容器可在工具栏内滚动访问。
-  overflow-x: auto;
-}
-.atl-title {
-  color: var(--atl-text);
-}
-.atl-delete.ant-btn {
-  justify-self: end;
-  width: 25px;
-  height: 25px;
-  padding: 0;
-  border: 1px solid var(--atl-control-border);
-  border-radius: 5px;
-  background: var(--atl-panel);
-  color: var(--atl-text);
-}
-.atl-delete.ant-btn:disabled {
-  color: var(--atl-disabled);
-}
-.atl-delete.ant-btn:not(:disabled):hover {
-  color: var(--atl-accent, #1677ff);
-  border-color: currentColor;
-}
-.atl-body {
-  display: grid;
-  grid-template-columns: 108px minmax(0, 1fr);
-  min-height: 0;
-  flex: 1;
-}
-.atl-labels {
-  display: grid;
-  grid-template-rows: 34px 34px;
-  row-gap: 2px;
-  min-width: 0;
-}
-.atl-auto-load {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 10px 0 12px;
-  background: var(--atl-ruler);
-}
-// 深色关闭态以灰蓝轨道与白色滑块区分，不添加第三种描边颜色。
-.annotation-timeline:not(.annotation-timeline--light)
-  :deep(.atl-auto-load .ant-switch:not(.ant-switch-checked)) {
-  background: #293d58;
-  box-shadow: none;
-}
-.atl-object-label {
-  overflow: hidden;
-  padding: 0 12px;
-  line-height: 34px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.atl-track-scroll {
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-.atl-track-scroll::-webkit-scrollbar {
-  display: none;
-}
-.atl-track-area {
-  position: relative;
-  min-width: 100%;
-  overflow: hidden;
-  background: var(--atl-grid-border);
-  user-select: none;
-  touch-action: pan-y;
-}
-.atl-ruler,
-.atl-frame-grid {
-  display: flex;
-  height: 34px;
-}
-.atl-frame,
-.atl-frame-cell {
-  position: relative;
-  flex: 0 0 var(--atl-frame-width);
-  width: var(--atl-frame-width);
-  padding: 0;
-  border: 0;
-  cursor: pointer;
-}
-.atl-track-scroll--panning,
-.atl-track-scroll--panning .atl-frame,
-.atl-track-scroll--panning .atl-frame-cell {
-  cursor: grabbing;
-  user-select: none;
-}
-.atl-frame {
-  padding-bottom: 3px;
-  background: var(--atl-ruler);
-  color: var(--atl-text);
-}
-.atl-frame:disabled {
-  cursor: default;
-}
-.atl-frame--loaded {
-  background: var(--atl-loaded);
-}
-.atl-frame::after {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-  height: 4px;
-  background: var(--atl-text);
-  opacity: 0.55;
-  content: "";
-}
-.atl-frame--major::after {
-  height: 9px;
-}
-.atl-frame-grid {
-  gap: 0;
-  margin-top: 2px;
-}
-.atl-frame-cell {
-  box-sizing: border-box;
-  border: 1px solid var(--atl-grid-border);
-  background: var(--atl-gray);
-}
-.atl-frame-cell--keyframe {
-  background: var(--atl-label-color);
-}
-.atl-frame-cell--interpolated {
-  background: var(--atl-gray);
-}
-/* 保留与实心格一致的外侧分隔，虚线只描绘同一块内部矩形。 */
-.atl-frame-cell--interpolated::before {
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  border: 1px dashed var(--atl-label-color);
-  content: "";
-  pointer-events: none;
-}
-.atl-frame:focus-visible,
-.atl-frame-cell:focus-visible {
-  z-index: 2;
-  outline: 1px solid var(--dm-primary);
-  outline-offset: -1px;
-}
-.atl-playhead {
-  position: absolute;
-  z-index: 3;
-  top: 7px;
-  bottom: 0;
-  width: 1px;
-  background: var(--atl-pointer);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.atl-playhead::before {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 15px;
-  height: 21px;
-  background: var(--atl-pointer);
-  clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
-  content: "";
-  transform: translateX(-50%);
 }
 </style>

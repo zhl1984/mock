@@ -8,10 +8,10 @@
             :title="displayName"
             @click="handleSelect"
         >
-            <span class="arp-result-index">{{ order }}</span>
-            <span class="arp-result-name">{{ displayName }}</span>
+            <AnnotationObjectToolIcon :shape="toolShape" :color="color" />
+            <span class="arp-result-name font-sm">{{ displayName }}</span>
             <span
-                class="arp-result-source"
+                class="arp-result-source font-xs"
                 :class="{
                     'arp-result-source--ai': data.isModel,
                     'arp-result-source--manual': !data.isModel,
@@ -28,7 +28,7 @@
         </button>
         <button
             type="button"
-            class="arp-result-edit"
+            class="arp-result-edit font-sm"
             :title="$$('title-edit')"
             :aria-label="$$('title-edit')"
             :disabled="disabled"
@@ -38,7 +38,7 @@
         <button
             type="button"
             v-if="editable"
-            class="arp-result-delete"
+            class="arp-result-delete font-sm"
             :title="$$('title-delete')"
             :aria-label="$$('title-delete')"
             :disabled="disabled"
@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+    import AnnotationObjectToolIcon from '../../../../src/views/image-annotation-workbench/components/AnnotationObjectToolIcon.vue';
     import { computed } from 'vue';
     import {
         EyeOutlined,
@@ -62,7 +63,7 @@
     const props = defineProps<{
         data: IItem;
         label: string;
-        order: number;
+        color: string;
         selected: boolean;
         disabled: boolean;
         editable: boolean;
@@ -77,6 +78,12 @@
     const $$ = useInjectEditor().bindLocale(locale);
     const sourceCharacters = computed(() =>
         Array.from(props.data.isModel ? 'AI' : $$('source-human')),
+    );
+    // 融合轨迹可能同时含立体框和相机投影，图标以立体图元为准。
+    const toolShape = computed(() =>
+        props.data.data.some(({ annotateType }) => annotateType === '3d' || annotateType === 'box2d')
+            ? 'cuboid'
+            : 'rectangle',
     );
     // 演示轨迹的纯数字名称补上类别，自定义对象名称保持原样。
     const displayName = computed(() =>

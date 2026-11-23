@@ -535,7 +535,7 @@
             background: transparent;
             color: #a7b5c9;
             cursor: pointer;
-            font-size: 1rem;
+            font-size: 16px;
             &:hover,
             &:focus-visible {
                 color: #4096ff;

@@ -1,5 +1,7 @@
 import {
   inject,
+  onBeforeUnmount,
+  onMounted,
   provide,
   shallowRef,
   type InjectionKey,
@@ -38,6 +40,16 @@ export function provideAnnotationLabelColors() {
     },
   };
   provide(colorKey, state);
+  // 配色刷新与样本初始化独立，模板请求失败不会中断工作台挂载。
+  const refreshOnFocus = () => void state.refresh();
+  onMounted(() => {
+    refreshOnFocus();
+    window.addEventListener("focus", refreshOnFocus);
+  });
+  onBeforeUnmount(() => {
+    requestVersion++;
+    window.removeEventListener("focus", refreshOnFocus);
+  });
   return state;
 }
 

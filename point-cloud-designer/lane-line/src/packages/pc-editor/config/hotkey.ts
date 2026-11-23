@@ -1,0 +1,46 @@
+import { IHotkeyConfig } from '../type';
+import UAParser from 'ua-parser-js';
+
+const parser = new UAParser();
+let osInfo = parser.getResult();
+
+let osName = (osInfo.os.name || '').toLowerCase();
+let isMac = osName.indexOf('mac') >= 0;
+
+const hotkeyConfig: IHotkeyConfig[] = [
+    { key: 'f', action: 'createObjectWith3' },
+    // mac or window
+    { key: 'backspace,del', action: 'deleteObject' },
+    { key: isMac ? '⌘+z' : 'ctrl+z', action: 'undo' },
+    { key: isMac ? '⌘+shift+z' : 'ctrl+shift+z', action: 'redo' },
+
+    // side view
+    { key: 'e', action: 'translateYMinus' },
+    { key: 'q', action: 'translateYPlus' },
+    { key: 'a', action: 'translateXMinus' },
+    { key: 'd', action: 'translateXPlus' },
+    { key: 'w', action: 'translateZPlus' },
+    { key: 's', action: 'translateZMinus' },
+    { key: 'z', action: 'rotationZLeft' },
+    { key: 'x', action: 'rotationZRight' },
+    { key: 'c', action: 'rotationZRight90' },
+    //
+    { key: 'g', action: 'toggleTranslate' },
+    // Y由相机图像指示线开关处理，不再同时聚焦对象。
+    // view
+    { key: 't', action: 'toggleClassView' },
+    { key: 'm', action: 'toggleShowLabel' },
+    // N is handled by the session-only selected-object display shortcut.
+    { key: 'shift+h', action: 'toggleShowAnnotation' },
+    { key: 'h', action: 'resultExpandToggle' },
+    { key: 'b', action: 'toggleClassView' },
+
+    // 1/2由工具快捷键处理；数字键不再改变观察相机。
+    //
+    { key: 'right', action: 'nextFrame' },
+    { key: 'left', action: 'preFrame' },
+    { key: `alt+right`, action: 'copyForward' },
+    { key: `alt+left`, action: 'copyBackWard' },
+];
+
+export default hotkeyConfig;

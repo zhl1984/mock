@@ -1,0 +1,1964 @@
+{
+  "version": "lane-line-24-v1",
+  "description": "车道线标注标签及原有点云标签",
+  "groupCount": 2,
+  "classCount": 24,
+  "classes": [
+    {
+      "id": "lane-line-curbside",
+      "name": "Curbside",
+      "label": "Curbside(路缘线)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#ce18e4",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-wall",
+      "name": "Wall",
+      "label": "Wall(墙)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#4d027a",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-lane",
+      "name": "Lane",
+      "label": "Lane(车道线)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#f6fb04",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-arrow",
+      "name": "Arrow",
+      "label": "Arrow(箭头)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#0000e4",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-crosswalk",
+      "name": "Crosswalk",
+      "label": "Crosswalk(人行横道)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#00ee04",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-stop-line",
+      "name": "Stop line",
+      "label": "Stop line(停止线)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#ff0004",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-cross-waiting-lines",
+      "name": "Cross waiting lines",
+      "label": "Cross waiting lines(待转区域线)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#09fff4",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-possible-lane",
+      "name": "Possible Lane",
+      "label": "Possible Lane(疑似lane)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#a992ff",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-ignore-area",
+      "name": "Ignore Area",
+      "label": "Ignore Area(可忽略区域)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#8b92f3",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-crossing-block",
+      "name": "crossing_block",
+      "label": "crossing_block(跨越车道路口)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#7dd2fe",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-path-lane",
+      "name": "path_lane",
+      "label": "path_lane(引导线)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#f69393",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-non-standard-double-line",
+      "name": "non-standard double line",
+      "label": "non-standard double line(不标准双线)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#89f76e",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-double-line",
+      "name": "double-line",
+      "label": "double-line(双线)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#89f76e",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-water-horse",
+      "name": "water_horse",
+      "label": "water_horse(水马)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#49bdee",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-bump",
+      "name": "bump",
+      "label": "bump(减速丘)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#bb5205",
+      "attrs": []
+    },
+    {
+      "id": "lane-line-no-parking-area",
+      "name": "no_parking_area",
+      "label": "no_parking_area(禁停区域)",
+      "group": "lane_line",
+      "groupLabel": "车道线标签",
+      "color": "#478af5",
+      "attrs": []
+    },
+    {
+      "id": "REGULAR_VEHICLE",
+      "name": "REGULAR_VEHICLE",
+      "label": "小轿车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#ff3333",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TRUCK",
+      "name": "TRUCK",
+      "label": "卡车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#ff8800",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CONSTRUCTION_VEHICLE",
+      "name": "CONSTRUCTION_VEHICLE",
+      "label": "工程车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#ffcc00",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "BUS",
+      "name": "BUS",
+      "label": "公交车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#aacc00",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "MOTORCYCLE",
+      "name": "MOTORCYCLE",
+      "label": "摩托车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#55aa00",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "BICYCLE",
+      "name": "BICYCLE",
+      "label": "自行车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#00cccc",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PEDESTRIAN",
+      "name": "PEDESTRIAN",
+      "label": "行人",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#3399ff",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CONSTRUCTION_CONE",
+      "name": "CONSTRUCTION_CONE",
+      "label": "锥桶",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#9966cc",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cls-car",
+      "name": "REGULAR_VEHICLE_ALIAS",
+      "label": "小轿车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#ff3333",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ],
+      "aliasOf": "REGULAR_VEHICLE"
+    },
+    {
+      "id": "cls-ped",
+      "name": "PEDESTRIAN_ALIAS",
+      "label": "行人",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#3399ff",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ],
+      "aliasOf": "PEDESTRIAN"
+    },
+    {
+      "id": "cls-truck",
+      "name": "TRUCK_ALIAS",
+      "label": "卡车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#ff8800",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ],
+      "aliasOf": "TRUCK"
+    },
+    {
+      "id": "cls-bus",
+      "name": "BUS_ALIAS",
+      "label": "公交车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#aacc00",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ],
+      "aliasOf": "BUS"
+    },
+    {
+      "id": "cls-cone",
+      "name": "CONSTRUCTION_CONE_ALIAS",
+      "label": "锥桶",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#9966cc",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ],
+      "aliasOf": "CONSTRUCTION_CONE"
+    },
+    {
+      "id": "cls-cyclist",
+      "name": "BICYCLE_ALIAS",
+      "label": "自行车",
+      "group": "current_period",
+      "groupLabel": "本期标签",
+      "color": "#00cccc",
+      "needYaw": true,
+      "defaultGeometry": "cuboid",
+      "allowedGeometries": [
+        "cuboid"
+      ],
+      "attrs": [
+        {
+          "id": "occlusion",
+          "name": "occlusion",
+          "label": "遮挡程度",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无遮挡"
+            },
+            {
+              "value": "partial",
+              "label": "部分遮挡(≤50%)"
+            },
+            {
+              "value": "heavy",
+              "label": "严重遮挡(>50%)"
+            },
+            {
+              "value": "invisible",
+              "label": "几乎不可见"
+            }
+          ]
+        },
+        {
+          "id": "truncation",
+          "name": "truncation",
+          "label": "截断",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "none",
+              "label": "无"
+            },
+            {
+              "value": "pcd",
+              "label": "出点云边界"
+            },
+            {
+              "value": "image",
+              "label": "出图像边界"
+            }
+          ]
+        },
+        {
+          "id": "motion_status",
+          "name": "motion_status",
+          "label": "运动状态",
+          "type": "RADIO",
+          "required": true,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "static",
+              "label": "静止"
+            },
+            {
+              "value": "moving",
+              "label": "运动"
+            },
+            {
+              "value": "stopped",
+              "label": "停止(临时驻车)"
+            }
+          ]
+        },
+        {
+          "id": "point_count_level",
+          "name": "point_count_level",
+          "label": "框内点数等级",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "ge50",
+              "label": "≥50"
+            },
+            {
+              "value": "10_49",
+              "label": "10–49"
+            },
+            {
+              "value": "lt10",
+              "label": "<10"
+            },
+            {
+              "value": "none",
+              "label": "无点(仅凭图像)"
+            }
+          ]
+        },
+        {
+          "id": "doubtful",
+          "name": "doubtful",
+          "label": "存疑标记",
+          "type": "RADIO",
+          "required": false,
+          "scope": "frame",
+          "options": [
+            {
+              "value": "no",
+              "label": "否"
+            },
+            {
+              "value": "yes",
+              "label": "是"
+            }
+          ]
+        }
+      ],
+      "aliasOf": "BICYCLE"
+    }
+  ]
+}

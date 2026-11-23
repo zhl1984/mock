@@ -61,13 +61,13 @@ const qualityOption = computed<EChartsOption>(() => ({
       <a-card class="project-personnel-overview__card" :bordered="false">
         <h3>{{ t("projectOverview.personnel.annotationActive") }}</h3>
         <div class="project-personnel-overview__chart">
-          <DmCharts :option="chartOption" />
+          <DmCharts :option="chartOption" animate-on-view />
         </div>
       </a-card>
       <a-card class="project-personnel-overview__card" :bordered="false">
         <h3>{{ t("projectOverview.personnel.qualityActive") }}</h3>
         <div class="project-personnel-overview__chart">
-          <DmCharts :option="qualityOption" />
+          <DmCharts :option="qualityOption" animate-on-view />
         </div>
       </a-card>
     </div>

@@ -53,6 +53,8 @@ import {
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+// 配色会话自行管理刷新及卸载，避免页面初始化依赖单独的配色变量。
+provideAnnotationLabelColors();
 const annotationSamples = computed(() => IMAGE_ANNOTATION_SAMPLES);
 // 页面及 Ant 控件共用点云字体；主题上下文同时覆盖挂载到 body 的浮层。
 const workbenchTheme = {
@@ -299,8 +301,6 @@ function updateElapsedTime(): void {
 }
 
 onMounted(() => {
-  void labelColors.refresh();
-  window.addEventListener("focus", labelColors.refresh);
   // 模式是本次界面状态；从审核地址重新进入也先回到默认标注模式。
   if (isQualityMode.value)
     void router.replace({ name: "image-annotation-workbench" });
@@ -322,7 +322,6 @@ async function initializeWorkbench(): Promise<void> {
 }
 
 onBeforeUnmount(() => {
-  window.removeEventListener("focus", labelColors.refresh);
   aiRequestVersion++;
   document.title = previousDocumentTitle;
   if (elapsedTimer !== undefined) window.clearInterval(elapsedTimer);
@@ -1681,36 +1680,7 @@ function handleToolDragStart(
 }
 @import "./workbench-shared.less";
 .image-annotation-workbench {
-  // 与点云 Editor 卡片、Tool 和 Header 采用同一组尺寸及深色配色。
-  --iaw-card-radius: 8px;
-  --iaw-page-bg: #070b12;
-  --iaw-card-bg: #0b1220;
-  --iaw-section-bg: #0f1726;
-  --iaw-input-bg: #111c2d;
-  --iaw-card-border: #20314a;
-  --iaw-control-border: #2a405d;
-  --iaw-item-border: #1d2f49;
-  --iaw-text: #dce6f5;
-  --iaw-text-secondary: #b7c4d7;
-  --iaw-text-muted: #8798b1;
-  --iaw-text-disabled: #4f5d72;
-  --iaw-tool-text: #a7b5c9;
-  --iaw-hover-bg: #14243a;
-  --iaw-hover-border: #213f68;
-  --iaw-text-hover: #eef4ff;
-  // 以 PRD 宿主实际分配的空间布局，容器查询也随侧栏拖宽即时生效。
-  --iaw-result-panel-width: 358px;
-  --iaw-card-gap: 12px;
-  --iaw-tool-button-size: 48px;
-  --iaw-toolbar-width: 48px;
-  --iaw-toolbar-gap: 0px;
-  --iaw-toolbar-padding: 0px;
-  --iaw-toolbar-top-padding: 8px;
-  --iaw-tool-state-size: 32px;
-  --iaw-header-button-size: 32px;
-  --iaw-sample-input-width: 64px;
-  --iaw-function-rail-width: 48px;
-  --iaw-panel-header-height: 48px;
+  // 以 PRD 宿主实际分配的空间布局。
   container: image-workbench / inline-size;
   box-sizing: border-box;
   display: flex;
@@ -1726,126 +1696,6 @@ function handleToolDragStart(
   // 全屏页面不经过主布局，需明确基准字号以防组件图标继承 html 的 rem 基线。
   font-size: 14px;
   font-family: v-bind("workbenchTheme.token.fontFamily");
-}
-
-.iaw-header {
-  box-sizing: border-box;
-  display: grid;
-  height: 48px;
-  min-height: 48px;
-  flex-shrink: 0;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 0 14px;
-  border: 1px solid var(--iaw-card-border, #20314a);
-  border-radius: var(--iaw-card-radius, 8px);
-  background: var(--iaw-card-bg, #0b1220);
-}
-.iaw-actions,
-.iaw-samples,
-.iaw-status {
-  display: flex;
-  align-items: center;
-}
-.iaw-actions {
-  min-width: 0;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.iaw-elapsed-time {
-  min-width: 52px;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  line-height: 30px;
-  text-align: center;
-  white-space: nowrap;
-}
-.iaw-samples button {
-  display: inline-flex;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid var(--iaw-control-border, #2a405d);
-  border-radius: 4px;
-  background: var(--iaw-input-bg, #111c2d);
-  color: var(--iaw-text-secondary, #b7c4d7);
-  cursor: pointer;
-  font-weight: 400;
-  line-height: 1;
-  white-space: nowrap;
-}
-.iaw-samples button:hover:not(:disabled),
-.iaw-samples button:focus-visible {
-  border-color: var(--dm-primary);
-  color: var(--dm-primary-hover);
-}
-.iaw-samples button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.iaw-mode {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  font-size: 12px;
-  line-height: 30px;
-  white-space: nowrap;
-}
-.iaw-mode-dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: #1668dc;
-  box-shadow: 0 0 7px rgba(22, 104, 220, 0.7);
-}
-.iaw-mode--review .iaw-mode-dot {
-  background: #9254de;
-  box-shadow: 0 0 7px rgba(146, 84, 222, 0.7);
-}
-.iaw-header-tools {
-  display: inline-flex;
-  justify-self: end;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.iaw-header-icon,
-.iaw-theme-switch,
-:deep(.arp-sample-comment) {
-  box-sizing: border-box;
-  display: grid;
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-  padding: 0;
-  place-items: center;
-  border: 1px solid var(--iaw-control-border, #2a405d);
-  border-radius: 4px;
-  background: var(--iaw-input-bg, #111c2d);
-  color: var(--iaw-text-secondary, #b7c4d7);
-  cursor: pointer;
-  font-size: 16px;
-}
-.iaw-header-icon:hover:not(:disabled),
-.iaw-header-icon:focus-visible,
-.iaw-theme-switch:hover,
-.iaw-theme-switch:focus-visible,
-:deep(.arp-sample-comment:hover:not(:disabled)),
-:deep(.arp-sample-comment:focus-visible) {
-  border-color: var(--dm-primary);
-  color: var(--dm-primary-hover);
-}
-.iaw-header-icon:disabled,
-:deep(.arp-sample-comment:disabled) {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 .iaw-quality-comment-form {
   padding-top: 8px;
@@ -2002,102 +1852,6 @@ function handleToolDragStart(
   border-color: var(--dm-primary-hover);
   background: var(--dm-primary-hover);
 }
-.iaw-divider {
-  width: 1px;
-  height: 20px;
-  flex-shrink: 0;
-  margin: 0 2px;
-  background: var(--iaw-card-border, #20314a);
-}
-.iaw-samples {
-  flex-wrap: wrap;
-  justify-self: center;
-  gap: 8px;
-}
-// 使用业务容器宽度而非窗口断点，PRD 展开时同样能触发换行。
-@container image-workbench (max-width: 1150px) {
-  .iaw-header {
-    height: auto;
-    flex-shrink: 0;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-    padding: 10px;
-  }
-  .iaw-samples {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-}
-@container image-workbench (max-width: 650px) {
-  .iaw-header {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .iaw-header-tools {
-    grid-row: 3;
-    justify-self: center;
-  }
-}
-.iaw-sample-input {
-  box-sizing: border-box;
-  width: 60px;
-  height: 28px;
-  flex-shrink: 0;
-  padding: 0 8px;
-  border: 1px solid var(--iaw-control-border, #2a405d);
-  border-radius: 4px;
-  background: var(--iaw-input-bg, #111c2d);
-  color: var(--iaw-text-secondary, #b7c4d7);
-  font-family: inherit;
-  font-weight: 400;
-  line-height: 26px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.iaw-sample-input:hover:not(:disabled),
-.iaw-sample-input:focus {
-  border-color: var(--dm-primary);
-  box-shadow: none;
-}
-.iaw-sample-input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.iaw-sample-total {
-  display: inline-flex;
-  height: 28px;
-  align-items: center;
-  flex-shrink: 0;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.iaw-status {
-  max-width: 210px;
-  height: 30px;
-  gap: 7px;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
-}
-.iaw-status-dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: #e6a325;
-  box-shadow: 0 0 7px rgba(230, 163, 37, 0.7);
-}
-.iaw-status-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.iaw-status-dot--saved {
-  background: #1668dc;
-  box-shadow: 0 0 7px rgba(22, 104, 220, 0.7);
-}
 .iaw-workspace {
   position: relative;
   display: flex;
@@ -2111,43 +1865,6 @@ function handleToolDragStart(
   flex: 1;
   flex-direction: column;
   gap: var(--iaw-card-gap, 12px);
-}
-
-.image-annotation-workbench--light .iaw-header {
-  border-color: var(--iaw-light-border);
-  background: var(--iaw-light-card);
-  box-shadow: none;
-}
-
-.image-annotation-workbench--light .iaw-samples button {
-  border-color: var(--dm-border);
-  background: var(--iaw-light-card);
-  color: var(--iaw-light-text-secondary);
-}
-
-.image-annotation-workbench--light .iaw-samples button:hover:not(:disabled),
-.image-annotation-workbench--light .iaw-samples button:focus-visible {
-  border-color: var(--dm-primary);
-  color: var(--dm-primary);
-}
-
-.image-annotation-workbench--light .iaw-divider {
-  background: var(--iaw-light-border);
-}
-
-.image-annotation-workbench--light .iaw-status,
-.image-annotation-workbench--light .iaw-mode,
-.image-annotation-workbench--light .iaw-elapsed-time {
-  color: var(--iaw-light-text-secondary);
-}
-
-.image-annotation-workbench--light .iaw-sample-input:hover:not(:disabled),
-.image-annotation-workbench--light .iaw-sample-input:focus {
-  border-color: var(--dm-primary) !important;
-}
-
-.image-annotation-workbench--light .iaw-sample-total {
-  color: var(--iaw-light-text-secondary);
 }
 
 .image-annotation-workbench--light :deep(.annotation-canvas) {

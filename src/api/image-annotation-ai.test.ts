@@ -12,7 +12,22 @@ useMockFileStorage();
 describe("2D AI 模拟标注", () => {
   it("模型与阈值决定结果，边界有效并保留 AI 来源", async () => {
     const models = await getImageAnnotationAiModels();
-    expect(models).toHaveLength(2);
+    expect(models.map((model) => model.name)).toEqual([
+      "YOLOv8",
+      "YOLOv11",
+      "Faster R-CNN",
+      "RetinaNet",
+    ]);
+    for (const model of models) {
+      const results = await runImageAnnotationAi({
+        modelId: model.id,
+        confidence: 0.5,
+      });
+      expect(results.length).toBeGreaterThan(0);
+      expect(
+        results.every((result) => model.labels?.includes(result.label)),
+      ).toBe(true);
+    }
     const run = (confidence: number) =>
       runImageAnnotationAi({ modelId: models[0]!.id, confidence });
     expect(await run(0)).toHaveLength(3);
