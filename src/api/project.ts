@@ -77,8 +77,8 @@ export interface ProjectIteration {
 /** v0.8 新建项目页聚合后的前端业务模型；日期区间等与后端字段的差异在 API 层转换。 */
 export interface CreateProjectInput {
   projectName: string;
-  /** 场景类型编码（/projects/scene-types 返回的 code）。 */
-  sceneCode: string;
+  /** 业务场景选项的数字 ID。 */
+  businessSceneId: number;
   /** 项目类型（标注设计器）id；本页为单选。 */
   annotationTypeId: number;
   /** 起止日期 [开始, 截止]，格式 YYYY-MM-DD。 */
@@ -106,7 +106,7 @@ export interface CreateProjectInput {
 /** /projects 创建请求体（后端 v0.8 契约）；仅 API 层内部使用。 */
 interface CreateProjectRequestDto {
   projectName: string;
-  sceneCode: string;
+  businessSceneId: number;
   annotationTypeId: number;
   startTime: string;
   deadline: string;
@@ -132,7 +132,7 @@ export interface ProjectDetail extends ProjectListItem {
   ownerUserId: number;
   ownerUserName?: string;
   startTime: string;
-  sceneCode: string;
+  businessSceneId: number;
   sceneName?: string;
   annotationTypeId: number;
   labelTemplateId: number;
@@ -265,7 +265,7 @@ export async function getProjectDetailApi(
 /** v0.8 编辑页回填草稿：与新建页六模块草稿字段对齐，由详情响应在 API 层转换得到。 */
 export interface ProjectEditDraft {
   projectName: string;
-  sceneCode: string;
+  businessSceneId: number;
   annotationTypeId: number;
   /** 起止日期 [开始, 截止]，由详情 startTime/deadline 组合，格式 YYYY-MM-DD。 */
   dateRange: [string, string];
@@ -300,8 +300,8 @@ function toProjectEditDraft(detail: ProjectDetail): ProjectEditDraft {
     !detail.startTime ||
     typeof detail.deadline !== "string" ||
     !detail.deadline ||
-    typeof detail.sceneCode !== "string" ||
-    !detail.sceneCode ||
+    !Number.isSafeInteger(detail.businessSceneId) ||
+    detail.businessSceneId <= 0 ||
     !Number.isSafeInteger(detail.annotationTypeId) ||
     !Number.isSafeInteger(detail.datasetId) ||
     !Number.isSafeInteger(detail.batchSize) ||
@@ -328,7 +328,7 @@ function toProjectEditDraft(detail: ProjectDetail): ProjectEditDraft {
     toProjectMemberSelection(members);
   return {
     projectName: detail.projectName,
-    sceneCode: detail.sceneCode,
+    businessSceneId: detail.businessSceneId,
     annotationTypeId: detail.annotationTypeId,
     dateRange: [detail.startTime, detail.deadline],
     projectDesc: detail.projectDesc ?? "",
@@ -611,68 +611,6 @@ export async function getProjectTypeOptionsApi(
   return categories;
 }
 
-/** 场景类型候选项的前端业务模型（v0.8 新建项目页「场景类型」下拉）。 */
-export interface SceneTypeOption {
-  /** 场景类型编码，选中后作为表单值返回给页面。 */
-  code: string;
-  /** 场景类型展示名称（对应后端 description 字段）。 */
-  name: string;
-}
-
-/** /projects/scene-types 列表项的后端协议结构；仅声明前端候选使用的字段。 */
-interface SceneTypeDto {
-  code: string;
-  description: string;
-}
-
-/**
- * 查询场景类型候选列表并转换为前端选项模型。
- * 用途：v0.8 新建项目页基础配置的「场景类型」下拉候选；无请求参数，全量返回。
- * 返回：SceneTypeOption[]，按后端返回顺序排列；空列表为合法空态。
- * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
- */
-export async function getSceneTypeOptionsApi(): Promise<SceneTypeOption[]> {
-  const response = await http.get<ApiResponse<SceneTypeDto[]>>(
-    "/projects/scene-types",
-    { redirectOnNotFound: false },
-  );
-  // HTTP 成功不代表业务成功，优先使用业务层错误消息。
-  if (String(response.data?.code) !== "0") {
-    throw new Error(
-      getHttpResponseMessage(response) ||
-        i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
-    );
-  }
-  // data 缺失兜底为空列表；结构不是数组则属于异常响应，不能伪装成空候选。
-  const list = response.data.data ?? [];
-  if (!Array.isArray(list))
-    throw new Error(
-      i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
-    );
-  const seenCodes = new Set<string>();
-  for (const item of list) {
-    // 逐项校验协议字段：编码或名称为空的记录混入候选会导致选中后无法回显。
-    if (
-      !item ||
-      typeof item.code !== "string" ||
-      !item.code ||
-      typeof item.description !== "string" ||
-      !item.description
-    ) {
-      throw new Error(
-        i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
-      );
-    }
-    // 编码需全局唯一，重复编码会破坏单选下拉的选中语义。
-    if (seenCodes.has(item.code))
-      throw new Error(
-        i18n.global.t("projectManagement.create.sceneTypeLoadFailed"),
-      );
-    seenCodes.add(item.code);
-  }
-  return list.map((item) => ({ code: item.code, name: item.description }));
-}
-
 /** 校验 id 列表：非空且全部为有效整数成员 id。 */
 function isValidIdList(ids: readonly number[] | undefined): ids is number[] {
   return (
@@ -690,7 +628,8 @@ function toCreateProjectRequestDto(
   // 防御性收窄必填字段，拦截绕过页面校验的调用方；日期为 YYYY-MM-DD 可直接比较先后。
   if (
     !input.projectName.trim() ||
-    !input.sceneCode ||
+    !Number.isSafeInteger(input.businessSceneId) ||
+    input.businessSceneId <= 0 ||
     !Number.isSafeInteger(input.annotationTypeId) ||
     !startTime ||
     !deadline ||
@@ -721,7 +660,7 @@ function toCreateProjectRequestDto(
   }
   return {
     projectName: input.projectName.trim(),
-    sceneCode: input.sceneCode,
+    businessSceneId: input.businessSceneId,
     annotationTypeId: input.annotationTypeId,
     startTime,
     deadline,

@@ -1,64 +1,27 @@
 import { createApp, nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getLabelDetailApi, type LabelAttribute } from "@/api/label";
+import {
+  getLabelTemplateLabelOptionsApi,
+  getLabelTemplateAttributeOptionsApi,
+  type LabelAttributeCandidate,
+} from "@/api/label";
 import { createRuleApi, updateRuleApi, type Rule } from "@/api/rule";
-import type { LabelTreeStoreNode } from "@/stores/label";
 import { i18n } from "@/locales";
 import RuleEditor, { type RuleEditorMode } from "./RuleEditor.vue";
 
-vi.mock("@/api/label", () => ({ getLabelDetailApi: vi.fn() }));
+vi.mock("@/api/label", () => ({
+  getLabelTemplateLabelOptionsApi: vi.fn(),
+  getLabelTemplateAttributeOptionsApi: vi.fn(),
+}));
 vi.mock("@/api/rule", () => ({
   createRuleApi: vi.fn(),
   updateRuleApi: vi.fn(),
 }));
-vi.mock("@/stores/label", () => ({ useLabelStore: () => labelStore }));
-
-const firstLabel: LabelTreeStoreNode = {
-  id: 2,
-  key: 2,
-  parentId: 1,
-  path: [1, 2],
-  nodeType: "LABEL",
-  nodeName: "车辆",
-  sortOrder: 0,
-  children: [],
-};
-const secondLabel: LabelTreeStoreNode = {
-  ...firstLabel,
-  id: 3,
-  key: 3,
-  path: [1, 3],
-  nodeName: "行人",
-};
-const group: LabelTreeStoreNode = {
-  ...firstLabel,
-  id: 1,
-  key: 1,
-  parentId: 0,
-  path: [1],
-  nodeType: "GROUP",
-  nodeName: "交通分组",
-  children: [firstLabel, secondLabel],
-};
-const labelStore = {
-  tree: [group],
-  mapping: new Map(
-    [group, firstLabel, secondLabel].map((node) => [node.id, node]),
-  ),
-};
-const attributes: LabelAttribute[] = [
+const attributes: LabelAttributeCandidate[] = [
   {
-    id: 11,
+    attributeId: 11,
     attributeName: "是否可见",
-    config: {
-      valueType: "BOOLEAN",
-      defaultValue: null,
-      readOnly: false,
-      required: false,
-      constraint: {},
-    },
-    sortOrder: 0,
-    toolBindings: [],
+    config: { valueType: "BOOLEAN" },
   },
 ];
 const rule: Rule = {
@@ -84,7 +47,7 @@ const rule: Rule = {
 };
 const cleanup: Array<() => void> = [];
 
-/** 挂载真实编辑器和树形下拉，验证控件替换后的用户行为与提交协议。 */
+/** 挂载真实编辑器和分组下拉，验证控件替换后的用户行为与提交协议。 */
 async function mountEditor(mode: RuleEditorMode, detail?: Rule) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -132,11 +95,17 @@ beforeEach(() => {
     addListener: vi.fn(),
     removeListener: vi.fn(),
   }));
-  vi.mocked(getLabelDetailApi).mockImplementation(async (id) => ({
-    id,
-    labelName: id === 2 ? "车辆" : "行人",
-    attributes,
-  }));
+  vi.mocked(getLabelTemplateLabelOptionsApi).mockResolvedValue([
+    {
+      templateId: 1,
+      templateName: "交通分组",
+      labels: [
+        { labelId: 2, labelName: "车辆", labelType: "NORMAL" },
+        { labelId: 3, labelName: "行人", labelType: "NORMAL" },
+      ],
+    },
+  ]);
+  vi.mocked(getLabelTemplateAttributeOptionsApi).mockResolvedValue(attributes);
   vi.mocked(updateRuleApi).mockResolvedValue({
     code: "0",
     message: "",
@@ -150,19 +119,20 @@ afterEach(() => {
 });
 
 describe("规则编辑器标签下拉", () => {
-  it("分组不可选但可展开，选择叶子只加载一次标签属性", async () => {
+  it("模板分组不可选，选择标签只加载一次属性", async () => {
     const { host } = await mountEditor("create");
     await openLabels(host);
     document.querySelector<HTMLElement>('[title="交通分组"]')!.click();
     await nextTick();
-    expect(getLabelDetailApi).not.toHaveBeenCalled();
-    document.querySelector<HTMLElement>(".ant-select-tree-switcher")!.click();
+    expect(getLabelTemplateAttributeOptionsApi).not.toHaveBeenCalled();
     await vi.waitFor(() =>
       expect(document.querySelector('[title="车辆"]')).not.toBeNull(),
     );
     document.querySelector<HTMLElement>('[title="车辆"]')!.click();
     await vi.waitFor(() =>
-      expect(getLabelDetailApi).toHaveBeenCalledExactlyOnceWith(2),
+      expect(
+        getLabelTemplateAttributeOptionsApi,
+      ).toHaveBeenCalledExactlyOnceWith(2),
     );
     expect(labelInput(host).closest(".ant-select")!.textContent).toContain(
       "车辆",
@@ -197,9 +167,9 @@ describe("规则编辑器标签下拉", () => {
     );
     document.querySelector<HTMLElement>('[title="行人"]')!.click();
     await vi.waitFor(() =>
-      expect(getLabelDetailApi).toHaveBeenLastCalledWith(3),
+      expect(getLabelTemplateAttributeOptionsApi).toHaveBeenLastCalledWith(3),
     );
-    expect(getLabelDetailApi).toHaveBeenCalledTimes(2);
+    expect(getLabelTemplateAttributeOptionsApi).toHaveBeenCalledTimes(2);
     confirmButton(host).click();
     // 当前校验通过面板错误态提示；等待两个面板进入错误态后核对未提交。
     await vi.waitFor(() =>

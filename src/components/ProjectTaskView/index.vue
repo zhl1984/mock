@@ -318,6 +318,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "name",
     key: "name",
     className: "font-bold",
+    ellipsis: true,
     width: 220,
   },
   {
@@ -771,8 +772,9 @@ onMounted(() => {
 }
 
 .ptv-state {
+  display: grid;
   min-height: 240px;
-  padding-top: 60px;
+  place-items: center;
 }
 
 .table-actions {

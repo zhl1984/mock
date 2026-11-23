@@ -35,7 +35,7 @@ const isEdit = computed(() => editingProjectCode.value !== undefined);
 // 编辑模式在详情加载成功后整体回填。
 const form = reactive({
   projectName: "",
-  sceneType: undefined as string | undefined,
+  businessSceneId: undefined as number | undefined,
   annotationTypeId: undefined as number | undefined,
   dateRange: undefined as [string, string] | undefined,
   description: "",
@@ -129,7 +129,7 @@ const rules = computed<Record<string, Rule[]>>(() => {
               ),
       },
     ],
-    sceneType: [
+    businessSceneId: [
       {
         required: true,
         message: t("projectManagement.create.validation.sceneType"),
@@ -283,7 +283,7 @@ async function loadProjectForEdit(): Promise<void> {
     editInitialQualityUserIds.value = draft.qualityUserIds;
     Object.assign(form, {
       projectName: draft.projectName,
-      sceneType: draft.sceneCode,
+      businessSceneId: draft.businessSceneId,
       annotationTypeId: draft.annotationTypeId,
       dateRange: draft.dateRange,
       description: draft.projectDesc,
@@ -313,7 +313,7 @@ async function loadProjectForEdit(): Promise<void> {
 function buildCreateInput(): CreateProjectInput | undefined {
   const {
     projectName,
-    sceneType,
+    businessSceneId,
     annotationTypeId,
     dateRange,
     description,
@@ -331,7 +331,7 @@ function buildCreateInput(): CreateProjectInput | undefined {
   const labelTemplateIdNum = Number(labelTemplateId);
   // 校验通过后字段必然合法；此处收窄仅作 TS 类型保障，失败视为异常直接中止提交。
   if (
-    !sceneType ||
+    !businessSceneId ||
     annotationTypeId === undefined ||
     !dateRange ||
     datasetId === undefined ||
@@ -345,7 +345,7 @@ function buildCreateInput(): CreateProjectInput | undefined {
   }
   return {
     projectName,
-    sceneCode: sceneType,
+    businessSceneId,
     annotationTypeId,
     dateRange,
     projectDesc: description,
@@ -494,7 +494,7 @@ onMounted(() => {
           </h2>
           <BasicConfigSection
             v-model:project-name="form.projectName"
-            v-model:scene-code="form.sceneType"
+            v-model:business-scene-id="form.businessSceneId"
             v-model:annotation-type-id="form.annotationTypeId"
             v-model:date-range="form.dateRange"
             v-model:description="form.description"
@@ -522,6 +522,7 @@ onMounted(() => {
           </h2>
           <LabelTemplateSection
             v-model:label-template-id="form.labelTemplateId"
+            :annotation-type-id="form.annotationTypeId"
             :disabled="isEdit"
           />
         </section>

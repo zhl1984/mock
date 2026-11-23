@@ -14,6 +14,26 @@ client.syncAnnotations({ action: "sync", annotations: currentAnnotations });
 
 医疗等多帧工作台在全量同步之外，向 `label` 另发自定义消息 `ACTIVE_FRAMEID_SYNC`，载荷只有 `{ frameId }`。`frameId` 为安全整数或非空字符串。标签面板保留最近一次全量 `annotations`，只展示 `annotation.frameId` 与当前帧相同的普通对象；底部全局标签不参与过滤。两条消息谁先到都保留，之后的全量同步沿用已收到的帧号。标注没有 `frameId` 时不进入当前帧列表。当前选中框被帧过滤掉时只清除面板高亮，不发送 `annotation-activate`。从未收到该消息时仍展示全量，2D 等单帧场景不用发送。无效帧号被忽略，不清除已经生效的帧。它不进入 `syncAnnotations`，由场景 `post` 发送。完整入站契约见[已支持的面板](./platform/panels.md)中的 `health/label-panel`。
 
+### 2D 对象批注
+
+宿主在标注快照顶层提供已保存标注的 `annotationObjectId`。画布选中、显隐和删除继续使用 `annotationId`。
+
+```js
+client.syncAnnotations({
+  action: "sync",
+  annotations: [
+    {
+      annotationId: "front-id",
+      annotationObjectId: 8321,
+      annotationName: "车",
+      annotation: { labelId: 1 },
+    },
+  ],
+});
+```
+
+标签面板通过 `PROPERTY_OBJECT_SYNC.qualityTarget.annotationObjectId` 把后端主键转发给属性面板。联调时为已保存的对象填写批注，确认 POST 正文携带数字 `annotationObjectId` 和 `annotationObjectName`。目标还没有后端主键时，表单显示提示并保留输入内容。
+
 ### 医疗保存后刷新
 
 新增框保存成功后，fe-health 通过 `ANNOTATION_RESULTS_REFRESH` 请求标签面板重新查询以回填后端 ID。刷新全局标签时，公共面板使用缓存的完整标注及当前帧重建普通对象，再校验选择；全局标签为空也不会清掉普通对象。只有宿主明确同步空 `annotations` 才清除普通对象，无须通过额外同步消息恢复列表。消息及保存格式不变。
@@ -84,5 +104,8 @@ renderer 和 currentAnnotations 由接入业务维护；SDK 不替场景实现�
 审核批注面板的样本批注入口为标题旁的描边对话图标按钮，悬停提示“样本批注”，继续发送原有样本弹窗消息。当前审核及历史卡片统一为细边框、5px 圆角、12px 卡片间距；等级标签为透明描边胶囊，已删除对象的文字和标签同步灰化。在联调示例中检查深浅主题、长批注换行、样本入口、当前批注选择与删除，消息参数、权限和接口不变；右侧宿主工具栏由接入工作台保留。
 
 审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D 历史面板同步读取 current.issues 和 history.list[].issues，保留问题 ID 并按历史分组 ID 分卡；current 为 null、空历史均显示合法空态。road 的旧扁平列表仍需后续适配。
+
+公共属性面板、标签面板与审核批注面板的关闭图标均使用 `CloseCircleOutlined` 和 `font-lg` 字号。32×32px 点击区在 55px 标题栏内垂直居中，距标题栏右边缘 8px。
+在面板联调中选择 `2d/qc` 或 `2d/qc-history`，用同时包含样本和对象批注的样本验证卡片。比如两条批注的 `createdAt` 分别为 10:20 和 10:25，归档 `recordTime` 为 `2026-10-22T10:30:00+08:00`。正在审核卡头显示 10:25，已归档卡头显示 10:30，时间均在审核人上方。每行目标右侧为等级、下方为正文。切换浅色和深色主题时，卡头分别显示浅蓝灰和深灰蓝背景。用正文搜索只留下 10:20 的批注时，卡头时间应保持一致；点击批注仍使用原问题 ID。现有消息契约继续适用。
 
 公共属性面板标题行高度固定为 55px（含底部分隔线），所有对象身份模式保持一致；标题行 padding 与标签面板统一为 0 16px，不再随对象身份切换；关闭按钮与标签面板统一：使用 CloseCircleOutlined 空心圆叉图标，字号 0.2rem、32×32px 点击区域、水平垂直居中、颜色沿用 --dm-text-2；不再根据对象身份切换为普通叉号，关闭事件保持原有行为。

@@ -11,6 +11,8 @@ export type QualityTarget =
       labelId?: string | number;
       labelName?: string;
       annotationIds: Array<string | number>;
+      /** 2D 对象批注使用宿主提供的已保存标注主键。 */
+      annotationObjectId?: string | number;
     };
 
 /** 正文和性质是模板可编辑的全部业务字段。 */
@@ -50,6 +52,8 @@ export interface QualityHistoryItem {
   objectDeleted: boolean;
   /** 同一批审核共享的分组键；仅在开启分组展示时使用。 */
   groupKey?: string;
+  /** 审核批次的时间展示值；提供时只在卡头展示时间。 */
+  groupTimeDisplay?: string;
 }
 
 /** 复用旧正文规则，并限制性质枚举；返回文案键供模板和收集器统一翻译。 */

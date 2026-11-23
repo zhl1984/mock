@@ -17,7 +17,7 @@
 字段自上而下，标签在上、控件在下，表单控件使用默认尺寸：
 
 1. 第一行两列（窄屏单列）：项目名称（必填输入框，占位「请输入项目名称」）、场景类型（必填单选下拉，占位「请选择场景类型」；必填校验由提交流程统一执行）。
-2. 场景类型候选来自真实接口（`GET /projects/scene-types`，无参数）：`code` 为选项值、`description` 为选项文案，按后端顺序排列；表单默认为空，选择后保存编码（code），候选加载完成后按编码回显名称。候选经全局缓存 store（`src/stores/scene-type.ts`）一次加载，后续不再调用接口；加载中在下拉控件展示 loading，加载失败在模块顶部展示错误提示与「重试」，不阻断其他字段。
+2. 新建时场景类型调用 `getScenarioOptionsApi`，按接口顺序展示 `sceneName`，选项值为场景 ID。提交时将所选数字 ID 写入 `businessSceneId`。默认为空，加载失败可重试。
 3. 项目类型（必填单选）：业务公共组件 `DmProjectTypeSelector`（页签 + 选项卡片，本页使用默认单选模式——创建接口 `annotationTypeId` 为单值；组件的 `multiple` 多选能力保留供其他页面使用，详见 `docs/requirements/components/project-type-selector.md`）。本页不传 `data`，组件自动经全局缓存 store（`src/stores/project-type.ts`）加载 `getProjectTypeOptionsApi`（真实接口 `GET /annotation-designers`，返回全部候选，停用类型置灰禁选）：`category` 为一级分类页签、`dataType` 为卡片标题、`designerDesc` 为卡片描述，页签与卡片文案均来自接口数据、按后端顺序排列；点击卡片即选中并输出该卡片 id（单选模式重复点击输出相同值、不提供取消），可跨页签改选。页签项固定 136×40、文案水平垂直居中；卡片流式排布从左到右一行最多 4 张、超出换行，卡片 192×128、无边框浅阴影、圆角 5px、内边距 18px，左侧浅蓝圆底图标 + 标题同行，下方灰色描述；悬浮为浅灰底（`--dm-fill-3`）、选中为主题蓝底（`--dm-primary`）白字，两者颜色区分，指针手型。卡片图标按设计器编码取 `@ant-design/icons-vue` 近似图标（无匹配用兜底图标），可按设计稿替换。加载中与失败提示由组件内置，不阻断表单其他字段。
 4. 起止时间：必填项（标签带必填标记），日期范围选择器（`YYYY-MM-DD`），占满整行；必填与起止顺序校验由提交流程统一执行。
 5. 描述：多行文本框（3 行），占位「请输入描述」。
@@ -45,7 +45,7 @@
 
 单个必填可搜索单选下拉（占半宽，窄屏全宽），占位「请选择标签模版」，标签文案「选择标签模版」（必填校验由提交流程统一执行）：
 
-- 候选来自标签模板列表接口的全量集合（`getLabelTemplateOptionsApi`，见接口依赖），选项文案为模板名称，支持前端按名称搜索过滤。
+- 选择项目类型后加载标签模板列表接口的全量集合（`getLabelTemplateOptionsApi`，见接口依赖），只展示 `dataTypeId` 与所选项目类型 `annotationTypeId` 一致的模板；未选项目类型时下拉禁用，切换类型时清空已选模板。选项文案为模板名称，支持前端按名称搜索过滤。
 - 候选加载中在下拉控件展示 loading；加载失败在模块顶部展示错误提示与「重试」，不阻断其他字段。
 - 重新进入新建页时清空已选模板。
 
@@ -123,10 +123,10 @@ v0.8 项目编辑复用本页六模块表单，不单独开发编辑页：
 
 ## 接口依赖
 
-- 场景类型候选：`getSceneTypeOptionsApi`（`src/api/project.ts`，真实接口 `GET /projects/scene-types`，无参数；API 层将 `code`/`description` 转换为 `{code, name}` 选项模型并逐项校验编码唯一）。数据经全局缓存 store `useSceneTypeStore`（`src/stores/scene-type.ts`）加载，首次进入页面加载一次，后续调用方直接读缓存。接口处于前后端联调期（已配置 `redirectOnNotFound: false`，稳定后移除）。
+- 新建场景选项来自 `GET /business-scenes/options`。编辑已有项目时，使用详情的 `businessSceneId` 匹配选项并回显名称。
 - 项目类型候选：`getProjectTypeOptionsApi`（`src/api/project.ts`，真实接口 `GET /annotation-designers`，`status` 默认不传、全量返回含停用类型；API 层将 `category`/`dataType`/`designerDesc`/`designerCode`/`status`/`inputFormats` 转换为组件候选结构，`designerName`/`tools` 等字段不进入前端模型；`inputFormats` 为逗号分隔编码字符串，解析为编码数组供数据来源模块过滤数据集候选）。数据经全局缓存 store `useProjectTypeStore`（`src/stores/project-type.ts`）加载，`DmProjectTypeSelector` 不传 `data` 时自动读取，也可由调用方传入 `data` 覆盖。接口处于前后端联调期（已配置 `redirectOnNotFound: false`，稳定后移除）。
 - 数据集候选：`getDatasetListApi`（`src/api/dataset.ts`，真实接口 `GET /datasets`），按模块 1 所选项目类型的 `inputFormats` 携带 `dataType` 数组参数（重复键形式 `dataType=A&dataType=B`）由服务端过滤，前端再取 `SUCCESS` 状态数据集进入下拉；请求由数据来源模块按当前项目类型发起，不走全局数据集 Store（其全量缓存仍供数据管理等其他页面使用，接口对不传 `dataType` 的既有调用方行为不变）。
-- 标签模版候选：`getLabelTemplateOptionsApi`（`src/api/label-template/index.ts`，基于现有列表接口 `getLabelTemplateListApi` 按分页循环拉全量候选；列表接口为开发预览适配，正式候选接口定义后仅替换该函数实现）。页面只消费 `{id, name}` 精简候选，不承担分页协议。
+- 标签模版候选：`getLabelTemplateOptionsApi`（`src/api/label-template/index.ts`，基于现有列表接口 `getLabelTemplateListApi` 按分页循环拉全量候选；列表接口为开发预览适配，正式候选接口定义后仅替换该函数实现）。页面消费 `{id, name, dataTypeId}` 精简候选，不承担分页协议。
 - 质检方案候选：复用既有全局 store `useQualityPlanStore`（`src/stores/quality-plan.ts`，真实接口 `getQualityPlanListApi` 大页容量一次加载），本模块不重复请求。
 - 团队成员候选：复用既有全局成员 store `useMemberStore`（全员树，加载方式与旧版成员模块一致），本模块不重复请求。
 - 质检方案层级：`getQualityPlanDetailApi`（`src/api/quality-plan.ts`，真实接口 `GET /quality-schemes/{schemeId}`，返回 `levels` 已按 `levelOrder` 排序并转换为页面模型）；模块 4 选择变化时按需请求，同一方案重复选择会重新请求详情（无前端缓存）。
@@ -139,7 +139,7 @@ v0.8 项目编辑复用本页六模块表单，不单独开发编辑页：
 ## 验收标准（模块 1～6）
 
 - 进入 `/project-management/create`，「1. 基础配置」至「6. 模型服务」卡片按设计稿展示（全部为 v0.8 设计实现）。
-- 项目名称可输入；场景类型下拉展示 `/projects/scene-types` 接口候选（编码为值、名称为文案）且可选择回显，默认为空；候选加载失败时模块顶部出现错误提示，点击「重试」可重新加载。
+- 新建时可按场景名称选择，创建请求的 `businessSceneId` 为所选场景的数字 ID；加载失败时可重试。
 - 项目类型页签与卡片来自 `/annotation-designers` 接口（category 分组、dataType 标题、designerDesc 描述），初始定位第一个页签；点击卡片选中并高亮回显（单选），可跨页签改选；`status=DISABLED` 的卡片置灰且点击不选中（详见 `docs/requirements/components/project-type-selector.md`）。
 - 起止时间可选择日期区间并回显；描述可多行输入。
 - 未选择项目类型时「选择数据集」下拉禁用并占位提示「请先选择项目类型」；选择项目类型后下拉启用，候选展示「名称 · N 样本」（仅输入格式匹配且 `SUCCESS` 状态的数据集，服务端按 `dataType` 过滤）、可搜索过滤并回显；切换项目类型后候选刷新，已选数据集不匹配新类型时自动清空。每批样本数初始为空（占位「请输入每批样本数」），仅接受正整数，未填写时确认校验提示必填。

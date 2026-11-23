@@ -2,19 +2,30 @@ import { createApp, h, nextTick } from "vue";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
-import { getRoutes } from "@/router";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import ScenarioDetail from "./index.vue";
 
-let cleanup = () => undefined as void;
+const api = vi.hoisted(() => ({
+  overview: vi.fn(),
+  datasets: vi.fn(),
+  projects: vi.fn(),
+  tasks: vi.fn(),
+}));
+vi.mock("@/api/scenario", () => ({
+  getScenarioOverviewApi: api.overview,
+  getScenarioDatasetsApi: api.datasets,
+  getScenarioProjectsApi: api.projects,
+  getScenarioTasksApi: api.tasks,
+}));
+
 afterEach(() => {
-  cleanup();
+  document.body.innerHTML = "";
+  vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
 
-/** 从真实权限配置取得路由，验证详情可被授权且可通过完整地址直接进入。 */
-it("场景权限包含详情路由，四个标签切换且切换场景回到总览", async () => {
-  // jsdom 未提供媒体查询；描述列表依赖此浏览器能力监听断点。
+/** Verify that each tab requests the current scene's real detail API. */
+it("loads scene detail tabs from their APIs", async () => {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: false,
     media: query,
@@ -25,104 +36,178 @@ it("场景权限包含详情路由，四个标签切换且切换场景回到总�
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
   }));
-  const routes = getRoutes([
-    {
-      id: 1,
-      parentId: 0,
-      menuName: "场景配置",
-      menuType: 2,
-      permissionKey: "scenario-config",
-      children: [],
+  api.overview.mockResolvedValue({
+    storageBytes: 2e12,
+    projectCount: 3,
+    taskCount: 5,
+    iterationModelCount: 1,
+  });
+  api.datasets.mockResolvedValue({
+    statistics: {
+      storageBytes: 3.5e12,
+      datasetCount: 1,
+      availableCount: 1,
+      parsingCount: 0,
+      pendingCount: 0,
     },
-  ]);
-  const detail = routes.find((route) => route.name === "scenario-detail");
-  expect(detail).toBeDefined();
-  expect(detail!.meta).toMatchObject({
-    layout: "main",
-    menu: false,
-    requiresAuth: true,
+    page: {
+      pageNo: 1,
+      pageSize: 10,
+      total: 1,
+      list: [
+        {
+          id: 4,
+          name: "真实数据集",
+          description: null,
+          storageBytes: 2e12,
+          itemCount: 12,
+          projectReferenceCount: 0,
+          createdAt: "2026-10-15T10:00:00",
+          updatedAt: "2026-10-16T11:15:30",
+        },
+      ],
+    },
+  });
+  api.projects.mockResolvedValue({
+    statistics: {
+      projectCount: 1,
+      runningCount: 1,
+      reviewingCount: 0,
+      completedCount: 0,
+      completionRate: 40,
+    },
+    page: {
+      pageNo: 1,
+      pageSize: 20,
+      total: 1,
+      list: [
+        {
+          id: 5,
+          projectCode: "P5",
+          projectName: "真实项目",
+          projectTypeCategory: "数据标注",
+          dataCount: 0,
+          createdBy: null,
+          creatorName: "甲",
+          progressPercent: 40,
+          projectStatus: "RUNNING",
+          createdAt: "2026-11-01",
+          updatedAt: "2026-10-15T10:10:10",
+        },
+      ],
+    },
+  });
+  api.tasks.mockResolvedValue({
+    statistics: {
+      taskCount: 1,
+      pendingCount: 0,
+      runningCount: 1,
+      todayCompletedCount: 0,
+      riskCount: 0,
+    },
+    page: {
+      pageNo: 1,
+      pageSize: 20,
+      total: 1,
+      list: [
+        {
+          id: 6,
+          taskName: "真实任务",
+          taskType: "ANNOTATION",
+          projectName: "真实项目",
+          assigneeId: null,
+          assigneeName: null,
+          sampleTotal: 12,
+          progressPercent: 40,
+          status: "IN_PROGRESS",
+          endAt: "2026-11-18T09:30:45",
+          createdAt: "2026-11-01",
+          updatedAt: "2026-11-20",
+        },
+      ],
+    },
   });
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [
-      {
-        path: detail!.path,
-        name: detail!.name,
-        meta: detail!.meta,
-        component: ScenarioDetail,
-      },
-    ],
+    routes: [{ path: "/scenario-config/:id", component: ScenarioDetail }],
   });
   await router.push("/scenario-config/7");
   await router.isReady();
-  expect(router.currentRoute.value.name).toBe("scenario-detail");
-  expect(router.currentRoute.value.params.id).toBe("7");
-
   const host = document.createElement("div");
   document.body.append(host);
   const app = createApp({ render: () => h(RouterView) });
-  app.use(i18n);
   app.use(router);
+  app.use(i18n);
   app.provide(MAIN_LAYOUT_BREADCRUMB, async () => undefined);
-  cleanup = () => {
-    app.unmount();
-    host.remove();
-  };
   app.mount(host);
-  await nextTick();
-
-  const tabs = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]'));
-  expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
-    "场景总览",
-    "数据资产",
-    "项目管理",
-    "任务管理",
-  ]);
-  expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
-  expect(host.textContent).toContain("场景经营概览");
-
-  tabs[1]!.click();
-  await nextTick();
-  expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
-  const datasetPanel = host.querySelector(
-    `#${tabs[1]!.getAttribute("aria-controls")}`,
-  );
-  expect(datasetPanel?.textContent).toContain("数据资产概览");
-  expect(datasetPanel?.textContent).toContain("武汉城区多传感器路测数据集");
-  const search = datasetPanel?.querySelector<HTMLInputElement>("input");
-  expect(search).toBeDefined();
-  search!.value = "BEV";
-  search!.dispatchEvent(new Event("input", { bubbles: true }));
-  await nextTick();
-  expect(datasetPanel?.textContent).toContain("1 项场景关联记录");
-  expect(datasetPanel?.textContent).not.toContain("武汉城区多传感器路测数据集");
-  datasetPanel?.querySelector<HTMLButtonElement>(".sd-view")?.click();
-  await nextTick();
-  expect(document.body.querySelector(".ant-drawer")?.textContent).toContain(
-    "BEV Occupancy 稀疏场景样本库",
-  );
-
-  expect(document.body.querySelector(".ant-drawer")?.textContent).toContain(
-    "21480",
-  );
-  expect(document.body.querySelector(".ant-drawer")?.textContent).toContain(
-    "2026-08-18",
-  );
-  document.body.querySelector<HTMLButtonElement>(".ant-drawer-close")?.click();
-  await nextTick();
-  expect(document.body.querySelector(".ant-drawer-open")).toBeNull();
-  expect(search!.value).toBe("BEV");
-
-  for (const tab of tabs.slice(2)) {
-    tab.click();
+  try {
+    await vi.waitFor(() => expect(host.textContent).toContain("1862.65"));
+    expect(api.overview).toHaveBeenCalledWith(7);
+    const tabs = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]'));
+    tabs[1]!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("真实数据集"));
+    const datasetPanel = host.querySelector(".scenario-datasets")!;
+    expect(datasetPanel.textContent).toContain("3259.63");
+    expect(datasetPanel.textContent).toContain("1862.65 TB");
+    datasetPanel.querySelector<HTMLButtonElement>(".sd-view")!.click();
+    await vi.waitFor(() => {
+      const drawer = document.body.querySelector(".ant-drawer-open");
+      expect(drawer?.textContent).toContain("描述-");
+      expect(drawer?.textContent).toContain("关联项目0");
+      expect(drawer?.textContent).toContain("2026-10-15 10:00:00");
+      expect(drawer?.textContent).toContain("2026-10-16 11:15:30");
+    });
+    document.body
+      .querySelector<HTMLButtonElement>(".ant-drawer-close")!
+      .click();
+    await vi.waitFor(() =>
+      expect(document.body.querySelector(".ant-drawer-open")).toBeNull(),
+    );
+    expect(api.datasets).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ pageNo: 1 }),
+    );
+    tabs[2]!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("真实项目"));
+    host.querySelector<HTMLButtonElement>(".sp-name")!.click();
+    await vi.waitFor(() => {
+      const drawer = document.body.querySelector(
+        ".ant-drawer-open .sp-detail-fields",
+      );
+      expect(drawer?.textContent).toContain(
+        "项目列表真实项目项目类型数据标注数据规模(样本数)0项目创建人甲进度40%",
+      );
+      expect(drawer?.textContent).toContain("更新时间2026-10-15 10:10:10");
+    });
+    document.body
+      .querySelector(".sp-detail-fields")!
+      .closest(".ant-drawer")!
+      .querySelector<HTMLButtonElement>(".ant-drawer-close")!
+      .click();
+    expect(api.projects).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ pageNo: 1 }),
+    );
+    tabs[3]!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("真实任务"));
+    host.querySelector<HTMLButtonElement>(".st-name")!.click();
+    await vi.waitFor(() => {
+      const drawer = document.body.querySelector(
+        ".ant-drawer-open .st-detail-fields",
+      );
+      expect(drawer?.textContent).toContain("进度40%");
+      expect(drawer?.textContent).toContain(
+        "截止时间2026-11-18 09:30:45创建时间2026-11-01 00:00:00",
+      );
+    });
+    expect(api.tasks).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ pageNo: 1 }),
+    );
+    await router.push("/scenario-config/8");
     await nextTick();
-    expect(tab.getAttribute("aria-selected")).toBe("true");
-    const panel = host.querySelector(`#${tab.getAttribute("aria-controls")}`);
-    expect(panel?.textContent).toContain(tab.textContent!.trim());
-    expect(panel?.textContent).toContain("功能建设中");
+    await vi.waitFor(() => expect(api.overview).toHaveBeenCalledWith(8));
+  } finally {
+    app.unmount();
   }
-
-  await router.push({ name: "scenario-detail", params: { id: 8 } });
-  await nextTick();
-  expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
 });

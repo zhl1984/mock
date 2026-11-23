@@ -128,6 +128,7 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     className: "font-bold",
     width: 190,
     fixed: "left",
+    ellipsis: true,
   },
   {
     title: t("taskManagement.table.type"),

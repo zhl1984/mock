@@ -12,6 +12,22 @@ function dispatch(host: RoadMockHost, action: RoadAction) {
 }
 
 describe("道路 Mock 宿主边界", () => {
+  it("显式打开属性定位对象且不标脏，只读也可查看", () => {
+    const host = createRoadMockHost("task", "item", true);
+    const state = dispatch(host, {
+      type: "open-object-properties",
+      objectId: "car-2",
+    });
+    expect(state.objectId).toBe("car-2");
+    expect(state.dirty).toBe(false);
+    const unchanged = dispatch(host, {
+      type: "open-object-properties",
+      objectId: "missing",
+    });
+    expect(unchanged.context.revision).toBe(state.context.revision);
+    expect(unchanged.objectId).toBe("car-2");
+  });
+
   it("默认值保留 0、false、数组，快照不能通过引用篡改宿主", () => {
     const host = createRoadMockHost("task", "item", false);
     const state = host.snapshot();

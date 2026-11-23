@@ -16,7 +16,7 @@
         <a-textarea
           id="scenario-qc-content"
           :value="form.content"
-          :auto-size="compactContentAutoSize"
+          :rows="1"
           :maxlength="maxLength"
           :disabled="viewOnly"
           :status="inputStatus"
@@ -58,7 +58,7 @@
       </div>
       <a-textarea
         :value="form.content"
-        :auto-size="{ minRows: 6, maxRows: 10 }"
+        :rows="1"
         :maxlength="maxLength"
         :disabled="viewOnly"
         :status="inputStatus"
@@ -126,8 +126,6 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const maxLength = QUALITY_COMMENT_MAX_LENGTH;
-/** 内联批注从一行起按内容扩展，避免固定底部区域挤压上方属性。 */
-const compactContentAutoSize = { minRows: 1, maxRows: 3 };
 /** 两种模式共用表单模型与校验，仅外层间距和展示内容由模式决定。 */
 const rootClasses = computed(() =>
   props.compact

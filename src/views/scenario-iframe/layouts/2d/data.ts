@@ -1,3 +1,5 @@
+import dayjs from "dayjs";
+
 import type {
   DynamicFormField,
   DynamicFormFieldType,
@@ -223,30 +225,49 @@ export function toQualityHistoryItems(
       severityColor: record.issueLevel === "MUST_FIX" ? "red" : "gold",
       // 扁平质检记录未返回对象存续状态，2D 暂不标记对象已删除。
       objectDeleted: false,
-      // 2D 按审核人合并：同一审核人的全部记录放在一张卡片中。
-      // 审核人缺失时以记录 ID 兜底，避免把无法识别的记录并入同一张卡片。
+      // 扁平列表仅有审核人，缺失时用问题 ID 避免误合并。
       groupKey: record.createdByName?.trim() || `unknown-${record.id}`,
     };
   });
 }
 
-/** 新接口分别返回正在审核的问题和归档分组，沿用 2D 的展示及定位模型。 */
+/** 为正在审核及归档卡片生成批次时间和审核人，保留原问题 ID 用于定位。 */
 export function toQualityReviewHistoryItems(
   records: ScenarioIframeQualityReviewRecords,
   translate: (key: string) => string,
 ): QualityHistoryItem[] {
-  // current 可以为 null；空问题列表不能生成伪造的批注行。
-  const current = toQualityHistoryItems(
-    records.current?.issues ?? [],
-    translate,
-  ).map((item) => ({ ...item, groupKey: CURRENT_REVIEW_GROUP_KEY }));
-  const history = records.history.list.flatMap((group) =>
-    toQualityHistoryItems(group.issues, translate).map((item) => ({
+  const currentReview = records.current;
+  const currentIssues = currentReview?.issues ?? [];
+  let latestIssueTime = -Infinity;
+  for (const issue of currentIssues) {
+    // 正在审核没有归档时间，使用同批最新创建时间；无效日期不参与比较。
+    const createdAt = dayjs(issue.createdAt ?? null).valueOf();
+    if (createdAt > latestIssueTime) latestIssueTime = createdAt;
+  }
+  const currentTimeDisplay = formatDateTime(
+    Number.isFinite(latestIssueTime) ? latestIssueTime : null,
+  );
+  const current = toQualityHistoryItems(currentIssues, translate).map(
+    (item) => ({
+      ...item,
+      record: {
+        ...item.record,
+        reviewerName: currentReview?.reviewerName || item.record.reviewerName,
+      },
+      groupKey: CURRENT_REVIEW_GROUP_KEY,
+      groupTimeDisplay: currentTimeDisplay,
+    }),
+  );
+  const history = records.history.list.flatMap((group) => {
+    // 归档时间属于批次，搜索只留下部分意见时仍显示原时间。
+    const groupTimeDisplay = formatDateTime(group.recordTime);
+    return toQualityHistoryItems(group.issues, translate).map((item) => ({
       ...item,
       record: { ...item.record, reviewerName: group.reviewerName },
       // 同一审核人的不同审核批次保持独立，问题 ID 仍用于对象定位。
       groupKey: String(group.id),
-    })),
-  );
+      groupTimeDisplay,
+    }));
+  });
   return [...current, ...history];
 }

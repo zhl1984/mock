@@ -12,6 +12,7 @@ import type { Component } from "vue";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { formatAutoUnit, formatThousands } from "@/utils/format";
 import type { DashboardOverview } from "@/views/executive-dashboard/types";
+import OverviewMetricValue from "./OverviewMetricValue.vue";
 
 const props = defineProps<{ data: DashboardOverview | null }>();
 
@@ -67,7 +68,9 @@ const overviewItems = computed(() =>
         </div>
         <div>
           <div class="eo-label">{{ $t(item.label) }}</div>
-          <div class="eo-value font-xxl">{{ item.displayValue }}</div>
+          <div class="eo-value font-xxl">
+            <OverviewMetricValue :value="item.displayValue" />
+          </div>
         </div>
       </div>
     </div>

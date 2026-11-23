@@ -15,6 +15,8 @@ import {
   deleteLabelPropertyApi,
   deleteLabelTreeNodeApi,
   getLabelDetailApi,
+  getLabelTemplateAttributeOptionsApi,
+  getLabelTemplateLabelOptionsApi,
   saveLabelPropertyToolBindingsApi,
   updateLabelPropertyApi,
   updateLabelTreeNodeApi,
@@ -64,6 +66,69 @@ const backendDetail = {
 
 beforeEach(() => {
   Object.values(httpMocks).forEach((mock) => mock.mockReset());
+});
+
+describe("label template candidate API", () => {
+  it("queries template labels with optional filters and keeps documented IDs", async () => {
+    const options = [
+      {
+        templateId: 29,
+        templateName: "具身智能模板",
+        labels: [{ labelId: 101, labelName: "抓取商品", labelType: "NORMAL" }],
+      },
+    ];
+    httpMocks.get.mockResolvedValue({
+      data: { code: "0", message: "success", data: options },
+    });
+
+    await expect(
+      getLabelTemplateLabelOptionsApi({ keyword: "商品", dataTypeId: 7 }),
+    ).resolves.toEqual(options);
+    expect(httpMocks.get).toHaveBeenCalledWith(
+      "/label-templates/label-options",
+      {
+        params: { keyword: "商品", dataTypeId: 7 },
+        redirectOnNotFound: false,
+      },
+    );
+  });
+
+  it("queries attributes by label definition ID and preserves dynamic config", async () => {
+    const attributes = [
+      {
+        attributeId: 17,
+        attributeName: "数量",
+        config: { valueType: "NUMBER", constraint: { min: 0, max: 100 } },
+      },
+      { attributeId: 19, attributeName: "备注", config: null },
+    ];
+    httpMocks.get.mockResolvedValue({
+      data: { code: "0", message: "success", data: attributes },
+    });
+
+    await expect(getLabelTemplateAttributeOptionsApi(101)).resolves.toEqual(
+      attributes,
+    );
+    expect(httpMocks.get).toHaveBeenCalledWith(
+      "/label-templates/labels/101/attributes",
+      { redirectOnNotFound: false },
+    );
+  });
+
+  it("returns empty candidates and rejects business errors", async () => {
+    httpMocks.get
+      .mockResolvedValueOnce({
+        data: { code: "0", message: "success", data: [] },
+      })
+      .mockResolvedValueOnce({
+        data: { code: "160017", message: "可信规则所属标签不合法", data: null },
+      });
+
+    await expect(getLabelTemplateLabelOptionsApi()).resolves.toEqual([]);
+    await expect(getLabelTemplateAttributeOptionsApi(999)).rejects.toThrow(
+      "可信规则所属标签不合法",
+    );
+  });
 });
 
 describe("label node API", () => {

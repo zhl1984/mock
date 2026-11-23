@@ -114,6 +114,20 @@ export function useRoadPanel(
       panel.state.value?.allowMultipleAnnotationsPerObject ?? false,
   });
   const { state } = panel;
+  // 仅 road 扩展属性入口；捕获渲染版本，过期回调仍由 dispatch 拒绝。
+  const view = computed(() => {
+    const context = state.value?.context;
+    return {
+      ...panel.view.value,
+      objectEvents: {
+        ...panel.view.value.objectEvents,
+        "property-edit": (objectId: string | number) => {
+          if (context)
+            dispatch({ type: "open-object-properties", objectId }, context);
+        },
+      },
+    };
+  });
   const mock = shallowRef<RoadMockHost | null>(null);
   const busy = ref(false);
   const failNextSave = ref(false);
@@ -196,6 +210,7 @@ export function useRoadPanel(
       "copy-track-id",
       "select-label",
       "select-object",
+      "open-object-properties",
       "select-annotation",
       "label-visibility",
       "object-visibility",
@@ -213,6 +228,12 @@ export function useRoadPanel(
     )
       return;
     if (action.type === "open-quality-comment" && !quality) return;
+    // 只打开当前快照内真实对象；宿主仍需以同一上下文再次确认目标。
+    if (
+      action.type === "open-object-properties" &&
+      !state.value.objects.some((object) => object.id === action.objectId)
+    )
+      return;
     if (action.type === "update-result-filters" && resultFiltersDisabled.value)
       return;
     if (
@@ -354,6 +375,7 @@ export function useRoadPanel(
 
   return {
     ...panel,
+    view,
     state,
     resultFilters,
     resultFiltersDisabled,

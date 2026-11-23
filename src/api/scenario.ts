@@ -73,6 +73,10 @@ export interface ScenarioDataset {
   description: string | null;
   storageBytes: number | null;
   itemCount: number | null;
+  /** 引用当前数据集的关联项目数量。 */
+  projectReferenceCount: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface ScenarioDatasets {
@@ -87,9 +91,9 @@ export type ScenarioProjectStatus =
   | "COMPLETED"
   | "FAILED";
 
-/** 项目仅支持按更新时间或完成进度排序。 */
+/** 项目支持状态多选，仅支持按更新时间或完成进度排序。 */
 export interface ScenarioProjectsQuery extends ScenarioDetailPageQuery {
-  projectStatus?: ScenarioProjectStatus;
+  projectStatus?: ScenarioProjectStatus | ScenarioProjectStatus[];
   sortField?: "updatedAt" | "progressPercent";
   asc?: boolean;
 }
@@ -107,8 +111,10 @@ export interface ScenarioProject {
   id: number;
   projectCode: string;
   projectName: string;
+  projectTypeCategory: string;
+  dataCount: number;
   createdBy: number | null;
-  creatorName: string | null;
+  creatorName: string;
   progressPercent: number;
   projectStatus: ScenarioProjectStatus;
   createdAt: string;
@@ -125,8 +131,8 @@ export type ScenarioTaskStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED";
 
 /** 任务仅支持按样本数或进度排序；不传排序字段时由后端按 ID 倒序。 */
 export interface ScenarioTasksQuery extends ScenarioDetailPageQuery {
-  taskType?: ScenarioTaskType;
-  status?: ScenarioTaskStatus;
+  taskType?: ScenarioTaskType | ScenarioTaskType[];
+  status?: ScenarioTaskStatus | ScenarioTaskStatus[];
   sortField?: "sampleTotal" | "progressPercent";
   asc?: boolean;
 }
@@ -150,6 +156,7 @@ export interface ScenarioTask {
   sampleTotal: number;
   progressPercent: number;
   status: ScenarioTaskStatus;
+  endAt: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -233,7 +240,7 @@ export function getScenarioDatasetsApi(
   });
 }
 
-/** 获取项目全场景统计及条件分页列表。 */
+/** 获取项目统计及分页列表，状态数组按后端协议使用逗号分隔。 */
 export function getScenarioProjectsApi(
   id: number,
   query: ScenarioProjectsQuery = {},
@@ -242,7 +249,9 @@ export function getScenarioProjectsApi(
     pageNo: query.pageNo ?? 1,
     pageSize: query.pageSize ?? 10,
     keyword: query.keyword?.trim() || undefined,
-    projectStatus: query.projectStatus,
+    projectStatus: Array.isArray(query.projectStatus)
+      ? query.projectStatus.join(",") || undefined
+      : query.projectStatus,
     sortField: query.sortField,
     asc: query.asc,
   });
@@ -257,8 +266,12 @@ export function getScenarioTasksApi(
     pageNo: query.pageNo ?? 1,
     pageSize: query.pageSize ?? 10,
     keyword: query.keyword?.trim() || undefined,
-    taskType: query.taskType,
-    status: query.status,
+    taskType: Array.isArray(query.taskType)
+      ? query.taskType.join(",") || undefined
+      : query.taskType,
+    status: Array.isArray(query.status)
+      ? query.status.join(",") || undefined
+      : query.status,
     sortField: query.sortField,
     asc: query.asc,
   });

@@ -14,7 +14,7 @@
           </h1>
           <a-button
             type="text"
-            class="slp-icon-button"
+            class="slp-icon-button font-lg"
             :title="$t('scenarioIframeLayout.close')"
             :aria-label="$t('scenarioIframeLayout.close')"
             @click="handleClose"
@@ -421,6 +421,11 @@ function handleFilter() {
   box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
 }
 
+.scenario-label-panel:not(.scenario-label-panel--compact) {
+  box-sizing: border-box;
+  border: 1px solid var(--dm-border-2);
+}
+
 .slp-loading {
   width: 100%;
   height: 100%;
@@ -435,8 +440,6 @@ function handleFilter() {
   flex-direction: column;
   overflow: hidden;
   background: var(--dm-bg-container);
-  /* 内描边不占布局宽度，保证标题栏与 308px 卡片等宽。 */
-  box-shadow: inset -1px 0 var(--dm-border-2);
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact)) .slp-header {
@@ -446,7 +449,7 @@ function handleFilter() {
   flex: 0 0 55px;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
+  padding: 0 8px 0 16px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 
@@ -468,7 +471,6 @@ function handleFilter() {
   align-items: center;
   justify-content: center;
   padding: 0;
-  font-size: 0.2rem;
   line-height: 1;
 }
 

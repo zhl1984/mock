@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import {
+  getScenarioDatasetsApi,
+  type ScenarioDataset,
+  type ScenarioDatasets,
+} from "@/api/scenario";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
+import { formatDateTime } from "@/utils/format";
 import { useI18n } from "vue-i18n";
 import { theme } from "ant-design-vue";
 import {
@@ -11,63 +20,125 @@ import {
   SearchOutlined,
   ThunderboltFilled,
 } from "@ant-design/icons-vue";
-import { scenarioDatasetMock, type ScenarioDatasetMock } from "../mock";
+const route = useRoute();
+const result = ref<ScenarioDatasets | null>(null);
+const loading = ref(false);
+const page = ref(1);
+const pageSize = ref(10);
+let requestId = 0;
+
+/** Load the server page and keep statistics independent from the current search. */
+async function loadDatasets(): Promise<void> {
+  const currentRequest = ++requestId;
+  const id = Number(route.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    // 无效场景 ID 会使之前的请求失效，同时结束加载状态。
+    loading.value = false;
+    return;
+  }
+  loading.value = true;
+  try {
+    const data = await getScenarioDatasetsApi(id, {
+      pageNo: page.value,
+      pageSize: pageSize.value,
+      keyword: search.value,
+    });
+    if (currentRequest === requestId) result.value = data;
+  } catch {
+    // 接口层已提示请求错误，保留上次成功加载的数据。
+    return;
+  } finally {
+    if (currentRequest === requestId) loading.value = false;
+  }
+}
+
+/** Start a new server search from the first page. */
+function handleSearch(): void {
+  page.value = 1;
+  void loadDatasets();
+}
+/** Keep the current page when the page size is unchanged. */
+function handlePage(next: number, size: number): void {
+  page.value = next;
+  pageSize.value = size;
+  void loadDatasets();
+}
 
 const { t } = useI18n();
+
+/** 与项目列表使用同一套分页计数文案。 */
+function showPaginationTotal(
+  total: number,
+  [start, end]: [number, number],
+): string {
+  return t("ruleCenter.pagination", { start, end, total });
+}
 const { token } = theme.useToken();
 const search = ref("");
-const selectedDataset = ref<ScenarioDatasetMock | null>(null);
-// 详情展示无千分位整数，卡片继续保留原有格式。
-const detailSamples = computed(
-  () => selectedDataset.value?.samples.replaceAll(",", "") ?? "",
+const selectedDataset = ref<ScenarioDataset | null>(null);
+// 空描述包括空字符串及纯空白文本，统一使用页面空值占位。
+const detailDescription = computed(() =>
+  selectedDataset.value?.description?.trim()
+    ? selectedDataset.value.description
+    : DEFAULT_EMPTY_TEXT,
 );
+watch(
+  () => route.params.id,
+  () => {
+    result.value = null;
+    selectedDataset.value = null;
+    page.value = 1;
+    void loadDatasets();
+  },
+  { immediate: true },
+);
+/** 统计及单条记录按约定容量公式保留两位小数，未知容量保留为空值。 */
+function formatStorage(
+  bytes: number | null | undefined,
+  includeUnit = true,
+): string {
+  if (bytes == null) return DEFAULT_EMPTY_TEXT;
+  const amount = (bytes / 1024 ** 3).toFixed(2);
+  return includeUnit ? `${amount} TB` : amount;
+}
 const metrics = computed(() => [
   {
     key: "total",
     label: t("scenarioDetail.datasetsPage.metrics.total"),
-    value: "26.4",
-    unit: "TB",
+    value: formatStorage(result.value?.statistics.storageBytes, false),
+    unit: result.value?.statistics.storageBytes == null ? undefined : "TB",
     icon: DatabaseFilled,
   },
   {
     key: "linked",
     label: t("scenarioDetail.datasetsPage.metrics.linked"),
-    value: "38",
+    value: result.value?.statistics.datasetCount ?? 0,
     icon: AppstoreFilled,
   },
   {
     key: "ready",
     label: t("scenarioDetail.datasetsPage.metrics.ready"),
-    value: "31",
+    value: result.value?.statistics.availableCount ?? 0,
     icon: ThunderboltFilled,
   },
   {
     key: "parsing",
     label: t("scenarioDetail.datasetsPage.metrics.parsing"),
-    value: "4",
+    value: result.value?.statistics.parsingCount ?? 0,
     icon: FileTextFilled,
   },
   {
     key: "pending",
     label: t("scenarioDetail.datasetsPage.metrics.pending"),
-    value: "3",
+    value: result.value?.statistics.pendingCount ?? 0,
     icon: CheckCircleFilled,
   },
 ]);
 
-/** 搜索演示记录的名称、类型和关联场景。 */
-const filteredDatasets = computed(() => {
-  const keyword = search.value.trim().toLocaleLowerCase();
-  if (!keyword) return scenarioDatasetMock;
-  return scenarioDatasetMock.filter((dataset) =>
-    [dataset.name, dataset.type, dataset.association].some((value) =>
-      value.toLocaleLowerCase().includes(keyword),
-    ),
-  );
-});
+const datasets = computed(() => result.value?.page.list ?? []);
 
-/** 展示当前演示记录的详情。 */
-function handleViewDataset(dataset: ScenarioDatasetMock): void {
+/** 展示当前接口记录的详情。 */
+function handleViewDataset(dataset: ScenarioDataset): void {
   selectedDataset.value = dataset;
 }
 
@@ -79,146 +150,181 @@ function handleCloseDataset(): void {
 
 <template>
   <section class="scenario-datasets">
-    <h2 class="sd-section-title font-xl font-bold">
-      {{ t("scenarioDetail.datasetsPage.overviewTitle") }}
-    </h2>
-    <a-card
-      class="sd-overview"
-      :bordered="false"
-      :style="{ boxShadow: token.boxShadowTertiary }"
-    >
-      <div class="sd-metrics">
-        <div
-          v-for="metric in metrics"
-          :key="metric.key"
-          class="sd-metric flex-center gap-16"
-        >
-          <span class="sd-metric-icon flex-center font-xl" aria-hidden="true"
-            ><component :is="metric.icon"
-          /></span>
-          <div class="sd-metric-copy">
-            <div class="sd-metric-label font-xs m-b-4">{{ metric.label }}</div>
-            <div class="sd-metric-value-row items-end gap-4">
-              <span class="sd-metric-value font-xxl">{{ metric.value }}</span>
-              <span v-if="metric.unit" class="sd-metric-unit font-xs">{{
-                metric.unit
-              }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </a-card>
-
-    <section
-      class="sd-list-section"
-      :style="{ boxShadow: token.boxShadowTertiary }"
-    >
-      <div class="sd-list-header">
-        <div class="sd-list-heading items-center gap-8">
-          <h2 class="font-xl font-bold m-0">
-            {{ t("scenarioDetail.datasetsPage.listTitle") }}
-          </h2>
-          <span class="sd-record-count font-xs">{{
-            t("scenarioDetail.datasetsPage.recordCount", {
-              count: filteredDatasets.length,
-            })
-          }}</span>
-        </div>
-        <a-input
-          v-model:value="search"
-          class="sd-search"
-          size="large"
-          allow-clear
-          :placeholder="t('scenarioDetail.datasetsPage.searchPlaceholder')"
-        >
-          <template #prefix><SearchOutlined /></template>
-        </a-input>
-      </div>
-      <div v-if="filteredDatasets.length" class="sd-grid">
-        <a-card
-          v-for="dataset in filteredDatasets"
-          :key="dataset.id"
-          class="sd-dataset-card"
-          :style="{ boxShadow: token.boxShadowTertiary }"
-        >
-          <span class="sd-dataset-icon flex-center font-xl" aria-hidden="true"
-            ><DatabaseOutlined
-          /></span>
-          <h3 class="sd-dataset-name font-md font-bold">
-            {{ dataset.name }}
-          </h3>
-          <p class="sd-description font-xs">{{ dataset.description }}</p>
-          <div class="sd-dataset-stats">
-            <div>
-              <strong class="font-base">{{ dataset.size }}</strong
-              ><span class="font-xs">{{
-                t("scenarioDetail.datasetsPage.size")
-              }}</span>
-            </div>
-            <div>
-              <strong class="font-base">{{ dataset.samples }}</strong
-              ><span class="font-xs">{{
-                t("scenarioDetail.datasetsPage.samples")
-              }}</span>
-            </div>
-          </div>
-          <a-button
-            type="link"
-            class="sd-view"
-            @click="handleViewDataset(dataset)"
-            >{{ t("scenarioDetail.datasetsPage.view") }}</a-button
-          >
-        </a-card>
-      </div>
-      <a-empty v-else :description="t('scenarioDetail.datasetsPage.empty')" />
-    </section>
-    <a-drawer
-      :open="selectedDataset !== null"
-      :title="t('scenarioDetail.datasetsPage.detailTitle')"
-      placement="right"
-      width="min(520px, 100vw)"
-      :body-style="{ padding: '24px' }"
-      @close="handleCloseDataset"
-    >
-      <a-descriptions
-        v-if="selectedDataset"
-        class="sd-detail-fields"
-        bordered
-        :column="1"
+    <a-spin :spinning="loading">
+      <h2 class="sd-section-title font-xl font-bold">
+        {{ t("scenarioDetail.datasetsPage.overviewTitle") }}
+      </h2>
+      <a-card
+        class="sd-overview"
+        :bordered="false"
+        :style="{ boxShadow: token.boxShadowTertiary }"
       >
-        <a-descriptions-item
-          :label="t('scenarioDetail.datasetsPage.listTitle')"
-          >{{ selectedDataset.name }}</a-descriptions-item
+        <div class="sd-metrics">
+          <div
+            v-for="metric in metrics"
+            :key="metric.key"
+            class="sd-metric flex-center gap-16"
+          >
+            <span class="sd-metric-icon flex-center font-xl" aria-hidden="true"
+              ><component :is="metric.icon"
+            /></span>
+            <div class="sd-metric-copy">
+              <div class="sd-metric-label font-xs m-b-4">
+                {{ metric.label }}
+              </div>
+              <div class="sd-metric-value-row items-end gap-4">
+                <span class="sd-metric-value font-xxl">{{ metric.value }}</span>
+                <span v-if="metric.unit" class="sd-metric-unit font-xs">{{
+                  metric.unit
+                }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </a-card>
+
+      <section
+        class="sd-list-section"
+        :style="{ boxShadow: token.boxShadowTertiary }"
+      >
+        <div class="sd-list-header">
+          <div class="sd-list-heading items-end gap-8">
+            <h2 class="font-xl font-bold m-0">
+              {{ t("scenarioDetail.datasetsPage.listTitle") }}
+            </h2>
+            <span class="sd-record-count font-xs">{{
+              t("scenarioDetail.datasetsPage.recordCount", {
+                count: result?.page.total ?? 0,
+              })
+            }}</span>
+          </div>
+          <a-input
+            v-model:value="search"
+            class="sd-search"
+            size="large"
+            allow-clear
+            :placeholder="t('scenarioDetail.datasetsPage.searchPlaceholder')"
+            @press-enter="handleSearch"
+            @change="handleSearch"
+          >
+            <template #prefix><SearchOutlined /></template>
+          </a-input>
+        </div>
+        <div v-if="datasets.length" class="sd-grid">
+          <a-card
+            v-for="dataset in datasets"
+            :key="dataset.id"
+            class="sd-dataset-card"
+            :style="{ boxShadow: token.boxShadowTertiary }"
+          >
+            <span class="sd-dataset-icon flex-center font-xl" aria-hidden="true"
+              ><DatabaseOutlined
+            /></span>
+            <h3 class="sd-dataset-name font-md font-bold">
+              {{ dataset.name }}
+            </h3>
+            <p class="sd-description font-xs">
+              {{ dataset.description ?? DEFAULT_EMPTY_TEXT }}
+            </p>
+            <div class="sd-dataset-stats">
+              <div>
+                <strong class="font-md">{{
+                  formatStorage(dataset.storageBytes)
+                }}</strong
+                ><span class="font-xs">{{
+                  t("scenarioDetail.datasetsPage.size")
+                }}</span>
+              </div>
+              <div>
+                <strong class="font-md">{{
+                  dataset.itemCount ?? DEFAULT_EMPTY_TEXT
+                }}</strong
+                ><span class="font-xs">{{
+                  t("scenarioDetail.datasetsPage.samples")
+                }}</span>
+              </div>
+            </div>
+            <a-button
+              type="link"
+              class="sd-view"
+              @click="handleViewDataset(dataset)"
+              >{{ t("scenarioDetail.datasetsPage.view") }}</a-button
+            >
+          </a-card>
+        </div>
+        <a-empty v-else :description="t('scenarioDetail.datasetsPage.empty')" />
+        <div class="sd-pagination justify-end">
+          <a-pagination
+            :current="page"
+            :page-size="pageSize"
+            :page-size-options="TABLE_PAGE_SIZE_OPTIONS"
+            :total="result?.page.total ?? 0"
+            :show-total="showPaginationTotal"
+            show-size-changer
+            @change="handlePage"
+          />
+        </div>
+      </section>
+      <a-drawer
+        :open="selectedDataset !== null"
+        :title="t('scenarioDetail.datasetsPage.detailTitle')"
+        placement="right"
+        width="min(520px, 100vw)"
+        :body-style="{ padding: '24px' }"
+        @close="handleCloseDataset"
+      >
+        <a-descriptions
+          v-if="selectedDataset"
+          class="sd-detail-fields"
+          bordered
+          :column="1"
         >
-        <a-descriptions-item
-          :label="t('scenarioDetail.datasetsPage.description')"
-          >{{ selectedDataset.description }}</a-descriptions-item
-        >
-        <a-descriptions-item
-          :label="t('scenarioDetail.datasetsPage.samples')"
-          >{{ detailSamples }}</a-descriptions-item
-        >
-        <a-descriptions-item :label="t('scenarioDetail.datasetsPage.size')">{{
-          selectedDataset.size
-        }}</a-descriptions-item>
-        <a-descriptions-item
-          :label="t('scenarioDetail.datasetsPage.projectCount')"
-          >{{ selectedDataset.projectCount }}</a-descriptions-item
-        >
-        <a-descriptions-item
-          :label="t('scenarioDetail.datasetsPage.createdAt')"
-          >{{ selectedDataset.createdAt }}</a-descriptions-item
-        >
-        <a-descriptions-item
-          :label="t('scenarioDetail.datasetsPage.updatedAt')"
-          >{{ selectedDataset.updatedAt }}</a-descriptions-item
-        >
-      </a-descriptions>
-    </a-drawer>
+          <a-descriptions-item
+            :label="t('scenarioDetail.datasetsPage.listTitle')"
+            >{{ selectedDataset.name }}</a-descriptions-item
+          >
+          <a-descriptions-item
+            :label="t('scenarioDetail.datasetsPage.description')"
+            >{{ detailDescription }}</a-descriptions-item
+          >
+          <a-descriptions-item
+            :label="t('scenarioDetail.datasetsPage.samples')"
+            >{{
+              selectedDataset.itemCount ?? DEFAULT_EMPTY_TEXT
+            }}</a-descriptions-item
+          >
+          <a-descriptions-item :label="t('scenarioDetail.datasetsPage.size')">{{
+            formatStorage(selectedDataset.storageBytes)
+          }}</a-descriptions-item>
+          <a-descriptions-item
+            :label="t('scenarioDetail.datasetsPage.projectCount')"
+            >{{
+              selectedDataset.projectReferenceCount ?? DEFAULT_EMPTY_TEXT
+            }}</a-descriptions-item
+          >
+          <a-descriptions-item
+            :label="t('scenarioDetail.datasetsPage.createdAt')"
+            >{{
+              formatDateTime(selectedDataset.createdAt)
+            }}</a-descriptions-item
+          >
+          <a-descriptions-item
+            :label="t('scenarioDetail.datasetsPage.updatedAt')"
+            >{{
+              formatDateTime(selectedDataset.updatedAt)
+            }}</a-descriptions-item
+          >
+        </a-descriptions>
+      </a-drawer>
+    </a-spin>
   </section>
 </template>
 
 <style scoped lang="less">
+.sd-pagination {
+  margin-top: 8px;
+}
+
 .scenario-datasets {
   min-width: 0;
 }
@@ -311,7 +417,7 @@ function handleCloseDataset(): void {
 .sd-dataset-card :deep(.ant-card-body) {
   display: flex;
   flex-direction: column;
-  min-height: 298px;
+  min-height: 288px;
   padding: 20px;
 }
 .sd-dataset-icon {
@@ -335,7 +441,7 @@ function handleCloseDataset(): void {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-top: auto;
+  margin-top: 24px;
 }
 .sd-dataset-stats div {
   display: flex;

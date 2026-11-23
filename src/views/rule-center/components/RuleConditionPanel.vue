@@ -2,9 +2,10 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons-vue";
-import type { LabelAttribute } from "@/api/label";
+import type { LabelAttributeCandidate } from "@/api/label";
 import type { RuleLogic, RuleOperator } from "@/api/rule";
 import {
+  getPropertyType,
   resetConditionItem,
   type ConditionFormGroup,
   type ConditionValueModel,
@@ -12,7 +13,7 @@ import {
 
 const props = defineProps<{
   modelValue: ConditionFormGroup;
-  properties: LabelAttribute[];
+  properties: LabelAttributeCandidate[];
   variant: "while" | "then";
   disabled?: boolean;
   invalid?: boolean;
@@ -42,7 +43,7 @@ const displayVariant = computed(() =>
 const isMultiple = (operator: RuleOperator) =>
   operator === "IN" || operator === "NOT_IN";
 const getProperty = (id?: string | number) =>
-  props.properties.find((item) => item.id === id);
+  props.properties.find((item) => item.attributeId === id);
 function updateGroup(next: Partial<ConditionFormGroup>): void {
   group.value = { ...group.value, ...next };
 }
@@ -61,7 +62,7 @@ function removeItem(index: number): void {
 function changeProperty(index: number, id: string | number): void {
   const conditions = [...group.value.conditions];
   const property = getProperty(id);
-  conditions[index] = resetConditionItem(id, property?.config.valueType);
+  conditions[index] = resetConditionItem(id, getPropertyType(property));
   updateGroup({ conditions });
 }
 function changeOperator(index: number, operator: RuleOperator): void {
@@ -88,14 +89,20 @@ function handleTextValueChange(index: number, event: Event): void {
   const property = getProperty(item?.labelAttributeId);
   const value = (event.target as HTMLInputElement).value;
   changeValue(index, {
-    kind: property?.config.valueType === "JSON" ? "json" : "text",
+    kind: getPropertyType(property) === "JSON" ? "json" : "text",
     value,
   });
 }
 
 /** 将接口枚举原始值转换为 Select 可使用的选项。 */
 function getEnumOptions(id?: string | number) {
-  return getProperty(id)?.config.constraint.options ?? [];
+  const options = getProperty(id)?.config?.constraint?.options ?? [];
+  return options.flatMap((item) => {
+    if (typeof item === "string") return [{ value: item, label: item }];
+    return typeof item?.value === "string"
+      ? [{ value: item.value, label: item.label ?? item.value }]
+      : [];
+  });
 }
 </script>
 
@@ -146,8 +153,8 @@ function getEnumOptions(id?: string | number) {
           >
             <a-select-option
               v-for="property in properties"
-              :key="property.id"
-              :value="property.id"
+              :key="property.attributeId"
+              :value="property.attributeId"
               >{{ property.attributeName }}</a-select-option
             >
           </a-select>

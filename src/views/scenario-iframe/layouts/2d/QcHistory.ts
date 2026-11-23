@@ -95,7 +95,7 @@ export const TwoDQcHistory = defineComponent({
         ...attrs,
         loading: initialLoading.value,
         items: items.value,
-        // 2D 审核批注按同一批审核合并成卡片，其他工作台接入时可自行决定。
+        // 2D 归档批注按审核批次成卡，卡头共用同一个归档时间。
         groupByReview: true,
         titleKey: "scenarioIframeLayout.reviewComments",
         // 2D 质检历史标题栏提供样本批注入口，点击后通知宿主打开弹窗。

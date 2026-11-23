@@ -7,13 +7,13 @@
     class="scenario-property-panel"
     :class="{ 'scenario-property-panel--identity': showObjectIdentity }"
   >
-    <header class="spp-header flex-between" :class="headerSpacingClass">
+    <header class="spp-header flex-between">
       <h1 class="spp-title font-md font-bold">
         {{ $t("scenarioIframeLayout.objectProperty") }}
       </h1>
       <a-button
         type="text"
-        class="spp-icon-button"
+        class="spp-icon-button font-lg"
         :title="$t('scenarioIframeLayout.close')"
         :aria-label="$t('scenarioIframeLayout.close')"
         @click="handleClose"
@@ -183,9 +183,6 @@ const identity = ref<ScenarioPropertySnapshot["identity"]>(
 // 名称草稿与宿主确认值分离，避免逐字修改画布、对象列表及撤销记录。
 const objectNameDraft = ref(identity.value?.objectName ?? "");
 const objectNameEditing = ref(false);
-const headerSpacingClass = computed(() =>
-  props.showObjectIdentity ? "pd-x-16" : "pd-x-24",
-);
 const labelOptions = ref<NonNullable<ScenarioPropertySnapshot["labelOptions"]>>(
   props.initialSnapshot?.labelOptions ?? [],
 );
@@ -347,7 +344,7 @@ async function resolveItemName(taskId: string, itemId: number) {
   return itemName;
 }
 
-/** 将受控表单和目标转换为 1.8 质检问题接口参数。 */
+/** 将受控表单和目标转换为质检问题参数，2D 对象必须关联已保存标注。 */
 function buildQualityIssueInput(
   itemId: number,
   itemName: string,
@@ -361,8 +358,17 @@ function buildQualityIssueInput(
     description: qualityForm.value.content.trim(),
   };
   if (target.scope === "OBJECT") {
-    input.trackId = String(target.objectId);
     input.annotationObjectName = target.objectName;
+    if (route.params.scenarioType === "2d") {
+      const annotationObjectId = toPositiveInteger(target.annotationObjectId);
+      if (annotationObjectId === undefined) {
+        throw new Error(t("scenarioQuality.annotationNotSaved"));
+      }
+      input.annotationObjectId = annotationObjectId;
+      return input;
+    }
+    // 其他工作台继续沿用轨迹与框 ID 的关联规则。
+    input.trackId = String(target.objectId);
     const annotationObjectId = target.annotationIds
       .map(toPositiveInteger)
       .find((id) => id !== undefined);
@@ -568,6 +574,7 @@ async function handleQualitySave() {
 .scenario-property-panel {
   --spp-header-height: 55px;
   display: flex;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
   max-height: 100%;
@@ -577,18 +584,20 @@ async function handleQualitySave() {
   overflow: hidden;
   color: var(--dm-text);
   background: var(--dm-bg-container);
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
-}
-
-.scenario-property-panel--identity {
+  border: 1px solid var(--dm-border-2);
   border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
 }
 
 .spp-header {
   box-sizing: border-box;
   flex: 0 0 var(--spp-header-height);
+  padding: 0 8px 0 24px;
   border-bottom: 1px solid var(--dm-border-2);
+}
+
+.scenario-property-panel--identity .spp-header {
+  padding-left: 16px;
 }
 
 .spp-title {
@@ -604,7 +613,6 @@ async function handleQualitySave() {
   justify-content: center;
   padding: 0;
   color: var(--dm-text-2);
-  font-size: 0.2rem;
   line-height: 1;
 }
 

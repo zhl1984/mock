@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import { getScenarioOverviewApi, type ScenarioOverview } from "@/api/scenario";
 import { useI18n } from "vue-i18n";
 import { theme } from "ant-design-vue";
 import {
@@ -8,70 +10,111 @@ import {
   ThunderboltFilled,
   RobotFilled,
 } from "@ant-design/icons-vue";
-import { scenarioOverviewMock } from "../mock";
+
+const route = useRoute();
+const overview = ref<ScenarioOverview | null>(null);
+const loading = ref(false);
+const failed = ref(false);
+
+/** Reload the active scene and discard responses from a previous route. */
+watch(
+  () => route.params.id,
+  async (value, _old, onCleanup) => {
+    let stale = false;
+    onCleanup(() => {
+      stale = true;
+    });
+    overview.value = null;
+    failed.value = false;
+    const id = Number(value);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      failed.value = true;
+      return;
+    }
+    loading.value = true;
+    try {
+      const data = await getScenarioOverviewApi(id);
+      if (!stale) overview.value = data;
+    } catch {
+      if (!stale) failed.value = true;
+    } finally {
+      if (!stale) loading.value = false;
+    }
+  },
+  { immediate: true },
+);
 
 const { t } = useI18n();
 const { token } = theme.useToken();
-// 容量固定展示一位小数的 TB，与参考图保持一致；其余指标保留整数。
+// 容量沿用数据资产页的转换公式，保留两位小数；其余指标保留整数。
 const metrics = computed(() => [
   {
     key: "storage",
     label: t("scenarioDetail.metrics.storage"),
-    value: (scenarioOverviewMock.storageBytes / 1e12).toFixed(1),
+    value: ((overview.value?.storageBytes ?? 0) / 1024 ** 3).toFixed(2),
     unit: t("scenarioDetail.storageUnit"),
     icon: DatabaseFilled,
   },
   {
     key: "projects",
     label: t("scenarioDetail.metrics.projects"),
-    value: scenarioOverviewMock.projectCount,
+    value: overview.value?.projectCount ?? 0,
     icon: AppstoreFilled,
   },
   {
     key: "tasks",
     label: t("scenarioDetail.metrics.tasks"),
-    value: scenarioOverviewMock.taskCount,
+    value: overview.value?.taskCount ?? 0,
     icon: ThunderboltFilled,
   },
   {
     key: "models",
     label: t("scenarioDetail.metrics.models"),
-    value: scenarioOverviewMock.iterationModelCount,
+    value: overview.value?.iterationModelCount ?? 0,
     icon: RobotFilled,
   },
 ]);
 </script>
 
 <template>
-  <a-card
-    class="scenario-overview"
-    :bordered="false"
-    :style="{ boxShadow: token.boxShadowTertiary }"
-  >
-    <h2 class="font-xl font-bold m-0">
-      {{ t("scenarioDetail.overviewTitle") }}
-    </h2>
-    <div class="so-metrics">
-      <div
-        v-for="metric in metrics"
-        :key="metric.key"
-        class="so-metric flex-center gap-16"
-      >
-        <span class="so-icon flex-center font-xl" aria-hidden="true">
-          <component :is="metric.icon" />
-        </span>
-        <div>
-          <div class="so-label font-xs m-b-4">{{ metric.label }}</div>
-          <div class="items-end gap-4">
-            <span class="so-value font-xxl">{{ metric.value }}</span>
-            <span v-if="metric.unit" class="so-unit font-xs">{{
-              metric.unit
-            }}</span>
+  <a-spin :spinning="loading">
+    <a-card
+      class="scenario-overview"
+      :bordered="false"
+      :style="{ boxShadow: token.boxShadowTertiary }"
+    >
+      <h2 class="font-xl font-bold m-0">
+        {{ t("scenarioDetail.overviewTitle") }}
+      </h2>
+      <a-result
+        v-if="failed"
+        status="error"
+        :title="t('scenarioConfig.feedback.loadFailed')"
+      />
+      <div v-else class="so-metrics">
+        <template v-if="overview">
+          <div
+            v-for="metric in metrics"
+            :key="metric.key"
+            class="so-metric flex-center gap-16"
+          >
+            <span class="so-icon flex-center font-xl" aria-hidden="true">
+              <component :is="metric.icon" />
+            </span>
+            <div>
+              <div class="so-label font-xs m-b-4">{{ metric.label }}</div>
+              <div class="items-end gap-4">
+                <span class="so-value font-xxl">{{ metric.value }}</span>
+                <span v-if="metric.unit" class="so-unit font-xs">{{
+                  metric.unit
+                }}</span>
+              </div>
+            </div>
           </div>
-        </div>
+        </template>
       </div>
-    </div>
-  </a-card>
+    </a-card>
+  </a-spin>
 </template>
 
 <style scoped lang="less">

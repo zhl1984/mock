@@ -29,7 +29,7 @@ LabelForm 增加可选 `expandedKeys` 展示覆盖参数，供调用方在搜索
 - 对象行公共展示字段只有标识、名称和可见状态；序号、来源标记和标注明细属于平台差异，通过 `prefix`、`suffix` 作用域插槽由各工作台自行渲染，插槽参数使用调用方自己的对象类型，不把平台字段塞进公共模型。
 - 标签层对象数量统一显示为 `(x)`，不附加“个对象”等文字；数量仍由 layout 聚合传入。
 - Demo 使用公共 ObjectForm 时，由 `layouts/demo/LabelPanel.vue` 的 `suffix` 插槽渲染对象关联的标注名称，关联键直接读取同一份 `state.objects[].annotations`，名称从 `state.annotations` 读取并随场景编辑同步更新；名称缺失时显示真实 ID，悬停提示始终保留 ID。场景 `ANNOTATIONS_SYNC` 新增后按布局的 `allowMultipleAnnotationsPerObject` 策略立即出现在当前对象或当前标签的新对象下；场景删除后移除明细；切换原 Demo / templates 不重建对象关系。明细选择和删除复用布局已有处理函数及通信出口，点击明细不触发对象行的取消选择；quality/view 允许选择但不提供删除，隐藏标注不能激活。此展示属于 Demo 布局，不强制其他工作台显示标注明细，也不为此新增模板监听或通信。
-- 行内能力中，显隐、删除、重命名和质检入口默认关闭，由各工作台按自身 UI 稿开启：`visibilityEnabled`、`deleteEnabled`、`renameEnabled`、`qualityCommentEnabled`。2D 开启删除与显隐；road 开启删除、重命名与显隐；health 仅开启显隐。属性编辑图标始终显示在显隐图标之前，不另设开关；点击发出 `property-edit`，由 layout 决定是否打开属性面板。查看和质检模式仍可点击，以便查看属性。重命名铅笔与属性编辑铅笔是两个入口。
+- 行内能力中，显隐、删除、重命名和质检入口默认关闭，由各工作台按自身 UI 稿开启：`visibilityEnabled`、`deleteEnabled`、`renameEnabled`、`qualityCommentEnabled`。2D 开启删除与显隐；road 开启删除、重命名与显隐；health 仅开启显隐。属性编辑图标始终显示在显隐图标之前，不另设开关；点击发出 `property-edit`，由 layout 决定是否打开属性面板。road 受控入口将其转为独立的 `open-object-properties` 意图，普通对象选择仍只发送 `select-object`；旧 2D 入口维持原行为。查看和质检模式仍可点击，以便查看属性。重命名铅笔与属性编辑铅笔是两个入口。
 - 重命名草稿（编辑态、Enter 保存、Esc 取消、trim 后空名报错并保留输入）属于纯界面状态，由模板持有；切换选中对象或取消选择时丢弃尚未确认的草稿，不发送 rename，包括对象列表选择和画布回传选择；保存时只发出 `rename: { objectId, label }` 单对象补丁，由 layout 决定是否落库或调接口，模板不回传整张对象列表。
 - 删除入口点击后直接发出 `delete: object`，模板不做二次确认，是否确认由各工作台自行编排；删除对象不删除标签配置。
 - `ObjectForm` 根节点显式使用平台基础字号工具类，保证组件脱离 Ant Design 容器独立渲染时，原生名称按钮不会继承 `html` 的 rem 基准字号。
@@ -72,8 +72,8 @@ PC 按 [质检接入计划](../../../../docs/requirements/scenario-iframe/pc-too
 - 对象级入口位于公共 ObjectForm 的操作区，发出被点击对象的身份；Demo layout 读取对象信息，通过现有消息链通知宿主打开公共质检弹窗。按钮不影响对象选择，开关独立于编辑 disabled，quality 模式允许评论，view 模式不允许新增。
 - 公共 layout 在 quality 模式且启用质检能力时传入 `qualityCommentEnabled`，监听 `quality-comment` 后用完整业务对象和标签生成目标快照，并通过既有 `OPEN_QUALITY_CREATE` 消息交给宿主。
 - QcHistory 只负责历史列表的排版与选择：接收调用方预生成的展示模型 `QualityHistoryItem`（原始记录 `record` 加 `createdAtDisplay`、`targetDisplay`、`severityDisplay`、`severityColor`、`objectDeleted`，可选 `targetScopeDisplay`、`groupKey`）。模板不再推导目标名称、时间格式或等级文案，展示内容由各工作台按自身 UI 稿生成，原始字段继续用于定位、筛选和接口交互。
-- 分组是可选能力：`groupByReview` 默认关闭，每条记录独立成卡；开启后按 `groupKey` 合并，未提供分组键时退回“时间展示值 + 审核人”。2D 审核批注以审核人为 `groupKey` 开启分组，同一审核人的全部记录合并到一张卡片；health/road 在接入时按自身 UI 稿决定。
-- 卡片头未分组时展示时间与“审核人”；开启分组后卡片头只展示“审核人”，时间改由每条记录行单独展示，避免同一卡片内多条记录共用首次审核时间。记录行展示可选范围文案与目标展示值、等级标签、正文、审核时间（分组时）及对象已删除提示；记录之间使用浅色分隔线，hover 或键盘聚焦时使用浅灰底色，支持空列表。`select` 回传完整原始记录，模板不调用接口、不读路由、不自行构造业务数据。
+- 分组是可选能力：`groupByReview` 默认关闭，每条记录独立成卡；开启后按 `groupKey` 合并，未提供分组键时退回“时间展示值 + 审核人”。2D 正在审核和各归档批次分别成卡，均向同组条目提供预格式化的 `groupTimeDisplay`。
+- 卡片头未分组时展示记录时间与审核人。分组时，若提供 `groupTimeDisplay`，卡头按批次展示时间、审核人分两行，并用 `--dm-card-bg-1` 区分深浅主题下的卡头与正文；记录行展示目标、等级和正文，沿用已有已删除提示。未提供批次时间时，卡头展示审核人，各行展示各自时间。记录之间保留分隔线，`select` 回传完整原始记录。
 - 草稿和目标由 QcPanel 持有，沿用 quality-submit 与 status/message/data 回执；公共分支补充正文、性质、目标级别和对象信息，校验失败保留输入。查看模式不参与收集，切换选中对象不改变已打开的评论目标。模板不调 API、不读路由、不发送 iframe 消息。
 - 保留 `layouts/demo/templates` 原组件和旧 quality-comment；允许修改 Demo 宿主、面板编排及 mock，在当前弹窗与历史中切换公共/原 Demo 效果。Demo 仍只收集打印，不接真实保存、不另建验收宿主。
 - 验收覆盖正文边界、性质、对象入口到收集目标一致、多标注对象只形成一条对象意见、样本入口无对象残留、只读不收集、历史展示与现有定位/查看、主题和原对象操作回归。

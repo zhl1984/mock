@@ -599,5 +599,18 @@ GET /scenes/label-models
 |»» modelId|integer¦null|true|none|模型id|none|
 |»» modelVersionId|integer¦null|true|none|模型版本id|none|
 
+## 获取场景任务
+
+`GET /business-scenes/{id}/tasks`
+
+| 查询参数 | 类型   | 说明                                           |
+| -------- | ------ | ---------------------------------------------- |
+| taskType | string | 任务类型，多选时以逗号分隔，如 `ANNOTATION,QUALITY` |
+| status   | string | 任务状态，多选时以逗号分隔，如 `PENDING,IN_PROGRESS` |
+
+| 响应字段            | 类型   | 说明         |
+| ------------------- | ------ | ------------ |
+| `data.page.list[].endAt` | string | 任务截止时间 |
+
 # 数据模型
 

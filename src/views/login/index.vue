@@ -125,7 +125,7 @@
                 :placeholder="t('login.accountPlaceholder')"
               >
                 <template #prefix>
-                  <MailOutlined />
+                  <UserOutlined />
                 </template>
               </a-input>
             </a-form-item>
@@ -180,9 +180,9 @@ import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import {
   LockOutlined,
-  MailOutlined,
   MobileOutlined,
   SafetyCertificateOutlined,
+  UserOutlined,
 } from "@ant-design/icons-vue";
 
 import { loginApi, loginBySmsCodeApi, sendSmsLoginCodeApi } from "@/api/auth";

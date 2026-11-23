@@ -445,9 +445,16 @@ watch(isCreating, (creating, wasCreating) => {
           <template #bodyCell="{ column, record }"
             ><template v-if="column.key === 'projectName'">
               <!-- 名称列：文本后置复制图标，复制原始项目名称。 -->
-              <TypographyText :copyable="getCopyable(record.projectName)">{{
-                record.projectName
-              }}</TypographyText> </template
+              <TypographyText
+                class="pm-project-name"
+                :copyable="getCopyable(record.projectName)"
+              >
+                <span
+                  class="pm-project-name-text"
+                  :title="record.projectName"
+                  >{{ record.projectName }}</span
+                >
+              </TypographyText> </template
             ><template v-else-if="column.key === 'projectStatus'">
               <Tag :class="getProjectStatus(record).className">{{
                 getProjectStatus(record).label
@@ -604,6 +611,26 @@ watch(isCreating, (creating, wasCreating) => {
 
 .project-list-keyword {
   width: min(240px, 100%);
+}
+
+.pm-project-name {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: bottom;
+}
+
+.pm-project-name-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-project-name :deep(.ant-typography-copy) {
+  flex: none;
 }
 
 .table-actions {

@@ -59,10 +59,11 @@ export interface LabelTemplatePage {
   list: LabelTemplateRecord[];
   total: number;
 }
-/** 下拉候选使用的精简模板模型，仅保留选择所需字段。 */
+/** 下拉候选使用的精简模板模型，保留模板所属的数据类型以供项目类型过滤。 */
 export interface LabelTemplateOption {
   id: string;
   name: string;
+  dataTypeId: string;
 }
 export interface CreateLabelTemplateInput {
   name: string;
@@ -373,7 +374,7 @@ export async function getLabelTemplateListApi(
 }
 
 /**
- * 获取全量标签模板候选，仅保留 ID 和名称，保持已有调用方契约。
+ * 获取全量标签模板候选，保留 ID、名称与数据类型 ID。
  * 列表接口单页上限 100，此处按分页循环拉全。
  * 异常空页（total 未取满却无数据）直接失败，避免无限抓取或静默截断候选。
  */
@@ -395,7 +396,11 @@ export async function getLabelTemplateOptionsApi(): Promise<
     if (!page.list.length) throw invalidResponse();
     pageNo += 1;
   }
-  return records.map((item) => ({ id: item.id, name: item.name }));
+  return records.map((item) => ({
+    id: item.id,
+    name: item.name,
+    dataTypeId: item.typeId,
+  }));
 }
 
 /** 默认获取最新详情；指定版本回读由保存流程内部负责。 */

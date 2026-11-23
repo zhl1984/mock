@@ -261,7 +261,7 @@ SDK 在 iframe 插入 DOM 前将 modal 设为透明且不接收指针，加载�
 
 ## 数据职责
 
-2D 属性面板在 quality 模式将 `QcForm` 的紧凑变体作为对象属性面板的内联区域，当前对象完整质检目标随 `PROPERTY_OBJECT_SYNC` 一并同步；属性面板保持宿主可用高度的 100%，属性内容占据剩余高度并独立滚动，批注表单与保存区固定在面板底部，剩余空白由上方属性区吸收；批注表单超出可用高度时内部滚动，保存按钮保持可见。紧凑变体只用于属性面板内联区，独立质检弹窗继续使用默认完整表单。保存按钮先触发表单校验，再由布局直接调用 `scenarioIframeApi.saveQualityIssue`；质检任务 ID 取路由 `taskId`，样本 ID 取路由 `itemId`，样本名称通过 `getTaskInfo(taskId)` 返回的 `samples` 按样本 ID 查找并写入后端实际必填的 `itemName`，对象 UUID 写入 `trackId`，可解析为正整数的首个标注 ID 写入 `annotationObjectId`。找不到有效样本名称时不得发送缺少 `itemName` 的保存请求。提交期间按钮显示 loading 并阻止重复提交，成功后清空草稿并提示，失败保留草稿和接口错误。不再通过无宿主处理的 `QUALITY_ISSUE_SAVE` 消息，也不打开独立质检批注弹窗。对象模板的批注入口仍可通过 `OPEN_QUALITY_CREATE` 打开既有独立表单，不受属性面板入口调整影响。宿主工具栏的质检入口只切换右侧质检历史列表，右侧历史列表不得被质检表单替换。
+2D 属性面板在 quality 模式将 `QcForm` 的紧凑变体作为对象属性面板的内联区域，当前对象完整质检目标随 `PROPERTY_OBJECT_SYNC` 一并同步；属性面板保持宿主可用高度的 100%，属性内容占据剩余高度并独立滚动，批注表单与保存区固定在面板底部，剩余空白由上方属性区吸收；批注表单超出可用高度时内部滚动，保存按钮保持可见。紧凑变体只用于属性面板内联区，独立质检弹窗继续使用默认完整表单。保存按钮先触发表单校验，再由布局直接调用 `scenarioIframeApi.saveQualityIssue`；质检任务 ID 取路由 `taskId`，样本 ID 取路由 `itemId`，样本名称通过 `getTaskInfo(taskId)` 返回的 `samples` 按样本 ID 查找并写入后端实际必填的 `itemName`，对象批注使用宿主在 `ANNOTATIONS_SYNC` 快照传入的已保存标注主键，标签面板通过 `PROPERTY_OBJECT_SYNC.qualityTarget.annotationObjectId` 转发。保存将该主键作为正整数写入 `annotationObjectId`，并携带 `annotationObjectName`。缺少有效主键时保留草稿并提示无法保存。找不到有效样本名称时不得发送缺少 `itemName` 的保存请求。提交期间按钮显示 loading 并阻止重复提交，成功后清空草稿并提示，失败保留草稿和接口错误。不再通过无宿主处理的 `QUALITY_ISSUE_SAVE` 消息，也不打开独立质检批注弹窗。对象模板的批注入口仍可通过 `OPEN_QUALITY_CREATE` 打开既有独立表单，不受属性面板入口调整影响。宿主工具栏的质检入口只切换右侧质检历史列表，右侧历史列表不得被质检表单替换。
 
 属性模板使用 null/undefined 表示没有激活对象，隐藏表单并显示“请创建或者选择一个对象，这里会展示当前对象的属性信息。”。已选对象的空属性对象 `{}` 仍展示表单，允许首次填写；切换对象时清理旧校验错误。
 
@@ -630,7 +630,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 2D 质检历史 iframe 由宿主在用户点击质检任务列表图标后创建；挂载后使用 `scenarioIframeApi.getQualityRecords(taskId, { pageNo: 1, pageSize: 100, itemId })` 读取真实提交记录。接口当前直接返回扁平问题列表，每项包含 `itemId`、`itemName`、`trackId`、`annotationObjectId`、`annotationObjectName`、`issueLevel`、`description`、`createdAt` 和创建人，不再按 `samples[].issues[]` 解析。展示层按审核人合并为审核卡片：同一审核人的全部记录放在同一张卡片中，卡片头只展示审核人；时间不再放在卡片头，而由每条记录使用统一日期工具格式化为 `YYYY-MM-DD HH:mm:ss` 单独展示，避免同一审核人的多条记录共用首次审核时间而失真。审核人缺失的记录按记录 ID 单独成卡，不并入同一张无审核人卡片。卡片内存在对象信息时展示对象名称，否则展示“样本”，并显示意见等级和描述，记录行 hover 时使用浅灰底色。初始化标注工作台时不得预创建该 iframe 或提前调用历史接口。接口失败时展示请求错误并保持空列表，不回退静态历史。
 
-2D 审核批注（质检历史）标题栏与标注对象标题栏一致：总高度 55px（含分隔线），标注对象与质检历史的关闭按钮统一使用 Ant Design Vue `CloseCircleOutlined` 空心圆圈叉号图标，点击区 32px × 32px、图标 20px，水平与垂直居中；搜索、历史列表、详情及样本批注交互不变。
+公共标注对象面板与审核批注（质检历史）面板的标题栏总高度均为 55px（含分隔线）。关闭按钮使用 Ant Design Vue `CloseCircleOutlined` 和 `font-lg` 字号，图标在 32px × 32px 点击区内居中。点击区在标题栏内垂直居中，距标题栏右边缘 8px。
 
 2D 质检历史与标注对象共用右侧 308px iframe 区域，外侧 48px 工具栏由宿主渲染。宿主按工具栏操作创建并切换 `label`、`qc` iframe，不销毁隐藏 iframe；历史列表关闭时发送 `LABEL_PANEL_CLOSE`，宿主收起整个右栏。对象属性面板底部保存按钮只提交当前内联批注，不切换右栏、不打开独立弹窗。
 
@@ -789,6 +789,8 @@ onBeforeUnmount(() => unregister?.());
 - 接口依赖：`getQualityRecords(taskId, { pageNo, pageSize, itemId })` 调用 GET `/quality-tasks/{taskId}/quality-records`，分页和当前样本 `itemId` 放在查询参数中；公共 API 的 `itemId` 可选，省略时保留任务范围查询。
 - 交互与状态：从当前 iframe 路由读取 `taskId`、`itemId`；切换样本或收到历史刷新消息后重新查询，加载时清除旧列表；缺少样本 ID 不查询任务全部历史，旧请求不得覆盖新样本。
 - 响应与展示：使用 `{ current, history }` 新结构，展示 current.issues 与 history.list 中各审核分组的 issues；current 为 null 和空历史均为合法空态。问题 ID 保留用于原有对象定位，历史按分组 ID 分卡，同名审核人的不同审核批次不得误合并，不再读取顶层 list。
+- 卡片结构：正在审核与已归档共用卡头样式，首行展示时间，次行展示审核人。正在审核取 `current.issues` 中最新有效的创建时间，已归档取该批次的 `recordTime`。卡头背景使用 `--dm-card-bg-1`，浅色为浅蓝灰，深色为深灰蓝。卡身按接口顺序展示样本或对象批注，每条第一行左侧为目标名称、右侧为等级，第二行为正文，条目之间有分隔线。批注行不重复展示时间。
+- 卡片验收：同一批次的多条批注共用一个卡头，搜索只剩一条时卡头的时间和审核人保持一致。无有效时间显示通用占位；不同批次分别成卡，长正文可换行，点击批注仍返回原问题。
 - 验收：首次打开传当前样本 ID，切样本使用新 ID；其他调用方未传样本 ID 时保持原行为，失败沿用现有错误提示。
 
 # 具身智能全局标签面板（2026-11-05）
@@ -818,7 +820,7 @@ onBeforeUnmount(() => unregister?.());
 
 审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D 历史面板同步读取 current.issues 和 history.list[].issues，并按审核分组 ID 区分历史卡片；road 的旧扁平列表调用仍需后续适配。
 
-公共属性面板标题行高度固定为 55px（含底部分隔线），所有对象身份模式保持一致；标题行 padding 与标签面板统一为 0 16px，不再随对象身份切换；关闭按钮与标签面板统一：使用 CloseCircleOutlined 空心圆叉图标，字号 0.2rem、32×32px 点击区域、水平垂直居中、颜色沿用 --dm-text-2；不再根据对象身份切换为普通叉号，关闭事件保持原有行为。
+公共属性面板在所有对象身份模式下均与标签面板、审核批注面板使用相同的关闭按钮样式。图标使用 `CloseCircleOutlined` 和 `font-lg` 字号，32×32px 点击区在 55px 标题栏内垂直居中，距标题栏右边缘 8px。
 
 ## 登录失效（TO_LOGIN）
 

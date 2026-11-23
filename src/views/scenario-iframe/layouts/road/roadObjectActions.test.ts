@@ -117,6 +117,33 @@ function objectAction(host: HTMLElement, title: string) {
 }
 
 describe("road 公共对象操作契约", () => {
+  it.each([false, true])(
+    "编辑属性独立于对象选择，只读=%s 时仍可打开指定对象",
+    async (readOnly) => {
+      const { host, intent, snapshot } = await mountPanel(readOnly);
+      const object = [
+        ...host.querySelectorAll<HTMLButtonElement>("button"),
+      ].find((button) => button.textContent?.trim() === "car-2");
+      if (!object) throw new Error("未显示第二个对象");
+      object.click();
+      await nextTick();
+      expect(intent).toHaveBeenCalledExactlyOnceWith({
+        context: snapshot.context,
+        action: { type: "select-object", objectId: "car-2" },
+      });
+      intent.mockClear();
+      objectAction(
+        host,
+        i18n.global.t("scenarioTemplates.editProperty"),
+      ).click();
+      await nextTick();
+      expect(intent).toHaveBeenCalledExactlyOnceWith({
+        context: snapshot.context,
+        action: { type: "open-object-properties", objectId: "car-2" },
+      });
+    },
+  );
+
   it("多标注模式显示真实名称，子标注点击只发送其归属对象的定位意图", async () => {
     const { host, intent, snapshot } = await mountPanel(false, true);
     const annotation = host.querySelector<HTMLButtonElement>(
