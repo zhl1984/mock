@@ -60,10 +60,13 @@ const mountedApps: Array<() => void> = [];
 function mountChartHost(
   option: Ref<EChartsOption>,
   events?: Ref<ChartEventHandlers | undefined>,
+  animateOnView = false,
 ) {
   const host = defineComponent({
     setup() {
-      const { containerRef, getInstance, resize } = useEcharts(option, events);
+      const { containerRef, getInstance, resize } = useEcharts(option, events, {
+        deferUntilVisible: () => animateOnView,
+      });
       return { containerRef, getInstance, resize };
     },
     render() {
@@ -192,6 +195,25 @@ describe("useEcharts", () => {
     }
     await nextTick();
     expect(chart?.setOption.mock.calls.length).toBe(calls);
+  });
+
+  it("first draws the latest data on entering the viewport", async () => {
+    const option = ref<EChartsOption>({ series: [{ type: "bar", data: [1] }] });
+    const { vm, el } = mountChartHost(option, undefined, true);
+    option.value = { series: [{ type: "bar", data: [5] }] };
+    await nextTick();
+    expect(vm.getInstance()).toBeUndefined();
+
+    const observer = observerStores.intersection[0]!;
+    observer.callback(
+      [{ target: el, isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    expect(vm.getInstance()?.setOption).toHaveBeenCalledExactlyOnceWith(
+      option.value,
+      { notMerge: true },
+    );
   });
 
   it("resizes when the container observer fires with a valid size", async () => {

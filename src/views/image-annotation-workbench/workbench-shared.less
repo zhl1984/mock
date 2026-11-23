@@ -1,192 +1,12 @@
-// 2D与医疗共用工具栏和对象面板皮肤，由现有Vite Less流程编译。
-.annotation-workbench {
-  --iaw-card-gap: 12px;
-  --iaw-tool-button-size: 48px;
-  --iaw-toolbar-width: 48px;
-  --iaw-toolbar-gap: 0px;
-  --iaw-toolbar-padding: 0px;
-  --iaw-toolbar-top-padding: 8px;
-  --iaw-tool-state-size: 32px;
-  --iaw-header-button-size: 32px;
-  --iaw-sample-input-width: 64px;
-  --iaw-function-rail-width: 48px;
-  --iaw-panel-header-height: 48px;
-  --iaw-card-radius: 8px;
-  --iaw-page-bg: #070b12;
-  --iaw-card-bg: #0b1220;
-  --iaw-section-bg: #0f1726;
-  --iaw-input-bg: #111c2d;
-  --iaw-card-border: #20314a;
-  --iaw-control-border: #2a405d;
-  --iaw-item-border: #1d2f49;
-  --iaw-text: #dce6f5;
-  --iaw-text-secondary: #b7c4d7;
-  --iaw-text-muted: #8798b1;
-  --iaw-text-disabled: #4f5d72;
-  --iaw-tool-text: #a7b5c9;
-  --iaw-hover-bg: #14243a;
-  --iaw-hover-border: #213f68;
-  --iaw-text-hover: #eef4ff;
-  // 默认320px内容，另计48px功能栏和两侧边框；只由手动调宽覆盖。
-  --iaw-result-panel-width: 370px;
-}
-.iaw-tools {
-  box-sizing: border-box;
-  display: flex;
-  width: var(--iaw-toolbar-width, 54px);
-  flex: 0 0 var(--iaw-toolbar-width, 54px);
-  flex-direction: column;
-  align-items: center;
-  // 点击区域本身包含选中底色四周留白，不再额外增加按钮间距。
-  gap: var(--iaw-toolbar-gap, 10px);
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: none;
-  padding: var(--iaw-toolbar-padding, 8px) 0;
-  padding-top: var(--iaw-toolbar-top-padding, var(--iaw-toolbar-padding, 8px));
-  // 使用内描边保留完整48px内容宽度，避免48px按钮挤出横向滚动条。
-  border: 0;
-  border-radius: var(--iaw-card-radius, 8px);
-  background: var(--iaw-card-bg, #0b1220);
-  box-shadow:
-    inset 0 0 0 1px var(--iaw-card-border, #20314a),
-    0 3px 12px rgb(0 0 0 / 18%);
-}
-.iaw-tools::-webkit-scrollbar {
-  display: none;
-}
-
-.iaw-tools button {
-  position: relative;
-  isolation: isolate;
-  box-sizing: border-box;
-  display: flex;
-  width: var(--iaw-tool-button-size, 36px);
-  height: var(--iaw-tool-button-size, 36px);
-  min-height: var(--iaw-tool-button-size, 36px);
-  flex-shrink: 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--iaw-tool-text, #a7b5c9);
-  cursor: pointer;
-}
-
-.iaw-tools button::before {
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  left: 50%;
-  box-sizing: border-box;
-  width: var(--iaw-tool-state-size, 36px);
-  height: var(--iaw-tool-state-size, 36px);
-  content: "";
-  transform: translate(-50%, -50%);
-  border: 1px solid var(--iaw-tool-state-border, transparent);
-  border-radius: 8px;
-  background: var(--iaw-tool-state-bg, transparent);
-  box-shadow: var(--iaw-tool-state-shadow, none);
-  pointer-events: none;
-}
-
-.iaw-tools button:disabled {
-  color: var(--iaw-text-disabled, #4f5d72);
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.iaw-tool-icon {
-  display: block;
-  width: 21px;
-  height: 21px;
-  background: currentColor;
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
-  -webkit-mask-position: center;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-}
-
-.iaw-tool-icon--move {
-  mask-image: url("@/assets/image-annotation-tools/move.png");
-  -webkit-mask-image: url("@/assets/image-annotation-tools/move.png");
-}
-
-.iaw-tool-icon--rectangle {
-  mask-image: url("@/assets/image-annotation-tools/rectangle.png");
-  -webkit-mask-image: url("@/assets/image-annotation-tools/rectangle.png");
-}
-
-.iaw-tool-icon--cuboid {
-  width: 22px;
-  height: 22px;
-  mask-image: url("@/assets/image-annotation-tools/cuboid.png");
-  -webkit-mask-image: url("@/assets/image-annotation-tools/cuboid.png");
-}
-
-.iaw-tool-icon--polygon {
-  mask-image: url("@/assets/image-annotation-tools/polygon.png");
-  -webkit-mask-image: url("@/assets/image-annotation-tools/polygon.png");
-}
-
-.iaw-tool-icon--line {
-  mask-image: url("@/assets/image-annotation-tools/line.png");
-  -webkit-mask-image: url("@/assets/image-annotation-tools/line.png");
-}
-
-.iaw-tool-icon--skeleton-point {
-  mask-image: url("@/assets/image-annotation-tools/skeleton-point.png");
-  -webkit-mask-image: url("@/assets/image-annotation-tools/skeleton-point.png");
-}
-
-.iaw-tool-icon--point {
-  mask-image: url("@/assets/image-annotation-tools/point.png");
-  -webkit-mask-image: url("@/assets/image-annotation-tools/point.png");
-}
-
-.iaw-tool-icon--mask {
-  mask-image: url("@/assets/image-annotation-tools/brush.svg");
-  -webkit-mask-image: url("@/assets/image-annotation-tools/brush.svg");
-}
-
-.iaw-tools .iaw-tool--active {
-  --iaw-tool-state-border: var(--dm-primary);
-  --iaw-tool-state-bg: color-mix(
-    in srgb,
-    var(--dm-primary) 20%,
-    var(--iaw-card-bg, #0b1220)
-  );
-  color: var(--dm-primary-hover);
-  --iaw-tool-state-shadow: inset 0 0 18px
-    color-mix(in srgb, var(--dm-primary) 8%, transparent);
-}
+// 设计器共用尺寸、配色和左侧工具栏。
+@import "./workbench-tokens.less";
+@import "./workbench-tool-rail.less";
 
 // 点云深色卡片内的分区、输入及交互状态；浅色主题继续使用下方既有规则。
 .annotation-workbench:not(.annotation-workbench--light) {
-  .iaw-tools .iaw-tool--active {
-    --iaw-tool-state-border: #2f72f6;
-    --iaw-tool-state-bg: #2f72f6;
-    color: #fff;
-    --iaw-tool-state-shadow: none;
-  }
-  .iaw-tools button:hover:not(:disabled):not(.iaw-tool--active) {
-    --iaw-tool-state-border: #1e3b5d;
-    --iaw-tool-state-bg: #101c2d;
-    color: var(--iaw-text-hover);
-  }
   :deep(.arp-content),
   :deep(.arp-global-group) {
     background: var(--iaw-card-bg);
-  }
-  :deep(.adp-form),
-  :deep(.adp-quality-comment-section) {
-    background: var(--iaw-section-bg);
   }
   :deep(.arp-result--selected) {
     border-color: #2e8cf0;
@@ -201,7 +21,7 @@
   :deep(.adp-form .ant-select-disabled .ant-select-selector) {
     border-color: var(--iaw-control-border);
     background: var(--iaw-input-bg);
-    color: var(--iaw-text);
+    color: var(--iaw-text-secondary);
   }
   :deep(.adp-form .ant-radio-wrapper),
   :deep(.adp-form .ant-checkbox-wrapper),
@@ -229,19 +49,6 @@
   }
 }
 
-.annotation-workbench.annotation-workbench--light {
-  --iaw-light-card: #fff;
-  --iaw-light-border: #f0f0f0;
-  --iaw-light-background: #f5f7fb;
-  --iaw-light-text-primary: #1f1f1f;
-  --iaw-light-text-secondary: #434343;
-  --iaw-light-text-muted: #595959;
-  --iaw-light-text-disabled: #8c8c8c;
-
-  background: var(--iaw-light-background);
-  color: var(--iaw-light-text-primary);
-}
-
 .annotation-workbench--light .iaw-sample-input,
 .annotation-workbench--light .iaw-header-icon,
 .annotation-workbench--light .iaw-theme-switch,
@@ -259,30 +66,6 @@
 .annotation-workbench--light :deep(.arp-sample-comment:focus-visible) {
   border-color: var(--dm-primary) !important;
   color: var(--dm-primary) !important;
-}
-
-.annotation-workbench--light .iaw-tools {
-  background: var(--iaw-light-card);
-  box-shadow: inset 0 0 0 1px var(--iaw-light-border);
-}
-
-.annotation-workbench--light .iaw-tools button {
-  color: var(--iaw-light-text-muted);
-}
-
-.annotation-workbench--light .iaw-tools button:not(:disabled) .iaw-tool-icon {
-  background: #000;
-}
-
-.annotation-workbench--light .iaw-tools button:disabled {
-  color: var(--iaw-light-text-disabled);
-  opacity: 0.55;
-}
-
-.annotation-workbench--light .iaw-tools .iaw-tool--active {
-  --iaw-tool-state-border: var(--dm-primary);
-  --iaw-tool-state-bg: var(--dm-primary-bg);
-  color: var(--dm-primary);
 }
 
 .annotation-workbench--light :deep(.annotation-result-panel) {
@@ -384,11 +167,6 @@
   color: var(--dm-primary-active);
 }
 
-.annotation-workbench--light :deep(.arp-result-index) {
-  background: var(--dm-primary-bg);
-  color: var(--dm-primary-active);
-}
-
 .annotation-workbench--light :deep(.arp-result-source--manual) {
   color: var(--dm-success);
 }
@@ -438,7 +216,7 @@
 .annotation-workbench--light :deep(.adp-field .ant-select-selector) {
   border-color: var(--dm-border) !important;
   background: var(--iaw-light-card) !important;
-  color: var(--iaw-light-text-primary) !important;
+  color: var(--iaw-light-text-secondary) !important;
 }
 
 .annotation-workbench--light :deep(.adp-quality-comment-button) {

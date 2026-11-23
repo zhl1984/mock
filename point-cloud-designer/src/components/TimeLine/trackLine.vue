@@ -1,10 +1,10 @@
 ﻿<template>
-    <div class="pc-timeline-frame-grid">
+    <div class="atl-frame-grid">
         <button
             v-for="item in cells"
             :key="item.index"
             type="button"
-            class="pc-timeline-frame-cell"
+            class="atl-frame-cell"
             :class="item.className"
             :style="item.style"
             :aria-label="frameLabel(item.index)"
@@ -54,18 +54,18 @@
             return {
                 index,
                 className: {
-                    'pc-timeline-frame-cell--interpolated': interpolated,
-                    'pc-timeline-frame-cell--invalid':
+                    'atl-frame-cell--interpolated': interpolated,
+                    'atl-frame-cell--invalid':
                         editor.state.frames[index].dataStatus === 'INVALID',
                 },
                 style: {
                     width: props.spanWidth + 'px',
-                    '--pc-frame-label-color': color,
+                    '--atl-label-color': color,
                     backgroundColor: error
                         ? '#ff3653'
                         : data && !interpolated
                           ? color
-                          : 'var(--pc-timeline-gray)',
+                          : 'var(--atl-gray)',
                 },
             };
         }),
@@ -82,36 +82,11 @@
         editor.loadFrame(index);
     }
 </script>
-<style lang="less">
-    .pc-timeline-frame-grid {
-        display: flex;
-        height: 34px;
-        margin-top: 2px;
-    }
-    .pc-timeline-frame-cell {
-        box-sizing: border-box;
-        position: relative;
-        height: 34px;
-        flex: 0 0 auto;
-        padding: 0;
-        border: 1px solid var(--pc-timeline-panel);
-        cursor: pointer;
-    }
-    .pc-timeline-frame-cell--interpolated::before {
-        position: absolute;
-        inset: 0;
-        box-sizing: border-box;
-        border: 1px dashed var(--pc-frame-label-color);
-        content: '';
-        pointer-events: none;
-    }
-    .pc-timeline-frame-cell--invalid {
-        outline: 1px solid #ff3653;
-        outline-offset: -2px;
-    }
-    .pc-timeline-frame-cell:focus-visible {
-        z-index: 2;
-        outline: 1px solid #1677ff;
-        outline-offset: -1px;
-    }
+
+<style scoped>
+/* Invalid source frames use the point cloud dataset status. */
+.atl-frame-cell--invalid {
+    outline: 1px solid #ff3653;
+    outline-offset: -2px;
+}
 </style>

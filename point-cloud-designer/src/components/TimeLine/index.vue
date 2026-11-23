@@ -1,9 +1,9 @@
 ﻿<template>
-    <section class="bottom-operation-container" :aria-label="editor.lang('timeLine')">
+    <section class="annotation-timeline" :aria-label="editor.lang('timeLine')">
         <ToolBar :state="iState" @updateTrackLine="updateTrackLine" />
-        <div ref="zoomContainer" class="pc-timeline-body">
-            <div class="pc-timeline-labels">
-                <label class="pc-timeline-auto-load">
+        <div ref="zoomContainer" class="atl-body">
+            <div class="atl-labels font-sm">
+                <label class="atl-auto-load">
                     <span>{{ editor.lang('autoLoad') }}</span>
                     <a-switch
                         size="small"
@@ -13,12 +13,12 @@
                         @change="handleAutoLoad"
                     />
                 </label>
-                <span class="pc-timeline-object" :title="objectName">{{ objectName }}</span>
+                <span class="atl-object-label" :title="objectName">{{ objectName }}</span>
             </div>
-            <div ref="trackScroll" class="pc-timeline-scroll">
+            <div ref="trackScroll" class="atl-track-scroll">
                 <div
                     ref="trackArea"
-                    class="pc-timeline-track-area"
+                    class="atl-track-area"
                     :style="trackStyle"
                     @pointerdown="handlePointerDown"
                     @pointermove="handlePointerMove"
@@ -65,6 +65,7 @@
     const frameConfig = computed(() => ({ ...iState.frameConfig, disabled: disabled.value }));
     const trackStyle = computed(() => ({
         width: editor.state.frames.length * iState.frameConfig.spanWidth + 'px',
+        '--atl-frame-width': iState.frameConfig.spanWidth + 'px',
     }));
     // 与结果列表一样，纯数字轨迹名补上类别，自定义对象名保持原样。
     const objectName = computed(() => {
@@ -140,93 +141,3 @@
         keepCurrentVisible,
     );
 </script>
-<style lang="less">
-    .bottom-operation-container {
-        --pc-timeline-panel: var(--pc-card-background, #0b1220);
-        --pc-timeline-border: var(--pc-card-border, #20314a);
-        --pc-timeline-control-border: #2a405d;
-        --pc-timeline-text: #dce6f5;
-        --pc-timeline-muted: #b7c4d7;
-        --pc-timeline-disabled: #4f5d72;
-        --pc-timeline-ruler: #0f1726;
-        --pc-timeline-loaded: #455366;
-        --pc-timeline-gray: #434a55;
-        box-sizing: border-box;
-        display: flex;
-        position: relative;
-        width: 100%;
-        height: 104px;
-        min-height: 104px;
-        overflow: hidden;
-        flex-direction: column;
-        background: var(--pc-timeline-panel);
-        color: var(--pc-timeline-text);
-        text-align: left;
-        font-family: Avenir, Helvetica, Arial, sans-serif;
-        line-height: normal;
-    }
-    .pc-timeline-body {
-        display: grid;
-        grid-template-columns: 108px minmax(0, 1fr);
-        min-height: 0;
-        flex: 1;
-    }
-    .pc-timeline-labels {
-        display: grid;
-        grid-template-rows: 34px 34px;
-        row-gap: 2px;
-        min-width: 0;
-        font-size: 12px;
-        line-height: normal;
-    }
-    .pc-timeline-auto-load {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 0 10px 0 12px;
-        background: var(--pc-timeline-ruler);
-    }
-    .pc-timeline-auto-load .ant-switch {
-        min-width: 28px;
-        height: 16px;
-        border: 0;
-        line-height: 16px;
-        background: #293d58;
-        box-shadow: none;
-    }
-    /* 旧版开关用伪元素绘制滑块；移除边框后显式保持与2D相同的2px留白。 */
-    .pc-timeline-auto-load .ant-switch::after {
-        top: 2px;
-        left: 2px;
-    }
-    .pc-timeline-auto-load .ant-switch-checked::after {
-        left: calc(100% - 2px);
-        margin-left: 0;
-    }
-    .pc-timeline-auto-load .ant-switch-checked {
-        background: #1668dc;
-        box-shadow: none;
-    }
-    .pc-timeline-object {
-        overflow: hidden;
-        padding: 0 12px;
-        line-height: 34px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .pc-timeline-scroll {
-        min-width: 0;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scrollbar-width: thin;
-    }
-    .pc-timeline-track-area {
-        position: relative;
-        min-width: 100%;
-        overflow: hidden;
-        background: var(--pc-timeline-panel);
-        user-select: none;
-        touch-action: pan-y;
-    }
-</style>

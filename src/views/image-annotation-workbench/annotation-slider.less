@@ -15,8 +15,15 @@
 .annotation-slider-row > :first-child {
   padding-left: 8px;
 }
-// 工具面板里的配置名与上方选择项同级，设置面板继续保留分组缩进。
+// 工具面板字段独占首行，滑块及数值使用次行；设置面板保留横排及分组缩进。
+.annotation-slider-row--peer {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  column-gap: 8px;
+  row-gap: 0;
+}
 .annotation-slider-row--peer > :first-child {
+  grid-column: 1 / -1;
   padding-left: 0;
   font-size: 14px;
   font-weight: 400;

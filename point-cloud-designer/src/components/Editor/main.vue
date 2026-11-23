@@ -11,9 +11,11 @@
                 </template>
             </Layout>
         </div>
-        <div class="frame-wrap" v-if="state.isSeriesFrame" v-show="state.config.showTimeline">
-            <TimeLine :config="{ noModelTrack: true }" />
-        </div>
+        <TimeLine
+            v-if="state.isSeriesFrame"
+            v-show="state.config.showTimeline"
+            :config="{ noModelTrack: true }"
+        />
     </div>
 </template>
 
@@ -46,15 +48,5 @@
             background: var(--pc-card-background);
         }
 
-        .frame-wrap {
-            flex: 0 0 auto;
-            height: 106px;
-            box-sizing: border-box;
-            min-width: 0;
-            overflow: hidden;
-            border: 1px solid var(--pc-card-border);
-            border-radius: var(--pc-card-radius);
-            background: var(--pc-card-background);
-        }
     }
 </style>

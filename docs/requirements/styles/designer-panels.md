@@ -14,12 +14,20 @@
 | 标题、操作区、关闭按钮 | `components/AnnotationPanelHeader.vue` |
 | 三态按钮和面板交互 | `components/AnnotationPanelModeControl.vue`、`components/AnnotationFunctionPanel.vue`及现有布局composable |
 | 搜索输入、筛选触发按钮 | `components/AnnotationPanelSearch.vue`、`components/AnnotationPanelFilterButton.vue` |
-| 对象列表、全局标签和审核卡片 | `panel-content.less` |
+| 对象列表、全局标签和审核卡片 | `panel-content.less`、`components/AnnotationObjectToolIcon.vue` |
 | 属性字段、输入、下拉及审核表单 | `panel-properties.less` |
 | 异常校验卡片和空态 | `components/AnnotationPanelValidation.vue`、`panel-validation.less` |
 | 浅色主题变量 | `panel-theme.less` |
 
 点云保留轨迹、编辑器事件、筛选条件、审核数据及旧版组件接口适配；不得重新添加独立的标题、搜索、关闭、固定区或列表皮肤。界面规则调整应修改共用源，并检查三个调用端。
+
+## 2026-11-23 对象行文字
+
+- 共用对象属性控件内容统一使用次级文字颜色：输入框（含文本、数字和多行）与下拉框、单选及复选项一致，深浅主题分别沿用--iaw-text-secondary，不再以主文字色强调输入内容；控件状态、边框、必填校验和占位符规则保留。同步清理2D及医疗工作台的主色覆盖，不更新网页PRD或业务数据。
+
+- 三端对象行与全局标签共用18px图标，图形按绘制类型和标签配色展示。对象名称、全局标签名与编辑、删除图标使用font-sm（13px），人工/AI来源使用font-xs（12px）；标签组仍14px。空列表布局统一，现有操作与数据接口保持一致。
+
+- 异常校验共用卡片的hover背景与审核批注一致，为rgb(127 150 175 / 8%)，离开恢复主题背景；三端沿用同一规则，卡片边框、文字及点击选择行为不变。
 
 ## 2026-11-20 验证
 

@@ -14,7 +14,7 @@
             ><template #filter><ResultsFilter /></template
         ></AnnotationPanelSearch>
         <div class="arp-list">
-            <div class="arp-groups-scroll">
+            <div v-if="filteredList.length" class="arp-groups-scroll">
                 <section v-for="group in filteredList" :key="group.key" class="arp-group">
                     <h3>
                         <span class="arp-group-dot" :style="{ backgroundColor: group.color }" />
@@ -47,7 +47,7 @@
                             :key="item.id"
                             :data="item"
                             :label="group.className"
-                            :order="orderMap[item.id]"
+                            :color="group.color"
                             :selected="state.trackId === item.id"
                             :disabled="blocked"
                             :editable="canEdit()"
@@ -55,13 +55,8 @@
                         />
                     </div>
                 </section>
-                <a-empty
-                    v-if="!filteredList.length"
-                    class="arp-empty"
-                    :description="$$('objects-empty')"
-                    :image="Empty.PRESENTED_IMAGE_SIMPLE"
-                />
             </div>
+            <a-empty v-else class="arp-empty" :description="$$('objects-empty')" />
             <GlobalLabels />
         </div>
     </div>
@@ -71,7 +66,6 @@
     import AnnotationPanelHeader from '../../../../src/views/image-annotation-workbench/components/AnnotationPanelHeader.vue';
     import AnnotationPanelSearch from '../../../../src/views/image-annotation-workbench/components/AnnotationPanelSearch.vue';
     import { computed } from 'vue';
-    import { Empty } from 'ant-design-vue';
     import {
         EyeOutlined,
         EyeInvisibleOutlined,
@@ -88,17 +82,6 @@
     const { state, filteredList, domRef, onClassTool, onTrackTool, $$ } = useInstance();
     const { canEdit, canOperate, isPlay } = useUI();
     const blocked = computed(() => !canOperate() || isPlay());
-    // 序号基于完整列表，搜索后不重新编号，避免对象身份跳动。
-    const orderMap = computed(() => {
-        const orders: Record<string, number> = {};
-        let order = 0;
-        state.list.forEach((group) =>
-            group.data.forEach((item) => {
-                orders[item.id] = ++order;
-            }),
-        );
-        return orders;
-    });
 
     /** 仅展开或收起当前标签，不修改绘制标签和对象选择。 */
     function toggleGroup(key: string) {

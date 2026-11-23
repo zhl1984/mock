@@ -15,8 +15,8 @@
             <button
                 ref="trigger"
                 type="button"
-                class="pc-settings-trigger"
-                :class="{ 'pc-settings-trigger--active': settingsOpen }"
+                class="pc-settings-trigger iaw-settings-trigger"
+                :class="{ 'iaw-settings-trigger--active': settingsOpen }"
                 :title="$$('setting_workspace')"
                 :aria-label="$$('setting_workspace')"
                 :aria-expanded="settingsOpen"
@@ -87,77 +87,12 @@
 </script>
 <style lang="less">
     .pc-editor-tool {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-
-        .item {
-            width: 36px;
-            height: 36px;
-            font-size: 12px;
-            border: 1px solid transparent;
-            border-radius: 8px;
-            background: transparent;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            color: #a7b5c9;
-            cursor: pointer;
-            padding: 0;
-            margin-bottom: 10px;
-            .title {
-                display: none;
-            }
-
-            .anticon,
-            .iconfont {
-                font-size: 21px;
-            }
-
-            &:disabled {
-                color: #4f5d72;
-            }
-
-            &:hover {
-                background: #101c2d;
-                border-color: #1e3b5d;
-            }
-            &.active {
-                background: #2f72f6;
-                border-color: #2f72f6;
-                color: #ffffff;
-            }
-        }
+        flex-shrink: 0;
     }
 
     .tool-bottom {
-        position: absolute;
-        bottom: 8px;
-        left: 0px;
-        right: 0px;
-        height: auto;
-        flex-direction: column-reverse;
-    }
-
-    .pc-settings-trigger {
-        box-sizing: border-box;
-        display: grid;
-        width: 36px;
-        height: 36px;
-        place-items: center;
-        padding: 0;
-        border: 1px solid transparent;
-        border-radius: 8px;
-        background: transparent;
-        color: #a7b5c9;
-        cursor: pointer;
-    }
-    .pc-settings-trigger:hover,
-    .pc-settings-trigger:focus-visible,
-    .pc-settings-trigger.pc-settings-trigger--active {
-        background: rgb(22 119 255 / 12%);
-        color: #1677ff;
+        margin-top: auto;
+        padding-top: 12px;
     }
     .pc-workbench-settings-popover {
         --pc-settings-bg: #0f1726;

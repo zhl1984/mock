@@ -230,7 +230,7 @@ onBeforeUnmount(stop);
 <template>
   <a-config-provider :auto-insert-space-in-button="false" :theme="controlTheme">
     <div
-      class="annotation-timeline-controls font-xs"
+      class="annotation-timeline-controls font-sm"
       :aria-label="t('imageAnnotationTimeline.controls')"
     >
       <a-tooltip :title="speedTitle">
@@ -265,14 +265,14 @@ onBeforeUnmount(stop);
       </a-button>
       <a-input
         v-model:value="inputFrame"
-        class="atc-frame font-base"
+        class="atc-frame font-sm"
         inputmode="numeric"
         :aria-label="t('imageAnnotationTimeline.current')"
         :disabled="jumpDisabled"
         @press-enter="handleInputCommit"
         @blur="handleInputCommit"
       />
-      <span class="atc-total font-base">/ {{ totalFrames }}</span>
+      <span class="atc-total font-sm">/ {{ totalFrames }}</span>
       <a-button
         class="atc-icon font-md"
         :title="t('imageAnnotationTimeline.next')"
@@ -308,7 +308,7 @@ onBeforeUnmount(stop);
       </a-tooltip>
       <a-button
         v-if="!readonly"
-        class="atc-command font-xs"
+        class="atc-command font-sm"
         :title="interpolationTitle"
         :aria-label="t('imageAnnotationTimeline.interpolate')"
         :disabled="!canInterpolate || playing"
@@ -317,7 +317,7 @@ onBeforeUnmount(stop);
       >
       <a-checkbox
         v-if="!readonly"
-        class="atc-toggle font-xs"
+        class="atc-toggle font-sm"
         :checked="keyframe"
         :disabled="keyframeDisabled"
         :aria-label="t('imageAnnotationTimeline.keyframe')"
@@ -325,7 +325,7 @@ onBeforeUnmount(stop);
         >{{ t("imageAnnotationTimeline.keyframe") }}</a-checkbox
       >
       <a-checkbox
-        class="atc-toggle font-xs"
+        class="atc-toggle font-sm"
         :checked="overlay"
         :disabled="empty"
         :aria-label="t('imageAnnotationTimeline.overlay')"
@@ -336,107 +336,4 @@ onBeforeUnmount(stop);
   </a-config-provider>
 </template>
 
-<style scoped lang="less">
-.annotation-timeline-controls {
-  display: flex;
-  width: max-content;
-  max-width: 100%;
-  align-items: center;
-  gap: 6px;
-  padding: 1px 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.annotation-timeline-controls::-webkit-scrollbar {
-  display: none;
-}
-.atc-tooltip-trigger {
-  display: inline-flex;
-  flex-shrink: 0;
-}
-.atc-icon,
-.atc-command,
-.atc-toggle,
-.atc-frame {
-  box-sizing: border-box;
-  height: 25px;
-  flex-shrink: 0;
-  border: 1px solid
-    var(--atl-control-border, var(--iaw-control-border, #2a405d));
-  border-radius: 5px;
-  background: var(--atl-panel, #fff);
-  color: var(--atl-text, #434343);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
-  font-family: inherit;
-  font-weight: 400;
-}
-.atc-icon {
-  display: inline-flex;
-  width: 25px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
-.atc-icon :deep(.anticon) {
-  font-size: inherit;
-}
-.atc-replay :deep(.anticon) {
-  font-size: 14px;
-}
-.atc-icon:disabled,
-.atc-command:disabled,
-.atc-frame:disabled {
-  color: var(--atl-disabled, var(--iaw-text-muted, #8798b1));
-}
-.atc-play:not(:disabled) {
-  color: var(--dm-primary-hover, #69a9ff);
-}
-.atc-frame {
-  width: 60px;
-  padding: 0 8px;
-  line-height: 23px;
-  text-align: center;
-}
-.atc-total {
-  display: inline-flex;
-  height: 25px;
-  min-width: 30px;
-  align-items: center;
-  flex-shrink: 0;
-  color: var(--atl-muted, var(--iaw-text-secondary, #b7c4d7));
-  line-height: 1;
-  white-space: nowrap;
-}
-.atc-command {
-  width: auto;
-  padding: 0 10px;
-  line-height: 23px;
-  font-size: inherit;
-}
-.atc-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  padding: 0 5px;
-  white-space: nowrap;
-  font-size: inherit;
-}
-.atc-toggle :deep(.ant-checkbox) {
-  top: 0;
-}
-.atc-toggle :deep(.ant-checkbox-inner) {
-  width: 14px;
-  height: 14px;
-}
-.atc-toggle :deep(.ant-checkbox + span) {
-  padding: 0;
-}
-.atc-toggle :deep(.ant-checkbox-inner::after) {
-  width: 4px;
-  height: 7px;
-}
-.atc-toggle.ant-checkbox-wrapper-disabled {
-  color: var(--atl-disabled, var(--iaw-text-muted, #8798b1));
-}
-</style>
+<style lang="less" src="../workbench-timeline-controls.less"></style>

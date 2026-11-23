@@ -1,7 +1,11 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getProjectDesignRows } from "@/api/project-design";
 import { taskManagementProjectSeeds } from "@/api/task-management-projects";
-import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
+import {
+  LANE_LINE_PROJECT_CODE,
+  LANE_LINE_SAMPLE_TOTAL,
+  MEDICAL_PROJECT_CODE,
+} from "@/api/project-design-seed";
 import { getMedicalProjectTaskRows } from "@/api/medical-project-task";
 import { i18n } from "@/locales";
 import {
@@ -167,6 +171,24 @@ export async function getProjectTaskMockRows(
     `${STORAGE_PREFIX}${projectCode}`,
     isTaskRows,
   );
+  // 车道线样例只有第 1 批，使用独立项目键保留已保存的指派。
+  if (projectCode === LANE_LINE_PROJECT_CODE) {
+    return cloneRows(
+      saved ?? [
+        {
+          id: "lane-line-task-1",
+          taskName: i18n.global.t("laneLineDesigner.batchName"),
+          type: "annotation",
+          status: "running",
+          sampleTotal: LANE_LINE_SAMPLE_TOTAL,
+          unclaimedSamples: 0,
+          claimedSamples: LANE_LINE_SAMPLE_TOTAL,
+          processedSamples: 0,
+          assigneeName: "林玥",
+        },
+      ],
+    );
+  }
   // 新医疗项目使用独立文件键；已保存空集合和自定义任务不回填默认样例。
   if (projectCode === MEDICAL_PROJECT_CODE) {
     return cloneRows(saved ?? getMedicalProjectTaskRows());

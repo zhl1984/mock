@@ -42,6 +42,18 @@ const pointCloudDesignerComponent = () =>
 
 const businessRoutes: RouteRecordRaw[] = [
   {
+    path: "/uitool/lane-line-designer",
+    name: "lane-line-designer",
+    component: () => import("@/views/lane-line-designer/index.vue"),
+    meta: {
+      layout: "fullscreen",
+      menu: false,
+      permissionKeys: ["project-management", "task-management"],
+      requiresAuth: true,
+      titleKey: "laneLineDesigner.title",
+    },
+  },
+  {
     path: "/uitool/medical-annotation",
     name: "medical-annotation-workbench",
     component: () => import("@/views/medical-annotation-workbench/index.vue"),

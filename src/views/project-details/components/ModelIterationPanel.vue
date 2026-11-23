@@ -6,6 +6,7 @@ import { graphic } from "echarts";
 import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
+import { vDrawBar } from "@/components/Charts/drawBar";
 import type { IterationStatus, ProjectIteration } from "@/api/project";
 import { TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
 
@@ -179,14 +180,16 @@ const option = computed<EChartsOption>(() => ({
             </div>
           </div>
           <div class="mip-segment-bar">
-            <div
-              class="mip-segment mip-segment--manual"
-              :style="{ width: `${annotationSummary.manualPercent}%` }"
-            />
-            <div
-              class="mip-segment mip-segment--model"
-              :style="{ width: `${annotationSummary.modelPercent}%` }"
-            />
+            <div v-draw-bar class="chart-draw-bar">
+              <div
+                class="mip-segment mip-segment--manual"
+                :style="{ width: `${annotationSummary.manualPercent}%` }"
+              />
+              <div
+                class="mip-segment mip-segment--model"
+                :style="{ width: `${annotationSummary.modelPercent}%` }"
+              />
+            </div>
           </div>
           <div class="mip-segment-labels">
             <span>{{ formatPercent(annotationSummary.manualPercent) }}</span>
@@ -197,7 +200,7 @@ const option = computed<EChartsOption>(() => ({
           <div class="mip-chart-title font-md">
             {{ t("projectManagement.detail.modelIteration.chartTitle") }}
           </div>
-          <DmCharts class="mip-chart-canvas" :option="option" />
+          <DmCharts class="mip-chart-canvas" :option="option" animate-on-view />
         </section>
       </div>
       <slot name="visualization" />

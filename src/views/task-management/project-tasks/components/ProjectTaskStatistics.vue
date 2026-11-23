@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
+import { vDrawBar } from "@/components/Charts/drawBar";
 import type { ProjectTaskDataStatistics } from "@/api/project-task-statistics";
 import type { ProjectTaskRow } from "../../project-task-mock";
 import {
@@ -138,7 +139,7 @@ const completionPercentDisplay = computed(() =>
           })
         "
       >
-        <DmCharts :option="chartOption" aria-hidden="true" />
+        <DmCharts :option="chartOption" animate-on-view aria-hidden="true" />
         <div class="pts-center" aria-hidden="true">
           <strong><StatisticValue :value="rows.length" /></strong>
           <span class="statistic-card-title font-xs">{{
@@ -214,17 +215,19 @@ const completionPercentDisplay = computed(() =>
           t('taskManagement.projectTasks.statistics.dataDistribution')
         "
       >
-        <a-tooltip
-          v-for="segment in dataLegend"
-          :key="segment.key"
-          :title="segment.description"
-        >
-          <span
-            class="pts-data-bar-segment"
-            :style="{ width: segment.width, backgroundColor: segment.color }"
-            :aria-label="segment.description"
-          />
-        </a-tooltip>
+        <div v-draw-bar class="chart-draw-bar">
+          <a-tooltip
+            v-for="segment in dataLegend"
+            :key="segment.key"
+            :title="segment.description"
+          >
+            <span
+              class="pts-data-bar-segment"
+              :style="{ width: segment.width, backgroundColor: segment.color }"
+              :aria-label="segment.description"
+            />
+          </a-tooltip>
+        </div>
       </div>
     </div>
   </section>

@@ -111,7 +111,11 @@ const chartOption = computed<EChartsOption>(() => {
       }}
     </h3>
     <div class="ppc-chart">
-      <DmCharts :option="chartOption" :show-empty="!showStaticData" />
+      <DmCharts
+        :option="chartOption"
+        :show-empty="!showStaticData"
+        animate-on-view
+      />
     </div>
   </div>
 </template>

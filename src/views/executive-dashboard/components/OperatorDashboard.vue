@@ -694,7 +694,10 @@ function handleRefresh(): void {
           <div
             class="operator-chart-card__canvas operator-chart-card__canvas--work"
           >
-            <DmCharts :option="panel.option" /></div
+            <DmCharts
+              :option="panel.option"
+              :animate-on-view="isProjectOverview"
+            /></div
         ></a-card>
       </div>
     </section>
@@ -719,7 +722,10 @@ function handleRefresh(): void {
             {{ getPanelTitle(panel) }}
           </h3>
           <div class="operator-chart-card__canvas">
-            <DmCharts :option="panel.option" /></div
+            <DmCharts
+              :option="panel.option"
+              :animate-on-view="isProjectOverview"
+            /></div
         ></a-card>
       </div>
     </section>

@@ -98,80 +98,25 @@
 
 <style lang="less">
     .pc-editor-editor {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 10px;
-        padding-top: 8px;
 
-        > .item {
-            box-sizing: border-box;
-            flex: 0 0 36px;
-            width: 36px;
-            height: 36px;
-        }
+        .iconfont { font-size: 21px; }
 
-        .item {
-            width: 36px;
-            height: 36px;
-            font-size: 12px;
-            border: 1px solid transparent;
-            border-radius: 8px;
-            background: transparent;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            color: #a7b5c9;
-            cursor: pointer;
-            padding: 0;
-            margin-bottom: 0;
-            position: relative;
-            .title {
-                display: none;
-            }
-
-            .msg {
-                position: absolute;
-                right: 2px;
-                top: 2px;
-                color: white;
-                background: red;
-                border-radius: 30px;
-                font-size: 16px;
-                display: inline-block;
-                width: 14px;
-                height: 14px;
-                line-height: 14px;
-                text-align: center;
-            }
-
-            .iconfont {
-                font-size: 21px;
-            }
-
-            &:disabled,
-            &.disabled {
-                color: #4f5d72;
-                cursor: not-allowed;
-                opacity: 0.45;
-            }
-
-            &:hover {
-                background: #101c2d;
-                border-color: #1e3b5d;
-                color: #eef4ff;
-            }
-            &.disabled:hover {
-                background: transparent;
-                border-color: transparent;
-                color: #4f5d72;
-            }
-            &.active {
-                background: #2f72f6;
-                border-color: #2f72f6;
-                color: #ffffff;
-            }
+        .msg {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: red;
+            color: white;
+            font-size: 16px;
+            line-height: 14px;
+            text-align: center;
         }
     }
 

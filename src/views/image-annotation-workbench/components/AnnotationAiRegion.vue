@@ -122,6 +122,7 @@ watch(
 .annotation-ai-region {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 8px;
 }
 .air-inputs {
@@ -131,6 +132,7 @@ watch(
 }
 .air-inputs :deep(.ant-input-number) {
   width: 100%;
+  min-width: 0;
 }
 .air-inputs :deep(.ant-input-number-input) {
   padding: 0 6px;

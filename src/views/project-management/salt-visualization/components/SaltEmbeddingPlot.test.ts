@@ -1,4 +1,4 @@
-import { createApp, nextTick, ref } from "vue";
+import { createApp, nextTick, ref, watch, type Ref } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as echarts from "echarts";
 import type { EChartsOption } from "echarts";
@@ -12,8 +12,13 @@ const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
 }));
 vi.mock("@/components/Charts/useEcharts", () => ({
-  useEcharts: (option: EChartsOption) => {
-    mocks.initial(option);
+  useEcharts: (
+    option: Ref<EChartsOption>,
+    _events: unknown,
+    settings: { updateOptions: unknown },
+  ) => {
+    mocks.initial(option.value);
+    watch(option, (value) => mocks.update(value, settings.updateOptions));
     return {
       containerRef: ref(),
       getInstance: () => ({

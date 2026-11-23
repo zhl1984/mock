@@ -170,8 +170,7 @@
         --model-help-muted: #8798b1;
         color: var(--model-help-text);
         font-family: Avenir, Helvetica, Arial, sans-serif;
-        // 点云独立工程的根字号为16px，rem按该工程基准对应2D的实际字号。
-        font-size: 0.875rem;
+        font-size: 14px;
         line-height: 22px;
         font-weight: 400;
     }
@@ -231,7 +230,7 @@
         gap: 8px;
         margin: 0 0 8px;
         color: var(--model-help-text);
-        font-size: 1rem;
+        font-size: 16px;
         font-weight: 500;
         line-height: 1.5714285714;
     }
@@ -272,7 +271,7 @@
     }
 
     .model-help-combinations {
-        font-size: 0.75rem;
+        font-size: 12px;
         line-height: 1.5714285714;
         flex-shrink: 0;
         flex-wrap: wrap;

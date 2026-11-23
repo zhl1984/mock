@@ -158,7 +158,7 @@
         --pch-muted: #8798b1;
         color-scheme: dark;
         font-family: Avenir, Helvetica, Arial, sans-serif;
-        font-size: 0.875rem;
+        font-size: 14px;
         line-height: 22px;
         font-weight: 400;
     }
@@ -185,7 +185,7 @@
     }
     // 两个工程的Ant Design版本不同，显式对齐2D标题与关闭区的实际尺寸。
     .pc-help-modal .ant-modal-title {
-        font-size: 1rem;
+        font-size: 16px;
         font-weight: 600;
         line-height: 24px;
     }
@@ -199,7 +199,7 @@
     .pc-help-modal .ant-modal-close-x {
         width: 22px;
         height: 22px;
-        font-size: 1rem;
+        font-size: 16px;
         line-height: 22px;
     }
     .pc-help-modal .ant-modal-body {

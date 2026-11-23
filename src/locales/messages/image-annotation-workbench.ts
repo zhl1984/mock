@@ -37,6 +37,7 @@ export const imageAnnotationValidation = {
 
 export const imageAnnotationAi = {
   title: "AI标注",
+  modelType: "选择模型类型",
   model: "选择模型",
   modelPlaceholder: "请选择模型",
   confidence: "置信度",
@@ -50,7 +51,7 @@ export const imageAnnotationAi = {
   pickRegion: "框选标注区域",
   clear: "清除",
   regionError: "请完整填写图片范围内的有效区域",
-  convertPolygon: "将掩膜转化为多边形",
+  convertPolygon: "将mask转化为多边形",
   startWithBox: "从矩形框开始",
   addPrompts: "添加视觉提示",
   cancelInput: "取消输入",

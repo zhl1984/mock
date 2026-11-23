@@ -376,8 +376,8 @@ onBeforeUnmount(() => {
         <button
           ref="trigger"
           type="button"
-          class="aws-trigger"
-          :class="{ 'aws-trigger--active': open }"
+          class="aws-trigger iaw-settings-trigger"
+          :class="{ 'iaw-settings-trigger--active': open }"
           :title="t('imageAnnotationSettings.panel')"
           :aria-label="t('imageAnnotationSettings.panel')"
           :aria-expanded="open"
@@ -419,45 +419,6 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   margin-top: auto;
   padding-top: 12px;
-}
-.aws-trigger {
-  position: relative;
-  isolation: isolate;
-  box-sizing: border-box;
-  display: grid;
-  width: var(--iaw-tool-button-size, 48px);
-  height: var(--iaw-tool-button-size, 48px);
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--iaw-tool-text, #a7b5c9);
-  cursor: pointer;
-}
-.aws-trigger::before {
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  left: 50%;
-  box-sizing: border-box;
-  width: 36px;
-  height: 36px;
-  content: "";
-  transform: translate(-50%, -50%);
-  border: 1px solid var(--iaw-tool-state-border, transparent);
-  border-radius: 8px;
-  background: var(--iaw-tool-state-bg, transparent);
-  pointer-events: none;
-}
-
-.aws--light .aws-trigger {
-  color: #595959;
-}
-.aws-trigger:hover,
-.aws-trigger:focus-visible,
-.aws-trigger.aws-trigger--active {
-  --iaw-tool-state-bg: color-mix(in srgb, var(--dm-primary) 12%, transparent);
-  color: var(--dm-primary);
 }
 .aws-panel {
   width: 100%;
