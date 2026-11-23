@@ -11,6 +11,8 @@ export type QualityTarget =
       labelId?: string | number;
       labelName?: string;
       annotationIds: Array<string | number>;
+      /** 2D 对象批注使用宿主提供的已保存标注主键。 */
+      annotationObjectId?: string | number;
     };
 
 /** 正文和性质是模板可编辑的全部业务字段。 */
