@@ -223,8 +223,7 @@ export function toQualityHistoryItems(
       severityColor: record.issueLevel === "MUST_FIX" ? "red" : "gold",
       // 扁平质检记录未返回对象存续状态，2D 暂不标记对象已删除。
       objectDeleted: false,
-      // 2D 按审核人合并：同一审核人的全部记录放在一张卡片中。
-      // 审核人缺失时以记录 ID 兜底，避免把无法识别的记录并入同一张卡片。
+      // 扁平列表仅有审核人，缺失时用问题 ID 避免误合并。
       groupKey: record.createdByName?.trim() || `unknown-${record.id}`,
     };
   });
@@ -240,13 +239,16 @@ export function toQualityReviewHistoryItems(
     records.current?.issues ?? [],
     translate,
   ).map((item) => ({ ...item, groupKey: CURRENT_REVIEW_GROUP_KEY }));
-  const history = records.history.list.flatMap((group) =>
-    toQualityHistoryItems(group.issues, translate).map((item) => ({
+  const history = records.history.list.flatMap((group) => {
+    // 归档时间属于批次，搜索只留下部分意见时仍显示原时间。
+    const groupTimeDisplay = formatDateTime(group.recordTime);
+    return toQualityHistoryItems(group.issues, translate).map((item) => ({
       ...item,
       record: { ...item.record, reviewerName: group.reviewerName },
       // 同一审核人的不同审核批次保持独立，问题 ID 仍用于对象定位。
       groupKey: String(group.id),
-    })),
-  );
+      groupTimeDisplay,
+    }));
+  });
   return [...current, ...history];
 }

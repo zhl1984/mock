@@ -97,8 +97,8 @@
       :description="t('scenarioQuality.noHistory')"
     />
     <article v-for="group in groups" :key="group.key" class="sqh-card">
-      <header class="sqh-card-header flex-column">
-        <time v-if="!groupByReview" class="font-base">
+      <header class="sqh-card-header flex-column" :class="group.headerClass">
+        <time v-if="group.createdAtDisplay !== undefined" class="font-base">
           {{ group.createdAtDisplay }}
         </time>
         <span class="sqh-reviewer font-base">
@@ -125,8 +125,11 @@
           </a-tag>
         </span>
         <span class="sqh-content font-base">{{ row.record.content }}</span>
-        <!-- 卡片按审核人合并后不再代表单个审核时刻，时间改由每条记录自行展示。 -->
-        <time v-if="groupByReview" class="sqh-time font-xs">
+        <!-- 只有缺少批次归档时间的分组才逐条展示批注时间。 -->
+        <time
+          v-if="group.createdAtDisplay === undefined"
+          class="sqh-time font-xs"
+        >
           {{ row.createdAtDisplay }}
         </time>
         <span v-if="row.objectDeleted" class="sqh-deleted font-xs">{{
@@ -152,10 +155,11 @@ import type {
   QualityReviewRow,
 } from "./qualityReview";
 
-/** 卡片分组：开启分组时代表一位审核人，否则代表一条记录。 */
+/** 历史卡片的展示数据；卡头时间缺省时由各行展示自己的时间。 */
 interface HistoryGroup {
   key: string;
-  createdAtDisplay: string;
+  createdAtDisplay: string | undefined;
+  headerClass?: string;
   reviewerName: string;
   rows: QualityHistoryItem[];
 }
@@ -164,7 +168,7 @@ const props = withDefaults(
   defineProps<{
     /** 调用方预生成的展示字段与原始记录；模板不推导业务语义。 */
     items?: QualityHistoryItem[];
-    /** 合并同一审核人的记录；默认逐条成卡，由各工作台接入时自行开启。 */
+    /** 按调用方提供的键合并记录；默认逐条成卡。 */
     groupByReview?: boolean;
     /** 使用接口分组。未开启时继续走 items，避免改变 2D 和道路的现有列表。 */
     reviewMode?: boolean;
@@ -214,7 +218,12 @@ const groups = computed<HistoryGroup[]>(() => {
       JSON.stringify([item.createdAtDisplay, item.record.reviewerName]);
     const group = grouped.get(key) ?? {
       key,
-      createdAtDisplay: item.createdAtDisplay,
+      createdAtDisplay: item.groupTimeDisplay,
+      // 仅使用批次归档时间的卡片采用独立卡头背景。
+      headerClass:
+        item.groupTimeDisplay === undefined
+          ? undefined
+          : "sqh-card-header--archived",
       reviewerName: item.record.reviewerName,
       rows: [],
     };
@@ -259,6 +268,10 @@ function handleSelect(record: QualityHistoryRecord) {
   background: var(--dm-bg-elevated);
   color: var(--dm-text);
   line-height: 22px;
+}
+
+.sqh-card-header--archived {
+  background: var(--dm-card-bg-1);
 }
 
 .sqh-current-empty {
