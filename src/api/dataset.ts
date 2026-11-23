@@ -24,6 +24,8 @@ export type Dataset = {
   createdBy?: string | null;
   /** 引用副本的来源，仅供溯源，不把副本当作新的上传文件。 */
   sourceDatasetId?: number;
+  /** 本地内置样例关联的场景 ID。 */
+  sceneIds?: number[];
   name: string;
   dataType: string;
   status: DatasetStatus | null;

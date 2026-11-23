@@ -12,8 +12,11 @@ import {
 } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { message } from "ant-design-vue";
 
 import { getDatasetSamplesApi, type DatasetSample } from "@/api/dataset";
+import { updateLlmDemoScenes } from "@/api/dataset-catalog";
+import { getSearchScenes } from "@/api/semantic-search";
 import {
   LLM_DEMO_DATASET_ID,
   LLM_VIDEO_DEMO_DATASET_ID,
@@ -43,6 +46,14 @@ const searchStore = useSemanticSearchStore();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
+const associatedScenes = shallowRef<
+  Awaited<ReturnType<typeof getSearchScenes>>
+>([]);
+const sceneOptions = computed(() =>
+  associatedScenes.value.map(({ id, name }) => ({ value: id, label: name })),
+);
+const savingScenes = ref(false);
+const scenesReady = ref(false);
 
 /** 路由参数中的数据集 ID；非法时返回 null，由页面展示失败态。 */
 const datasetId = computed<number | null>(() => {
@@ -57,6 +68,32 @@ const detail = computed(() => {
     datasetStore.datasets.find((item) => item.id === datasetId.value) ?? null
   );
 });
+const canEditDemoScenes = computed(
+  () => detail.value?.id === LLM_DEMO_DATASET_ID,
+);
+
+/** 多选提交后刷新已保存的目录，失败时仍回显原场景。 */
+async function handleDemoScenesChange(value: unknown): Promise<void> {
+  if (savingScenes.value || !scenesReady.value || !canEditDemoScenes.value)
+    return;
+  if (
+    !Array.isArray(value) ||
+    !value.every(
+      (id): id is number =>
+        typeof id === "number" && Number.isSafeInteger(id) && id > 0,
+    )
+  )
+    return;
+  savingScenes.value = true;
+  try {
+    await updateLlmDemoScenes(value);
+    await datasetStore.refreshCatalog();
+  } catch {
+    message.error(t("semanticSearch.failed"));
+  } finally {
+    savingScenes.value = false;
+  }
+}
 
 // 设计来源只回显其元数据，不向生产样本接口请求本地设计ID。
 const importDesign = computed(() =>
@@ -232,6 +269,16 @@ async function loadBasicInfo(): Promise<void> {
   } catch {
     // 基本信息失败不影响样本图库，保持占位展示即可。
     route.meta.title = t("navigation.pages.datasetDetail");
+  }
+  // 即使用户已清空关联，仍加载场景列表，保留重新选择的入口。
+  if (canEditDemoScenes.value) {
+    scenesReady.value = false;
+    try {
+      associatedScenes.value = await getSearchScenes();
+      scenesReady.value = true;
+    } catch {
+      message.error(t("semanticSearch.loadFailed"));
+    }
   }
 }
 
@@ -412,6 +459,28 @@ watch(datasetId, () => {
               {{ t("datasetManagement.detail.basicInfo") }}
             </h2>
             <div class="dd-basic-grid">
+              <div
+                v-if="canEditDemoScenes"
+                class="dd-basic-item dd-demo-scenes"
+              >
+                <label
+                  for="demo-dataset-scenes"
+                  class="dd-basic-label font-base"
+                  >{{ t("semanticSearch.scenes") }}</label
+                >
+                <a-select
+                  id="demo-dataset-scenes"
+                  class="dd-demo-scene-select"
+                  :value="detail?.sceneIds ?? []"
+                  mode="multiple"
+                  allow-clear
+                  max-tag-count="responsive"
+                  :options="sceneOptions"
+                  :disabled="!scenesReady || savingScenes"
+                  :placeholder="t('semanticSearch.selectScene')"
+                  @change="handleDemoScenesChange"
+                />
+              </div>
               <div
                 v-for="item in basicItems"
                 :key="item.key"
@@ -661,6 +730,16 @@ watch(datasetId, () => {
   flex: 0 0 auto;
   min-width: 88px;
   color: var(--dm-text-3);
+}
+
+.dd-demo-scenes {
+  grid-column: 1 / -1;
+  align-items: center;
+}
+
+.dd-demo-scene-select {
+  width: 400px;
+  min-width: 0;
 }
 
 .dd-basic-value {
