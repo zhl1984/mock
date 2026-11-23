@@ -52,7 +52,7 @@ export interface QualityHistoryItem {
   objectDeleted: boolean;
   /** 同一批审核共享的分组键；仅在开启分组展示时使用。 */
   groupKey?: string;
-  /** 批次归档时间的展示值；提供时只在卡头展示时间。 */
+  /** 审核批次的时间展示值；提供时只在卡头展示时间。 */
   groupTimeDisplay?: string;
 }
 
