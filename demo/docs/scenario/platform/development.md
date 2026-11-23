@@ -173,7 +173,7 @@ const iframe = client.createIframe(panelUrl.href, {
 
 ## 4. 提供数据收集与校验
 
-具身智能的“标注对象”示例按业务对象维护 `annotations` 子标注，绘图快照和本地表单分开保存。时间/帧号放在 `labelAttributes._meta`，即时消息只更新框旁文案，完整表单在收集时组装为 FRAME。具体接入见[标注对象面板](./panels.md)，该结构只适用于此业务，不要求其他面板采用。
+具身智能的“标注对象”示例按业务对象维护 `annotations` 子标注，绘图快照和本地表单分开保存。时间读取 `classAttributes.frontObject.time`，帧号读取对象顶层 `frameId`，即时消息只更新框旁文案，完整表单在收集时组装为 FRAME。具体接入见[标注对象面板](./panels.md)，该结构只适用于此业务，不要求其他面板采用。
 
 明确面板参与哪些 purpose，例如暂存、提交或质检。通过 registerCollector 提供业务快照和校验结果；握手与结果发送由管理器及底层 SDK 完成。未参与的用途不注册，不返回虚假的成功数据。详见[数据收集与握手](./collection.md)。
 

@@ -26,6 +26,8 @@ export interface ObjectRecord {
   name: string;
   labelId: number | null;
   trackId: string | null;
+  /** undefined 为旧轨迹数据，null 为明确根，其余为根对象身份。 */
+  relationRootId?: string | null;
   values: Record<string, unknown>;
   meta: ObjectMeta;
   annotations: Drawing[];

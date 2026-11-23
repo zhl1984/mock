@@ -1,5 +1,6 @@
 import utils from "@/utils";
 import type { BaselineObject, ObjectRecord, StoredObject } from "./types";
+import { RelationIndex } from "./relations";
 
 /**
  * 由对象卡片组装接口对象，当前对象只有一条绘图。
@@ -15,6 +16,8 @@ export function collectObjects(
   initializedFrames.forEach((frameId) => frames.set(frameId, []));
   for (const entry of baseline) frames.set(entry.frameId, []);
   const live = new Set<string>();
+  // 批量收集共用一次根解析，不为每个对象重复遍历全样本。
+  const relations = new RelationIndex(items);
   for (const item of items) {
     const frameId = item.meta.frameId;
     if (typeof frameId !== "number" || !Number.isSafeInteger(frameId))
@@ -23,16 +26,28 @@ export function collectObjects(
     children.forEach((child) => live.add(child.id));
     const original = baseline.find((entry) => entry.key === item.key)?.original;
     const drawing = children[0]?.drawing;
+    let classAttributes = utils.cloneDeep(drawing?.classAttributes ?? null);
+    // 未编辑旧模型不因自动推断根生成覆盖；明确的关联方向随前端 JSON 保存。
+    if (item.relationRootId !== undefined) {
+      const front = classAttributes?.frontObject;
+      const root = relations.rootKey(item.key);
+      classAttributes = {
+        ...classAttributes,
+        frontObject: {
+          ...(front && typeof front === "object" && !Array.isArray(front)
+            ? front
+            : {}),
+          relationRootId: root === item.key ? null : root,
+        },
+      };
+    }
     const object: StoredObject = {
       // 保存只组装接口入参，不把场景临时身份或接口只读审计字段带回去。
       name: item.name,
       labelId: item.labelId,
       trackId: item.trackId,
-      labelAttributes: {
-        ...utils.cloneDeep(item.values),
-        _meta: utils.cloneDeep(item.meta),
-      },
-      classAttributes: utils.cloneDeep(drawing?.classAttributes ?? null),
+      labelAttributes: utils.cloneDeep(item.values),
+      classAttributes,
     };
     if (!frames.has(frameId)) frames.set(frameId, []);
     // 不把 id/source 等传输细节当成修改；只比较实际保存的业务与绘图内容。

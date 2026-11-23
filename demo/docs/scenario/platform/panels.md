@@ -29,11 +29,11 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 #### 接入流程
 
 1. 面板加载 NORMAL 标签配置、注册订阅后发送 `PLATFORM_READY`（target=scenario）。
-2. 场景以 `SCENARIO_DATA_INIT` 初始化 null 或接口的 `{ FRAME }`，并发送当前片段 state。
+2. 面板自行查询 FRAME，通过 `PLATFORM_STATE_CHANGE` 发送 `{ annotations: FRAME数组 }` 给场景，数组内容原样保留；场景发送当前片段 state。
 3. 点击对象标签发出一次 `PLATFORM_ANNOTATION_TOOL_CLICK { labelId, tool }`，tool 直接取该标签 `toolBinding.toolCode`。当前仅支持一个矩形工具绑定；未配置时按钮禁用。场景负责启用工具、绘图、生成唯一名称。顶部不维护激活态。
-4. 场景使用 `syncAnnotations` 发送所有帧的完整绘图快照。面板更新存活关系和绘制数据，保留本地尚未保存的业务属性。
+4. 场景使用 `syncAnnotations({ action, annotation: 对象 })` 发送单个对象的增删改。面板按对象 id 更新，保留本地尚未保存的业务属性。
 5. 名称/标签修改发 `PLATFORM_ANNOTATION_SYNC { annotationId, name, labelName }`，场景更新框旁文案。属性和 track 不立即回传，收集时一起组装。
-6. 删除二次确认后发 `ANNOTATION_REMOVE { annotationIds }`，场景删除对应绘图后再同步完整快照。不要只发一个 delete 动作而缺少完整列表。
+6. 删除二次确认后发 `ANNOTATION_REMOVE { annotationIds }`，场景删除后发送 `{ action: "delete", annotation: { id } }`。
 
 业务对象包含 `annotations: []`，当前一对象一绘图；绘图只能归属一个对象。卡片按对象而非框渲染，文案修改/删除会覆盖其全部子标注。本次不定义多个绘图的后端几何格式；frontObject 由场景提供，面板不解析、不改坐标。
 
@@ -57,10 +57,10 @@ const objects = [
     originObjectId: null,
     labelAttributes: {
       "1001": "红色",
-      _meta: { time: 0.2, frameId: 6 },
     },
     // 绘制协议由实际场景定义，下面只演示原样携带，不规定坐标字段。
-    classAttributes: { frontObject: {} },
+    frameId: 6,
+    classAttributes: { frontObject: { time: 0.2 } },
   },
   {
     id: 2,
@@ -72,22 +72,13 @@ const objects = [
     originObjectId: null,
     labelAttributes: {
       "1001": "蓝色",
-      _meta: { time: 1.2, frameId: 36 },
     },
-    classAttributes: { frontObject: {} },
+    frameId: 36,
+    classAttributes: { frontObject: { time: 1.2 } },
   },
 ];
 
-scene.post(
-  "SCENARIO_DATA_INIT",
-  {
-    FRAME: objects.map((object) => ({
-      frameId: object.labelAttributes._meta.frameId,
-      objects: [object],
-    })),
-  },
-  { target: "label" },
-);
+// 初始化由平台查询，通过 PLATFORM_STATE_CHANGE 返回 { annotations: FRAME数组 }。
 
 scene.post(
   "SCENARIO_STATE_CHANGE",
@@ -98,19 +89,11 @@ scene.post(
   { target: "label" },
 );
 
-// 首帧和绘图变化后都传全部帧。新增对象使用稳定临时 annotationId；
-// 新增绘图可以不带接口 id，收集时会创建 frontId。
-scene.syncAnnotations({
-  action: "sync",
-  annotations: objects.map((object) => ({
-    annotationId: String(object.id),
-    annotationName: object.name,
-    annotation: object,
-  })),
-});
+// 场景新增或更新直接发送对象，删除只需 { id }。
+scene.syncAnnotations({ action: "add", annotation: objects[0] });
 ```
 
-此时只展示时间 0.2 秒的“商品 1”，但仍可以关联其他帧的“商品 2”。筛选使用 `_meta.time` 的秒数闭区间 `[start, end]`；没有激活片段或范围未完成时不显示卡片。帧号读取 `_meta.frameId`，不从 frontObject 或帧率推算。初始化 FRAME 分组可补充缺失的帧号，时间仍必须显式提供。
+此时只展示时间 0.2 秒的“商品 1”，但仍可以关联其他帧的“商品 2”。筛选使用 `classAttributes.frontObject.time` 的秒数闭区间 `[start, end]`；没有激活片段或范围未完成时不显示卡片。帧号读取 对象顶层 `frameId`，不从 frontObject 或帧率推算。初始化 FRAME 分组可补充缺失的帧号，时间仍必须显式提供。
 
 #### 表单和关联
 
@@ -118,7 +101,18 @@ scene.syncAnnotations({
 
 名称在全样本全部帧中校验必填和唯一，失焦后合法才同步场景；暂存允许不完整名称，提交拒绝重复。切换卡片标签保持名称、帧时间和几何，清空关联和旧标签属性，不带入默认值。
 
-关联列表提供所有其他帧的同标签对象，按 track 去重，展示最早帧代表。同帧已有的 track 以及归并后会产生同帧冲突的 track 不可选。选择目标归并轨迹，为当前对象复制目标标签属性，保留本对象 `_meta`；后续属性编辑不传播。清除关联仅拆出当前对象。两个对象关联后名称仍独立，trackId 表示它们是同一个实体，不合并场景中的框。
+关联是单向根引用：B 选 A 后，只有 B 显示 A，A 保持未选择；C 的候选里只有 A，没有 B。A 再选 X，所有原先指向 A 的成员统一指向 X，不保留中间链或产生互选。候选只含更早帧同标签根对象，同帧实体冲突继续禁止。普通成员改关联或取消只移动自身。
+
+候选从实际根对象中按帧号排序并用游标累积，同标签且严格早于当前帧才进入下拉。只计算当前片段可见对象，不遍历空白帧或依赖片段先后。根对象也可以有 trackId，不能直接过滤所有带 trackId 的对象。
+
+选择关联仅深拷贝一次当前对象的属性表单值，不复制名称、帧号、标签、关联、时间或几何；后续属性独立。根重定向时后续成员仅更新关联，不覆盖它们的属性。trackId 标识实体分组，方向保存在 `classAttributes.frontObject.relationRootId`，根为 null、成员为根对象身份；旧数据只有 trackId 时以最早帧为根。几何和其他 frontObject 字段仍原样保留。
+
+```js
+// B 关联 A 后的保存结构（其余属性和几何省略）：
+// A: { trackId: "entity-1", classAttributes: { frontObject: { relationRootId: null } } }
+// B: { trackId: "entity-1", classAttributes: { frontObject: { relationRootId: "A" } } }
+// A 关联 X 后，A、B 的 relationRootId 均变为 X，X 自身仍为 null。
+```
 
 annotation/re 模式可编辑；qc/readonly 禁用所有表单、绘图和删除。未收到有效初始化前持续 loading；配置失败允许重试。切样本清空缓存、初始化基准和确认窗口。
 
@@ -179,3 +173,7 @@ object 发 PLATFORM_READY 给 scenario 后，场景分别发送接口初始化�
 随后发送 `SCENARIO_STATE_CHANGE { segmentId: 1, segmentList: [{ id: 1, labelId: 501, start: 0, end: 1.999, status: "confirmed" }] }`。初始化恢复名称与属性，state 只维护概要和激活项；不要把接口对象作为 state 传递。
 
 `annotation-draft`、`annotation-submit` 均返回 `{ SEGMENT }`，要求初始化和 state 就绪；提交还要求全部片段已确认且时间、标签完整。独立人工结果使用 ADD，已有人工 ADD 编辑后仍保留 ADD 和 id；覆盖模型使用 MODIFY 和 originObjectId。未编辑模型不写入人工快照，首次编辑模型生成不带模型主键的人工 MODIFY。删除 HUMAN 片段时从快照省略；删除 MODEL 片段时新增 `{ source: "HUMAN", reviewAction: "DELETE", originObjectId: 原模型ID, classAttributes: null }`。新增人工记录携带唯一 frontId，更新已有人工记录使用 id；reviewAction 不表示数据库新增或更新。frontObject 使用 CONFIRMED/PENDING/null 表达确认状态，暂存允许空值。切样本清空快照、缓存和概要。
+
+### 按实际帧号累积关联候选
+
+标注对象面板按实际帧号升序展示，同帧保持原顺序，未知帧排最后。候选只允许同标签且严格早于当前对象帧号的根对象。将实际存在的根对象排序，以游标逐步加入 labelId 候选池，只为当前片段可见对象生成下拉选项；不遍历空白帧，不按片段顺序推断先后。新增、删除、关联、标签、帧号或时间变化后更新缓存，普通属性、名称及坐标变化不重算候选。已有历史方向保留，不因候选过滤而改写数据；新选择由同一规则校验并保留同帧实体冲突检查。

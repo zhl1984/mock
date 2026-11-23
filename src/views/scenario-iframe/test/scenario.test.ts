@@ -135,14 +135,18 @@ it("sends scene interactions and keeps collection-only actions separate from rea
   const position = { type: "fps" as const, time: 1 / 24, fps: 2 };
   onTimeChange(position);
   expect(post).toHaveBeenLastCalledWith("SCENARIO_CURRENT_TIME", position);
-  const annotation = { annotationId: "a", annotation: {} };
+  const annotation = {
+    id: "a",
+    frameId: 1,
+    classAttributes: { frontObject: { time: 0 } },
+  };
   onAddAnnotation(annotation);
   onUpdateAnnotation(annotation);
-  onRemoveAnnotation({ annotationId: "a" });
+  onRemoveAnnotation({ id: "a" });
   expect(sync.mock.calls.map(([payload]) => payload)).toEqual([
     { action: "add", annotation },
     { action: "update", annotation },
-    { action: "delete", annotation: { annotationId: "a" } },
+    { action: "delete", annotation: { id: "a" } },
   ]);
   const collect = vi
     .spyOn(ScenarioMessageClient.prototype, "collectData")

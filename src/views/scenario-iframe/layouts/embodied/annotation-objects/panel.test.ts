@@ -8,6 +8,7 @@ import type {
   ScenarioRegisterMessageHandler,
 } from "@/views/scenario-iframe/type";
 import AnnotationObjectsPanel from "../AnnotationObjectsPanel.vue";
+import { RelationIndex } from "./relations";
 
 const shared = vi.hoisted(() => ({
   route: {
@@ -72,6 +73,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 /** 真实表单交互覆盖协议发出、权限及收集协作，不断言 Vue 源码。 */
@@ -144,8 +146,9 @@ const objects = [1, 2].map((id) => ({
   source: "HUMAN",
   reviewAction: "ADD",
   trackId: null,
-  labelAttributes: { _meta: { time: id === 1 ? 0.2 : 2, frameId: id } },
-  classAttributes: { frontObject: { opaque: id } },
+  labelAttributes: {},
+  frameId: id,
+  classAttributes: { frontObject: { opaque: id, time: id === 1 ? 0.2 : 2 } },
 }));
 const init = {
   FRAME: objects.map((object) => ({ frameId: object.id, objects: [object] })),
@@ -154,6 +157,63 @@ const state = {
   segmentId: "segment",
   segmentList: [{ id: "segment", start: 0, end: 1 }],
 };
+
+/** 新增五个对象后空闲和重复场景回显都必须收敛，不能形成重算/回发循环。 */
+it("settles after adding four visible objects and one later object", async () => {
+  shared.query.mockResolvedValueOnce({ FRAME: [] });
+  // 包含真实动态属性表单，不能仅验证没有属性控件的静态卡片。
+  shared.load.mockResolvedValueOnce({
+    labels: [
+      {
+        labelId: 10,
+        labelType: "NORMAL",
+        labelName: "goods",
+        labelColor: null,
+        toolBinding: null,
+        attributes: [
+          {
+            attributeId: 7,
+            attributeName: "description",
+            attributeDescription: null,
+            sortOrder: 0,
+            config: { valueType: "TEXT", required: false },
+          },
+        ],
+      },
+    ],
+  });
+  const calculate = vi.spyOn(RelationIndex.prototype, "forRange");
+  const panel = await mountPanel();
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  await nextTick();
+  const added = Array.from({ length: 5 }, (_, index) => ({
+    ...objects[0]!,
+    id: index + 1,
+    name: `object ${index + 1}`,
+    frameId: (index + 1) * 100,
+    classAttributes: { frontObject: { time: index < 4 ? 0.2 : 2 } },
+  }));
+  for (const annotation of added) {
+    panel.send("ANNOTATIONS_SYNC", { action: "add", annotation });
+    await nextTick();
+  }
+  expect(panel.host.querySelectorAll(".annotation-object-card")).toHaveLength(
+    4,
+  );
+  const calls = calculate.mock.calls.length;
+  for (let index = 0; index < 20; index++) {
+    panel.send("ANNOTATIONS_SYNC", {
+      action: "update",
+      annotation: added[index % 5],
+    });
+    await nextTick();
+  }
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(calculate).toHaveBeenCalledTimes(calls);
+  expect(panel.sync).not.toHaveBeenCalled();
+  expect(panel.state).toHaveBeenCalledTimes(1);
+  expect(panel.ready).toHaveBeenCalledTimes(1);
+});
 it.each(["annotation", "readonly"])(
   "帧号点击向场景定位且不修改标注（%s）",
   async (mode) => {
@@ -167,6 +227,37 @@ it.each(["annotation", "readonly"])(
     expect(panel.remove).not.toHaveBeenCalled();
   },
 );
+it("keeps candidate calculations cached across name edits and geometry echoes", async () => {
+  const calculate = vi.spyOn(RelationIndex.prototype, "forRange");
+  const panel = await mountPanel();
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  await nextTick();
+  const calls = calculate.mock.calls.length;
+  const input = panel.host.querySelector<HTMLInputElement>("input")!;
+  input.value = "renamed";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  expect(calculate).toHaveBeenCalledTimes(calls);
+  panel.send("ANNOTATIONS_SYNC", {
+    action: "update",
+    annotation: {
+      ...objects[0],
+      classAttributes: { frontObject: { time: 0.2, opaque: "moved" } },
+    },
+  });
+  await nextTick();
+  expect(calculate).toHaveBeenCalledTimes(calls);
+  panel.send("SCENARIO_STATE_CHANGE", {
+    ...state,
+    segmentList: [{ id: "segment", start: 0, end: 3 }],
+  });
+  await nextTick();
+  expect(calculate).toHaveBeenCalledTimes(calls + 1);
+  expect(panel.host.querySelectorAll(".annotation-object-card")).toHaveLength(
+    2,
+  );
+});
+
 it("queries FRAME itself, publishes all annotations and preserves edits after scene echo", async () => {
   const panel = await mountPanel();
   expect(panel.ready).toHaveBeenCalledOnce();
@@ -174,11 +265,10 @@ it("queries FRAME itself, publishes all annotations and preserves edits after sc
     scope: { targetTypes: ["FRAME"], frameIds: [] },
   });
   expect(panel.state).toHaveBeenCalledOnce();
-  expect(panel.state.mock.calls[0]?.[0].annotations).toHaveLength(2);
-  expect(panel.state.mock.calls[0]?.[0].annotations[0]).toMatchObject({
-    annotationId: "1",
-    annotation: { labelAttributes: { _meta: { frameId: 1, time: 0.2 } } },
-  });
+  expect(panel.state.mock.calls[0]?.[0]).toEqual({ annotations: init.FRAME });
+  expect(
+    panel.state.mock.calls[0]?.[0].annotations[0].objects[0].labelAttributes,
+  ).toEqual({});
 
   panel.send("SCENARIO_STATE_CHANGE", state);
   panel.send("SCENARIO_CURRENT_TIME", { time: 0.2 });
@@ -447,4 +537,36 @@ it("sends object tools regardless of playback time or active segment", async () 
   panel.tool.mockClear();
   button.click();
   expect(panel.tool).toHaveBeenCalledOnce();
+});
+
+it("renders sparse annotation objects by frame number rather than arrival order", async () => {
+  shared.query.mockResolvedValueOnce({
+    FRAME: [
+      {
+        frameId: 1,
+        objects: [
+          {
+            ...objects[1],
+            frameId: 600,
+            classAttributes: { frontObject: { time: 0.2 } },
+          },
+          {
+            ...objects[0],
+            frameId: 10,
+            classAttributes: { frontObject: { time: 0.2 } },
+          },
+        ],
+      },
+    ],
+  });
+  const panel = await mountPanel();
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  await nextTick();
+  expect(
+    [
+      ...panel.host.querySelectorAll<HTMLInputElement>(
+        ".annotation-object-card input:not([role=combobox])",
+      ),
+    ].map((input) => input.value),
+  ).toEqual(["goods 1", "goods 2"]);
 });
