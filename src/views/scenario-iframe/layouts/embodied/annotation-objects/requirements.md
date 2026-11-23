@@ -56,3 +56,10 @@ annotation-draft 允许不完整草稿；annotation-submit 校验所有帧对象
 ### 按实际帧号累积关联候选
 
 标注对象面板按实际帧号升序展示，同帧保持原顺序，未知帧排最后。候选只允许同标签且严格早于当前对象帧号的根对象。将实际存在的根对象排序，以游标逐步加入 labelId 候选池，只为当前片段可见对象生成下拉选项；不遍历空白帧，不按片段顺序推断先后。新增、删除、关联、标签、帧号或时间变化后更新缓存，普通属性、名称及坐标变化不重算候选。已有历史方向保留，不因候选过滤而改写数据；新选择由同一规则校验并保留同帧实体冲突检查。
+
+
+Frame display and ordering use classAttributes.frontObject.frameIndex. frameId remains the database grouping identity. Tool payload: { labelId, tool, color, labelName, config: labelConfig } (complete label configuration). Saved color belongs to frontObject.color.
+
+
+
+PLATFORM_ANNOTATION_SYNC sends exactly one update for the edited annotation: { annotationId, action: "update", annotation }. annotation contains the current annotation data, preserving identity and geometry. No sibling or related-object broadcasts.

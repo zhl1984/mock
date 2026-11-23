@@ -20,7 +20,9 @@ function saved(id: number, frameId = id, source = "HUMAN") {
     reviewAction: source === "HUMAN" ? "ADD" : null,
     labelAttributes: { color: "red" },
     frameId,
-    classAttributes: { frontObject: { opaque: [id, 2], time: frameId / 10 } },
+    classAttributes: {
+      frontObject: { opaque: [id, 2], frameIndex: frameId, time: frameId / 10 },
+    },
   };
 }
 /** 场景沿用公共 syncAnnotations 封装，不绕开 SDK 的载荷规范。 */
@@ -179,10 +181,27 @@ it("one object can own multiple drawings; every child gets a display update and 
       { ...item.annotations[0]!, id: "extra" },
     ],
   };
-  expect(data.displayUpdates(grouped, "label")).toEqual([
-    { annotationId: "1", name: "item 1", labelName: "label" },
-    { annotationId: "extra", name: "item 1", labelName: "label" },
-  ]);
+  const label = {
+    labelId: 10,
+    labelName: "label",
+    labelType: "NORMAL" as const,
+    labelColor: "#1677ff",
+    toolBinding: null,
+    attributes: [],
+  };
+  const update = data.displayUpdate(grouped, label);
+  expect(update).toMatchObject({ annotationId: "1", action: "update" });
+  expect(update?.annotation).toMatchObject({
+    id: 1,
+    name: "item 1",
+    labelId: 10,
+    labelAttributes: { color: "red" },
+    classAttributes: {
+      frontObject: { color: "#1677ff", frameIndex: 1, opaque: [1, 2] },
+    },
+  });
+  expect(update?.annotation).not.toHaveProperty("annotationId");
+  expect(update?.annotation).not.toHaveProperty("config");
   expect(
     collectObjects([grouped], data.baseline()).FRAME[0]?.objects,
   ).toHaveLength(1);
@@ -285,7 +304,11 @@ it("accepts direct scene objects without metadata in attributes", () => {
     labelAttributes: { color: "red", _meta: { time: 999, frameId: 999 } },
   };
   expect(data.sync({ action: "add", annotation: object })).toBe(true);
-  expect(data.items()[0]?.meta).toEqual({ frameId: 12, time: 1.2 });
+  expect(data.items()[0]?.meta).toEqual({
+    frameId: 12,
+    frameIndex: 12,
+    time: 1.2,
+  });
   const result = collectObjects(data.items(), data.baseline());
   expect(result.FRAME[0]?.objects[0]?.labelAttributes).toEqual({
     color: "red",
@@ -300,14 +323,21 @@ it("accepts direct scene objects without metadata in attributes", () => {
       annotation: {
         ...object,
         frameId: 13,
-        labelAttributes: { color: "red", _meta: { frameId: 999, time: 999 } },
+        labelAttributes: {
+          color: "red",
+          _meta: { frameIndex: 999, time: 999 },
+        },
         classAttributes: {
           frontObject: { time: 0, geometry: { points: [] }, frameIndex: 0 },
         },
       },
     }),
   ).toBe(true);
-  expect(data.items()[0]?.meta).toEqual({ frameId: 13, time: 0 });
+  expect(data.items()[0]?.meta).toEqual({
+    frameId: 13,
+    frameIndex: 0,
+    time: 0,
+  });
   const updated = collectObjects(data.items(), data.baseline());
   expect(updated.FRAME[0]?.objects[0]?.labelAttributes).toEqual({
     color: "blue",
@@ -348,7 +378,7 @@ it("keeps relations one-way, offers only roots and redirects all descendants", (
   expect(selectedRelation(items, items[3]!)).toBeUndefined();
   expect(items[1]).toMatchObject({
     name: "child",
-    meta: { frameId: 2, time: 0.2 },
+    meta: { frameIndex: 2, time: 0.2 },
     values: { detail: { value: "independent" } },
   });
   expect(items[2]?.values).toEqual({ detail: { value: "root" } });

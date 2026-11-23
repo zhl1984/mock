@@ -148,7 +148,9 @@ const objects = [1, 2].map((id) => ({
   trackId: null,
   labelAttributes: {},
   frameId: id,
-  classAttributes: { frontObject: { opaque: id, time: id === 1 ? 0.2 : 2 } },
+  classAttributes: {
+    frontObject: { opaque: id, frameIndex: id, time: id === 1 ? 0.2 : 2 },
+  },
 }));
 const init = {
   FRAME: objects.map((object) => ({ frameId: object.id, objects: [object] })),
@@ -242,7 +244,9 @@ it("keeps candidate calculations cached across name edits and geometry echoes", 
     action: "update",
     annotation: {
       ...objects[0],
-      classAttributes: { frontObject: { time: 0.2, opaque: "moved" } },
+      classAttributes: {
+        frontObject: { time: 0.2, frameIndex: 1, opaque: "moved" },
+      },
     },
   });
   await nextTick();
@@ -282,6 +286,9 @@ it("queries FRAME itself, publishes all annotations and preserves edits after sc
   expect(panel.tool).toHaveBeenCalledWith({
     labelId: 10,
     tool: "image_rectangle",
+    color: null,
+    labelName: "goods",
+    config: expect.objectContaining({ labelId: 10 }),
   });
   const input = panel.host.querySelector<HTMLInputElement>("input")!;
   input.value = "renamed";
@@ -289,11 +296,20 @@ it("queries FRAME itself, publishes all annotations and preserves edits after sc
   await nextTick();
   input.dispatchEvent(new Event("blur"));
   await nextTick();
-  expect(panel.sync).toHaveBeenCalledWith({
-    annotationId: "1",
-    name: "renamed",
-    labelName: "goods",
-  });
+  expect(panel.sync).toHaveBeenCalledWith(
+    expect.objectContaining({
+      annotationId: "1",
+      action: "update",
+      annotation: expect.objectContaining({
+        id: 1,
+        name: "renamed",
+        labelId: 10,
+        classAttributes: expect.objectContaining({
+          frontObject: expect.objectContaining({ color: null }),
+        }),
+      }),
+    }),
+  );
   panel.send("ANNOTATIONS_SYNC", {
     action: "sync",
     annotations: objects.map((object) => ({
@@ -528,6 +544,9 @@ it("sends object tools regardless of playback time or active segment", async () 
     expect(panel.tool).toHaveBeenCalledExactlyOnceWith({
       labelId: 10,
       tool: "image_rectangle",
+      color: null,
+      labelName: "goods",
+      config: expect.objectContaining({ labelId: 10 }),
     });
   }
   panel.send("SCENARIO_CURRENT_TIME", { time: 0.5 });
@@ -548,12 +567,12 @@ it("renders sparse annotation objects by frame number rather than arrival order"
           {
             ...objects[1],
             frameId: 600,
-            classAttributes: { frontObject: { time: 0.2 } },
+            classAttributes: { frontObject: { time: 0.2, frameIndex: 600 } },
           },
           {
             ...objects[0],
             frameId: 10,
-            classAttributes: { frontObject: { time: 0.2 } },
+            classAttributes: { frontObject: { time: 0.2, frameIndex: 10 } },
           },
         ],
       },

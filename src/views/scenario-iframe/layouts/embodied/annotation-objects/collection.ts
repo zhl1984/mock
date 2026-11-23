@@ -1,3 +1,4 @@
+import type { ScenarioIframeLabel } from "@/views/scenario-iframe/api";
 import utils from "@/utils";
 import type { BaselineObject, ObjectRecord, StoredObject } from "./types";
 import { RelationIndex } from "./relations";
@@ -11,6 +12,7 @@ export function collectObjects(
   items: ObjectRecord[],
   baseline: BaselineObject[],
   initializedFrames: number[] = [],
+  labels: ScenarioIframeLabel[] = [],
 ) {
   const frames = new Map<number, StoredObject[]>();
   initializedFrames.forEach((frameId) => frames.set(frameId, []));
@@ -27,6 +29,20 @@ export function collectObjects(
     const original = baseline.find((entry) => entry.key === item.key)?.original;
     const drawing = children[0]?.drawing;
     let classAttributes = utils.cloneDeep(drawing?.classAttributes ?? null);
+    // Persist label color in drawing metadata, keeping geometry intact.
+    const label = labels.find((entry) => entry.labelId === item.labelId);
+    if (label) {
+      const front = classAttributes?.frontObject;
+      classAttributes = {
+        ...classAttributes,
+        frontObject: {
+          ...(front && typeof front === "object" && !Array.isArray(front)
+            ? front
+            : {}),
+          color: label.labelColor,
+        },
+      };
+    }
     // 未编辑旧模型不因自动推断根生成覆盖；明确的关联方向随前端 JSON 保存。
     if (item.relationRootId !== undefined) {
       const front = classAttributes?.frontObject;

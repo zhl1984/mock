@@ -19,6 +19,8 @@ export interface StoredObject {
 export interface ObjectMeta extends Record<string, unknown> {
   time?: number;
   frameId?: number;
+  /** Actual frame sequence, separate from database identity. */
+  frameIndex?: number;
 }
 /** 卡片表单只维护业务值；annotations 保存场景绘图及其唯一归属。 */
 export interface ObjectRecord {
@@ -42,8 +44,9 @@ export interface SegmentRange {
   start: number;
   end: number;
 }
+/** One edited annotation per update message. */
 export interface DisplayUpdate {
   annotationId: string;
-  name: string;
-  labelName: string;
+  action: "update";
+  annotation: StoredObject;
 }

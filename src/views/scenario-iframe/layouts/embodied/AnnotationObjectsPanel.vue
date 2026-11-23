@@ -33,7 +33,15 @@ const emit = defineEmits<{
       >;
     },
   ];
-  tool: [value: { labelId: number; tool: string }];
+  tool: [
+    value: {
+      labelId: number;
+      tool: string;
+      color: string | null;
+      labelName: string;
+      config: ScenarioIframeLabel;
+    },
+  ];
   sync: [value: DisplayUpdate];
   remove: [value: { annotationIds: string[] }];
   frameLocate: [value: { frameId: number }];
@@ -72,7 +80,8 @@ const visible = computed(() =>
         item.meta.time <= range.value.end,
     )
     .sort(
-      (a, b) => (a.meta.frameId ?? Infinity) - (b.meta.frameId ?? Infinity),
+      (a, b) =>
+        (a.meta.frameIndex ?? Infinity) - (b.meta.frameIndex ?? Infinity),
     ),
 );
 const disabled = computed(
@@ -171,10 +180,17 @@ function nameError(item: ObjectRecord) {
  * 场景负责命名、坐标以及当前时间与操作片段归属的校验。
  */
 function handleTool(labelId: number) {
-  const tool = labels.value.find((label) => label.labelId === labelId)
-    ?.toolBinding?.toolCode;
+  const labelConfig = labels.value.find((label) => label.labelId === labelId);
+  const tool = labelConfig?.toolBinding?.toolCode;
   // 当前只支持一个绑定工具，使用配置编码，不维护或猜测场景工具枚举。
-  if (!disabled.value && tool) emit("tool", { labelId, tool });
+  if (!disabled.value && tool && labelConfig)
+    emit("tool", {
+      labelId,
+      tool,
+      color: labelConfig.labelColor,
+      labelName: labelConfig.labelName,
+      config: labelConfig,
+    });
 }
 /**
  * 名称输入先保留草稿，失焦验证后才同步场景显示。
@@ -193,10 +209,10 @@ function syncDisplay(key: string) {
   const item = items.value.find((entry) => entry.key === key);
   if (!item || nameError(item)) return;
   const label = labels.value.find((entry) => entry.labelId === item.labelId);
-  if (label)
-    data
-      .displayUpdates(item, label.labelName)
-      .forEach((value) => emit("sync", value));
+  if (label) {
+    const value = data.displayUpdate(item, label);
+    if (value) emit("sync", value);
+  }
 }
 /** 合法名称去除首尾空白后再发送，非法名称提示置于输入框下。 */
 function handleNameBlur(key: string) {
@@ -388,7 +404,12 @@ function collect(submit: boolean): ScenarioCollectResponse {
     };
   }
   return {
-    data: collectObjects(items.value, data.baseline(), data.frameIds()),
+    data: collectObjects(
+      items.value,
+      data.baseline(),
+      data.frameIds(),
+      labels.value,
+    ),
   };
 }
 const stopCollectors = [

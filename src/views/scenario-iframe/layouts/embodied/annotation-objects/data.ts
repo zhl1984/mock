@@ -1,3 +1,4 @@
+import type { ScenarioIframeLabel } from "@/views/scenario-iframe/api";
 import utils from "@/utils";
 import type {
   BaselineObject,
@@ -58,6 +59,7 @@ function objectRecord(
   const front = record(object.classAttributes?.frontObject);
   const rawMeta = { time: front?.time, frameId: object.frameId };
   const meta: ObjectMeta = {};
+  if (typeof front?.frameIndex === "number") meta.frameIndex = front.frameIndex;
   if (typeof rawMeta.time === "number") meta.time = rawMeta.time;
   if (typeof rawMeta.frameId === "number") meta.frameId = rawMeta.frameId;
   else if (frameId !== undefined) meta.frameId = frameId;
@@ -188,7 +190,7 @@ export class AnnotationObjects {
         } else {
           // 只有帧或时间改变才影响候选；拖动缩放仍沿用关联缓存。
           if (
-            !Object.is(old.meta.frameId, incoming.meta.frameId) ||
+            !Object.is(old.meta.frameIndex, incoming.meta.frameIndex) ||
             !Object.is(old.meta.time, incoming.meta.time)
           )
             this.relationIndex = null;
@@ -342,12 +344,32 @@ export class AnnotationObjects {
     this.relationIndex = null;
     return true;
   }
-  /** 对象与绘图一对多时，显示文案更新覆盖其所有子标注。 */
-  displayUpdates(item: ObjectRecord, labelName: string): DisplayUpdate[] {
-    return item.annotations.map((annotation) => ({
+  /** Build one update for the edited drawing; never broadcast related objects. */
+  displayUpdate(
+    item: ObjectRecord,
+    label: ScenarioIframeLabel,
+  ): DisplayUpdate | undefined {
+    const annotation = item.annotations.find((entry) => entry.id === item.key);
+    if (!annotation) return undefined;
+    const drawing = utils.cloneDeep(annotation.drawing);
+    const front = record(drawing.classAttributes?.frontObject);
+    // Preserve scene identity and geometry; apply the current local form.
+    return {
       annotationId: annotation.id,
-      name: item.name.trim(),
-      labelName,
-    }));
+      action: "update",
+      annotation: {
+        ...drawing,
+        id: drawing.id ?? annotation.id,
+        name: item.name.trim(),
+        labelId: label.labelId,
+        labelName: label.labelName,
+        trackId: item.trackId,
+        labelAttributes: utils.cloneDeep(item.values),
+        classAttributes: {
+          ...drawing.classAttributes,
+          frontObject: { ...front, color: label.labelColor },
+        },
+      },
+    };
   }
 }

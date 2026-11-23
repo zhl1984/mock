@@ -68,7 +68,7 @@ export function validateObjects(
       items.some(
         (other) =>
           other.key !== item.key &&
-          other.meta.frameId === item.meta.frameId &&
+          other.meta.frameIndex === item.meta.frameIndex &&
           trackKey(other) === trackKey(item),
       )
     )

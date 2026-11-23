@@ -43,19 +43,19 @@ const options = computed(() =>
 );
 const labelValue = computed(() => props.item.labelId ?? undefined);
 const frameText = computed(() =>
-  props.item.meta.frameId === undefined
+  props.item.meta.frameIndex === undefined
     ? t("annotationObjects.unknownFrame")
-    : t("annotationObjects.frameValue", { frame: props.item.meta.frameId }),
+    : t("annotationObjects.frameValue", { frame: props.item.meta.frameIndex }),
 );
 const canLocateFrame = computed(
   () =>
-    Number.isSafeInteger(props.item.meta.frameId) &&
-    (props.item.meta.frameId ?? 0) > 0,
+    Number.isSafeInteger(props.item.meta.frameIndex) &&
+    (props.item.meta.frameIndex ?? 0) > 0,
 );
 /** 定位属于浏览行为，独立于标注编辑权限；未知帧不发送请求。 */
 function handleFrameLocate() {
-  if (canLocateFrame.value && props.item.meta.frameId !== undefined)
-    emit("frameLocate", { frameId: props.item.meta.frameId });
+  if (canLocateFrame.value && props.item.meta.frameIndex !== undefined)
+    emit("frameLocate", { frameId: props.item.meta.frameIndex });
 }
 const theme = computed(() => (themeStore.isDark ? "dark" : "light"));
 const schema = computed(() =>

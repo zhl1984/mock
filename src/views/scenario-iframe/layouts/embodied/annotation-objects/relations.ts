@@ -56,7 +56,7 @@ export class RelationIndex {
         labelId: item.labelId,
         trackId: item.trackId,
         relationRootId: item.relationRootId,
-        frameId: item.meta.frameId,
+        frameId: item.meta.frameIndex,
         time: item.meta.time,
       };
       this.nodes.set(node.key, node);
@@ -127,7 +127,7 @@ export class RelationIndex {
           old.labelId === item.labelId &&
           old.trackId === item.trackId &&
           old.relationRootId === item.relationRootId &&
-          Object.is(old.frameId, item.meta.frameId) &&
+          Object.is(old.frameId, item.meta.frameIndex) &&
           Object.is(old.time, item.meta.time)
         );
       })
