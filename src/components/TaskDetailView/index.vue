@@ -39,6 +39,7 @@ const router = useRouter();
 const detail = ref<TaskDetailInfo | null>(null);
 const loading = ref(false);
 const listLoading = ref(false);
+const openingWorkbench = ref(false);
 
 // 样本列表为服务端分页：标签页、关键词与页码变化均触发重新查询。
 const activeTab = ref<SampleTabKey>("all");
@@ -180,33 +181,38 @@ function handleReviewRecords() {
 
 /**
  * 打开场景工作台并定位到指定样本。
- * 缺少设计器编码或样本时不打开窗口；任务状态与样本状态共同决定模式。
+ * 缺少设计器编码时提示失败；缺少样本时交由公共方法定位。
  */
-function openWorkbench(sample?: TaskDetailSample) {
+async function openWorkbench(sample?: TaskDetailSample) {
   const current = detail.value;
-  // itemId 为数字，不能用真值判断，避免合法的 0 被当成缺失。
-  if (!current?.id || !current.designerCode || sample?.itemId == null) {
+  if (!current?.id || !current.designerCode) {
     message.warning(t("taskManagement.taskDetail.feedback.workbenchFailed"));
     return;
   }
-  void goToScenarioWorkbench(current.designerCode, {
+  await goToScenarioWorkbench(current.designerCode, {
     taskId: current.id,
-    itemId: sample.itemId,
+    itemId: sample?.itemId,
     taskType: current.type,
     status: current.status,
     // 直接传样本业务状态，待返修由 reworking 决定 mode=re。
-    sampleStatus: sample.status,
+    sampleStatus: sample?.status,
   });
 }
 
-/** 使用当前页首个样本进入工作台。 */
-function handleEnterWorkbench() {
-  openWorkbench(detail.value?.samples[0]);
+/** 顶部按钮传入当前页首个样本，并防止默认样本查询期间重复点击。 */
+async function handleEnterWorkbench() {
+  if (openingWorkbench.value) return;
+  openingWorkbench.value = true;
+  try {
+    await openWorkbench(samples.value[0]);
+  } finally {
+    openingWorkbench.value = false;
+  }
 }
 
 /** 点击样本卡片时定位到该样本。 */
 function handleOpenSample(sample: TaskDetailSample) {
-  openWorkbench(sample);
+  void openWorkbench(sample);
 }
 
 /** 提交中标记：防止重复提交，按钮同步 loading。 */
@@ -422,6 +428,7 @@ defineExpose({ refresh: loadDetail });
               <a-button
                 v-if="detail.type !== 'review'"
                 type="primary"
+                :loading="openingWorkbench"
                 @click="handleEnterWorkbench"
               >
                 <LinkOutlined />

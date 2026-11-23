@@ -1,4 +1,5 @@
 import { getAnnotationTaskOhifStudyInstanceUidApi } from "@/api/annotation-task";
+import { getTaskDetailApi } from "@/api/task";
 import {
   SCENARIO_URL_MAPPING,
   ScenarioDesignerCode,
@@ -60,7 +61,8 @@ export type ScenarioWorkbenchSampleStatus =
 /** 工作台跳转所需的业务上下文参数。 */
 export interface ScenarioWorkbenchParams {
   taskId: string | number;
-  itemId: string | number;
+  /** 未传时查询任务的无筛选首个样本。 */
+  itemId?: string | number;
   /** 任务类型；审核任务传 review，标注任务传 annotation。 */
   taskType: ScenarioWorkbenchTaskType;
   /** 未传或无对应模式时不写入 mode。 */
@@ -103,7 +105,7 @@ function resolveWorkbenchMode(
 }
 
 /**
- * 按场景生成工作台地址并打开新窗口。
+ * 按场景生成工作台地址并打开新窗口；缺少样本时先定位任务的无筛选首个样本。
  * 2D 场景使用配置入口；CT 场景需先查询 studyInstanceUID。
  */
 export async function goToScenarioWorkbench(
@@ -116,56 +118,54 @@ export async function goToScenarioWorkbench(
     return;
   }
 
-  /** 不同工作台沿用各自协议的查询参数，避免页面层重复拼接地址。 */
-  const url = new URL(workbenchUrl, window.location.origin);
-  const taskId = String(params.taskId);
-  const itemId = String(params.itemId);
-  /** 标注与审核统一写入 taskId，由 taskType 区分任务类型。 */
-  url.searchParams.set("taskId", taskId);
-  /** 查询串直接写入页面业务取值，不再映射为工作台协议编码。 */
-  url.searchParams.set("taskType", params.taskType);
-  // sampleStatus 只参与 mode 判断，不写入查询串。
-  const mode = resolveWorkbenchMode(
-    params.taskType,
-    params.status,
-    params.sampleStatus,
-  );
-  if (mode) url.searchParams.set("mode", mode);
-
-  if (designerCode === ScenarioDesignerCode.PointCloud3D) {
-    url.searchParams.set("clipId", itemId);
-    window.open(url.toString(), "_blank", "noopener,noreferrer");
-    return;
-  }
-
-  url.searchParams.set("itemId", itemId);
-  // 2D 工作台沿用上方任务类型和模式判断，再携带样本 ID 打开配置入口。
-  if (designerCode === ScenarioDesignerCode.Image2D) {
-    window.open(url.toString(), "_blank", "noopener,noreferrer");
-    return;
-  }
-
-  if (designerCode === ScenarioDesignerCode.Medical) {
-    try {
-      const studyInstanceUID =
-        await getAnnotationTaskOhifStudyInstanceUidApi(itemId);
-      url.searchParams.set("StudyInstanceUIDs", studyInstanceUID);
-      window.open(url.toString(), "_blank", "noopener,noreferrer");
-    } catch (error: unknown) {
-      if (isHandledHttpError(error)) {
+  try {
+    const taskId = String(params.taskId);
+    let { itemId, sampleStatus } = params;
+    // 调用方指定样本时直接定位；空列表仅查询一条无筛选样本。
+    if (itemId == null || itemId === "") {
+      const task = await getTaskDetailApi(taskId, { pageNo: 1, pageSize: 1 });
+      const sample = task.samples[0];
+      if (!sample) {
+        message.warning(
+          i18n.global.t("annotationTask.feedback.workbenchFailed"),
+        );
         return;
       }
-      const errorMessage =
-        error instanceof Error && error.message
-          ? error.message
-          : i18n.global.t("annotationTask.feedback.workbenchFailed");
-      message.warning(errorMessage);
+      itemId = sample.itemId;
+      sampleStatus = sample.status;
     }
-    return;
-  }
 
-  /** 未单独约定协议的场景沿用 itemId 直接打开。 */
-  window.open(url.toString(), "_blank", "noopener,noreferrer");
+    // 按工作台协议写入样本 ID，样本状态只参与模式选择。
+    const url = new URL(workbenchUrl, window.location.origin);
+    url.searchParams.set("taskId", taskId);
+    url.searchParams.set("taskType", params.taskType);
+    const mode = resolveWorkbenchMode(
+      params.taskType,
+      params.status,
+      sampleStatus,
+    );
+    if (mode) url.searchParams.set("mode", mode);
+    url.searchParams.set(
+      designerCode === ScenarioDesignerCode.PointCloud3D ? "clipId" : "itemId",
+      String(itemId),
+    );
+
+    // 仅 CT 工作台需要用样本 ID 查询影像标识。
+    if (designerCode === ScenarioDesignerCode.Medical) {
+      const studyInstanceUID = await getAnnotationTaskOhifStudyInstanceUidApi(
+        String(itemId),
+      );
+      url.searchParams.set("StudyInstanceUIDs", studyInstanceUID);
+    }
+    window.open(url.toString(), "_blank", "noopener,noreferrer");
+  } catch (error: unknown) {
+    if (isHandledHttpError(error)) return;
+    const errorMessage =
+      error instanceof Error && error.message
+        ? error.message
+        : i18n.global.t("annotationTask.feedback.workbenchFailed");
+    message.warning(errorMessage);
+  }
 }
 
 export const commonUtils: CommonUtils = {

@@ -6,7 +6,8 @@
 
 ## 参数与规则
 
-- 入参为 `designerCode` 与 `{ taskId, itemId, taskType, status?, sampleStatus? }`。`taskId`、`itemId` 为数字或字符串；`taskType` 为 `annotation`（标注）或 `review`（审核/质检）；`status` 为 `pending`、`inProgress` 或 `completed`。
+- 入参为 `designerCode` 与 `{ taskId, itemId?, taskType, status?, sampleStatus? }`。`taskId`、`itemId` 为数字或字符串；`taskType` 为 `annotation`（标注）或 `review`（审核/质检）；`status` 为 `pending`、`inProgress` 或 `completed`。
+- 提供 `itemId` 时直接定位该样本；未提供时，通过 `getTaskDetailApi` 查询当前任务的无筛选第一页（仅取一条），用返回样本的 `itemId` 和状态继续打开。无样本或查询失败时提示并终止跳转。
 - `sampleStatus` 为样本业务状态：`unsubmitted`、`submitted`、`reworking`、`unreviewed`、`reworkReview`、`reviewed`。只用于决定 `mode`，不写入查询参数。
 - 查询串的 `taskType` 直接写入入参取值（`annotation` 或 `review`）。标注与审核都把入参 `taskId` 写入查询参数 `taskId`，不写入 `qualityTaskId`。
 - `sampleStatus` 为 `reworking` 时写入 `mode=re`，优先于任务状态推导的模式。其余情况：`review` 的 `inProgress` 写入 `mode=qc`，`pending` 与 `completed` 写入 `mode=readonly`。`annotation` 的 `inProgress` 不写 `mode`，`pending` 与 `completed` 写入 `mode=readonly`。未传 `status` 且样本不是待返修时不写 `mode`。
@@ -21,6 +22,7 @@
 - 2D 工作台携带正确编码的 `taskId`、`itemId`、`taskType` 及适用的 `mode`，不携带 `sampleStatus`。
 - 入参 `sampleStatus` 为 `reworking` 时地址包含 `mode=re`，不再按任务状态写入 `qc` 或 `readonly`。
 - 跳转使用新窗口及 `noopener,noreferrer`。
+- 缺少 `itemId` 时按同一任务查询默认样本，地址使用该样本 ID 和状态；无样本时不开窗口。
 
 # 活动 ID 生成补充
 
