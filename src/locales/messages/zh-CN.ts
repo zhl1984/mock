@@ -2570,7 +2570,7 @@ export default {
       PROCESSING: "处理中",
       RUNNING: "进行中",
       COMPLETED: "已完成",
-      FAILED: "已关闭",
+      FAILED: "异常",
     },
     progress: {
       RISK: "风险项目",

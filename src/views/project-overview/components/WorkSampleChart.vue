@@ -134,7 +134,7 @@ const chartOption = computed<EChartsOption>(() => ({
 
 .wsc-hint {
   color: var(--dm-text-3);
-  font-size: 12px;
+  font-size: 14px;
   cursor: help;
 }
 
@@ -143,7 +143,7 @@ const chartOption = computed<EChartsOption>(() => ({
   color: var(--dm-text);
   font-size: 24px;
   line-height: 32px;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .wsc-chart {
