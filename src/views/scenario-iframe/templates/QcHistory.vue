@@ -125,7 +125,7 @@
           </a-tag>
         </span>
         <span class="sqh-content font-base">{{ row.record.content }}</span>
-        <!-- 只有缺少批次归档时间的分组才逐条展示批注时间。 -->
+        <!-- 只有未提供卡头时间的分组才逐条展示批注时间。 -->
         <time
           v-if="group.createdAtDisplay === undefined"
           class="sqh-time font-xs"
@@ -219,11 +219,11 @@ const groups = computed<HistoryGroup[]>(() => {
     const group = grouped.get(key) ?? {
       key,
       createdAtDisplay: item.groupTimeDisplay,
-      // 仅使用批次归档时间的卡片采用独立卡头背景。
+      // 同一审核批次共用时间和卡头背景。
       headerClass:
         item.groupTimeDisplay === undefined
           ? undefined
-          : "sqh-card-header--archived",
+          : "sqh-card-header--timed-group",
       reviewerName: item.record.reviewerName,
       rows: [],
     };
@@ -270,7 +270,7 @@ function handleSelect(record: QualityHistoryRecord) {
   line-height: 22px;
 }
 
-.sqh-card-header--archived {
+.sqh-card-header--timed-group {
   background: var(--dm-card-bg-1);
 }
 
