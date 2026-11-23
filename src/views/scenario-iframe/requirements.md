@@ -630,7 +630,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 2D 质检历史 iframe 由宿主在用户点击质检任务列表图标后创建；挂载后使用 `scenarioIframeApi.getQualityRecords(taskId, { pageNo: 1, pageSize: 100, itemId })` 读取真实提交记录。接口当前直接返回扁平问题列表，每项包含 `itemId`、`itemName`、`trackId`、`annotationObjectId`、`annotationObjectName`、`issueLevel`、`description`、`createdAt` 和创建人，不再按 `samples[].issues[]` 解析。展示层按审核人合并为审核卡片：同一审核人的全部记录放在同一张卡片中，卡片头只展示审核人；时间不再放在卡片头，而由每条记录使用统一日期工具格式化为 `YYYY-MM-DD HH:mm:ss` 单独展示，避免同一审核人的多条记录共用首次审核时间而失真。审核人缺失的记录按记录 ID 单独成卡，不并入同一张无审核人卡片。卡片内存在对象信息时展示对象名称，否则展示“样本”，并显示意见等级和描述，记录行 hover 时使用浅灰底色。初始化标注工作台时不得预创建该 iframe 或提前调用历史接口。接口失败时展示请求错误并保持空列表，不回退静态历史。
 
-2D 审核批注（质检历史）标题栏与标注对象标题栏一致：总高度 55px（含分隔线），标注对象与质检历史的关闭按钮统一使用 Ant Design Vue `CloseCircleOutlined` 空心圆圈叉号图标，点击区 32px × 32px、图标 20px，水平与垂直居中；搜索、历史列表、详情及样本批注交互不变。
+公共标注对象面板与审核批注（质检历史）面板的标题栏总高度均为 55px（含分隔线）。关闭按钮使用 Ant Design Vue `CloseCircleOutlined` 和 `font-lg` 字号，图标在 32px × 32px 点击区内居中。点击区在标题栏内垂直居中，距标题栏右边缘 8px。
 
 2D 质检历史与标注对象共用右侧 308px iframe 区域，外侧 48px 工具栏由宿主渲染。宿主按工具栏操作创建并切换 `label`、`qc` iframe，不销毁隐藏 iframe；历史列表关闭时发送 `LABEL_PANEL_CLOSE`，宿主收起整个右栏。对象属性面板底部保存按钮只提交当前内联批注，不切换右栏、不打开独立弹窗。
 
@@ -818,7 +818,7 @@ onBeforeUnmount(() => unregister?.());
 
 审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D 历史面板同步读取 current.issues 和 history.list[].issues，并按审核分组 ID 区分历史卡片；road 的旧扁平列表调用仍需后续适配。
 
-公共属性面板标题行高度固定为 55px（含底部分隔线），所有对象身份模式保持一致；标题行 padding 与标签面板统一为 0 16px，不再随对象身份切换；关闭按钮与标签面板统一：使用 CloseCircleOutlined 空心圆叉图标，字号 0.2rem、32×32px 点击区域、水平垂直居中、颜色沿用 --dm-text-2；不再根据对象身份切换为普通叉号，关闭事件保持原有行为。
+公共属性面板在所有对象身份模式下均与标签面板、审核批注面板使用相同的关闭按钮样式。图标使用 `CloseCircleOutlined` 和 `font-lg` 字号，32×32px 点击区在 55px 标题栏内垂直居中，距标题栏右边缘 8px。
 
 ## 登录失效（TO_LOGIN）
 

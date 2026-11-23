@@ -85,4 +85,4 @@ renderer 和 currentAnnotations 由接入业务维护；SDK 不替场景实现�
 
 审批历史查询统一使用 `getQualityRecords`，查询参数支持 `itemId`、`keyword`、`issueLevel` 和分页，返回 `{ current, history }`；移除独立的 `getQualityReviewRecords`。健康场景及其公共属性面板同步接入；2D 历史面板同步读取 current.issues 和 history.list[].issues，保留问题 ID 并按历史分组 ID 分卡；current 为 null、空历史均显示合法空态。road 的旧扁平列表仍需后续适配。
 
-公共属性面板标题行高度固定为 55px（含底部分隔线），所有对象身份模式保持一致；标题行 padding 与标签面板统一为 0 16px，不再随对象身份切换；关闭按钮与标签面板统一：使用 CloseCircleOutlined 空心圆叉图标，字号 0.2rem、32×32px 点击区域、水平垂直居中、颜色沿用 --dm-text-2；不再根据对象身份切换为普通叉号，关闭事件保持原有行为。
+公共属性面板、标签面板与审核批注面板的关闭图标均使用 `CloseCircleOutlined` 和 `font-lg` 字号。32×32px 点击区在 55px 标题栏内垂直居中，距标题栏右边缘 8px。

@@ -14,7 +14,7 @@
           </h1>
           <a-button
             type="text"
-            class="slp-icon-button"
+            class="slp-icon-button font-lg"
             :title="$t('scenarioIframeLayout.close')"
             :aria-label="$t('scenarioIframeLayout.close')"
             @click="handleClose"
@@ -446,7 +446,7 @@ function handleFilter() {
   flex: 0 0 55px;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
+  padding: 0 8px 0 16px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 
@@ -468,7 +468,6 @@ function handleFilter() {
   align-items: center;
   justify-content: center;
   padding: 0;
-  font-size: 0.2rem;
   line-height: 1;
 }
 
