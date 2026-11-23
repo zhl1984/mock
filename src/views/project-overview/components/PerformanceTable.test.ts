@@ -101,18 +101,18 @@ describe("绩效表导出", () => {
           sheetName: fileName,
           columns: expect.arrayContaining([
             expect.objectContaining({ dataIndex: "memberName" }),
-            expect.objectContaining({
-              dataIndex: "resultAccuracy",
-              visible: false,
-            }),
+            expect.objectContaining({ dataIndex: "samplePassRate" }),
           ]),
           tableData: rows,
         },
       ],
     });
     const sheets = vi.mocked(exportTableExcel).mock.lastCall?.[0].sheets;
-    // 成员列加 16 个标注指标，导出列与页面列定义一致。
-    expect(sheets?.[0]?.columns).toHaveLength(17);
+    // 导出成员和 15 个标注指标，移除的列也不进入工作表。
+    expect(sheets?.[0]?.columns).toHaveLength(16);
+    expect(sheets?.[0]?.columns).not.toContainEqual(
+      expect.objectContaining({ dataIndex: "resultAccuracy" }),
+    );
     expect(sheets?.[0]?.tableData).toHaveLength(25);
     // 导出表头补单位，数量列维持纯列名。
     const exportTitles = Object.fromEntries(

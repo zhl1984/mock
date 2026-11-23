@@ -90,14 +90,6 @@ const ANNOTATION_METRICS: PerformanceMetricColumn[] = [
     display: "samplePassRateDisplay",
     unit: "percent",
   },
-  {
-    key: "resultAccuracy",
-    width: 140,
-    display: "resultAccuracyDisplay",
-    unit: "percent",
-    // 接口没有该字段，默认隐藏，避免空列占住表宽。
-    visible: false,
-  },
 ];
 /** 质检列与标注列分开定义，避免两张表共用同一套字段。 */
 const QUALITY_METRICS: PerformanceMetricColumn[] = [
