@@ -565,6 +565,7 @@ async function handleQualitySave() {
 .scenario-property-panel {
   --spp-header-height: 55px;
   display: flex;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
   max-height: 100%;
@@ -574,12 +575,9 @@ async function handleQualitySave() {
   overflow: hidden;
   color: var(--dm-text);
   background: var(--dm-bg-container);
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
-}
-
-.scenario-property-panel--identity {
+  border: 1px solid var(--dm-border-2);
   border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
 }
 
 .spp-header {
