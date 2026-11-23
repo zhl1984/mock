@@ -347,7 +347,7 @@ async function resolveItemName(taskId: string, itemId: number) {
   return itemName;
 }
 
-/** 将受控表单和目标转换为 1.8 质检问题接口参数。 */
+/** 将受控表单和目标转换为质检问题参数，2D 对象必须关联已保存标注。 */
 function buildQualityIssueInput(
   itemId: number,
   itemName: string,
@@ -361,8 +361,17 @@ function buildQualityIssueInput(
     description: qualityForm.value.content.trim(),
   };
   if (target.scope === "OBJECT") {
-    input.trackId = String(target.objectId);
     input.annotationObjectName = target.objectName;
+    if (route.params.scenarioType === "2d") {
+      const annotationObjectId = toPositiveInteger(target.annotationObjectId);
+      if (annotationObjectId === undefined) {
+        throw new Error(t("scenarioQuality.annotationNotSaved"));
+      }
+      input.annotationObjectId = annotationObjectId;
+      return input;
+    }
+    // 其他工作台继续沿用轨迹与框 ID 的关联规则。
+    input.trackId = String(target.objectId);
     const annotationObjectId = target.annotationIds
       .map(toPositiveInteger)
       .find((id) => id !== undefined);

@@ -261,7 +261,7 @@ SDK 在 iframe 插入 DOM 前将 modal 设为透明且不接收指针，加载�
 
 ## 数据职责
 
-2D 属性面板在 quality 模式将 `QcForm` 的紧凑变体作为对象属性面板的内联区域，当前对象完整质检目标随 `PROPERTY_OBJECT_SYNC` 一并同步；属性面板保持宿主可用高度的 100%，属性内容占据剩余高度并独立滚动，批注表单与保存区固定在面板底部，剩余空白由上方属性区吸收；批注表单超出可用高度时内部滚动，保存按钮保持可见。紧凑变体只用于属性面板内联区，独立质检弹窗继续使用默认完整表单。保存按钮先触发表单校验，再由布局直接调用 `scenarioIframeApi.saveQualityIssue`；质检任务 ID 取路由 `taskId`，样本 ID 取路由 `itemId`，样本名称通过 `getTaskInfo(taskId)` 返回的 `samples` 按样本 ID 查找并写入后端实际必填的 `itemName`，对象 UUID 写入 `trackId`，可解析为正整数的首个标注 ID 写入 `annotationObjectId`。找不到有效样本名称时不得发送缺少 `itemName` 的保存请求。提交期间按钮显示 loading 并阻止重复提交，成功后清空草稿并提示，失败保留草稿和接口错误。不再通过无宿主处理的 `QUALITY_ISSUE_SAVE` 消息，也不打开独立质检批注弹窗。对象模板的批注入口仍可通过 `OPEN_QUALITY_CREATE` 打开既有独立表单，不受属性面板入口调整影响。宿主工具栏的质检入口只切换右侧质检历史列表，右侧历史列表不得被质检表单替换。
+2D 属性面板在 quality 模式将 `QcForm` 的紧凑变体作为对象属性面板的内联区域，当前对象完整质检目标随 `PROPERTY_OBJECT_SYNC` 一并同步；属性面板保持宿主可用高度的 100%，属性内容占据剩余高度并独立滚动，批注表单与保存区固定在面板底部，剩余空白由上方属性区吸收；批注表单超出可用高度时内部滚动，保存按钮保持可见。紧凑变体只用于属性面板内联区，独立质检弹窗继续使用默认完整表单。保存按钮先触发表单校验，再由布局直接调用 `scenarioIframeApi.saveQualityIssue`；质检任务 ID 取路由 `taskId`，样本 ID 取路由 `itemId`，样本名称通过 `getTaskInfo(taskId)` 返回的 `samples` 按样本 ID 查找并写入后端实际必填的 `itemName`，对象批注使用宿主在 `ANNOTATIONS_SYNC` 快照传入的已保存标注主键，标签面板通过 `PROPERTY_OBJECT_SYNC.qualityTarget.annotationObjectId` 转发。保存将该主键作为正整数写入 `annotationObjectId`，并携带 `annotationObjectName`。缺少有效主键时保留草稿并提示无法保存。找不到有效样本名称时不得发送缺少 `itemName` 的保存请求。提交期间按钮显示 loading 并阻止重复提交，成功后清空草稿并提示，失败保留草稿和接口错误。不再通过无宿主处理的 `QUALITY_ISSUE_SAVE` 消息，也不打开独立质检批注弹窗。对象模板的批注入口仍可通过 `OPEN_QUALITY_CREATE` 打开既有独立表单，不受属性面板入口调整影响。宿主工具栏的质检入口只切换右侧质检历史列表，右侧历史列表不得被质检表单替换。
 
 属性模板使用 null/undefined 表示没有激活对象，隐藏表单并显示“请创建或者选择一个对象，这里会展示当前对象的属性信息。”。已选对象的空属性对象 `{}` 仍展示表单，允许首次填写；切换对象时清理旧校验错误。
 

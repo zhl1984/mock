@@ -24,6 +24,7 @@ export default {
     saveSuccess: "质检批注保存成功",
     saveFailed: "质检批注保存失败，请重试",
     sampleUnavailable: "未找到当前样本名称，无法保存质检批注",
+    annotationNotSaved: "当前标注还没有保存记录，无法添加对象批注。",
     noHistory: "暂无审核批注",
     noCurrentComments: "暂无",
     viewHistory: "查看审核批注",

@@ -288,8 +288,13 @@ export function useLabelPanelState(
     const object = localObjects.value.find((item) => item.id === objectId);
     const label = labelItems.value.find((item) => item.id === object?.labelKey);
     if (!object || !label) return null;
+    // 2D 对象仅关联一条标注，批注主键随当前帧快照更新。
+    const annotationObjectId = fullAnnotations?.find(
+      (annotation) => annotation.annotationId === object.annotations[0],
+    )?.annotationObjectId;
     return {
       scope: "OBJECT",
+      ...(annotationObjectId != null ? { annotationObjectId } : {}),
       objectId: object.id,
       objectName: object.label,
       labelId: label.id,
