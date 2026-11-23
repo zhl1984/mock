@@ -53,7 +53,7 @@ const chartOption = computed<EChartsOption>(() => {
         type: "bar",
         name: t("projectOverview.progressTitle"),
         data: props.items.map((item) => item.count),
-        itemStyle: { color: BAR_COLOR, borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: BAR_COLOR },
         label: {
           show: true,
           position: "top",

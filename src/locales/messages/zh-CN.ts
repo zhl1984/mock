@@ -2553,7 +2553,7 @@ export default {
   projectOverview: {
     title: "项目总览",
     statusTitle: "项目状态分布",
-    progressTitle: "进度分布",
+    progressTitle: "项目进度分布",
     total: "项目总数",
     filters: {
       ariaLabel: "项目总览筛选",
@@ -2566,11 +2566,11 @@ export default {
       },
     },
     status: {
-      PENDING: "待启动",
-      PROCESSING: "系统处理中",
+      PENDING: "待开始",
+      PROCESSING: "处理中",
       RUNNING: "进行中",
       COMPLETED: "已完成",
-      FAILED: "失败",
+      FAILED: "已关闭",
     },
     progress: {
       RISK: "风险项目",

@@ -14,9 +14,9 @@ type MetricKey = Exclude<keyof AnnotationSamplePoint, "date">;
 
 /** 系列顺序与设计稿图例一致，颜色只服务标注样本。 */
 const SERIES: { key: MetricKey; color: string }[] = [
-  { key: "submitted", color: "#2ec4b6" },
-  { key: "rework", color: "#1677ff" },
-  { key: "annotating", color: "#69b1ff" },
+  { key: "submitted", color: "#52c41a" },
+  { key: "rework", color: "#fadb14" },
+  { key: "annotating", color: "#1677ff" },
 ];
 
 const props = defineProps<{
@@ -40,14 +40,17 @@ const metrics = computed<WorkSampleMetric[]>(() =>
 /** 横轴直接使用数据中的月-日，不在图表里补日期。 */
 const dates = computed(() => props.points.map((point) => point.date));
 
-/** 近 30 天日期密，柱宽收成 3px；当天和近 7 天保持 12px。 */
-const barWidth = computed(() => (props.period === "30d" ? 3 : 12));
+/** 根据周期内日期的疏密调整柱宽。 */
+const barWidth = computed(
+  () => ({ today: 44, "7d": 20, "30d": 3 })[props.period],
+);
 </script>
 
 <template>
   <WorkSampleChart
     :title="t('projectOverview.work.annotation.title')"
     :dates="dates"
+    :period="period"
     :metrics="metrics"
     :bar-width="barWidth"
   />

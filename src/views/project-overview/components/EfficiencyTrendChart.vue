@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { EChartsOption } from "echarts";
+import type { ProjectOverviewPeriod } from "@/api/project-overview";
+import { overviewDateAxis } from "@/views/project-overview/date-axis";
 import { InfoCircleOutlined } from "@ant-design/icons-vue";
 
 import DmCharts from "@/components/Charts/index.vue";
@@ -20,6 +22,7 @@ const props = withDefaults(
   defineProps<{
     title: string;
     dates: string[];
+    period: ProjectOverviewPeriod;
     series: EfficiencySeries[];
     /** 纵轴上限。效率和时长的刻度范围不同，由调用方固定。 */
     yMax: number;
@@ -70,14 +73,15 @@ const chartOption = computed<EChartsOption>(() => ({
     },
   },
   grid: { top: 16 },
-  xAxis: { data: props.dates },
+  xAxis: overviewDateAxis(props.dates, props.period),
   yAxis: { min: 0, max: props.yMax, interval: props.yInterval },
   series: props.series.map((item) => ({
     type: "line" as const,
     name: item.label,
     data: item.values,
     smooth: true,
-    symbol: "none",
+    symbol: props.period === "today" ? "circle" : "none",
+    symbolSize: 6,
     color: item.color,
     lineStyle: { color: item.color },
     itemStyle: { color: item.color },

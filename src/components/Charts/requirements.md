@@ -16,6 +16,7 @@
 
 - 默认配置按类型拆在 `option/`：`base`（含 `axisOption`）、`line`、`bar`、`pie`；类型识别与 merge 辅助函数在 `option/index.ts`。
 - `option`：业务侧 ECharts 配置。组件先按 `series.type` 识别图表类型，再用 lodash `merge` 按 `baseOption` → 图表特定 option（`line` / `bar` / `pie`）→ 业务 `option` 的顺序合并；再按类型把系列默认值 merge 到每一条 series（折线 `symbolSize` / `lineStyle` / `itemStyle`，柱状 `barWidth` / `barMinHeight`，饼图 `radius` / `center` / `avoidLabelOverlap` / `silent` / `labelLine` / `emphasis` / `label`（不含 `formatter`））。业务字段覆盖同名默认值。引用变化时对合并结果执行 `setOption`，默认整份替换（`notMerge: true`），不做深度监听。无 series、无 type 或未登记类型时只合并 `baseOption` 与业务配置。业务未传 `legend` 时不套用默认图例；传了则带上 `baseOption.legend` 的垂直居中。饼图默认将 tooltip `trigger` 覆盖为 `item`。
+- 柱状系列默认左右上角为 4px 圆角，两侧底角为直角。业务可通过 `itemStyle.borderRadius` 覆盖。
 - 图例色块与文字垂直居中：公共配置在 `option/base.ts` 的 `baseOption.legend`，折线、柱状、饼图只要展示图例就生效。文字走富文本 `{name|...}`，并用上内边距抵消微软雅黑字形偏上。图例 `padding` 为 `[5, 8, 5, 5]`，右侧比 ECharts 默认的 5px 多 3px，与 `grid.right` 的 8px 对齐，使右对齐图例的文字右边缘落在 X 轴末端。业务只改 `padding` 的某一侧时，未写的一侧仍保留公共值。业务覆盖 `textStyle.color` 时颜色仍生效。业务若自行设置 `legend.formatter`，则以业务 formatter 为准。
 - 数值轴在 `axisOption.yAxis.max`：数据全为 0 或没有有效数值时最大值为 5，画出 0 到 5 共 6 条横向分割线。存在正数时返回空值，刻度仍自动计算。业务传入数字 `yAxis.max` 时覆盖该行为。
 - 柱状系列默认 `barMinHeight` 为 1。数值为 0，或按当前坐标比例算出的柱高不足 1px 时，仍画出 1px 占位柱。`null` 等空值不补柱。业务传入 `barMinHeight` 时覆盖该默认值。堆叠柱的每一层都使用同一默认值。
@@ -37,6 +38,7 @@
 
 - 容器尚未挂载或实例已销毁时，忽略 `setOption` / `resize`。
 - `option` 就地修改嵌套字段不会触发更新；调用方需替换整个 `option` 对象（例如使用 `computed` 返回新对象）。合并结果是新对象，不改写模块级默认配置，也不向业务 option 回写坐标轴等默认字段。
+- 柱状系列默认左右上角为 4px 圆角，两侧底角为直角。业务可通过 `itemStyle.borderRadius` 覆盖。
 - 组件在 `showEmpty` 为 `true` 时展示空状态；默认仍渲染图表，空数据由业务 `option` 决定。
 
 ## 接口依赖
@@ -50,6 +52,7 @@
 - 业务页只需传入 `option` / `events`，不必重复 `init`、监听 `resize` 或在卸载时 `dispose`。
 - 同一容器多次进入初始化逻辑不会重复 `echarts.init`。
 - `option` 引用变化后先按 series 类型与公共默认配置 merge，再按整份配置更新图表。
+- 柱状系列默认左右上角为 4px 圆角，两侧底角为直角。业务可通过 `itemStyle.borderRadius` 覆盖。
 - 容器尺寸变化、Tab 重新显示、`keep-alive` 激活后图表能铺满当前区域。
 - 卸载后事件回调不再触发，实例已销毁。
 - 格式检查、ESLint、类型检查和相关测试通过。

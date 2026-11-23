@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { EChartsOption } from "echarts";
+import type { ProjectOverviewPeriod } from "@/api/project-overview";
+import { overviewDateAxis } from "@/views/project-overview/date-axis";
 import { InfoCircleOutlined } from "@ant-design/icons-vue";
 
 import DmCharts from "@/components/Charts/index.vue";
@@ -22,6 +24,7 @@ const props = withDefaults(
   defineProps<{
     title: string;
     dates: string[];
+    period: ProjectOverviewPeriod;
     metrics: WorkSampleMetric[];
     /** 分组柱宽度。质检序列更多，需要更窄的柱。 */
     barWidth?: number;
@@ -71,14 +74,14 @@ const chartOption = computed<EChartsOption>(() => ({
     },
   },
   grid: { top: 36 },
-  xAxis: { data: props.dates },
+  xAxis: overviewDateAxis(props.dates, props.period),
   yAxis: { min: 0, minInterval: 1 },
   series: props.metrics.map((metric) => ({
     type: "bar" as const,
     name: metric.label,
     data: metric.values,
     barWidth: props.barWidth,
-    itemStyle: { color: metric.color, borderRadius: [2, 2, 0, 0] },
+    itemStyle: { color: metric.color },
   })),
 }));
 </script>

@@ -49,6 +49,7 @@ const isEmpty = computed(
 const chartOption = computed<EChartsOption>(() => {
   const manualName = t("executiveDashboard.dataOverview.trend.manual");
   const modelName = t("executiveDashboard.dataOverview.trend.model");
+  const barWidth = { day: 44, week: undefined, month: 12 }[props.period];
 
   return {
     color: [MANUAL_COLOR, MODEL_COLOR],
@@ -77,7 +78,14 @@ const chartOption = computed<EChartsOption>(() => {
     },
     grid: { top: 44 },
     xAxis: {
+      type: "category",
       data: props.points.map((point) => point.date),
+      axisLabel: {
+        formatter: (date: string) =>
+          props.period === "month"
+            ? date.replace(/^(?:\d{4}-)?\d{1,2}-0?(\d{1,2})$/, "$1")
+            : date,
+      },
     },
     yAxis: {
       min: 0,
@@ -87,21 +95,22 @@ const chartOption = computed<EChartsOption>(() => {
         type: "bar",
         name: manualName,
         stack: "production",
-        data: props.points.map((point) => point.manual),
+        // 模型柱叠在人工柱上时，接合处使用直角；零值模型柱也有占位高度。
+        data: props.points.map((point) =>
+          point.manual !== null && point.model !== null
+            ? { value: point.manual, itemStyle: { borderRadius: 0 } }
+            : point.manual,
+        ),
         itemStyle: { color: MANUAL_COLOR },
-        ...(props.period === "month" ? { barWidth: 12 } : {}),
+        ...(barWidth === undefined ? {} : { barWidth }),
       },
       {
         type: "bar",
         name: modelName,
         stack: "production",
         data: props.points.map((point) => point.model),
-        itemStyle: {
-          color: MODEL_COLOR,
-          // 仅顶部系列圆角，贴合设计稿堆叠柱上沿。
-          borderRadius: [3, 3, 0, 0],
-        },
-        ...(props.period === "month" ? { barWidth: 12 } : {}),
+        itemStyle: { color: MODEL_COLOR },
+        ...(barWidth === undefined ? {} : { barWidth }),
       },
     ],
   };

@@ -191,10 +191,12 @@ onScopeDispose(() => {
           </div>
           <div class="po-grid">
             <ProductionEfficiencyChart
+              :period="statisticPeriod"
               class="po-card"
               :points="snapshot.productionEfficiency"
             />
             <ProductionDurationChart
+              :period="statisticPeriod"
               class="po-card"
               :points="snapshot.productionDuration"
             />

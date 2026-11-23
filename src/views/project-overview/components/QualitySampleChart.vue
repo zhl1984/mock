@@ -14,10 +14,10 @@ type MetricKey = Exclude<keyof QualitySamplePoint, "date">;
 
 /** 系列顺序与设计稿图例一致。自动通过为 0 时仍保留图例。 */
 const SERIES: { key: MetricKey; color: string }[] = [
-  { key: "submitted", color: "#52c41a" },
-  { key: "passed", color: "#95de64" },
-  { key: "rechecked", color: "#b37feb" },
-  { key: "rejected", color: "#faad14" },
+  { key: "submitted", color: "#1677ff" },
+  { key: "passed", color: "#52c41a" },
+  { key: "rechecked", color: "#fadb14" },
+  { key: "rejected", color: "#ff4d4f" },
   { key: "autoPassed", color: "#8c8c8c" },
 ];
 
@@ -42,14 +42,17 @@ const metrics = computed<WorkSampleMetric[]>(() =>
 /** 横轴直接使用数据中的月-日，不在图表里补日期。 */
 const dates = computed(() => props.points.map((point) => point.date));
 
-/** 近 30 天日期密，柱宽收成 3px；当天和近 7 天保持 8px。 */
-const barWidth = computed(() => (props.period === "30d" ? 3 : 8));
+/** 根据周期内日期的疏密调整柱宽。 */
+const barWidth = computed(
+  () => ({ today: 20, "7d": 10, "30d": 3 })[props.period],
+);
 </script>
 
 <template>
   <WorkSampleChart
     :title="t('projectOverview.work.quality.title')"
     :dates="dates"
+    :period="period"
     :metrics="metrics"
     :bar-width="barWidth"
   />

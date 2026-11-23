@@ -24,7 +24,13 @@ describe("mergeChartOption", () => {
       axisTick: { show: false },
     });
     expect(merged.series).toEqual([
-      { type: "bar", data: [1], barWidth: 28, barMinHeight: 1 },
+      {
+        type: "bar",
+        data: [1],
+        barWidth: 28,
+        barMinHeight: 1,
+        itemStyle: { borderRadius: [4, 4, 0, 0] },
+      },
     ]);
   });
 
@@ -227,8 +233,20 @@ describe("mergeChartOption", () => {
     });
 
     expect(merged.series).toEqual([
-      { type: "bar", data: [1], barWidth: 28, barMinHeight: 1 },
-      { type: "bar", data: [2], barWidth: 28, barMinHeight: 1 },
+      {
+        type: "bar",
+        data: [1],
+        barWidth: 28,
+        barMinHeight: 1,
+        itemStyle: { borderRadius: [4, 4, 0, 0] },
+      },
+      {
+        type: "bar",
+        data: [2],
+        barWidth: 28,
+        barMinHeight: 1,
+        itemStyle: { borderRadius: [4, 4, 0, 0] },
+      },
     ]);
   });
 
@@ -250,11 +268,25 @@ describe("mergeChartOption", () => {
 
   it("lets business series fields override chart-specific series defaults", () => {
     const merged = mergeChartOption({
-      series: [{ type: "bar", data: [0], barWidth: 16, barMinHeight: 0 }],
+      series: [
+        {
+          type: "bar",
+          data: [0],
+          barWidth: 16,
+          barMinHeight: 0,
+          itemStyle: { borderRadius: 0 },
+        },
+      ],
     });
 
     expect(merged.series).toEqual([
-      { type: "bar", data: [0], barWidth: 16, barMinHeight: 0 },
+      {
+        type: "bar",
+        data: [0],
+        barWidth: 16,
+        barMinHeight: 0,
+        itemStyle: { borderRadius: 0 },
+      },
     ]);
   });
 

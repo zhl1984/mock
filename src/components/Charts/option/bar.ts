@@ -17,4 +17,5 @@ export const barOption: EChartsOption = {
 export const barSeriesOption: BarSeriesOption = {
   barWidth: 28,
   barMinHeight: 1,
+  itemStyle: { borderRadius: [4, 4, 0, 0] },
 };

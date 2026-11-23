@@ -2,7 +2,10 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import type { EfficiencyTrendPoint } from "@/api/project-overview";
+import type {
+  EfficiencyTrendPoint,
+  ProjectOverviewPeriod,
+} from "@/api/project-overview";
 import EfficiencyTrendChart, {
   type EfficiencySeries,
 } from "@/views/project-overview/components/EfficiencyTrendChart.vue";
@@ -16,7 +19,10 @@ const SERIES: { key: SeriesKey; color: string }[] = [
   { key: "quality", color: "#9254de" },
 ];
 
-const props = defineProps<{ points: EfficiencyTrendPoint[] }>();
+const props = defineProps<{
+  points: EfficiencyTrendPoint[];
+  period: ProjectOverviewPeriod;
+}>();
 const { t } = useI18n();
 
 /** 序列文案随语言变化，数值保持接口原值。 */
@@ -45,6 +51,7 @@ const axis = computed(() =>
   <EfficiencyTrendChart
     :title="t('projectOverview.efficiency.production.title')"
     :dates="dates"
+    :period="period"
     :series="series"
     :y-max="axis.max"
     :y-interval="axis.interval"

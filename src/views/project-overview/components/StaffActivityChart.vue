@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { EChartsOption } from "echarts";
+import { overviewDateAxis } from "@/views/project-overview/date-axis";
 
 import DmCharts from "@/components/Charts/index.vue";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
@@ -43,8 +44,10 @@ const seriesName = computed(() => t(`projectOverview.staff.${props.kind}`));
 /** 没有日期时展示空图，不把全零人数当成未返回。 */
 const isEmpty = computed(() => props.points.length === 0);
 
-/** 近 30 天日期密，柱宽收成 12px；当天和近 7 天保持 28px。 */
-const barWidth = computed(() => (props.period === "30d" ? 12 : 28));
+/** 根据周期内日期的疏密调整柱宽。 */
+const barWidth = computed(
+  () => ({ today: 44, "7d": 28, "30d": 12 })[props.period],
+);
 
 /** 组装单系列柱状图。纵轴上限和间隔按人员类型固定。 */
 const chartOption = computed<EChartsOption>(() => {
@@ -72,7 +75,10 @@ const chartOption = computed<EChartsOption>(() => {
       },
     },
     grid: { top: 32 },
-    xAxis: { data: props.points.map((point) => point.date) },
+    xAxis: overviewDateAxis(
+      props.points.map((point) => point.date),
+      props.period,
+    ),
     yAxis: { min: 0, max: chart.yMax, interval: chart.yInterval },
     series: [
       {
@@ -80,7 +86,7 @@ const chartOption = computed<EChartsOption>(() => {
         name: seriesName.value,
         data: props.points.map((point) => point[props.kind]),
         barWidth: barWidth.value,
-        itemStyle: { color: chart.color, borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: chart.color },
       },
     ],
   };
