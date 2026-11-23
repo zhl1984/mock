@@ -118,6 +118,8 @@ export type ScenarioLayoutRegistry = Record<
 /** 场景新增标注的最小业务模型。 */
 export interface ScenarioAnnotation {
   annotationId: string;
+  /** 2D 对象批注使用的已保存标注主键。 */
+  annotationObjectId?: string | number;
   annotationName: string;
   annotation: Record<string, unknown>;
   /** 场景绘制对象的可见状态；缺省值按可见处理。 */
