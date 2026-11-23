@@ -1,6 +1,18 @@
 {
   "rows": [
     {
+      "projectId": 9011,
+      "projectCode": "PJDEMO-OCC",
+      "projectName": "城市道路 OCC 标注",
+      "projectDesc": "自动驾驶道路点云语义体素标注演示",
+      "annotationTypeId": 2,
+      "deadline": "2026-11-30",
+      "dataCount": 1,
+      "batchSize": 1,
+      "projectStatus": "RUNNING",
+      "iterationEnabled": false
+    },
+    {
       "projectName": "大模型图像标注·流程验证",
       "projectDesc": "",
       "projectType": "llm-image-annotation",
@@ -392,6 +404,26 @@
   ],
   "createdDetails": [
     {
+      "projectId": 9011,
+      "projectCode": "PJDEMO-OCC",
+      "projectName": "城市道路 OCC 标注",
+      "projectDesc": "自动驾驶道路点云语义体素标注演示",
+      "projectType": "point-cloud-3d",
+      "annotationTypeId": 2,
+      "startDate": "2026-11-22",
+      "deadline": "2026-11-30",
+      "dataCount": 1,
+      "batchSize": 1,
+      "projectStatus": "RUNNING",
+      "iterationEnabled": false,
+      "ownerUserId": 1001,
+      "sceneId": 2,
+      "sceneName": "自动驾驶",
+      "datasetId": 2,
+      "datasetName": "城市道路点云样本集",
+      "dataType": "POINT_CLOUD"
+    },
+    {
       "projectName": "测试具身智能",
       "projectDesc": "",
       "projectType": "video-object-tracking",
@@ -685,5 +717,5 @@
       "projectStatus": "PROCESSING"
     }
   ],
-  "nextId": 9011
+  "nextId": 9012
 }

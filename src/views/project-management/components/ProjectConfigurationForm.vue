@@ -401,6 +401,9 @@ async function handleCreate(): Promise<void> {
       :aria-busy="submitting"
     >
       <ProjectFormSection :title="t('projectManagement.createPage.basic')">
+        <template v-if="$slots['basic-actions']" #header>
+          <slot name="basic-actions" />
+        </template>
         <ProjectBasicInfoStep
           ref="basicRef"
           :mode="mode"

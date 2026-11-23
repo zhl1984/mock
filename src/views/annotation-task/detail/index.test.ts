@@ -263,6 +263,39 @@ describe("project annotation task detail", () => {
     expect(infoMessage).not.toHaveBeenCalled();
   });
   it.each([
+    ["project-management", "project-management-task-annotation-detail"],
+    ["task-management", "project-task-annotation-detail"],
+  ])(
+    "%s 的 OCC 标注任务在新标签页打开静态工作台",
+    async (basePath, routeName) => {
+      routeState.name = routeName;
+      routeState.fullPath = `/${basePath}/PJDEMO-OCC/tasks/project-task-1/annotation`;
+      routeState.params = { projectId: "PJDEMO-OCC", taskId: "project-task-1" };
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      const container = document.createElement("div");
+      const app = createApp(AnnotationTaskDetail).use(i18n);
+      app.mount(container);
+      mountedApps.push(() => app.unmount());
+
+      const button = await vi.waitFor(() => {
+        const button = [...container.querySelectorAll("button")].find((item) =>
+          item.textContent?.includes("进入工作台"),
+        );
+        expect(button).toBeDefined();
+        return button!;
+      });
+      button.click();
+
+      expect(open).toHaveBeenCalledWith(
+        "/designs/occ-workbench/workbench.html",
+        "_blank",
+        "noopener,noreferrer",
+      );
+      expect(infoMessage).not.toHaveBeenCalled();
+      expect(routerPush).not.toHaveBeenCalled();
+    },
+  );
+  it.each([
     "project-task-annotation-detail",
     "project-management-task-annotation-detail",
   ])("%s 显示点云任务详情并以当前样本打开 3D 工作台", async (routeName) => {

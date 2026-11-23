@@ -19,6 +19,10 @@ import {
 } from "@ant-design/icons-vue";
 import { message, Modal, Input } from "ant-design-vue";
 import type { DmTableColumn } from "@/components/Table/types";
+import {
+  OCC_DEMO_PROJECT_CODE,
+  OCC_WORKBENCH_URL,
+} from "@/constants/occ-workbench";
 
 import {
   ANNOTATION_TASK_SAMPLE_DEFAULT_PAGE_SIZE,
@@ -669,8 +673,18 @@ function getVlaSampleStatusText(sample: AnnotationTaskSample): string {
   );
 }
 
-/** 医疗和点云按项目绑定工具；道路2D保留原工作台入口和任务上下文。 */
+/** 按项目分发静态演示与各业务工作台，保留业务任务的样本上下文。 */
 function handleOpenWorkbench() {
+  const projectId = String(route.params.projectId ?? "");
+  // OCC 只是静态演示，直接打开项目随附的工作台 HTML。
+  if (
+    isProjectTaskDetail.value &&
+    !isReviewTaskDetail.value &&
+    projectId === OCC_DEMO_PROJECT_CODE
+  ) {
+    window.open(OCC_WORKBENCH_URL, "_blank", "noopener,noreferrer");
+    return;
+  }
   if (llmContext.value) {
     openLlmWorkbench();
     return;
@@ -679,7 +693,6 @@ function handleOpenWorkbench() {
     openDesignWorkbench(detail.value?.samples[0]);
     return;
   }
-  const projectId = String(route.params.projectId ?? "");
   if (
     isProjectTaskDetail.value &&
     !isReviewTaskDetail.value &&

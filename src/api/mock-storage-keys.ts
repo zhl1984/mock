@@ -13,6 +13,7 @@ export function isMockStorageKey(key: string): boolean {
       "semantic-search-design-v1",
       "dataset-unified-import-v09",
       "dataset-catalog-v1",
+      "platform-dataset-catalog-v1",
       "label-template-mocks",
       "label-template-mocks:sequence",
       "upload-task-mock",

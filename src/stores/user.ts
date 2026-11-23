@@ -122,6 +122,7 @@ export function getEffectiveMenuTree(member: MemberInfo): MenuTreeNode[] {
     return nodes
       .filter(
         (node) =>
+          node.permissionKey !== "platform-datasets" &&
           (node.permissionKey !== "search-settings" || searchSettingsGranted) &&
           (node.permissionKey !== "merchant-management" ||
             granted.has(node.permissionKey)) &&

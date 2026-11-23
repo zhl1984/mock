@@ -26,6 +26,10 @@ describe("PRD 与已接入工作台静态交付", () => {
       const workbench =
         '<!doctype html><title>驾驶 VLA · 数据标注工作台</title><script>window.VLA_IMAGE_ASSETS={sample:"data:image/jpeg;base64,example"}</script>';
       await writeFile(join(root, workbenchPath), workbench);
+      const occPath = "designs/occ-workbench/workbench.html";
+      const occHtml = "<!doctype html><title>城市道路 OCC 标注</title>";
+      await mkdir(join(root, "designs/occ-workbench"), { recursive: true });
+      await writeFile(join(root, occPath), occHtml);
       await writeFile(
         join(root, "designs/vla-workbench-v2/requirements.md"),
         "private notes",
@@ -55,6 +59,7 @@ describe("PRD 与已接入工作台静态交付", () => {
       expect(await readFile(join(root, "dist", workbenchPath), "utf8")).toBe(
         workbench,
       );
+      expect(await readFile(join(root, "dist", occPath), "utf8")).toBe(occHtml);
       const server = await createServer({
         root,
         base: "/review/",
@@ -74,6 +79,11 @@ describe("PRD 与已接入工作台静态交付", () => {
         );
         expect(response.headers.get("content-type")).toContain("text/html");
         expect(await response.text()).toBe(workbench);
+        const occResponse = await fetch(
+          `http://127.0.0.1:${address.port}/review/${occPath}`,
+        );
+        expect(occResponse.headers.get("content-type")).toContain("text/html");
+        expect(await occResponse.text()).toBe(occHtml);
       } finally {
         await server.close();
       }
