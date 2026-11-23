@@ -27,7 +27,11 @@ const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
   ready: [];
   state: [
-    value: { annotations: { annotationId: string; annotation: unknown }[] },
+    value: {
+      annotations: NonNullable<
+        Awaited<ReturnType<typeof scenarioIframeApi.queryAnnotations>>["FRAME"]
+      >;
+    },
   ];
   tool: [value: { labelId: number; tool: string }];
   sync: [value: DisplayUpdate];
@@ -38,6 +42,7 @@ const route = useRoute();
 const { t } = useI18n();
 const data = new AnnotationObjects();
 const items = shallowRef<ObjectRecord[]>([]);
+const relationIndex = shallowRef(data.relations());
 const labels = shallowRef<ScenarioIframeLabel[]>([]);
 const loading = ref(false),
   loaded = ref(false),
@@ -57,13 +62,18 @@ const range = computed<SegmentRange | null>(() => {
     : null;
 });
 const visible = computed(() =>
-  items.value.filter(
-    (item) =>
-      range.value &&
-      typeof item.meta.time === "number" &&
-      item.meta.time >= range.value.start &&
-      item.meta.time <= range.value.end,
-  ),
+  // 同帧沿用稳定顺序，缺失帧号排最后，不修改保存集合。
+  items.value
+    .filter(
+      (item) =>
+        range.value &&
+        typeof item.meta.time === "number" &&
+        item.meta.time >= range.value.start &&
+        item.meta.time <= range.value.end,
+    )
+    .sort(
+      (a, b) => (a.meta.frameId ?? Infinity) - (b.meta.frameId ?? Infinity),
+    ),
 );
 const disabled = computed(
   () =>
@@ -77,6 +87,34 @@ const submitted = ref(false),
   validateVersion = ref(0);
 const relationErrors = ref<Record<string, string>>({});
 const removing = ref(new Set<string>());
+// 候选计算只依赖关联索引和片段边界，属性表单刷新不会使其失效。
+const relationCandidates = computed(() =>
+  relationIndex.value.forRange(range.value),
+);
+const relationNames = computed<Map<string, string>>((previous) => {
+  // 表单快照整体替换时保留相同名称映射，避免重新组装所有下拉选项。
+  const names = new Map(items.value.map((item) => [item.key, item.name]));
+  return previous &&
+    names.size === previous.size &&
+    [...names].every(([key, name]) => previous.get(key) === name)
+    ? previous
+    : names;
+});
+const relationViews = computed(() => {
+  const names = relationNames.value;
+  return new Map(
+    [...relationCandidates.value].map(([key, entry]) => [
+      key,
+      {
+        selected: entry.selected,
+        options: entry.options.map((value) => ({
+          value,
+          label: names.get(value) ?? value,
+        })),
+      },
+    ]),
+  );
+});
 let confirmation: MessageHandle | undefined;
 let confirmingKey: string | null = null;
 let revision = 0;
@@ -84,6 +122,7 @@ let disposed = false;
 const rows = computed(() =>
   visible.value.map((item) => ({
     item,
+    relation: relationViews.value.get(item.key),
     nameError:
       touched.value.has(item.key) || submitted.value
         ? nameError(item)
@@ -116,6 +155,7 @@ const tools = computed(() =>
  */
 function refresh() {
   items.value = data.items();
+  relationIndex.value = data.relations();
   initialized.value = data.ready;
 }
 /**
@@ -202,7 +242,7 @@ function handleRelation(key: string, target: string | null) {
 }
 /**
  * 动态属性按字段合并，不允许属性表单覆写保留元信息。
- * _meta 的帧时间由场景所有；属性控件只能编辑标签配置定义的值。
+ * 删除旧 _meta 输入，属性控件只编辑标签配置定义的值。
  */
 function handleAttributes(key: string, changes: Record<string, unknown>) {
   if (disabled.value) return;
@@ -376,20 +416,8 @@ async function loadLabels(taskId: string, isCurrent: () => boolean) {
       if (!data.initialize({ FRAME: initial.FRAME ?? [] }))
         throw new Error(t("scenarioIframeLayout.loadFailed"));
       refresh();
-      emit("state", {
-        annotations: data.items().flatMap((item) =>
-          item.annotations.map((entry) => ({
-            annotationId: entry.id,
-            annotation: {
-              ...entry.drawing,
-              labelAttributes: {
-                ...entry.drawing.labelAttributes,
-                _meta: item.meta,
-              },
-            },
-          })),
-        ),
-      });
+      // annotations 保留完整 FRAME 分组，场景负责恢复绘图。
+      emit("state", { annotations: initial.FRAME ?? [] });
     }
     loaded.value = true;
     emit("ready");
@@ -493,7 +521,8 @@ onBeforeUnmount(() => {
           v-for="row in rows"
           :key="row.item.key"
           :item="row.item"
-          :items="items"
+          :relations="row.relation?.options ?? []"
+          :relation="row.relation?.selected"
           :labels="labels"
           :disabled="disabled"
           :name-error="row.nameError"

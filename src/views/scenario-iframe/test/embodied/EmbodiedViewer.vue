@@ -12,6 +12,7 @@ import {
 } from "@/views/scenario-iframe/layouts/embodied/actionProperty";
 import type { SceneController, WorkbenchContext, ViewerObject } from "../types";
 import CommonViewer from "../components/CommonViewer.vue";
+import { readFrameAnnotations, updateSceneAnnotation } from "./annotationData";
 import {
   startScenarioTracking,
   onAddAnnotation,
@@ -40,28 +41,9 @@ const lastMessage = shallowRef<{ type: string; payload?: unknown }>();
 const items = shallowRef<ViewerObject[]>([]);
 // 保留初始化的绘图字段，测试列表编辑时不丢失已有几何数据。
 const drawings = new Map<string, Record<string, unknown>>();
-/** 生成单条标注消息，保留绘图数据并补充帧时间。 */
+/** 直接发送对象，保留原始几何并更新顶层帧号和前端时间字段。 */
 function annotationSnapshot(item: ViewerObject) {
-  const drawing = drawings.get(item.id) ?? {};
-  const attributes = drawing.labelAttributes as
-    | Record<string, unknown>
-    | undefined;
-  return {
-    annotationId: item.id,
-    annotation: {
-      ...drawing,
-      name: item.name,
-      labelId: item.labelId,
-      labelAttributes: {
-        ...attributes,
-        _meta: {
-          ...(attributes?._meta as Record<string, unknown> | undefined),
-          frameId: item.frameId,
-          time: item.time,
-        },
-      },
-    },
-  };
+  return updateSceneAnnotation(item, drawings.get(item.id));
 }
 const activeId = ref<string | null>(null);
 // 缓存当前片段，补发给稍后完成初始化的标注面板。
@@ -174,14 +156,17 @@ function handleUpsert(item: ViewerObject) {
   items.value = existing
     ? items.value.map((entry) => (entry.id === item.id ? item : entry))
     : [...items.value, item];
-  if (existing) onUpdateAnnotation(annotationSnapshot(item));
-  else onAddAnnotation(annotationSnapshot(item));
+  // 缓存本次实际发送的完整对象，后续编辑沿用身份及绘制字段。
+  const annotation = annotationSnapshot(item);
+  drawings.set(item.id, annotation);
+  if (existing) onUpdateAnnotation(annotation);
+  else onAddAnnotation(annotation);
   activeId.value = item.id;
 }
 /** 本地删除先通知平台，再整体替换列表。 */
 function handleRemove(ids: string[]) {
   if (!editable.value) return;
-  for (const id of ids) onRemoveAnnotation({ annotationId: id });
+  for (const id of ids) onRemoveAnnotation({ id });
   removeLocalItems(ids);
 }
 /** 平台删除回调仅更新回显，不重复向平台发送相同删除消息。 */
@@ -241,27 +226,14 @@ function applyPlatformState(payload: unknown) {
     !Array.isArray(payload.annotations)
   )
     return;
+  // annotations 是 FRAME 分组，不能按旧 annotation 包装直接读取 name。
+  const entries = readFrameAnnotations(payload.annotations);
+  if (!entries) return;
   drawings.clear();
-  for (const entry of payload.annotations)
-    drawings.set(entry.annotationId, entry.annotation);
-  items.value = payload.annotations.flatMap(
-    (entry: {
-      annotationId: string;
-      annotation: {
-        name?: string;
-        labelId?: number;
-        labelAttributes?: { _meta?: { frameId?: number; time?: number } };
-      };
-    }) => [
-      {
-        id: entry.annotationId,
-        name: entry.annotation.name ?? "",
-        labelId: entry.annotation.labelId ?? null,
-        frameId: entry.annotation.labelAttributes?._meta?.frameId ?? 1,
-        time: entry.annotation.labelAttributes?._meta?.time ?? 0,
-      },
-    ],
-  );
+  for (const entry of entries) drawings.set(entry.item.id, entry.drawing);
+  items.value = entries.map((entry) => entry.item);
+  if (!items.value.some((item) => item.id === activeId.value))
+    activeId.value = null;
   if (segmentState) onSegmentAction(segmentState);
 }
 const scene: SceneController = {
@@ -276,7 +248,7 @@ const scene: SceneController = {
   onAnnotationsRemove: (ids) => {
     removeLocalItems(ids);
     // 平台发起删除后由场景确认单条删除，使平台清理对应记录。
-    for (const id of ids) onRemoveAnnotation({ annotationId: id });
+    for (const id of ids) onRemoveAnnotation({ id });
     lastMessage.value = { type: "ANNOTATION_REMOVE", payload: ids };
   },
   onAnnotationActive: (id) => {

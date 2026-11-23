@@ -1042,14 +1042,14 @@
         "event": "state",
         "type": "PLATFORM_STATE_CHANGE",
         "target": "scenario",
-        "payload": "{ annotations: [{ annotationId, annotation }] }"
+        "payload": "{ annotations: [{ frameId, objects }] }; queryAnnotations FRAME array, unchanged"
       }
     ],
     "incoming": [
       {
         "type": "ANNOTATIONS_SYNC",
         "handler": "registerMessageHandler",
-        "payload": "{ action, annotations: [{ annotationId, annotationName, annotation: { name, labelId, trackId, labelAttributes: { ...values, _meta: { time, frameId } }, classAttributes, ... } }] }; full snapshot of all frames"
+        "payload": "{ action: 'add' | 'update' | 'delete', annotation: { id, name, labelId, trackId, labelAttributes: { ...values }, frameId, classAttributes: { frontObject: { time, frameIndex, geometry, type } }, ... } }; delete only requires id"
       },
       {
         "type": "SCENARIO_STATE_CHANGE",

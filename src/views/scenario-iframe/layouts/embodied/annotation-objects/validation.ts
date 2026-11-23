@@ -27,7 +27,7 @@ export function nameIssue(
     ? "duplicate"
     : null;
 }
-/** 时间和帧元信息必须显式给出，不依赖 frontObject 的绘图定义。 */
+/** 时间读取 frontObject.time，帧号由对象或初始化分组显式提供。 */
 export function validMeta(item: ObjectRecord) {
   return (
     typeof item.meta.time === "number" &&
@@ -59,7 +59,10 @@ export function validateObjects(
         message: text("requiredLabel"),
       });
     if (!validMeta(item))
-      errors.push({ field: `${item.key}._meta`, message: text("invalidMeta") });
+      errors.push({
+        field: `${item.key}.frameId`,
+        message: text("invalidMeta"),
+      });
     if (
       item.trackId !== null &&
       items.some(

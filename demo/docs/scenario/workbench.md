@@ -2,7 +2,7 @@
 
 具身对象标签工具点击不再受播放时间或激活片段限制；场景收到 `PLATFORM_ANNOTATION_TOOL_CLICK { labelId, tool }` 后校验时间与片段归属，再决定是否启用绘图工具。联调应覆盖无激活片段、无时间及时间越界时仍能收到事件的情况。
 
-初始化由标注对象面板查询 FRAME，并向场景同步一次完整列表用于绘制。日常增删改发送 `{ action, annotation }`，annotation 为 `{ annotationId, annotation }`，删除只需 `{ annotationId }`。帧和时间放在绘图数据的 `labelAttributes._meta`；面板按 ID 更新对应记录，无需场景全量对账。
+初始化由标注对象面板查询 FRAME，并向场景同步一次完整列表用于绘制。日常增删改发送 `{ action, annotation }`，annotation 为对象本身，以 id 标识，删除只需 `{ id }`。帧号读取顶层 frameId，时间读取 classAttributes.frontObject.time；面板按 ID 更新对应记录，无需场景全量对账。
 
 操作片段面板的列表 ID 最宽 64px，超长显示省略号；鼠标悬停通过原生 title 查看完整 ID。
 
@@ -52,20 +52,20 @@ Viewer 占剩余宽度，右侧面板以 px 固定宽度排列，空间不足时
 
 具身智能四个面板不再接收 `SCENARIO_DATA_INIT`，场景也不再查询并广播初始标注。持有数据的面板自行查询：
 
-| 面板     | 初始化查询                                       | 向场景同步                                               |
-| -------- | ------------------------------------------------ | -------------------------------------------------------- |
-| 标注对象 | queryAnnotations，FRAME，frameIds: [] 查询全部帧 | PLATFORM_STATE_CHANGE `{ annotations }`                  |
-| 操作片段 | queryAnnotations，SEGMENT                        | PLATFORM_STATE_CHANGE `{ segmentId: null, segmentList }` |
-| 动作属性 | 沿用片段面板中继，不重复查询                     | 不单独初始化场景状态                                     |
-| 全局标签 | queryAnnotations，GLOBAL                         | 不发状态；收集时返回 GLOBAL                              |
+| 面板     | 初始化查询                                       | 向场景同步                                                     |
+| -------- | ------------------------------------------------ | -------------------------------------------------------------- |
+| 标注对象 | queryAnnotations，FRAME，frameIds: [] 查询全部帧 | PLATFORM_STATE_CHANGE，payload 为 `{ annotations: FRAME数组 }` |
+| 操作片段 | queryAnnotations，SEGMENT                        | PLATFORM_STATE_CHANGE `{ segmentId: null, segmentList }`       |
+| 动作属性 | 沿用片段面板中继，不重复查询                     | 不单独初始化场景状态                                           |
+| 全局标签 | queryAnnotations，GLOBAL                         | 不发状态；收集时返回 GLOBAL                                    |
 
-对象与片段在查询、转换完成后各发送自己的完整状态，场景按字段合并，不能因接收到片段就清空标注。空结果也发送空集合；失败不发布初始化成功状态，不把失败伪装为空数据。切换样本、卸载时隔离迟到响应。FRAME 条目转换成 `{ annotationId: String(id), annotation }`，annotation 保留原始对象并补充 `labelAttributes._meta.frameId`；时间沿用历史元信息，不推测帧率。SEGMENT 从 TIME_INTERVAL 的 startSeconds、endSeconds、confirmationStatus 转换成片段概要。
+对象与片段在查询、转换完成后各发送自己的完整状态，场景按字段合并，不能因接收到片段就清空标注。空结果也发送空集合；失败不发布初始化成功状态，不把失败伪装为空数据。切换样本、卸载时隔离迟到响应。FRAME 数组原样放入 annotations 字段发送，不转换对象、不补写元信息。SEGMENT 从 TIME_INTERVAL 的 startSeconds、endSeconds、confirmationStatus 转换成片段概要。
 
 ```js
 // SDK onMessage 回调内：交给自己的 Viewer 或状态仓库。
 if (message.type === "PLATFORM_STATE_CHANGE") {
   const state = message.payload;
-  if (state.annotations) {
+  if (Array.isArray(state.annotations)) {
     // 更新场景的完整标注列表。
   }
   if (state.segmentList) {
@@ -75,7 +75,7 @@ if (message.type === "PLATFORM_STATE_CHANGE") {
 }
 ```
 
-测试 Viewer 使用 CommonViewer 展示标准标注列表，接收 annotations 后更新列表，片段状态回传给平台。后打开对象面板时补发已缓存的片段状态；平台接收场景回传不再次发送相同 state，避免循环。
+测试 Viewer 使用 CommonViewer 展示标准标注列表，接收 annotations 中的 FRAME 数组后恢复对象，片段状态回传给平台。后打开对象面板时补发已缓存的片段状态；平台接收场景回传不再次发送相同 state，避免循环。
 
 | 消息                           | 作用                                         |
 | ------------------------------ | -------------------------------------------- |

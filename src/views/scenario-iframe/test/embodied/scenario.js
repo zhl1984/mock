@@ -104,7 +104,7 @@ export function onTimeChange({ type, time, fps }) {
   return MessageHandler.post("SCENARIO_CURRENT_TIME", { type, time, fps });
 }
 
-/** 第四步：绘制完成后发送单条 { annotationId, annotation }，帧时间放在 labelAttributes._meta。 */
+/** 第四步：直接发送对象 { id, frameId, classAttributes: { frontObject: { time, ... } }, ... }。 */
 export function onAddAnnotation(annotation) {
   MessageHandler.syncAnnotations({ action: "add", annotation });
 }
@@ -112,7 +112,7 @@ export function onAddAnnotation(annotation) {
 export function onUpdateAnnotation(annotation) {
   MessageHandler.syncAnnotations({ action: "update", annotation });
 }
-/** 删除后发送 { annotationId }，包括平台请求删除后场景给出的确认。 */
+/** 删除后发送 { id }，包括平台请求删除后场景给出的确认。 */
 export function onRemoveAnnotation(annotation) {
   MessageHandler.syncAnnotations({ action: "delete", annotation });
 }

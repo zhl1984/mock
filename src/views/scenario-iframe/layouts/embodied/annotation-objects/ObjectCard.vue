@@ -7,13 +7,13 @@ import type { ScenarioIframeLabel } from "@/views/scenario-iframe/api";
 import PropertyForm from "@/views/scenario-iframe/templates/PropertyForm.vue";
 import { objectSchema } from "./validation";
 import type { ObjectRecord } from "./types";
-import { relationOptions, selectedRelation } from "./relations";
 
 // 卡片只上报用户意图，不直接修改父对象或读取场景消息。
-// items 必须是全样本集合，关联候选不能受当前片段显示范围影响。
+// 父面板传入缓存候选，卡片不再持有全样本或重复执行关联算法。
 const props = defineProps<{
   item: ObjectRecord;
-  items: ObjectRecord[];
+  relations: { value: string; label: string }[];
+  relation?: string;
   labels: ScenarioIframeLabel[];
   disabled: boolean;
   nameError?: string;
@@ -42,8 +42,6 @@ const options = computed(() =>
   })),
 );
 const labelValue = computed(() => props.item.labelId ?? undefined);
-const relations = computed(() => relationOptions(props.items, props.item));
-const relation = computed(() => selectedRelation(props.items, props.item));
 const frameText = computed(() =>
   props.item.meta.frameId === undefined
     ? t("annotationObjects.unknownFrame")

@@ -18,7 +18,7 @@ config.ts 声明四个面板和 EmbodiedViewer，组件与场景目录平级。V
 
 时间 Tab 提供视频 duration、totalFrameCount、avgFps 输入与同步按钮，不默认伪造视频信息。场景在面板 READY 及视频信息可用时经 onVideoMetadata 发送 SCENARIO_VIDEO_METADATA，再经 onTimeChange 同步 `{ type: time|fps, time, fps }`；fps 是当前 1 基帧号。片段及保存仍以秒为准，帧模式换算、边界和只读规则遵循正式面板需求。
 
-- 对象面板自主查询 FRAME（frameIds: [] 查询全部帧），发送 PLATFORM_STATE_CHANGE { annotations }，历史身份为 String(接口 id)，保留 annotation 完整字段与帧元信息。
+- 对象面板自主查询 FRAME（frameIds: [] 查询全部帧），发送 PLATFORM_STATE_CHANGE `{ annotations: FRAME数组 }`。Viewer 展开每帧 objects，以 String(对象 id) 为身份；帧号读取对象 frameId，缺失时用所在分组 frameId，时间读取 classAttributes.frontObject.time。完整对象独立保存，保证编辑不丢绘制和其他业务字段；空数组清空对象，非法结构不覆盖既有状态。
 - 片段面板自主查询 SEGMENT，转换为 { segmentId: null, segmentList } 并发送 PLATFORM_STATE_CHANGE。属性面板继续通过片段中继获取表单，不重复查询。
 - 全局标签自主查询 GLOBAL，初始化不向场景发送 state，仅在收集时返回 GLOBAL。
 - 场景不再导出或调用 initData，不发送 SCENARIO_DATA_INIT；Viewer 按 annotations、segmentList 分区更新，不因收到一个分区清空另一个。
@@ -33,7 +33,9 @@ scenario.js 按场景接入顺序展示五步：初始化 SDK；传入四个容�
 
 initScenarioMessageHandler 不返回客户端。onMessage 每个具身智能业务分支只调用对应 handlers 方法，无 default、无 handlers.onMessage。属性中继、收集回执由 SDK 处理，不列为场景业务。workbench.ts 仅适配测试容器分批挂载及 Header，只引用此文件的导出方法，不接触 SDK 实例。
 
-初始化面板向场景同步一次完整 annotations 用于绘制；后续 onAddAnnotation、onUpdateAnnotation、onRemoveAnnotation 发送单条 annotation。新增/修改为 { annotationId, annotation }，删除只需 { annotationId }，不发送完整集合。帧和时间位于绘图数据 labelAttributes.\_meta。onCreateActionSegment、onUpdateActionSegment、onSegmentAction 发送当前片段及完整概要；onTimeChange 同步播放秒数。
+初始化面板向场景同步一次完整 FRAME 数组用于绘制；后续 onAddAnnotation、onUpdateAnnotation、onRemoveAnnotation 直接发送单个对象作为 annotation，新增/修改带 id，删除只需 `{ id }`。labelAttributes 只保留属性，不生成旧 \_meta；修改时间写入 frontObject.time，帧号写顶层 frameId，其他字段原样保留。onCreateActionSegment、onUpdateActionSegment、onSegmentAction 发送当前片段及完整概要；onTimeChange 同步播放秒数。
+
+测试列表新增对象也须提供完整单层对象：generationType=MANUAL、source=HUMAN、reviewAction=ADD、originObjectId=null、trackId=null，classAttributes.modelObject=null。没有真实绘制数据时，测试 Viewer 使用空 RECTANGLE 几何（points=[]）、frameIndex=0 作为列表新增的占位结构，不伪造截图坐标；真实场景使用自身绘图结果。编辑已有对象保留原字段和几何。回归验证须覆盖 Viewer 实际触发 upsert 后的消息，不能只测试转换方法。
 
 onSave、onSubmit 默认分别调用 SDK 真实暂存与提交，场景按业务使用。测试 Header 显式传 collectOnly:true，分别只收集 annotation-draft、annotation-submit，保留不写进度接口约定。验收同时验证真实方法调用与只收集分支隔离，不执行真实后端写入。
 

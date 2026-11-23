@@ -7,7 +7,7 @@ import type {
   SegmentRange,
   StoredObject,
 } from "./types";
-import { relationOptions, trackKey } from "./relations";
+import { RelationIndex } from "./relations";
 import { nameIssue } from "./validation";
 
 /** 入站仅做结构保护；必填、唯一性和业务合法性留到编辑/提交。 */
@@ -27,12 +27,15 @@ function readObject(value: unknown): StoredObject | null {
     (raw.id != null && typeof raw.id !== "string" && typeof raw.id !== "number")
   )
     return null;
+  // 旧元信息不再属于标签属性，历史基准和删除覆盖也必须保持纯属性结构。
+  const attributes = utils.cloneDeep(record(raw.labelAttributes));
+  if (attributes) delete attributes._meta;
   return {
     ...utils.cloneDeep(raw),
     id: raw.id ?? undefined,
     name: typeof raw.name === "string" ? raw.name : null,
     labelId: typeof raw.labelId === "number" ? raw.labelId : null,
-    labelAttributes: utils.cloneDeep(record(raw.labelAttributes)),
+    labelAttributes: attributes,
     trackId: typeof raw.trackId === "string" ? raw.trackId : null,
     classAttributes: utils.cloneDeep(record(raw.classAttributes)),
     source: typeof raw.source === "string" ? raw.source : undefined,
@@ -42,18 +45,20 @@ function readObject(value: unknown): StoredObject | null {
 }
 /**
  * 分离保留元信息和动态属性，不在同步阶段执行业务必填校验。
- * 初始化可从 FRAME 分组补充帧归属；绘制快照必须自行带上 _meta。
- * 缺少时间不从 frontObject 读取，避免耦合尚未约定的几何格式。
+ * 初始化可从 FRAME 分组补充帧归属；场景对象使用顶层 frameId。
+ * 时间仅从 frontObject.time 读取，不根据帧率推算。
  */
 function objectRecord(
   key: string,
   object: StoredObject,
   frameId?: number,
 ): ObjectRecord {
-  const { _meta, ...values } = object.labelAttributes ?? {};
-  const rawMeta = record(_meta) ?? {};
-  const meta: ObjectMeta = { ...rawMeta };
-  if (typeof rawMeta.time !== "number") delete meta.time;
+  const values = { ...object.labelAttributes };
+  delete values._meta;
+  const front = record(object.classAttributes?.frontObject);
+  const rawMeta = { time: front?.time, frameId: object.frameId };
+  const meta: ObjectMeta = {};
+  if (typeof rawMeta.time === "number") meta.time = rawMeta.time;
   if (typeof rawMeta.frameId === "number") meta.frameId = rawMeta.frameId;
   else if (frameId !== undefined) meta.frameId = frameId;
   else delete meta.frameId;
@@ -62,6 +67,11 @@ function objectRecord(
     name: object.name ?? "",
     labelId: object.labelId,
     trackId: object.trackId ?? null,
+    relationRootId:
+      typeof front?.relationRootId === "string" ||
+      front?.relationRootId === null
+        ? front.relationRootId
+        : undefined,
     values,
     meta,
     annotations: [{ id: key, drawing: object }],
@@ -75,9 +85,11 @@ export class AnnotationObjects {
   private latest: ObjectRecord[] | null = null;
   private pendingChanges: unknown[] = [];
   private initializedFrames: number[] = [];
+  private relationIndex: RelationIndex | null = null;
   ready = false;
   /** 清空独立样本的基准、缓冲和编辑结果。 */
   reset() {
+    this.relationIndex = null;
     this.objects = [];
     this.originals = [];
     this.latest = null;
@@ -121,6 +133,7 @@ export class AnnotationObjects {
     this.originals = originals;
     this.initializedFrames = frameIds;
     this.objects = objects;
+    this.relationIndex = null;
     this.ready = true;
     if (this.latest) this.applySnapshot(this.latest);
     for (const change of this.pendingChanges) this.sync(change);
@@ -131,7 +144,12 @@ export class AnnotationObjects {
   sync(payload: unknown): boolean {
     const raw = record(payload);
     if (raw && !Array.isArray(raw.annotations)) {
-      const entry = record(raw.annotation);
+      const annotation = record(raw.annotation);
+      // 新协议直接携带对象；保留旧包装读取，便于存量场景过渡。
+      const entry =
+        annotation && annotation.id != null
+          ? { annotationId: String(annotation.id), annotation }
+          : annotation;
       if (
         !entry ||
         typeof entry.annotationId !== "string" ||
@@ -151,6 +169,7 @@ export class AnnotationObjects {
         item.annotations.some((annotation) => annotation.id === id),
       );
       if (raw.action === "delete") {
+        if (old) this.relationIndex = null;
         this.objects = this.objects
           .map((item) => ({
             ...item,
@@ -165,7 +184,14 @@ export class AnnotationObjects {
           // 未知 update 不隐式创建，避免迟到消息恢复已删除的对象。
           if (raw.action === "update") return false;
           this.objects.push(incoming);
+          this.relationIndex = null;
         } else {
+          // 只有帧或时间改变才影响候选；拖动缩放仍沿用关联缓存。
+          if (
+            !Object.is(old.meta.frameId, incoming.meta.frameId) ||
+            !Object.is(old.meta.time, incoming.meta.time)
+          )
+            this.relationIndex = null;
           old.meta = incoming.meta;
           old.annotations = old.annotations.map((annotation) =>
             annotation.id === id ? incoming.annotations[0]! : annotation,
@@ -225,6 +251,12 @@ export class AnnotationObjects {
       );
     }
     this.objects = [...grouped.values()];
+    if (this.relationIndex && !this.relationIndex.matches(this.objects))
+      this.relationIndex = null;
+  }
+  /** 关联依赖变化才惰性重建，普通表单编辑复用同一个索引。 */
+  relations(): RelationIndex {
+    return (this.relationIndex ??= new RelationIndex(this.objects));
   }
   /** 业务数据对组件只暴露独立快照，防止模板意外修改历史。 */
   items(): ObjectRecord[] {
@@ -261,56 +293,53 @@ export class AnnotationObjects {
   }
   /** 标签切换只清空关联和动态属性，元信息、名称及绘制身份保持。 */
   selectLabel(key: string, labelId: number) {
+    if (
+      !this.objects.some((item) => item.key === key && item.labelId !== labelId)
+    )
+      return;
+    this.relationIndex = null;
     this.objects = this.objects.map((item) =>
       item.key === key && item.labelId !== labelId
-        ? { ...item, labelId, trackId: null, values: {} }
+        ? { ...item, labelId, trackId: null, relationRootId: null, values: {} }
         : item,
     );
   }
   /**
-   * 关联复制仅作用当前表单；track 归并不传播后续属性编辑。
-   * 归并影响原 track 的所有对象，拆分仅影响当前对象。
-   * 两种操作都不合并绘图；它们只是业务上指向同一实体。
+   * 关联只复制当前对象属性；根改关联时后续成员一并重定向。
+   * 普通成员改关联只影响自己，根不反向关联成员。
+   * 后续成员只变方向与轨迹，不重新复制其属性或合并绘图。
    */
   associate(key: string, targetKey: string | null): boolean {
     const current = this.objects.find((item) => item.key === key);
     if (!current) return false;
     if (targetKey === null) {
+      this.relationIndex = null;
       this.objects = this.objects.map((item) =>
-        item.key === key ? { ...item, trackId: crypto.randomUUID() } : item,
+        item.key === key
+          ? { ...item, trackId: crypto.randomUUID(), relationRootId: null }
+          : item,
       );
       return true;
     }
-    if (
-      !relationOptions(this.objects, current).some(
-        (option) => option.value === targetKey,
-      )
-    )
-      return false;
+    const relations = this.relations();
+    if (!relations.optionKeys(key).includes(targetKey)) return false;
     const target = this.objects.find((item) => item.key === targetKey)!;
-    const from = trackKey(current),
-      to = trackKey(target);
-    const moving = this.objects.filter((item) => trackKey(item) === from);
-    const destination = this.objects.filter((item) => trackKey(item) === to);
-    // 合并整条轨迹也不能在任何历史帧造成同一实体的重复框。
-    if (
-      from !== to &&
-      moving.some((a) =>
-        destination.some((b) => a.meta.frameId === b.meta.frameId),
-      )
-    )
-      return false;
+    // 重复选择已有根不再次覆盖当前对象的独立属性编辑。
+    if (relations.rootKey(key) === target.key) return true;
+    const moving = new Set(relations.movingKeys(key));
     const trackId = target.trackId ?? crypto.randomUUID();
     this.objects = this.objects.map((item) =>
-      trackKey(item) === from || trackKey(item) === to
+      moving.has(item.key) || relations.rootKey(item.key) === target.key
         ? {
             ...item,
             trackId,
+            relationRootId: item.key === target.key ? null : target.key,
             values:
               item.key === key ? utils.cloneDeep(target.values) : item.values,
           }
         : item,
     );
+    this.relationIndex = null;
     return true;
   }
   /** 对象与绘图一对多时，显示文案更新覆盖其所有子标注。 */
