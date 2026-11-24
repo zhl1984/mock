@@ -21,6 +21,25 @@ function setupWindow(pathname = "/workbench", platform = "1") {
 }
 
 describe("shared login redirect", () => {
+  it.each(["http://zjy.dev.whdei.com:8190", "http://zjy.test.whdei.com:8191"])(
+    "returns expert users to %s hash login",
+    async (base) => {
+      vi.stubEnv("VITE_EXPERT_CLOUD_URL", base);
+      const { replace } = setupWindow("/workbench", "expert-cloud");
+      const { toLogin } = await import("./toLogin");
+      await Promise.all([toLogin("/workbench"), toLogin()]);
+      expect(replace).toHaveBeenCalledExactlyOnceWith(`${base}/#/login`);
+    },
+  );
+
+  it.each(["unknown", ""])("falls back for source %s", async (source) => {
+    vi.stubEnv("BASE_URL", "/");
+    const { replace } = setupWindow("/workbench", source);
+    const { toLogin } = await import("./toLogin");
+    await toLogin();
+    expect(replace).toHaveBeenCalledWith("/login");
+  });
+
   it("notifies top once without navigating the embedded window", async () => {
     const { currentWindow, replace } = setupWindow();
     const postMessage = vi.fn();

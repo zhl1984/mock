@@ -7,7 +7,7 @@ import {
   type MenuTreeNode,
 } from "@/api/auth";
 import { MemberRoleCode } from "@/constants/member";
-import { LOGIN_PLATFORM } from "@/constants/storage";
+import { LOGIN_PLATFORM, LOGIN_SOURCE } from "@/constants/storage";
 
 export type CurrentUser = Omit<MemberInfo, "menuTree">;
 
@@ -15,6 +15,17 @@ export type CurrentUser = Omit<MemberInfo, "menuTree">;
 function normalizeMemberInfo(member: MemberInfo): CurrentUser {
   const { menuTree: _menuTree, ...currentUser } = member;
   return currentUser;
+}
+
+/** 按用户来源优先、角色其次保存固定入口标识，不缓存凭据或跳转 URL。 */
+function saveLoginSource(member: MemberInfo): void {
+  const source =
+    member.userType === "EXPERT_CLOUD"
+      ? LOGIN_SOURCE.EXPERT_CLOUD
+      : member.roleCode === MemberRoleCode.MerchantAdministrator
+        ? LOGIN_SOURCE.ADMIN
+        : LOGIN_SOURCE.NORMAL;
+  window.sessionStorage.setItem(LOGIN_PLATFORM, source);
 }
 
 export const useUserStore = defineStore("user", () => {
@@ -36,12 +47,7 @@ export const useUserStore = defineStore("user", () => {
 
     initializationPromise = getMemberInfoApi()
       .then((member) => {
-        user.value = normalizeMemberInfo(member);
-        menus.value = member.menuTree ?? [];
-        window.sessionStorage.setItem(
-          LOGIN_PLATFORM,
-          member.roleCode === MemberRoleCode.MerchantAdministrator ? "2" : "1",
-        );
+        setUser(member);
       })
       .catch(() => {
         user.value = null;
@@ -53,8 +59,9 @@ export const useUserStore = defineStore("user", () => {
     return initializationPromise;
   }
 
-  /** 登录成功后仅更新内存用户资料，凭证由服务端 Cookie 管理。 */
+  /** 更新内存用户资料和登录来源，凭证仍由服务端 Cookie 管理。 */
   function setUser(member: MemberInfo) {
+    saveLoginSource(member);
     user.value = normalizeMemberInfo(member);
     menus.value = member.menuTree ?? [];
   }
