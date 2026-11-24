@@ -48,6 +48,7 @@ export interface DashboardRisks {
 }
 export interface DashboardTrendPoint {
   date: string;
+  slot?: string | null;
   manual: number | null;
   model: number | null;
 }
