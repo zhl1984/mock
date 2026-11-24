@@ -4089,6 +4089,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"fe-ui@git+ssh://git@git.whdei.com:2424/autolabeling/fe-ui.git#v0.1.1":
+  version: 0.1.1
+  resolution: "fe-ui@git+ssh://git@git.whdei.com:2424/autolabeling/fe-ui.git#commit=d5f4410a82adbb8c2516f5cf3ee3ffdcede10fe4"
+  checksum: 10c0/796479c24473783c4fb059453e97854e5a32f8e9b259b01fde82748052a5e3c030d480404de3fc785b11c6db04cdc5b38a079a4ab91725663be3db98106763cf
+  languageName: node
+  linkType: hard
+
 "file-entry-cache@npm:^8.0.0":
   version: 8.0.0
   resolution: "file-entry-cache@npm:8.0.0"
@@ -6543,6 +6550,7 @@ __metadata:
     eslint-config-prettier: "npm:10.1.1"
     eslint-plugin-vue: "npm:10.0.0"
     exceljs: "npm:4.4.0"
+    fe-ui: "git+ssh://git@git.whdei.com:2424/autolabeling/fe-ui.git#v0.1.1"
     globals: "npm:16.0.0"
     hash-wasm: "npm:4.12.0"
     husky: "npm:9.1.7"

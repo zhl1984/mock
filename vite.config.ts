@@ -32,6 +32,10 @@ export default defineConfig(({ mode }) => {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
       },
     },
+    optimizeDeps: {
+      // 水印是轻量 ESM，直接加载以避免主布局首次进入时触发依赖重新预构建。
+      exclude: ["fe-ui/watermark"],
+    },
     build: {
       target: "es2015",
       minify: "terser",
