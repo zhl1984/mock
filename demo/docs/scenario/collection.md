@@ -23,6 +23,8 @@ purpose 是业务约定，消息 type 为 COLLECT_DATA。只有注册对应处�
 
 ## 回执与失败
 
+动作属性面板参与 `annotation-submit`，仅检查当前未同步的非法结束时间或帧数并返回 `valid=false` 与 `errors`，不重复返回 SEGMENT；片段列表仍负责收集 SEGMENT。`annotation-draft` 不增加属性面板校验，保存最后已同步到片段列表的内容。
+
 ```js
 // 每个参与 iframe 返回一项。
 { status: true, message: "", data: { SEGMENT: [] }, iframeId: 0, platformType: "label" }

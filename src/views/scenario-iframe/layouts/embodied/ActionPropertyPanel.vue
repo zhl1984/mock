@@ -50,6 +50,8 @@ const loaded = ref(false);
 const loadFailed = ref(false);
 const loadAttempt = ref(0);
 const timeError = ref(false);
+// 保留输入边界的非法帧状态，避免换算失败后误用上次合法秒数。
+const invalidEndInput = ref(false);
 const labelError = ref(false);
 const currentTime = ref<number | null>(null);
 const video = shallowRef<VideoMetadata | null>(null);
@@ -89,7 +91,9 @@ const locateLabel = computed(() =>
 );
 /** 仅在输入边界换算帧号；表单与中继始终持有秒数。 */
 function handleEndInput(value: number | string | null) {
-  if (inputDisabled.value || typeof value === "string") return;
+  if (inputDisabled.value) return;
+  invalidEndInput.value = typeof value === "string";
+  if (typeof value === "string") return;
   const seconds =
     value === null
       ? null
@@ -97,6 +101,7 @@ function handleEndInput(value: number | string | null) {
         ? frameToTime(value, video.value)
         : value;
   if (value !== null && seconds === null) {
+    invalidEndInput.value = true;
     timeError.value = true;
     return;
   }
@@ -104,6 +109,7 @@ function handleEndInput(value: number | string | null) {
 }
 /** 帧模式依赖视频信息；秒模式兼容未接入元信息的旧场景。 */
 function rangeValid(required = false) {
+  if (invalidEndInput.value) return false;
   if (frameMode.value && !video.value) return false;
   if (
     frameMode.value &&
@@ -174,6 +180,11 @@ const buttonClass = computed(() => ({
  * 完整属性快照只发给 object，由 object 判断概要是否需要同步场景。
  */
 function notify() {
+  // 标签与属性编辑共享出口，不能绕过结束位置校验发送本地非法草稿。
+  if (!rangeValid(true)) {
+    timeError.value = true;
+    return;
+  }
   const snapshot = utils.cloneDeep(form.value);
   // object 需要所有有效概要变化；属性值不发送到场景。
   emit("sync", snapshot);
@@ -203,13 +214,12 @@ function handleTimeChange(
 
 let lastTimes = "";
 /**
- * 失焦检查时间精度与顺序，不要求用户此时已经填写两项。
- * 完整必填检查留给确认按钮，便于先输入开始或结束任一字段。
+ * 失焦、回车和快捷设置检查完整时间区间，空值也不能同步。
  * 与上次有效时间相同不重复发送，非法区间仅展示错误。
  */
 function handleTimeBlur() {
   if (disabled.value) return;
-  timeError.value = !rangeValid();
+  timeError.value = !rangeValid(true);
   const times = JSON.stringify([form.value.start, form.value.end]);
   if (!timeError.value && times !== lastTimes) {
     lastTimes = times;
@@ -229,6 +239,7 @@ function handleCurrentTime() {
   )
     return;
   handleTimeChange("end", currentTime.value);
+  invalidEndInput.value = false;
   handleTimeBlur();
 }
 
@@ -331,6 +342,7 @@ function reset() {
   formGeneration.value++;
   form.value = emptyAction();
   timeError.value = false;
+  invalidEndInput.value = false;
   labelError.value = false;
   lastTimes = JSON.stringify([null, null]);
 }
@@ -444,9 +456,20 @@ watch(
   { immediate: true },
 );
 
+// 仅提交检查本地未同步的错误；暂存继续由片段面板收集最后同步快照。
+const stopCollect = props.registerCollector?.("annotation-submit", () => {
+  if (!hasActiveSegment.value || rangeValid(true)) return { valid: true };
+  timeError.value = true;
+  return {
+    valid: false,
+    errors: [{ field: "actionProperties.end", message: rangeHelp.value }],
+  };
+});
+
 onBeforeUnmount(() => {
   revision++;
   stopMessages?.();
+  stopCollect?.();
   confirmation?.destroy();
 });
 </script>
@@ -517,12 +540,10 @@ onBeforeUnmount(() => {
                   <a-input-number
                     :value="endValue"
                     :disabled="inputDisabled"
-                    :min="frameMode ? 1 : 0"
-                    :max="frameMode ? video?.totalFrameCount : video?.duration"
                     :step="frameMode ? 1 : 0.1"
-                    :precision="frameMode ? 0 : 3"
                     @change="handleEndInput"
                     @blur="handleTimeBlur"
+                    @press-enter="handleTimeBlur"
                   /><a-button
                     class="app-time-locate"
                     :disabled="inputDisabled || currentTime === null"

@@ -23,6 +23,78 @@ const original = {
   },
 };
 
+it.each([false, true])(
+  "合法结束位置截断后续片段且保留属性，帧模式=%s",
+  (frameMode) => {
+    const data = new SegmentData();
+    const video = { duration: 10, totalFrameCount: 241, avgFps: 24 };
+    data.initialize({
+      SEGMENT: [
+        { ...original, id: 2, source: "MODEL" },
+        { ...original, id: 3 },
+      ],
+    });
+    data.state({
+      segmentId: 1,
+      segmentList: [
+        {
+          id: "earlier",
+          labelId: 501,
+          start: 0,
+          end: 0.5,
+          status: "confirmed",
+        },
+        { id: 1, labelId: 501, start: 1, end: 2, status: "confirmed" },
+        { id: 2, labelId: 501, start: 3, end: 4, status: "confirmed" },
+        { id: 3, labelId: 501, start: 5, end: 8, status: "confirmed" },
+        { id: 4, labelId: 501, start: 9, end: 10, status: "confirmed" },
+      ],
+    });
+    const form = { ...emptyAction(), labelId: 501, start: 1, end: 6 };
+    data.edit(1, form, { video, frameMode });
+    expect(
+      data
+        .items()
+        .map(({ id, start, end, status }) => ({ id, start, end, status })),
+    ).toEqual([
+      { id: "earlier", start: 0, end: 0.5, status: "confirmed" },
+      { id: 1, start: 1, end: 6, status: "pending" },
+      { id: 3, start: frameMode ? 145 / 24 : 6.001, end: 8, status: "pending" },
+      { id: 4, start: 9, end: 10, status: "confirmed" },
+    ]);
+    expect(data.items().find((item) => item.id === 3)?.values).toEqual({
+      hand: "LEFT",
+    });
+    expect(data.collect().SEGMENT).toContainEqual(
+      expect.objectContaining({ originObjectId: 2, reviewAction: "DELETE" }),
+    );
+    const before = data.items();
+    data.edit(1, { ...form, values: { updated: true } }, { video, frameMode });
+    expect(data.items().filter((item) => item.id !== 1)).toEqual(
+      before.filter((item) => item.id !== 1),
+    );
+  },
+);
+
+it.each([false, true])("截断后无有效剩余区间就删除，帧模式=%s", (frameMode) => {
+  const data = new SegmentData();
+  data.initialize(null);
+  data.state({
+    segmentId: 1,
+    segmentList: [
+      { id: 1, ...emptyAction(), start: 0, end: 1 },
+      { id: 2, ...emptyAction(), start: 2, end: frameMode ? 61 / 24 : 2.501 },
+    ],
+  });
+  data.edit(
+    1,
+    { ...emptyAction(), start: 0, end: 2.5 },
+    { frameMode, video: { duration: 10, totalFrameCount: 241, avgFps: 24 } },
+  );
+  expect(data.items().map((item) => item.id)).toEqual([1]);
+  expect(data.activeId).toBe(1);
+});
+
 it("历史属性跨切换和 state 回传保留，收集独立快照且不误判修改", () => {
   const data = new SegmentData();
   data.initialize({ SEGMENT: [original] });

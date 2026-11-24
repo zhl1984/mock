@@ -138,7 +138,10 @@ const stopMessages = props.registerMessageHandler?.((event) => {
     const value = readAction(event.payload);
     if (!value || activeId.value === null) return;
     const before = segmentSummaries();
-    segmentData.edit(activeId.value, value);
+    segmentData.edit(activeId.value, value, {
+      video: video.value,
+      frameMode: frameMode.value,
+    });
     items.value = segmentData.items();
     const segmentList = segmentSummaries();
     if (!utils.isEqual(before, segmentList))

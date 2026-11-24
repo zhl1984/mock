@@ -1,6 +1,12 @@
 import utils from "@/utils";
 import type { ActionForm } from "./actionProperty";
 import { mergeSegmentState, type ActionSegment } from "./actionSegments";
+import {
+  frameToTime,
+  timeToFrame,
+  validVideoRange,
+  type VideoMetadata,
+} from "./videoPosition";
 
 type SegmentId = ActionSegment["id"];
 type Summary = Omit<ActionSegment, "values" | "labelName" | "name">;
@@ -151,8 +157,13 @@ export class SegmentData {
   }
 
   /** 属性消息完整替换当前项属性，概要变动由调用方判断是否通知场景。 */
-  edit(id: SegmentId, form: ActionForm) {
+  edit(
+    id: SegmentId,
+    form: ActionForm,
+    context?: { video: VideoMetadata | null; frameMode: boolean },
+  ) {
     if (id === null || !this.summaries.some((item) => item.id === id)) return;
+    const previous = this.summaries.find((item) => item.id === id);
     this.attributes.set(id, utils.cloneDeep(form.values));
     this.names.set(id, form.labelName);
     this.summaries = this.summaries.map((item) =>
@@ -166,6 +177,50 @@ export class SegmentData {
           }
         : item,
     );
+    // 仅结束位置变更触发重算；属性编辑及重复中继不重复裁剪。
+    if (
+      context &&
+      previous?.end !== form.end &&
+      validVideoRange(form.start, form.end, context.video, true)
+    ) {
+      this.trimFollowing(id, form.start!, form.end!, context);
+    }
+  }
+
+  /** 按时间顺序裁剪后续交叠项，保留属性与历史基准以复用模型删除协议。 */
+  private trimFollowing(
+    id: SegmentId,
+    start: number,
+    end: number,
+    context: { video: VideoMetadata | null; frameMode: boolean },
+  ) {
+    const position = (time: number) =>
+      context.frameMode ? timeToFrame(time, context.video)! : time;
+    const boundary = position(end);
+    const next = context.frameMode
+      ? frameToTime(boundary + 1, context.video)
+      : Number((end + 0.001).toFixed(3));
+    this.summaries = this.summaries.flatMap((item) => {
+      // 更早片段和未完成时段不参与结束位置扩展的裁剪。
+      if (
+        item.id === id ||
+        item.start === null ||
+        item.end === null ||
+        item.start <= start ||
+        position(item.start) > boundary
+      )
+        return [item];
+      if (
+        position(item.end) <= boundary ||
+        next === null ||
+        position(next) >= position(item.end)
+      ) {
+        this.attributes.delete(item.id);
+        this.names.delete(item.id);
+        return [];
+      }
+      return [{ ...item, start: next, status: "pending" as const }];
+    });
   }
 
   /** 清理当前数据；历史快照用于区分人工省略和模型删除覆盖。 */
