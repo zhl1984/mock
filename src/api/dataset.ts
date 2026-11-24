@@ -9,6 +9,7 @@ export type DatasetImportPhase =
   | "STORING"
   | "COMPLETED";
 export type DatasetUploadMode = "SINGLE" | "MULTIPART";
+export type DatasetImportMethod = "BROWSER_UPLOAD" | "OBJECT_STORAGE";
 export type DatasetUploadStatus =
   | "INITIALIZING"
   | "UPLOADING"
@@ -30,8 +31,32 @@ export type Dataset = {
   isDeleted: boolean;
   createdAt: string | null;
   updatedAt: string | null;
+  scenes?: DatasetScene[] | null;
+  vectorGeneration?: DatasetVectorGeneration | null;
+  createdByName?: string | null;
   importRecord: DatasetImportRecord | null;
 };
+
+type DatasetScene = {
+  id: number;
+  sceneName: string | null;
+  available: boolean;
+};
+
+type DatasetVectorGeneration = {
+  generatedCount: number;
+  totalCount: number;
+};
+
+type DatasetCopyReceipt = {
+  datasetId: number;
+  importId: number;
+  datasetName: string;
+};
+
+type DatasetCopyResult =
+  | { accepted: true; receipt: DatasetCopyReceipt }
+  | { accepted: false; retrySameRequest: boolean; message: string };
 
 export type DatasetFormatOption = {
   code: string;
@@ -47,11 +72,16 @@ export type DatasetTypeOption = {
   formats: DatasetFormatOption[];
 };
 
-export type CreateDatasetImportInput = {
+type DatasetImportFields = {
   datasetName: string;
   description?: string | null;
   dataType: string;
   dataFormat: string;
+  sceneIds?: number[];
+};
+
+export type BrowserDatasetImportInput = DatasetImportFields & {
+  importMethod?: "BROWSER_UPLOAD";
   uploadMode?: DatasetUploadMode;
   clientRequestId?: string;
   source: {
@@ -59,6 +89,29 @@ export type CreateDatasetImportInput = {
     sizeBytes: number;
     sha256?: string;
   };
+};
+
+export type ObjectStorageDatasetImportInput = DatasetImportFields & {
+  importMethod: "OBJECT_STORAGE";
+  clientRequestId: string;
+  uploadMode?: never;
+  source: { relativePath: string };
+};
+
+export type CreateDatasetImportInput =
+  | BrowserDatasetImportInput
+  | ObjectStorageDatasetImportInput;
+
+export type DatasetObjectCheckInput = {
+  dataType: string;
+  dataFormat: string;
+  relativePath: string;
+};
+
+export type DatasetObjectCheckResult = {
+  relativePath: string;
+  fileName: string;
+  sizeBytes: number;
 };
 
 export type UploadTarget = {
@@ -71,7 +124,8 @@ export type UploadTarget = {
 export type CreateDatasetImportResult = {
   datasetId: number;
   importId: number;
-  uploadMode?: DatasetUploadMode;
+  importMethod?: DatasetImportMethod;
+  uploadMode?: DatasetUploadMode | null;
   uploadTarget: UploadTarget | null;
   uploadSession?: DatasetUploadSessionSummary | null;
 };
@@ -221,7 +275,7 @@ export async function getDatasetTypesApi(): Promise<
     .data;
 }
 
-/** 创建导入记录，返回导入 ID 和浏览器直传所需的预签名目标。 */
+/** 提交浏览器文件元数据或对象相对路径，返回导入 ID 与适用的上传会话。 */
 export async function createDatasetImportApi(
   input: CreateDatasetImportInput,
 ): Promise<ApiResponse<CreateDatasetImportResult>> {
@@ -229,8 +283,37 @@ export async function createDatasetImportApi(
     await http.post<ApiResponse<CreateDatasetImportResult>>(
       "/dataset-imports",
       input,
+      // 对象导入处于联调期，接口尚未部署时保留当前表单。
+      input.importMethod === "OBJECT_STORAGE"
+        ? { redirectOnNotFound: false }
+        : undefined,
     )
   ).data;
+}
+
+/** 检查指定类型和格式的对象路径，返回规范化路径、文件名和大小。 */
+export async function checkDatasetObjectApi(
+  input: DatasetObjectCheckInput,
+): Promise<DatasetObjectCheckResult> {
+  const fallback = i18n.global.t(
+    "datasetManagement.create.feedback.objectCheckFailed",
+  );
+  const response = await http.post<ApiResponse<DatasetObjectCheckResult>>(
+    "/dataset-imports/object-storage/check",
+    input,
+    { redirectOnNotFound: false },
+  );
+  const result = unwrapRequired(response.data, fallback);
+  // 检查成功必须包含可用对象元数据，不能把空结果展示为已验证。
+  if (
+    !result.relativePath ||
+    !result.fileName ||
+    !Number.isFinite(result.sizeBytes) ||
+    result.sizeBytes <= 0
+  ) {
+    throw new Error(fallback);
+  }
+  return result;
 }
 
 /** 校验已上传源文件并异步启动指定导入记录。 */
@@ -380,6 +463,47 @@ export async function deleteDatasetApi(datasetId: number): Promise<void> {
     `/datasets/${datasetId}`,
   );
   assertSuccess(response.data);
+}
+
+/** 提交指定来源的复制请求，返回受理凭证或清晰区分请求被拒与受理结果不明。 */
+export async function copyDatasetApi(
+  datasetId: number,
+  clientRequestId: string,
+): Promise<DatasetCopyResult> {
+  const response = await http.post<ApiResponse<DatasetCopyReceipt>>(
+    `/datasets/${datasetId}/copy`,
+    { clientRequestId },
+    {
+      redirectOnNotFound: false,
+      validateStatus: (status) =>
+        (status >= 200 && status < 300) || status === 404,
+    },
+  );
+  const receipt = response.data?.data;
+  if (
+    response.status === 202 &&
+    String(response.data?.code) === "0" &&
+    receipt &&
+    receipt.datasetId > 0 &&
+    receipt.importId > 0 &&
+    typeof receipt.datasetName === "string" &&
+    receipt.datasetName.trim()
+  ) {
+    return { accepted: true, receipt };
+  }
+
+  const retrySameRequest =
+    response.status >= 200 &&
+    response.status < 300 &&
+    (response.data?.code == null || String(response.data.code) === "0");
+  return {
+    accepted: false,
+    retrySameRequest,
+    message: retrySameRequest
+      ? i18n.global.t("datasetManagement.copy.unconfirmed")
+      : response.data?.message ||
+        i18n.global.t("datasetManagement.copy.failed"),
+  };
 }
 
 /**
