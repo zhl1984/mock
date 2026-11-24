@@ -136,7 +136,6 @@ const sectionCopy = computed(() => {
   };
 });
 /** 模型匹配只展示自定义标签；其余标签仍保留在草稿中，不在此处建立映射行。 */
-const matchingLabels = computed(() => draft.value?.labels ?? []);
 
 /** 路由内切换模板时重新加载，Vue 在卸载时自动清理监听。 */
 watch(
@@ -314,7 +313,7 @@ async function handleSave() {
                 <ModelMappingEditor
                   v-else
                   v-model:mappings="draft.mappings"
-                  :labels="matchingLabels"
+                  v-model:labels="draft.labels"
                   :candidates="modelLabels"
                   :disabled="saving"
                 />
@@ -695,7 +694,7 @@ async function handleSave() {
   background: var(--dm-bg-container);
 }
 .lte-model-content {
-  width: 660px;
+  width: 100%;
   max-width: 100%;
 }
 .lte-footer {

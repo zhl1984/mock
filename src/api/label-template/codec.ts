@@ -90,10 +90,16 @@ function validateConfig(value: unknown, path: string): void {
       const optionPath = `${path}.constraint.options[${index}]`;
       const option = object(entry, optionPath, [
         "label",
+        "modelValue",
         "value",
         "description",
       ]);
       check(typeof option.label === "string", `${optionPath}.label`);
+      if ("modelValue" in option)
+        check(
+          typeof option.modelValue === "string",
+          `${optionPath}.modelValue`,
+        );
       check(typeof option.value === "string", `${optionPath}.value`);
       check(
         option.description === null || typeof option.description === "string",
@@ -226,6 +232,7 @@ export function parseTemplateDetailDto(
       const attribute = object(entry, attributePath, [
         "id",
         "attributeName",
+        "modelAttribute",
         "config",
       ]);
       if ("id" in attribute) {
@@ -242,6 +249,12 @@ export function parseTemplateDetailDto(
         `${attributePath}.attributeName`,
       );
       validateConfig(attribute.config, `${attributePath}.config`);
+      if ("modelAttribute" in attribute)
+        check(
+          attribute.modelAttribute === null ||
+            typeof attribute.modelAttribute === "string",
+          `${attributePath}.modelAttribute`,
+        );
     }
   }
   return JSON.parse(JSON.stringify(dto)) as TemplateDetailDto;
@@ -255,6 +268,9 @@ function fromAttribute(dto: TemplateAttributeDto): TemplateProperty {
     id: `enum-option-${index}`,
     name: option.label,
     value: option.value,
+    ...(option.modelValue !== undefined
+      ? { modelValue: option.modelValue }
+      : {}),
     description: option.description ?? "",
     ...(option.description === null ? { descriptionWasNull: true } : {}),
   }));
@@ -269,6 +285,9 @@ function fromAttribute(dto: TemplateAttributeDto): TemplateProperty {
   return {
     id: dto.id === undefined ? uuidv4() : String(dto.id),
     name: dto.attributeName,
+    ...(dto.modelAttribute !== undefined
+      ? { modelAttribute: dto.modelAttribute }
+      : {}),
     type: config.valueType.toLowerCase() as TemplatePropertyType,
     required: config.required,
     readonly: config.readonly === true,
@@ -337,7 +356,7 @@ export function fromTemplateDetailDto(
         ? detail.actionSegments
         : detail.labels
     ).push(label);
-    if (item.modelLabelId != null)
+    if (item.labelType === "NORMAL" && item.modelLabelId != null)
       detail.mappings.push({
         labelId: label.id,
         modelLabelId: String(item.modelLabelId),
@@ -362,6 +381,7 @@ function numericId(value: string | undefined): number | undefined {
 function toAttribute(
   property: TemplateProperty,
   includeId: boolean,
+  includeMapping: boolean,
   path: string,
 ): TemplateAttributeDto {
   const original = property.configExtensions ?? {};
@@ -379,6 +399,11 @@ function toAttribute(
   if (property.type === "enum") {
     constraint.options = (property.options ?? []).map((option) => ({
       label: option.name,
+      ...(includeMapping &&
+      typeof property.modelAttribute === "string" &&
+      option.modelValue !== undefined
+        ? { modelValue: option.modelValue }
+        : {}),
       value: option.value,
       description:
         option.descriptionWasNull && option.description === ""
@@ -414,6 +439,9 @@ function toAttribute(
   return {
     ...(includeId && propertyId !== undefined ? { id: propertyId } : {}),
     attributeName: property.name,
+    ...(includeMapping && property.modelAttribute !== undefined
+      ? { modelAttribute: property.modelAttribute }
+      : {}),
     config,
   };
 }
@@ -463,13 +491,15 @@ function toLabels(
           ? { description: label.description }
           : {}),
         // 开启匹配但未选择时省略模型字段；关闭保存仍按协议清空关系。
-        ...(detail || !input.modelMatched || modelLabelId !== undefined
+        ...(!group.plain &&
+        (detail || !input.modelMatched || modelLabelId !== undefined)
           ? {
               modelLabelId:
                 detail || input.modelMatched ? (modelLabelId ?? null) : null,
             }
           : {}),
-        ...(mapping?.modelLabelName !== undefined &&
+        ...(!group.plain &&
+        mapping?.modelLabelName !== undefined &&
         (detail || !input.modelMatched || modelLabelId !== undefined)
           ? {
               modelLabelName:
@@ -480,6 +510,9 @@ function toLabels(
           toAttribute(
             property,
             detail,
+            !group.plain &&
+              modelLabelId !== undefined &&
+              (detail || input.modelMatched),
             `${path}.attributes[${propertyIndex}].config`,
           ),
         ),

@@ -10,6 +10,7 @@ export type TemplatePropertyType =
   | "json";
 
 export interface TemplateEnumOption {
+  modelValue?: string;
   id: string;
   name: string;
   value: string;
@@ -19,6 +20,7 @@ export interface TemplateEnumOption {
 }
 
 export interface TemplateProperty {
+  modelAttribute?: string | null;
   id: string;
   name: string;
   type: TemplatePropertyType;
@@ -58,6 +60,12 @@ export interface TemplateTool {
 }
 
 export interface TemplateModelLabel {
+  attributes?: {
+    attributeName: string;
+    valueType: string;
+    multiple: boolean;
+    options: string[];
+  }[];
   id: string;
   name: string;
   /** 来源用于区分不同模型的同名标签，不写入标签名称快照。 */

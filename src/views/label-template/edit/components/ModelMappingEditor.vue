@@ -1,25 +1,156 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { Select } from "ant-design-vue";
+import { computed, ref } from "vue";
+import { Empty, Select } from "ant-design-vue";
 import type { SelectValue } from "ant-design-vue/es/select";
 import { useI18n } from "vue-i18n";
 import type {
   TemplateLabel,
+  TemplateProperty,
   TemplateMapping,
   TemplateModelLabel,
 } from "@/types/label-template";
 
 // 关系归父页统一草稿管理，本组件只发送新集合，不修改 props。
 // 模型候选来源和失败重试由父页负责，保持与 API 协议隔离。
-// 父页传入自定义与全局标签，两类标签均可按需选择模型映射。
 const props = defineProps<{
   labels: TemplateLabel[];
   mappings: TemplateMapping[];
   candidates: TemplateModelLabel[];
   disabled?: boolean;
 }>();
-const emit = defineEmits<{ "update:mappings": [value: TemplateMapping[]] }>();
+const emit = defineEmits<{
+  "update:mappings": [value: TemplateMapping[]];
+  "update:labels": [value: TemplateLabel[]];
+}>();
 const { t } = useI18n();
+const m = (key: string) => t("labelTemplate.editor.matching." + key);
+const labelId = ref<string>();
+const propertyId = ref<string>();
+const label = computed(
+  () =>
+    props.labels.find((item) => item.id === labelId.value) ?? props.labels[0],
+);
+const property = computed(
+  () =>
+    label.value?.properties.find((item) => item.id === propertyId.value) ??
+    label.value?.properties[0],
+);
+const candidate = computed(() =>
+  props.candidates.find(
+    (item) =>
+      item.id ===
+      props.mappings.find((mapping) => mapping.labelId === label.value?.id)
+        ?.modelLabelId,
+  ),
+);
+const enumTarget = computed(() =>
+  property.value?.type === "enum"
+    ? candidate.value?.attributes?.find(
+        (item) =>
+          item.attributeName === property.value?.modelAttribute &&
+          item.valueType === "ENUM",
+      )
+    : undefined,
+);
+const enumOptions = computed(() =>
+  enumTarget.value?.options.map((value) => ({ label: value, value })),
+);
+// 数字仅用于控件内部，避免与任意模型属性字符串重名。
+const unknownValue = -1;
+
+/** 浏览另一个标签时重新定位其第一个属性。 */
+function selectLabel(id: string) {
+  if (label.value?.id !== id) propertyId.value = undefined;
+  labelId.value = id;
+}
+/** 缺失的历史选项保留回显，同时允许改选。 */
+function attributeOptions(p: TemplateProperty) {
+  const options: {
+    value: string | number;
+    label: string;
+    disabled?: boolean;
+  }[] = (candidate.value?.attributes ?? [])
+    .filter((a) => a.valueType === p.type.toUpperCase())
+    .map((a) => ({ label: a.attributeName, value: a.attributeName }));
+  const allowUnknown = Boolean(
+    candidate.value && p.required && !options.length,
+  );
+  if (allowUnknown || p.modelAttribute === null)
+    options.push({
+      value: unknownValue,
+      label: m("unknown"),
+      disabled: !allowUnknown,
+    });
+  if (
+    typeof p.modelAttribute === "string" &&
+    !options.some((a) => a.value === p.modelAttribute)
+  )
+    options.push({
+      value: p.modelAttribute,
+      label: p.modelAttribute,
+      disabled: true,
+    });
+  return options;
+}
+/** 上级改选后移除旧枚举映射，保留选项定义及默认值。 */
+function remap(
+  p: TemplateProperty,
+  modelAttribute?: string | null,
+): TemplateProperty {
+  return {
+    ...p,
+    modelAttribute,
+    ...(p.options
+      ? { options: p.options.map((o) => ({ ...o, modelValue: undefined })) }
+      : {}),
+  };
+}
+/** 使用标签和属性 ID 更新父级草稿。 */
+function updateProperties(
+  id: string,
+  change: (p: TemplateProperty) => TemplateProperty,
+) {
+  emit(
+    "update:labels",
+    props.labels.map((l) =>
+      l.id === id ? { ...l, properties: l.properties.map(change) } : l,
+    ),
+  );
+}
+/** 未知与清空在草稿中分别为 null 和 undefined。 */
+function changeAttribute(p: TemplateProperty, value: SelectValue) {
+  if (!label.value || props.disabled || !candidate.value) return;
+  propertyId.value = p.id;
+  const next =
+    value === unknownValue
+      ? null
+      : typeof value === "string"
+        ? value
+        : undefined;
+  if (next !== p.modelAttribute)
+    updateProperties(label.value.id, (item) =>
+      item.id === p.id ? remap(item, next) : item,
+    );
+}
+/** 每个模板枚举项独立映射，可只配置部分选项。 */
+function changeEnum(id: string, value: SelectValue) {
+  if (!label.value || !enumTarget.value || props.disabled) return;
+  updateProperties(label.value.id, (p) =>
+    p.id === property.value?.id
+      ? {
+          ...p,
+          options: p.options?.map((o) =>
+            o.id === id
+              ? {
+                  ...o,
+                  modelValue: typeof value === "string" ? value : undefined,
+                }
+              : o,
+          ),
+        }
+      : p,
+  );
+}
 
 // 候选占用仅限当前模板；改名、删标签和解除映射后立即重算提示与禁选状态。
 // 当前行自己的选择不算占用，确保已保存关系可以正常回显和改选。
@@ -101,24 +232,37 @@ function handleChange(labelId: string, value: SelectValue) {
       )!.name,
     });
   emit("update:mappings", mappings);
+  selectLabel(labelId);
+  if (
+    selected !==
+    props.mappings.find((item) => item.labelId === labelId)?.modelLabelId
+  )
+    updateProperties(labelId, (p) => remap(p));
 }
 </script>
-
 <template>
-  <div class="model-mapping-editor flex-column gap-12">
-    <!-- 每行保留完整标签名，长名称换行，模型搜索由 Select 按候选文案过滤。 -->
-    <div v-for="row in rows" :key="row.id" class="mme-row pd-12 gap-12">
-      <div class="mme-label flex-column gap-12">
-        <span class="mme-caption">
-          {{ t("labelTemplate.editor.matching.currentLabel") }}
-        </span>
-        <span class="mme-name font-bold items-center">{{ row.name }}</span>
+  <div class="model-mapping-editor gap-16">
+    <section class="mme-panel pd-16">
+      <h3>{{ m("labels") }}</h3>
+      <div class="mme-pair mme-caption font-xs">
+        <span>{{ m("currentLabel") }}</span
+        ><span>{{ m("modelLabel") }}</span>
       </div>
-      <span class="mme-arrow" aria-hidden="true">→</span>
-      <div class="mme-target flex-column gap-12">
-        <span class="mme-caption">
-          {{ t("labelTemplate.editor.matching.modelLabel") }}
-        </span>
+      <div
+        v-for="row in rows"
+        :key="row.id"
+        class="mme-pair mme-row"
+        :class="{ 'mme-active': label?.id === row.id }"
+        @click="selectLabel(row.id)"
+        @focusin="selectLabel(row.id)"
+      >
+        <button
+          class="mme-label-name"
+          type="button"
+          @click="selectLabel(row.id)"
+        >
+          {{ row.name }}
+        </button>
         <Select
           show-search
           allow-clear
@@ -127,36 +271,116 @@ function handleChange(labelId: string, value: SelectValue) {
           :options="row.options"
           :disabled="disabled"
           :aria-label="row.accessibleName"
-          :placeholder="t('labelTemplate.editor.matching.placeholder')"
+          :placeholder="m('placeholder')"
           @change="row.handleChange"
         />
       </div>
-    </div>
+    </section>
+    <section class="mme-panel pd-16">
+      <h3>{{ m("attributes") }}</h3>
+      <div v-if="label?.properties.length" class="mme-pair mme-caption font-xs">
+        <span>{{ m("currentProperty") }}</span
+        ><span>{{ m("modelProperty") }}</span>
+      </div>
+      <Empty v-else :image="Empty.PRESENTED_IMAGE_SIMPLE" />
+      <div
+        v-for="p in label?.properties"
+        :key="p.id"
+        class="mme-pair mme-row"
+        :class="{ 'mme-active': property?.id === p.id }"
+        @click="propertyId = p.id"
+        @focusin="propertyId = p.id"
+      >
+        <button type="button" @click="propertyId = p.id">
+          {{ p.name }}<sup v-if="p.required">*</sup>（{{
+            t("labelTemplate.editor.property.types." + p.type)
+          }}）
+        </button>
+        <Select
+          allow-clear
+          :aria-label="p.name"
+          :placeholder="m('propertyPlaceholder')"
+          :disabled="disabled || !candidate"
+          :options="attributeOptions(p)"
+          :value="p.modelAttribute === null ? unknownValue : p.modelAttribute"
+          @change="changeAttribute(p, $event)"
+        />
+      </div>
+    </section>
+    <section class="mme-panel pd-16">
+      <h3>{{ m("enums") }}</h3>
+      <template v-if="enumTarget && property?.options?.length">
+        <div class="mme-pair mme-caption font-xs">
+          <span>{{ m("currentEnum") }}</span
+          ><span>{{ m("modelEnum") }}</span>
+        </div>
+        <div v-for="o in property.options" :key="o.id" class="mme-pair mme-row">
+          <span>{{ o.name }}</span
+          ><Select
+            allow-clear
+            :aria-label="o.name"
+            :disabled="disabled"
+            :placeholder="m('enumPlaceholder')"
+            :value="o.modelValue"
+            :options="enumOptions"
+            @change="changeEnum(o.id, $event)"
+          />
+        </div>
+      </template>
+      <Empty
+        v-else
+        :image="Empty.PRESENTED_IMAGE_SIMPLE"
+        :description="m('selectEnum')"
+      />
+    </section>
   </div>
 </template>
-
 <style scoped>
-.mme-row {
+.model-mapping-editor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(250px, 1fr));
+  overflow-x: auto;
+}
+.mme-panel {
   border: 1px solid var(--dm-border-2);
   border-radius: 4px;
-  background: var(--dm-fill-4);
-}
-.mme-label,
-.mme-target {
   min-width: 0;
+}
+.mme-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 10px;
   overflow-wrap: anywhere;
+}
+.mme-row {
+  min-height: 56px;
+  margin-bottom: 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.mme-active {
+  border-color: var(--dm-primary);
+  background: var(--dm-primary-bg);
 }
 .mme-caption {
   color: var(--dm-text-3);
+  padding-bottom: 2px;
 }
-.mme-name {
-  min-height: 32px;
+.mme-label-name {
+  font-weight: 600;
 }
-.mme-arrow {
-  align-self: end;
-  line-height: 32px;
-  color: var(--dm-primary);
+.mme-row button {
+  background: transparent;
+  border: 0;
+  text-align: start;
+  color: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.mme-row sup {
+  color: var(--dm-danger);
 }
 </style>

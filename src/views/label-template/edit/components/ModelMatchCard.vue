@@ -37,16 +37,11 @@ onBeforeUnmount(() => confirmation?.destroy());
 </script>
 
 <template>
-  <div class="model-match-card flex-column gap-12">
-    <div class="flex-between gap-12">
-      <div class="flex-1">
-        <div class="font-bold">
-          {{ t("labelTemplate.editor.modelMatching") }}
-        </div>
-        <p class="mmc-hint m-t-8 m-b-0">
-          {{ t("labelTemplate.editor.modelHint") }}
-        </p>
-      </div>
+  <div class="model-match-card flex-column gap-16">
+    <div class="flex items-center gap-16">
+      <span class="font-md font-bold">
+        {{ t("labelTemplate.editor.modelMatching") }}
+      </span>
       <Switch
         :checked="checked"
         :disabled="disabled"
@@ -63,9 +58,5 @@ onBeforeUnmount(() => confirmation?.destroy());
 .model-match-card {
   width: 100%;
   max-width: 840px;
-}
-.mmc-hint {
-  color: var(--dm-text-3);
-  overflow-wrap: anywhere;
 }
 </style>

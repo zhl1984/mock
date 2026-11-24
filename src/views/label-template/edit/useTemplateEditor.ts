@@ -308,9 +308,7 @@ export function useTemplateEditor() {
       ? mappings.filter(
           (mapping) =>
             mapping.modelLabelId &&
-            [...labels, ...globalLabels, ...actionSegments].some(
-              (label) => label.id === mapping.labelId,
-            ),
+            labels.some((label) => label.id === mapping.labelId),
         )
       : [];
     try {

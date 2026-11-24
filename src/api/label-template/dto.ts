@@ -11,7 +11,12 @@ export interface TemplateConfigDto {
   multiple: boolean;
   defaultValue: string | number | boolean | string[] | null;
   constraint: Record<string, unknown> & {
-    options?: { label: string; value: string; description: string | null }[];
+    options?: {
+      label: string;
+      value: string;
+      description: string | null;
+      modelValue?: string;
+    }[];
   };
   // 文档允许 config 扩展；未被表单识别的字段也必须保留。
   [key: string]: unknown;
@@ -19,6 +24,7 @@ export interface TemplateConfigDto {
 
 /** 新增属性尚无 ID；保存请求通过转换器移除只读 ID。 */
 export interface TemplateAttributeDto {
+  modelAttribute?: string | null;
   id?: number;
   attributeName: string;
   config: TemplateConfigDto;
