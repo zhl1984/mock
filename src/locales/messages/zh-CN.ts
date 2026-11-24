@@ -1550,7 +1550,7 @@ export default {
         modelPreAnnotation: "模型预标注",
         saltSelfLearning: "SALT自主学习",
         // SALT 自主学习开启后展示的两个必填配置项（设计稿标签含百分号单位）。
-        targetAccuracy: "达标准确度 (%)",
+        targetAccuracy: "覆盖率 (%)",
         maxRounds: "轮数上限",
       },
       // 模型服务问号图标的悬浮提示文案，说明两项能力开关的开启前提。
@@ -1674,7 +1674,7 @@ export default {
         chartTitle: "迭代趋势",
         unit: "单位 %",
         chart: {
-          accuracy: "准确率",
+          accuracy: "覆盖率",
           manual: "人工标注数量",
           preLabel: "模型标注数量",
           count: "标注数量",
@@ -1684,7 +1684,7 @@ export default {
           stage: "阶段",
           preLabelStage: "预标注",
           status: "状态",
-          accuracy: "准确率",
+          accuracy: "覆盖率",
           delta: "较上轮提升",
         },
         status: {
@@ -1747,7 +1747,7 @@ export default {
       firstReviewer: "一审审核员",
       modelPreLabel: "模型预标注",
       saltSelfLearning: "SALT自主学习",
-      targetAccuracy: "达标准确度 (%)",
+      targetAccuracy: "覆盖率 (%)",
       maxRounds: "轮数上限",
       memberSeparator: "、",
       yes: "是",
