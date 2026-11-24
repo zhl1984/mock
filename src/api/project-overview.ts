@@ -79,7 +79,7 @@ export interface StaffActivityPoint {
 /** 项目总览快照：状态、进度、样本量、效率时长和活跃人数。 */
 export interface ProjectOverviewSnapshot {
   statuses: ProjectOverviewBucket[];
-  progress: ProjectOverviewBucket[];
+  progress: Array<ProjectOverviewBucket & { label: string }>;
   annotationSamples: AnnotationSamplePoint[];
   qualitySamples: QualitySamplePoint[];
   productionEfficiency: EfficiencyTrendPoint[];
@@ -96,14 +96,6 @@ export const ProjectOverviewStatusKey = {
   Failed: "FAILED",
 } as const;
 
-/** 进度 key，与柱状图类目和国际化文案一一对应。 */
-export const ProjectOverviewProgressKey = {
-  Risk: "RISK",
-  Overdue: "OVERDUE",
-  DueSoon: "DUE_SOON",
-  Stale: "STALE",
-} as const;
-
 /** 统一响应包装。data 缺失时由请求函数拒绝，不当成空快照。 */
 interface ApiResponse<T> {
   code?: string | number | null;
@@ -113,6 +105,16 @@ interface ApiResponse<T> {
 
 /** 项目状态与进度。百分比由后端计算，前端只补百分号。 */
 interface ProjectsDto {
+  projectTotal?: number | null;
+  progressUncalculableProjectCount?: number | null;
+  scheduleRiskProjectTotal?: number | null;
+  uncalculableProjectCount?: number | null;
+  progressPercentageDistribution?: Array<{
+    code: string;
+    label: string;
+    count: number;
+    percentage: string;
+  }> | null;
   statusDistribution?: Array<{
     code?: string | null;
     count?: number | null;
@@ -218,14 +220,6 @@ const PERFORMANCE_TABS: Record<PerformanceTab, ProjectPerformanceTabCode> = {
   annotation: "ANNOTATION",
   quality: "QUALITY",
 };
-
-/** 进度柱固定四类，缺少的计为 0，避免类目随字段缺省消失。 */
-const PROGRESS_FIELDS = [
-  [ProjectOverviewProgressKey.Risk, "risk"],
-  [ProjectOverviewProgressKey.Overdue, "overdue"],
-  [ProjectOverviewProgressKey.DueSoon, "dueSoon"],
-  [ProjectOverviewProgressKey.Stale, "longUnfinished"],
-] as const;
 
 /** 兼容业务码失败和 HTTP 失败，优先使用响应体中的业务消息。 */
 function resolveErrorMessage(error: unknown): string {
@@ -359,15 +353,22 @@ function toStatuses(data: ProjectsDto): ProjectOverviewBucket[] {
   });
 }
 
-/** 进度对象缺失时返回空列表，让柱状图走空状态，而不是四根零柱。 */
-function toProgress(data: ProjectsDto): ProjectOverviewBucket[] {
-  const progress = data.progressDistribution;
-  if (!progress || typeof progress !== "object") return [];
-  return PROGRESS_FIELDS.map(([key, field]) => ({
-    key,
-    count: countOrZero(progress[field]),
-    percentage: null,
-  }));
+/** 保留接口区间顺序和零计数，跳过缺少区间或数量的数据。 */
+function toProgress(data: ProjectsDto): ProjectOverviewSnapshot["progress"] {
+  const buckets = data.progressPercentageDistribution;
+  if (!Array.isArray(buckets)) return [];
+  return buckets.flatMap((item) => {
+    const count = finiteNumber(item?.count);
+    if (!item?.code || !item.label || count === null) return [];
+    return [
+      {
+        key: item.code,
+        label: item.label,
+        count,
+        percentage: item.percentage ?? null,
+      },
+    ];
+  });
 }
 
 /** 同一日期同时供给六张图，缺日期的点无法定位横轴。 */

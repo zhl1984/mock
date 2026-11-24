@@ -43,10 +43,9 @@ const periodOptions = computed(() =>
  */
 function toChartItems(
   items: ProjectOverviewBucket[],
-  group: "status" | "progress",
 ): ProjectOverviewChartItem[] {
   return items.map((item) => {
-    const labelKey = `projectOverview.${group}.${item.key}`;
+    const labelKey = `projectOverview.status.${item.key}`;
     const translated = t(labelKey);
     // 未配置文案时 t 会原样返回路径，改为显示状态编码，避免图例出现整段 key。
     return {
@@ -60,12 +59,10 @@ function toChartItems(
 
 /** 状态分布交给环形图；没有成功结果时不渲染，避免空图闪一下。 */
 const statusItems = computed(() =>
-  snapshot.value ? toChartItems(snapshot.value.statuses, "status") : [],
+  snapshot.value ? toChartItems(snapshot.value.statuses) : [],
 );
 /** 进度分布交给柱状图，类目顺序保持接口返回顺序。 */
-const progressItems = computed(() =>
-  snapshot.value ? toChartItems(snapshot.value.progress, "progress") : [],
-);
+const progressItems = computed(() => snapshot.value?.progress ?? []);
 
 /** 业务错误优先用异常消息，其余情况使用本页通用失败文案。 */
 function resolveErrorMessage(reason: unknown): string {

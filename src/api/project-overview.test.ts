@@ -66,6 +66,20 @@ describe("项目总览接口", () => {
             dueSoon: 2,
             longUnfinished: 4,
           },
+          progressPercentageDistribution: [
+            {
+              code: "PROGRESS_0",
+              label: "0-25%",
+              count: 14,
+              percentage: "66.67%",
+            },
+            {
+              code: "PROGRESS_2",
+              label: "50-75%",
+              count: 0,
+              percentage: "0.00%",
+            },
+          ],
         }),
       )
       .mockResolvedValueOnce(
@@ -131,7 +145,10 @@ describe("项目总览接口", () => {
     expect(snapshot.statuses).toEqual([
       { key: "PENDING", count: 1, percentage: "33.30%" },
     ]);
-    expect(snapshot.progress.map((item) => item.count)).toEqual([1, 0, 2, 4]);
+    expect(snapshot.progress).toEqual([
+      { key: "PROGRESS_0", label: "0-25%", count: 14, percentage: "66.67%" },
+      { key: "PROGRESS_2", label: "50-75%", count: 0, percentage: "0.00%" },
+    ]);
     expect(snapshot.annotationSamples[0]).toEqual({
       date: "10-26",
       submitted: 120,

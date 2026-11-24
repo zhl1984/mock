@@ -51,6 +51,7 @@ const chartOption = computed<EChartsOption>(() => {
     series: [
       {
         type: "bar",
+        barMaxWidth: 28,
         name: t("projectOverview.progressTitle"),
         data: props.items.map((item) => item.count),
         itemStyle: { color: BAR_COLOR },
