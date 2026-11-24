@@ -2,7 +2,8 @@ import "vue-router";
 
 import type { Component } from "vue";
 
-export type AppLayout = "fullscreen" | "main";
+/** external 用于仅展示品牌头部与子路由内容的外部访问布局。 */
+export type AppLayout = "fullscreen" | "main" | "external";
 
 declare module "vue-router" {
   interface RouteMeta {

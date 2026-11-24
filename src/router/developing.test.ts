@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MenuTreeNode } from "@/api/auth";
-import { getRoutes } from "@/router";
+import {
+  clearUserRoutes,
+  getRoutes,
+  registerUserRoutes,
+  router,
+} from "@/router";
 import { getGroupedMenus } from "@/layouts/main/menu";
 
 // 使用真实菜单协议，防止只验证人工构造的菜单展示而漏掉权限路由注册。
@@ -25,6 +30,41 @@ afterEach(() => {
 });
 
 describe("开发环境在建路由与菜单", () => {
+  it("专家云业务布局在注册前初始化，且不污染普通用户及非业务路由", () => {
+    // 防止布局仅写入导航快照，导致路由表与实际展示不一致。
+    vi.stubEnv("DEV", false);
+    const originalLayout = taskRoute.meta?.layout;
+    const expertRoutes = getRoutes(permissions, "EXPERT_CLOUD");
+    expect(expertRoutes[0]?.meta?.layout).toBe("external");
+    expect(taskRoute.meta?.layout).toBe(originalLayout);
+    expect(getRoutes(permissions)[0]?.meta?.layout).toBe(originalLayout);
+    expect(router.resolve("/login").meta.layout).toBe("fullscreen");
+    expect(router.resolve("/scenario-iframe/text/1/2").meta.layout).toBe(
+      "fullscreen",
+    );
+  });
+
+  it("切换用户来源时替换已注册布局，同一来源重复注册保持幂等", () => {
+    // 相同权限的用户切换来源后，也必须重新匹配最新布局。
+    vi.stubEnv("DEV", false);
+    try {
+      registerUserRoutes(getRoutes(permissions));
+      expect(registerUserRoutes(getRoutes(permissions, "EXPERT_CLOUD"))).toBe(
+        true,
+      );
+      expect(router.resolve(taskRoute.path).meta.layout).toBe("external");
+      expect(registerUserRoutes(getRoutes(permissions, "EXPERT_CLOUD"))).toBe(
+        false,
+      );
+      expect(registerUserRoutes(getRoutes(permissions))).toBe(true);
+      expect(router.resolve(taskRoute.path).meta.layout).toBe(
+        taskRoute.meta?.layout,
+      );
+    } finally {
+      clearUserRoutes();
+    }
+  });
+
   it("开发环境注册没有菜单权限的在建路由，且保留已有权限路由", () => {
     // 空菜单代表已登录但尚未配置该页面权限，并不代表跳过登录。
     vi.stubEnv("DEV", true);

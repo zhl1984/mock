@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import AppLayout from "@/layouts/index.vue";
 
 import { theme } from "ant-design-vue";
 import zhCN from "ant-design-vue/es/locale/zh_CN";
@@ -23,6 +24,6 @@ themeStore.initializeTheme();
 
 <template>
   <AConfigProvider :locale="antLocale" :theme="themeConfig">
-    <RouterView />
+    <AppLayout />
   </AConfigProvider>
 </template>
