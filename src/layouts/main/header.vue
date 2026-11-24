@@ -18,6 +18,7 @@ import { toLogin } from "@/router";
 import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { MemberRoleCode } from "@/constants/member";
 import { useUserStore } from "@/stores/user";
 import MerchantSwitchModal from "./components/MerchantSwitchModal.vue";
 // import { useThemeStore } from "@/stores/theme";
@@ -40,6 +41,10 @@ const userStore = useUserStore();
 // 用户初始化已返回商户名称，头部不重复查询关联账号。
 const currentMerchant = computed(
   () => userStore.user?.merchantName || DEFAULT_EMPTY_TEXT,
+);
+// R0 对应超管界面，不提供商户切换入口。
+const showMerchantSwitch = computed(
+  () => userStore.user?.roleCode !== MemberRoleCode.MerchantAdministrator,
 );
 const {
   openTaskList,
@@ -115,6 +120,7 @@ function handleUserSettingClick(): void {
     </a-breadcrumb>
     <div class="main-header__actions">
       <a-button
+        v-if="showMerchantSwitch"
         class="mh-merchant-button"
         type="text"
         :title="$t('header.merchant.title')"
