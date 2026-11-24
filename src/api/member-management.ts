@@ -23,6 +23,8 @@ export interface MemberListParams {
 }
 
 export interface MemberRecordDto {
+  /** 专家云来源允许同时参与标注和质检；空值沿用普通成员规则。 */
+  userType?: string | null;
   createdAt?: string;
   email: string;
   id: number;

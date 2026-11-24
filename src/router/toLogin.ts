@@ -1,9 +1,22 @@
-import { LOGIN_PLATFORM } from "@/constants/storage";
+import { LOGIN_PLATFORM, LOGIN_SOURCE } from "@/constants/storage";
 
 let loginRedirectPromise: Promise<void> | null = null;
 
 /** 执行一次整页登录跳转，保留原登录平台、部署路径与显式返回地址规则。 */
 async function redirectToLogin(toFullPath?: string): Promise<void> {
+  const platform = window.sessionStorage.getItem(LOGIN_PLATFORM);
+  // 专家云分支独立处理外部 URL，不受本平台登录路径和部署目录影响。
+  if (platform === LOGIN_SOURCE.EXPERT_CLOUD) {
+    const expertCloudUrl = import.meta.env.VITE_EXPERT_CLOUD_URL;
+    if (expertCloudUrl) {
+      const target = new URL(expertCloudUrl);
+      target.hash = "/login";
+      window.location.replace(target.toString());
+      return;
+    }
+  }
+
+  // 普通及后台登录共用部署路径处理；未知来源或缺少专家云配置时回退普通登录。
   const base = new URL(
     import.meta.env.BASE_URL || "/",
     window.location.origin,
@@ -13,8 +26,8 @@ async function redirectToLogin(toFullPath?: string): Promise<void> {
   const currentPath = window.location.pathname.replace(/\/+$/, "");
   // 登录页本身收到 401 时不刷新，避免登录接口失败引发循环。
   if (currentPath === loginPath || currentPath === adminLoginPath) return;
-  const platform = window.sessionStorage.getItem(LOGIN_PLATFORM);
-  const target = platform === "2" ? adminLoginPath : loginPath;
+  // 无缓存、未知来源及缺少专家云配置时回退本平台登录。
+  const target = platform === LOGIN_SOURCE.ADMIN ? adminLoginPath : loginPath;
   const query = toFullPath
     ? `?${new URLSearchParams({ redirect: toFullPath }).toString()}`
     : "";

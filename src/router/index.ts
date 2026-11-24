@@ -891,17 +891,6 @@ export const router: Router = createRouter({
       },
     },
     {
-      path: "/",
-      name: "home",
-      component: () => import("@/layouts/main/index.vue"),
-      meta: {
-        layout: "main",
-        menu: false,
-        requiresAuth: true,
-        titleKey: "navigation.pages.home",
-      },
-    },
-    {
       path: "/login",
       name: "login",
       component: () => import("@/views/login/index.vue"),
@@ -954,6 +943,7 @@ export function getPermissionKeys(
 /** 按后端菜单权限筛选业务路由；开发环境额外放行显式标记的在建路由。 */
 export function getRoutes(
   menuTree: MemberInfo["menuTree"] | null,
+  userType?: MemberInfo["userType"],
 ): RouteRecordRaw[] {
   if (!menuTree) {
     return [];
@@ -961,6 +951,10 @@ export function getRoutes(
 
   const routeMap = new Map<string, RouteRecordRaw[]>();
   businessRoutes.forEach((route) => {
+    /* 判断布局 */
+    if (userType === "EXPERT_CLOUD") {
+      route.meta = { ...(route.meta || {}), layout: "external" };
+    }
     const keys = route.meta?.permissionKeys ?? [String(route.name)];
     keys.forEach((key) => {
       routeMap.set(key, (routeMap.get(key) || []).concat(route));
@@ -1007,7 +1001,7 @@ export function registerUserRoutes(routes: MenuRoute[]): boolean {
   routes.forEach((route) => {
     // 路由名称是动态注册的稳定标识，避免重复导航时重复添加。
     if (route.name && !router.hasRoute(route.name)) {
-      router.addRoute("home", route);
+      router.addRoute(route);
       routesAdded = true;
     }
   });
@@ -1039,7 +1033,7 @@ router.beforeEach(async (to) => {
     return toLogin(to.fullPath);
   }
 
-  const currentRoutes = getRoutes(userStore.menus);
+  const currentRoutes = getRoutes(userStore.menus, userStore.user.userType);
   const routesAdded = registerUserRoutes(currentRoutes);
 
   // 动态路由加入后重新解析原地址，使首次直达业务地址可以匹配新路由。

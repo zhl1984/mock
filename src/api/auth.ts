@@ -49,6 +49,8 @@ export type MenuTreeNode = {
 };
 
 export type MemberInfo = {
+  /** 用户来源类型；专家云用户使用外部访问布局，旧接口可不返回。 */
+  userType?: string | null;
   id: number;
   loginName: string;
   userName: string;
