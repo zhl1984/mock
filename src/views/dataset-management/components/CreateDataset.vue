@@ -7,6 +7,7 @@ import {
   ref,
   watch,
 } from "vue";
+import { DownOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance, type UploadFile } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
@@ -472,9 +473,14 @@ watch(
             :placeholder="t('datasetManagement.create.placeholders.scenes')"
             mode="multiple"
             option-filter-prop="label"
+            show-arrow
             size="middle"
             allow-clear
-          />
+          >
+            <template v-if="scenarioStore.status !== 'loading'" #suffixIcon>
+              <DownOutlined class="ant-select-suffix" />
+            </template>
+          </a-select>
         </a-form-item>
         <a-form-item
           class="secondary-form-field"
