@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { mountWatermark } from "fe-ui/watermark";
-import { onMounted, provide, ref, watch } from "vue";
+import { computed, provide, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 import { useRoute, type RouteLocationNormalizedLoaded } from "vue-router";
@@ -23,20 +22,10 @@ const route = useRoute();
 const { t } = useI18n();
 const { user } = storeToRefs(useUserStore());
 
-/** 使用已加载的会话资料，身份变化或布局卸载时清理旧水印。 */
-onMounted(() => {
-  watch(
-    [() => user.value?.id, () => user.value?.userName, () => user.value?.phone],
-    ([id, userName, phone], _previous, onCleanup) => {
-      const name = typeof userName === "string" ? userName.trim() : "";
-      const number = typeof phone === "string" ? phone.trim() : "";
-      // 仅在登录资料完整时显示身份水印，退出时由 watcher 清理。
-      if (id !== undefined && name && number) {
-        onCleanup(mountWatermark(`${name} ${number}`));
-      }
-    },
-    { immediate: true, flush: "sync" },
-  );
+/** 水印始终展示当前用户姓名，开发中页面额外附带 developing 标记。 */
+const watermarkText = computed(() => {
+  const name = user.value?.userName || user.value?.loginName;
+  return name ? `${name} ${user.value?.phone}` : t("header.user.unknownName");
 });
 
 function getPathByRoute(route: RouteLocationNormalizedLoaded) {
@@ -104,6 +93,7 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
 
 <template>
   <a-layout class="main-layout" has-sider>
+    <DmWatermark :text="watermarkText"></DmWatermark>
     <Asider />
     <a-layout class="main-layout__right">
       <Header
@@ -114,6 +104,10 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
         class="main-layout__content"
         :class="route.meta?.contentClass ?? 'pd-24'"
       >
+        <!-- <DmWatermark
+          v-if="route.meta?.developing"
+          text="developing···"
+        ></DmWatermark> -->
         <router-view class="main-layout__page"></router-view>
       </a-layout-content>
     </a-layout>

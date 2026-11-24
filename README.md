@@ -37,8 +37,6 @@ Vite 安全修复基线为 `6.4.6`，继续使用现有 Vue/legacy 插件。升�
 
 ## 本地开发
 
-身份水印使用 `fe-ui` 的 Git tag。开发机与 CI 构建环境需要该私有仓库的 SSH 读取权限。接入方法见 [身份水印技术方案](docs/architecture/identity-watermark.md)。
-
 场景通信 SDK 以固定文件名 IIFE 文件发布，外部通过普通 `<script>` 引入。接入方法见 [场景接入通讯](src/views/scenario-iframe/场景接入通讯.md)。
 
 ```bash
