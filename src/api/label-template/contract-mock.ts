@@ -279,6 +279,11 @@ function materializeLabels(
     attributes: label.attributes.map((attribute) => ({
       id: nextDefinitionId++,
       attributeName: attribute.attributeName.trim(),
+      ...(enabled &&
+      label.labelType === "NORMAL" &&
+      attribute.modelAttribute !== undefined
+        ? { modelAttribute: attribute.modelAttribute }
+        : {}),
       config: utils.cloneDeep(attribute.config),
     })),
   }));

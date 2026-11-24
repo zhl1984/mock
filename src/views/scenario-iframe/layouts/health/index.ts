@@ -4,18 +4,6 @@ import type { ScenarioLayoutCollection } from "../../type";
 import SampleCommentDialog from "../common/SampleCommentDialog.vue";
 import HealthQcHistory from "./QcHistory.vue";
 
-/** 质检历史只通知宿主定位、打开样本批注或关闭右栏。面板切换由宿主工具栏完成。 */
-const qualityHistoryEvents = {
-  "annotation-activate": {
-    type: "ANNOTATION_ACTIVATE",
-    target: "scenario",
-  },
-  "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
-  "issue-removed": { type: "QUALITY_ISSUE_REMOVED", target: "scenario" },
-  "targets-request": { type: "QUALITY_TARGETS_REQUEST", target: "scenario" },
-  close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
-} as const;
-
 /** 医疗场景布局集合。 */
 export const healthLayouts: ScenarioLayoutCollection = {
   "label-panel": {
@@ -63,13 +51,27 @@ export const healthLayouts: ScenarioLayoutCollection = {
       close: { type: "PROPERTY_PANEL_CLOSE", target: "scenario" },
     },
   },
+  // 包含样本审批、正装审批、审批历史
   qc: {
     scenarioType: "health",
     layoutId: "qc",
     platformType: "qc",
     component: HealthQcHistory,
-    messageEvents: qualityHistoryEvents,
+    messageEvents: {
+      "annotation-activate": {
+        type: "ANNOTATION_ACTIVATE",
+        target: "scenario",
+      },
+      "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
+      "issue-removed": { type: "QUALITY_ISSUE_REMOVED", target: "scenario" },
+      "targets-request": {
+        type: "QUALITY_TARGETS_REQUEST",
+        target: "scenario",
+      },
+      close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
+    },
   },
+  // 包含审批历史
   "qc-history": {
     scenarioType: "health",
     layoutId: "qc-history",

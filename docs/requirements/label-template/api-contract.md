@@ -114,3 +114,7 @@
 - `ACTION_SEGMENT` 与 `GLOBAL` 一样不设置标注工具。JSON 和 PUT 都不包含 `annotationToolId`、`annotationToolName`；手写 JSON 带上这两个字段时拒绝。详情响应若附带工具字段，转换时忽略，不因此拒绝整份详情。
 - 保存顺序仍是自定义标签、全局标签，操作片段追加在后。名称在三类标签之间查重。没有自定义和全局标签、仅有操作片段时允许保存。
 - 具身智能页面不展示模型标签页。已保存的 `modelMatchEnabled` 和映射不因页签隐藏而清空，保存仍提交当前草稿中的关系。
+
+## 三级映射协议
+
+模型标签候选可返回 attributes，每项包含 attributeName、valueType、multiple、options。仅 NORMAL 标签保存映射；属性 modelAttribute 为字符串、显式 null（未知）或缺省（未选择），枚举选项的 modelValue 为模型枚举字符串。详情应保留 null 与缺省的区别。

@@ -69,6 +69,38 @@ export function parseModelLabels(value: unknown): TemplateModelLabel[] {
       name: item.labelName,
       modelId: String(item.modelId),
       modelName: item.modelName,
+      ...(item.attributes !== undefined
+        ? { attributes: parseAttributes(item.attributes) }
+        : {}),
+    };
+  });
+}
+
+/** 缺少属性能力的旧候选仍可建立标签映射。 */
+function parseAttributes(
+  value: unknown,
+): NonNullable<TemplateModelLabel["attributes"]> {
+  if (!Array.isArray(value))
+    throw new Error(i18n.global.t("labelTemplate.errors.invalidResponse"));
+  return value.map((attribute: unknown) => {
+    if (
+      !isObject(attribute) ||
+      typeof attribute.attributeName !== "string" ||
+      typeof attribute.valueType !== "string" ||
+      typeof attribute.multiple !== "boolean"
+    )
+      throw new Error(i18n.global.t("labelTemplate.errors.invalidResponse"));
+    const options = attribute.options ?? [];
+    if (
+      !Array.isArray(options) ||
+      !options.every((option: unknown) => typeof option === "string")
+    )
+      throw new Error(i18n.global.t("labelTemplate.errors.invalidResponse"));
+    return {
+      attributeName: attribute.attributeName,
+      valueType: attribute.valueType,
+      multiple: attribute.multiple,
+      options,
     };
   });
 }
