@@ -60,8 +60,21 @@ const validMemberIds = computed(
   () => new Set(memberStore.members.map((member) => member.id)),
 );
 
-// 标注员已选成员集合，用于在审核员树中禁选。
-const annotatorIdSet = computed(() => new Set(annotatorIds.value));
+// 来源由成员接口逐条判断，不能依据当前登录用户或整组推断。
+const expertCloudIds = computed(
+  () =>
+    new Set(
+      memberStore.members
+        .filter((member) => member.userType === "EXPERT_CLOUD")
+        .map((member) => member.id),
+    ),
+);
+
+// 仅普通标注员在审核员树中禁选，专家云成员允许跨环节复用。
+const annotatorIdSet = computed(
+  () =>
+    new Set(annotatorIds.value.filter((id) => !expertCloudIds.value.has(id))),
+);
 
 // 审核员树：在全员树上把标注员已选成员标记为禁选，其余保持可勾选与级联。
 const reviewerTreeData = computed(() =>
@@ -117,13 +130,17 @@ function sanitizeIds(ids: readonly (string | number)[]): number[] {
   ];
 }
 
-/** 标注员勾选：写回有效成员 id，并把本次新增的标注员从所有审核层级移除。 */
+/** 标注员勾选：写回有效 ID，仅将新增的普通标注员从所有审核层级移除。 */
 function handleAnnotatorCheck(checked: Array<number | string>): void {
   const previousIds = annotatorIds.value;
   const ids = sanitizeIds(checked);
   annotatorIds.value = ids;
-  // 互斥规则：成员一旦成为标注员，不允许再出现在任何审核模块中。
-  const added = new Set(ids.filter((id) => !previousIds.includes(id)));
+  // 专家云成员保留审核选择；空来源及其他来源继续执行普通成员互斥规则。
+  const added = new Set(
+    ids.filter(
+      (id) => !previousIds.includes(id) && !expertCloudIds.value.has(id),
+    ),
+  );
   if (!added.size) return;
   const next: Record<string, number[]> = {};
   for (const [levelKey, levelIds] of Object.entries(reviewerIdsByLevel.value)) {
