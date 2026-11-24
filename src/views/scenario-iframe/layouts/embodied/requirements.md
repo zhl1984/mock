@@ -92,7 +92,7 @@ object 接收 SCENARIO_DATA_INIT，payload 为 null 或 { SEGMENT: 接口对象�
 - 复用 PropertyForm 和现有 schema 转换，默认值、必填、只读、类型与选项由配置决定。
 - 所有分组展开，分隔线区分，整体纵向滚动，适配深浅主题、窄屏与长标题。
 - 每组独立维护临时编辑值，不读取已有标注，不直接调用保存或提交接口。
-- 注册 `annotation-draft` 与 `annotation-submit`，均沿用公共标签面板协议返回 `{ data: { GLOBAL } }`，每项包含 labelId、name、labelAttributes；包含未编辑默认值，不新增提交专属校验。
+- 注册 `annotation-draft` 与 `annotation-submit`，均沿用公共标签面板协议返回 `{ data: { GLOBAL } }`，每项包含 labelId、name、labelAttributes；包含未编辑默认值。暂存允许未完成；提交按各组 schema 校验必填、类型、枚举及范围，失败返回 valid=false 和 errors，路径为 GLOBAL.<labelId>.<attributeId>，并展示字段错误，不返回数据。
 - 配置未就绪或加载失败时返回 valid: false；空配置加载成功可收集空数组。每次返回独立快照，卸载时注销两个收集器。
 
 ## 状态与接口

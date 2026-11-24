@@ -7,6 +7,7 @@ import { useThemeStore } from "@/stores/theme";
 import type { DynamicFormField } from "@/dynamic-form/types";
 import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 import PropertyForm from "@/views/scenario-iframe/templates/PropertyForm.vue";
+import { validateSchemaValues } from "@/views/scenario-iframe/templates/propertyForm";
 import { toDynamicFormSchema } from "@/views/scenario-iframe/layouts/2d/data";
 import type {
   ScenarioCollectResponse,
@@ -36,6 +37,7 @@ const { t } = useI18n();
 const themeStore = useThemeStore();
 const theme = computed(() => (themeStore.isDark ? "dark" : "light"));
 const groups = shallowRef<LabelGroup[]>([]);
+const propertyForms = ref<InstanceType<typeof PropertyForm>[]>([]);
 const loading = ref(false);
 const loaded = ref(false);
 const initialized = ref(false);
@@ -92,14 +94,30 @@ function applyInitialData(payload: unknown) {
   initialized.value = true;
 }
 
-/** 与公共标签面板一致，两种用途均回传全局标签快照，由宿主执行保存与提交。 */
-function collectGlobalLabels(): ScenarioCollectResponse {
+/** 暂存保留未完成属性；提交校验所有分组，通过后交由宿主保存。 */
+function collectGlobalLabels(request: {
+  purpose: string;
+}): ScenarioCollectResponse {
   // 配置未就绪或加载失败时不能将空集合误当作有效结果。
   if (!loaded.value || loading.value || !initialized.value) {
     return {
       valid: false,
       errors: [{ message: t("actionSegments.globalNotReady") }],
     };
+  }
+  // 校验读取当前快照，不依赖表单 ref 的渲染顺序或是否已经更新。
+  if (request.purpose === "annotation-submit") {
+    const errors = groups.value.flatMap((group) =>
+      validateSchemaValues(group.schema, group.values).map((error) => ({
+        field: `GLOBAL.${group.id}.${error.field}`,
+        message: `${group.name}: ${error.message}`,
+      })),
+    );
+    // 让每组表单呈现相同规则的字段错误，便于用户就地修正。
+    propertyForms.value.forEach((form) =>
+      form.validateValues([], form.$props.values ?? {}, true),
+    );
+    if (errors.length) return { valid: false, errors };
   }
   return {
     data: {
@@ -203,6 +221,7 @@ watch(
     <section v-for="group in groups" v-else :key="group.id" class="glp-group">
       <h2 class="glp-title font-md">{{ group.name }}</h2>
       <PropertyForm
+        ref="propertyForms"
         :schema="group.schema"
         :values="group.values"
         :disabled="formDisabled"

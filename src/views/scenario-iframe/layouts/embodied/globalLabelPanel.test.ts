@@ -9,6 +9,8 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import type { ScenarioIframeLabelConfig } from "@/views/scenario-iframe/api";
+import { validateSchemaValues } from "@/views/scenario-iframe/templates/propertyForm";
+import type { DynamicFormField } from "@/dynamic-form/types";
 import GlobalLabelPanel from "./GlobalLabelPanel.vue";
 import type {
   ScenarioCollectHandler,
@@ -42,13 +44,21 @@ vi.mock("@/views/scenario-iframe/templates/PropertyForm.vue", () => ({
   default: defineComponent({
     props: {
       disabled: Boolean,
+      schema: {
+        type: Array as PropType<DynamicFormField[]>,
+        default: () => [],
+      },
       values: {
         type: Object as PropType<Record<string, unknown>>,
         required: true,
       },
     },
     emits: ["change"],
-    setup(props, { emit }) {
+    setup(props, { emit, expose }) {
+      // 保留真实字段规则，替换的只是表单渲染边界。
+      expose({
+        validateValues: () => validateSchemaValues(props.schema, props.values),
+      });
       return () =>
         h(
           "button",
@@ -74,6 +84,50 @@ afterEach(() => {
   root?.remove();
   vi.clearAllMocks();
   shared.route.query.mode = "annotation";
+});
+
+it("提交校验每组必填属性，暂存允许不完整，补齐后可提交", async () => {
+  const labels = config();
+  for (const label of labels.labels) {
+    label.attributes = [
+      {
+        attributeId: 7,
+        attributeName: "环境",
+        attributeDescription: null,
+        sortOrder: null,
+        config: { valueType: "TEXT", required: true },
+      },
+    ];
+  }
+  shared.load.mockResolvedValue(labels);
+  const collectors = new Map<string, ScenarioCollectHandler>();
+  root = document.createElement("div");
+  app = mountPanel({
+    registerCollector: (purpose: string, handler: ScenarioCollectHandler) => {
+      collectors.set(purpose, handler);
+      return () => collectors.delete(purpose);
+    },
+  });
+  app.mount(root);
+  await settle();
+  expect(
+    await collectors.get("annotation-draft")?.({ purpose: "annotation-draft" }),
+  ).toHaveProperty("data.GLOBAL");
+  const submit = () =>
+    collectors.get("annotation-submit")?.({ purpose: "annotation-submit" });
+  expect(await submit()).toMatchObject({
+    valid: false,
+    errors: [{ field: "GLOBAL.1.7" }, { field: "GLOBAL.2.7" }],
+  });
+  root.querySelectorAll("button")[0]?.click();
+  await nextTick();
+  expect(await submit()).toMatchObject({
+    valid: false,
+    errors: [{ field: "GLOBAL.2.7" }],
+  });
+  root.querySelectorAll("button")[1]?.click();
+  await nextTick();
+  expect(await submit()).toHaveProperty("data.GLOBAL");
 });
 
 it.each([undefined, "annotation", "re", "qc", "readonly", "unknown"])(
