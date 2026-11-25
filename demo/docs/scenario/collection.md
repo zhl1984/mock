@@ -4,7 +4,7 @@
 
 [接入测试工作台](./workbench.md#收集与真实调用边界)的通用按钮仅调用 collectData 并检查必要参与者，不调用下述真实写入聚合方法。它提示收集或校验结果，不代表已保存或已提交。
 
-具身智能全局标签自行查询 GLOBAL 并回显，初始化不向场景发送 state；草稿及提交收集仍返回 GLOBAL。属性由片段统一收集，避免重复。
+具身智能全局标签自行查询 GLOBAL 并回显，初始化不向场景发送 state；草稿收集允许未完成；提交按各组配置校验必填、类型、枚举及范围，失败不返回数据，成功返回 GLOBAL。联调时清空必填项，确认暂存成功、提交失败并展示字段错误，补齐后提交成功。属性由片段统一收集，避免重复。
 
 ```js
 const results = await client.collectData("annotation-submit", {
@@ -22,6 +22,8 @@ const results = await client.collectData("annotation-submit", {
 purpose 是业务约定，消息 type 为 COLLECT_DATA。只有注册对应处理器的面板接受握手，未参与者不进入结果。
 
 ## 回执与失败
+
+动作属性面板参与 `annotation-submit`，仅检查当前未同步的非法结束时间或帧数并返回 `valid=false` 与 `errors`，不重复返回 SEGMENT；片段列表仍负责收集 SEGMENT。`annotation-draft` 不增加属性面板校验，保存最后已同步到片段列表的内容。
 
 ```js
 // 每个参与 iframe 返回一项。

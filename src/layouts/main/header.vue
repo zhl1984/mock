@@ -17,7 +17,8 @@ import { logoutApi } from "@/api/auth";
 import { toLogin } from "@/router";
 import { useUpload } from "@/composables/upload";
 import { i18n } from "@/locales";
-import { getHeaderMerchantPreview } from "@/api/header-merchant";
+import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import { MemberRoleCode } from "@/constants/member";
 import { useUserStore } from "@/stores/user";
 import MerchantSwitchModal from "./components/MerchantSwitchModal.vue";
 // import { useThemeStore } from "@/stores/theme";
@@ -37,9 +38,13 @@ const isLoggingOut = ref(false);
 const changePasswordOpen = ref(false);
 const merchantSwitchOpen = ref(false);
 const userStore = useUserStore();
-// 临时商户展示不调用列表接口，后续由 API 层替换为真实当前商户。
-const currentMerchant = computed(() =>
-  getHeaderMerchantPreview(userStore.user),
+// 用户初始化已返回商户名称，头部不重复查询关联账号。
+const currentMerchant = computed(
+  () => userStore.user?.merchantName || DEFAULT_EMPTY_TEXT,
+);
+// R0 对应超管界面，不提供商户切换入口。
+const showMerchantSwitch = computed(
+  () => userStore.user?.roleCode !== MemberRoleCode.MerchantAdministrator,
 );
 const {
   openTaskList,
@@ -115,13 +120,14 @@ function handleUserSettingClick(): void {
     </a-breadcrumb>
     <div class="main-header__actions">
       <a-button
+        v-if="showMerchantSwitch"
         class="mh-merchant-button"
         type="text"
         :title="$t('header.merchant.title')"
         :aria-label="$t('header.merchant.title')"
         @click="merchantSwitchOpen = true"
       >
-        <span class="mh-merchant-name">{{ currentMerchant.name }}</span>
+        <span class="mh-merchant-name">{{ currentMerchant }}</span>
         <SwapOutlined />
       </a-button>
       <a-tooltip :title="$t('header.help')">
@@ -228,10 +234,7 @@ function handleUserSettingClick(): void {
 
     <UploadTasksModal :open="taskListOpen" @update:open="setTaskListOpen" />
     <ChangePasswordModal v-model:open="changePasswordOpen" />
-    <MerchantSwitchModal
-      v-model:open="merchantSwitchOpen"
-      :merchant="currentMerchant"
-    />
+    <MerchantSwitchModal v-model:open="merchantSwitchOpen" />
   </a-layout-header>
 </template>
 

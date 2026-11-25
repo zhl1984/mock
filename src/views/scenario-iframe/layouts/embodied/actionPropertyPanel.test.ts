@@ -4,6 +4,7 @@ import { i18n } from "@/locales";
 import type {
   ScenarioLayoutMessageProps,
   ScenarioMessage,
+  ScenarioCollectHandler,
 } from "@/views/scenario-iframe/type";
 import ActionPropertyPanel from "./ActionPropertyPanel.vue";
 
@@ -168,6 +169,84 @@ async function settle() {
   await nextTick();
   await nextTick();
 }
+
+it.each(["1", "11", ""])(
+  "非法结束位置 %s 不经属性编辑泄漏，提交报错，回车修正后同步",
+  async (invalid) => {
+    shared.load.mockResolvedValue({
+      labels: [{ labelId: 1, labelName: "动作", attributes: [] }],
+    });
+    let receive: ((event: ScenarioMessage<string>) => void) | undefined;
+    const collectors = new Map<string, ScenarioCollectHandler>();
+    const sync = vi.fn();
+    const root = document.createElement("div");
+    const panelProps = {
+      onSync: sync,
+      registerMessageHandler: (handler: NonNullable<typeof receive>) => {
+        receive = handler;
+        return () => {};
+      },
+      registerCollector: (purpose: string, handler: ScenarioCollectHandler) => {
+        collectors.set(purpose, handler);
+        return () => collectors.delete(purpose);
+      },
+    };
+    app = createApp(ActionPropertyPanel, panelProps).use(i18n);
+    app.mount(root);
+    await settle();
+    receive?.({
+      source: "scenario",
+      type: "SCENARIO_VIDEO_METADATA",
+      payload: { duration: 10, totalFrameCount: 241, avgFps: 24 },
+    } as ScenarioMessage<string>);
+    receive?.({
+      source: "actions",
+      type: "PLATFORM_PROPERTY_FORM_SYNC",
+      payload: {
+        labelId: 1,
+        start: 2,
+        end: 3,
+        status: "confirmed",
+        values: {},
+      },
+    } as ScenarioMessage<string>);
+    await nextTick();
+    const input = root.querySelectorAll<HTMLInputElement>("input")[1]!;
+    input.value = invalid;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new FocusEvent("blur"));
+    await settle();
+    root.querySelector<HTMLButtonElement>("[data-property]")?.click();
+    await nextTick();
+    expect(sync).not.toHaveBeenCalled();
+    expect(collectors.has("annotation-draft")).toBe(false);
+    expect(
+      await collectors.get("annotation-submit")?.({
+        purpose: "annotation-submit",
+      }),
+    ).toMatchObject({ valid: false });
+    input.value = "4";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        keyCode: 13,
+        which: 13,
+        bubbles: true,
+      }),
+    );
+    await settle();
+    expect(sync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ end: 4, values: { hand: "both" } }),
+    );
+    expect(
+      await collectors.get("annotation-submit")?.({
+        purpose: "annotation-submit",
+      }),
+    ).toEqual({ valid: true });
+  },
+);
 
 it("帧模式只编辑结束帧，定位换算为精确秒数，切回时间不改写数据", async () => {
   shared.load.mockResolvedValue({

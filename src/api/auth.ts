@@ -54,6 +54,8 @@ export type MemberInfo = {
   id: number;
   loginName: string;
   userName: string;
+  /** 当前商户名称用于头部初始化；兼容旧会话尚未返回该字段。 */
+  merchantName?: string;
   phone?: string | null;
   email?: string | null;
   roleId: number;

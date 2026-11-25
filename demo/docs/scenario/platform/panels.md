@@ -14,6 +14,14 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 平台演示采用隔离的协议演练，不复制需鉴权的真实业务页面。具体业务校验与 API 请求仍由原 layout 维护。
 
+### 动作结束位置校验与截断联调
+
+`actionProperties` 在结束时间或帧数失焦、回车、快捷设置后校验，合法才经既有 `PLATFORM_PROPERTY_FORM_SYNC` 同步给 `actions`。非法结束位置不通过标签或属性编辑旁路同步；提交收集返回本地错误，暂存不校验并保存最后已同步快照。消息字段保持不变。
+
+给定秒模式片段 `[0, 2]`、`[3, 4]`、`[5, 8]`，将首段结束改为 6：同步后的列表为 `[0, 6]`、`[6.001, 8]`；中间段删除，剩余后段待确认。帧模式按结束帧 +1 调整后段开始帧，传输和保存仍使用精确秒数。移位后起点不早于终点时删除该段，早于当前片段或不重叠的项保持不变。
+
+联调依次检查：结束不晚于开始、超时长、超总帧数或非整数帧不发送；修改属性也不泄漏非法区间；暂存仍返回旧快照，提交给出错误；修正后立即同步并截断，重复失焦不再次截断。完整覆盖模型片段时保存输出既有人工 DELETE 覆盖，人工片段删除则从快照省略。
+
 ### 道路点云对象属性联调
 
 `road/pc`（label）收到宿主 `ROAD_PANEL_SYNC` 后，点击对象行只发送 `ROAD_PANEL_INTENT` 的 `select-object`；对象区“编辑属性”独立发送 `open-object-properties`。宿主不能因普通选择或新建标注自动展开属性浮窗；显式打开后仍复用 `road/pc-property` 及既有属性快照、字段更新和保存协议。查看和质检模式可打开查看，编辑权限仍取宿主限制。
@@ -43,7 +51,7 @@ const propertyIntent = {
 
 ### 整段语义面板联调
 
-整段语义 `global-label-panel`（label）加载配置成功后发出 PLATFORM_READY，场景通过 SCENARIO_DATA_INIT 初始化。payload 直接传 null（初次标注，采用配置默认值）或历史 GLOBAL 数组，例如 `[{ "labelId": 1, "name": "环境", "labelAttributes": { "7": "室内" } }]`，ID 使用真实配置值。[] 清空全部属性，数组缺失的分组也清空。未收到有效初始化前收集返回失败；初始化后 annotation-draft 和 annotation-submit 均返回原有 `{ GLOBAL }`，不新增提交必填校验，保存由场景执行。切样本重新发出就绪通知。本次仅该面板采用新事件，其他面板按下方真实契约联调。
+整段语义 `global-label-panel`（label）加载配置成功后发出 PLATFORM_READY，场景通过 SCENARIO_DATA_INIT 初始化。payload 直接传 null（初次标注，采用配置默认值）或历史 GLOBAL 数组，例如 `[{ "labelId": 1, "name": "环境", "labelAttributes": { "7": "室内" } }]`，ID 使用真实配置值。[] 清空全部属性，数组缺失的分组也清空。未收到有效初始化前收集返回失败；初始化后 annotation-draft 和 annotation-submit 均返回原有 `{ GLOBAL }`，暂存允许未完成，提交校验各组动态属性并展示字段错误；失败返回 valid=false 与 errors，字段路径为 GLOBAL.<labelId>.<attributeId>，保存由场景执行。切样本重新发出就绪通知。本次仅该面板采用新事件，其他面板按下方真实契约联调。
 
 ### 标注对象 label 面板联调
 
