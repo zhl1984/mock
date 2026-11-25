@@ -202,11 +202,7 @@ const validationRequested = ref(false);
 const qualitySaving = ref(false);
 const currentIssueId = ref<number | null>(null);
 let refillSerial = 0;
-/** 分组批注先在健康场景启用。其他场景继续新增后清空，避免未切换的接口被改写。 */
-const usesQualityReview = computed(
-  () =>
-    route.params.scenarioType === "health" && route.query.mode === "quality",
-);
+const usesQualityReview = computed(() => route.query.mode === "quality");
 const currentItemName = ref("");
 const theme = computed<DynamicFormTheme>(() =>
   themeStore.isDark ? "dark" : "light",
