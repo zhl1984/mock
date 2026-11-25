@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import {
-  clearCurrentUserIdentity,
-  mountWatermark,
-} from "@autolabeling/fe-libs/watermark";
-import { onMounted, provide, ref, watch } from "vue";
+import { computed, provide, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 import { useRoute, type RouteLocationNormalizedLoaded } from "vue-router";
@@ -26,34 +22,10 @@ const route = useRoute();
 const { t } = useI18n();
 const { user } = storeToRefs(useUserStore());
 
-/** 登录后挂载脱敏水印，会话变化或布局卸载时清理水印和身份缓存。 */
-onMounted(() => {
-  watch(
-    () => user.value?.id,
-    async (id, _previous, onCleanup) => {
-      // 用户 Store 尚未建立登录会话时不发起水印请求。
-      if (id === undefined) return;
-
-      let active = true;
-      let dispose: (() => void) | undefined;
-      onCleanup(() => {
-        active = false;
-        dispose?.();
-        clearCurrentUserIdentity();
-      });
-
-      try {
-        const remove = await mountWatermark();
-        // 会话可能在身份请求完成前结束，不能保留过期水印。
-        if (active) dispose = remove;
-        else remove();
-      } catch {
-        // 身份请求失败只影响水印；已结束的会话无需提示。
-        if (active) console.warn("[watermark] 身份水印加载失败");
-      }
-    },
-    { immediate: true, flush: "sync" },
-  );
+/** 水印始终展示当前用户姓名，开发中页面额外附带 developing 标记。 */
+const watermarkText = computed(() => {
+  const name = user.value?.userName || user.value?.loginName;
+  return name ? `${name} ${user.value?.phone}` : t("header.user.unknownName");
 });
 
 function getPathByRoute(route: RouteLocationNormalizedLoaded) {
@@ -121,6 +93,7 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
 
 <template>
   <a-layout class="main-layout" has-sider>
+    <DmWatermark :text="watermarkText"></DmWatermark>
     <Asider />
     <a-layout class="main-layout__right">
       <Header
@@ -131,6 +104,10 @@ provide(MAIN_LAYOUT_BREADCRUMB, doSetLayoutPath);
         class="main-layout__content"
         :class="route.meta?.contentClass ?? 'pd-24'"
       >
+        <!-- <DmWatermark
+          v-if="route.meta?.developing"
+          text="developing···"
+        ></DmWatermark> -->
         <router-view class="main-layout__page"></router-view>
       </a-layout-content>
     </a-layout>

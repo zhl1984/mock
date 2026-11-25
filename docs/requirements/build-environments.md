@@ -14,7 +14,6 @@
 ## 交互规则与状态处理
 
 - `yarn dev`：本地启动，专家云使用开发地址。
-- 开发服务直接加载 `@autolabeling/fe-libs/watermark` 的 ESM 产物，避免首次加载主布局时因依赖重新预构建而中断页面导航。
 - `yarn build:dev`、`yarn build:test`、`yarn build:prod`：分别构建对应环境。
 - `yarn build` 默认等同 `yarn build:prod`。
 - 各构建均先执行类型检查，再构建平台和两个 SDK；产物仍位于 `dist`，连续构建会覆盖上一环境产物。
@@ -30,7 +29,6 @@
 - 三个模式均可解析正确的专家云地址，dev 构建不加载 `.env.development` 的 localhost 配置。
 - 默认构建及 prod 暂跳转测试专家云。
 - 各构建保留类型检查与 SDK 构建流程。
-- 开发服务冷启动后直接进入已授权的任务管理路由，主布局与水印正常加载。
 
 ## 构建依赖安全基线
 
@@ -43,12 +41,10 @@ Vite 从 `6.2.2` 精确升级到 `6.4.6`，保留 `@vitejs/plugin-vue 5.2.3` 与
 Docker 构建必须显式传入 `BUILD_ENV=dev|test|prod`，例如：
 
 ```sh
-docker build --secret id=NPM_AUTH_TOKEN,env=NPM_AUTH_TOKEN --build-arg BUILD_ENV=test -t management:test .
+docker build --build-arg BUILD_ENV=test -t management:test .
 ```
 
 Dockerfile 执行对应的 `yarn build:<环境>`；未传或值非法时直接失败，不使用默认的生产构建。CI 的公共构建模板校验模式后，将其传给 Docker；保留现有 `BUILD_FLAGS` 扩展参数。
-
-安装私有依赖时，GitLab CI 默认将 `CI_JOB_TOKEN` 用作 `NPM_AUTH_TOKEN`。`fe-libs` 项目需在 CI/CD Job Token 的授权清单中允许 `fe-management`。已配置的 `NPM_AUTH_TOKEN` 可继续覆盖默认值。测试任务直接使用该环境变量，镜像构建通过 BuildKit secret 传入，Docker 只在安装依赖的步骤读取该 secret。
 
 | 构建入口                                      | BUILD_ENV                 | 发布目标            |
 | --------------------------------------------- | ------------------------- | ------------------- |
