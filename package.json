@@ -21,7 +21,6 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@autolabeling/fe-libs": "1.0.0",
     "@uppy/aws-s3": "5.1.0",
     "@uppy/core": "5.2.0",
     "ant-design-vue": "4.2.6",
