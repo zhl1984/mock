@@ -87,7 +87,7 @@
 - 实测公共选择器的 `id:1` 展示“2D图像”，但提交该 ID 后，真实详情返回 `dataTypeName: "3D点云"`；上游候选与后端类型字典尚未对齐，由候选提供方后续处理。本轮不按名称猜测或重映射 ID，不能将类型名称一致性列为已通过。
 - 实测后端 `GLOBAL` 标签详情仍可能返回工具字段。详情转换不读取全局工具字段，不因此拒绝成功响应；JSON 与 PUT 仍不包含全局工具字段，全局标签无工具的业务规则保持不变。
 - 实测 DELETE 成功响应为 `{code:"0",message:"success",data:null}`，与文档的 `data:true` 不同。仅 DELETE 在业务码成功时接受 `null` 或 `true`，`false` 或缺失 `data` 仍视为异常；其他接口继续拒绝空数据。验收同时覆盖两种删除成功响应及失败、缺失数据分支。
-- 工具候选请求 `GET /annotation-designers/{designerId}`，将 `data.tools` 中的 `toolId/toolName` 转为候选 ID/名称；模型候选请求 `GET /model-labels`，仅传 `designerId` 查询参数，将 `id/labelName/modelId/modelName` 转为模型标签及来源。两者的 `designerId` 均直接取模板 `dataTypeId`，请求沿用标签模板 API 层封装、业务码判断与 `redirectOnNotFound: false`，不修改公共 API。不同模型下同名标签不合并，下拉选项和已选项仅显示标签名，不显示模型名称；占用和提交按模型标签 ID，提交快照保留原始标签名，不能用平台标签 ID 或组合展示文案替代。历史映射按模板配置回显。
+- 工具候选请求 `GET /annotation-designers/{designerId}`，将 `data.tools` 中的 `toolId/toolName` 转为候选 ID/名称；模型候选请求 `GET /model-labels`，仅传 `designerId` 查询参数，将 `id/labelName/modelId/modelName` 转为模型标签及来源。两者的 `designerId` 均直接取模板 `dataTypeId`，请求沿用标签模板 API 层封装、业务码判断与 `redirectOnNotFound: false`，不修改公共 API。不同模型下同名标签不合并，下拉选项和已选项显示 `labelName (modelName)`，缺少模型名时显示标签名；占用和提交按模型标签 ID，提交快照保留原始标签名，不能用平台标签 ID 或组合展示文案替代。历史映射按模板配置回显。
 - 列表 modifiable 已接入，详情引用状态仍待完善；真实后端业务错误必须原样反馈。
 - 验收覆盖真实列表/名称搜索、新建、详情与保存版本回读、复制和删除；自动化覆盖 HTTP 参数白名单、生产请求、业务失败、空响应及保存回读失败不重复写入。真实未完成项需单独记录，不以测试夹具替代联调结果。
 

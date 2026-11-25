@@ -192,6 +192,10 @@ const rows = computed(() => {
   const names = new Map(props.labels.map((label) => [label.id, label.name]));
   return props.labels.map((label) => {
     const options = props.candidates.map((candidate) => {
+      // 模型名用于区分同名标签，旧候选可能只有标签名。
+      const displayName = candidate.modelName
+        ? `${candidate.name} (${candidate.modelName})`
+        : candidate.name;
       const owner = props.mappings.find(
         (mapping) =>
           mapping.modelLabelId === candidate.id &&
@@ -202,10 +206,10 @@ const rows = computed(() => {
         value: candidate.id,
         label: owner
           ? t("labelTemplate.editor.matching.occupied", {
-              name: candidate.name,
+              name: displayName,
               label: names.get(owner.labelId),
             })
-          : candidate.name,
+          : displayName,
         disabled: Boolean(owner),
       };
     });
