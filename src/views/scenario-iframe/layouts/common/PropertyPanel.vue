@@ -55,7 +55,7 @@
       />
     </div>
 
-    <section v-if="canCreateComment" class="spp-quality">
+    <section v-if="isQualityMode" class="spp-quality">
       <ScenarioQcForm
         v-model:form="qualityForm"
         :target="qualityTarget"
@@ -84,7 +84,6 @@ import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
-import { useSampleCommentPermission } from "./composables/useSampleCommentPermission";
 
 import type { DynamicFormField, DynamicFormTheme } from "@/dynamic-form/types";
 import { useThemeStore } from "@/stores/theme";
@@ -211,15 +210,8 @@ const currentItemName = ref("");
 const theme = computed<DynamicFormTheme>(() =>
   themeStore.isDark ? "dark" : "light",
 );
-/** 质检操作只属于质检入口，标注模式不保留按钮和分隔线空间。 */
+/** 质检入口允许录入批注，保存时再校验目标和正文。 */
 const isQualityMode = computed(() => route.query.mode === "quality");
-const { canComment } = useSampleCommentPermission(
-  route,
-  props.registerMessageHandler,
-);
-const canCreateComment = computed(
-  () => isQualityMode.value && canComment.value,
-);
 /** 质检和查看只能读取属性；批注表单保留独立的编辑权限。 */
 const propertyDisabled = computed(
   () => isQualityMode.value || route.query.mode === "view",
@@ -383,7 +375,7 @@ function buildQualityIssueInput(
 const unregisterCollector = legacyMessaging.registerCollector?.(
   "quality-submit",
   async () => {
-    if (!canCreateComment.value)
+    if (!isQualityMode.value)
       return { status: true, message: "", data: undefined };
     validationRequested.value = true;
     if (!qualityTarget.value) {
@@ -516,7 +508,7 @@ function handleClose() {
 
 /** 校验通过后直接保存质检问题；失败保留草稿供用户重试。 */
 async function handleQualitySave() {
-  if (!canCreateComment.value) return;
+  if (!isQualityMode.value) return;
   validationRequested.value = true;
   if (qualitySaving.value) return;
   if (!qualityTarget.value) {

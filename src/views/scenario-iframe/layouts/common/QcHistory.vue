@@ -131,7 +131,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { useSampleCommentPermission } from "./composables/useSampleCommentPermission";
 import { useI18n } from "vue-i18n";
 import {
   CloseCircleOutlined,
@@ -226,10 +225,6 @@ const emit = defineEmits<{
 
 const ScenarioQcHistory = SCENARIO_TEMPLATE_COMPONENTS["qc-history"];
 const route = useRoute();
-const { canComment } = useSampleCommentPermission(
-  route,
-  props.registerMessageHandler,
-);
 const keyword = ref("");
 let reviewKeywordTimer = 0;
 const search = computed(() => keyword.value.trim().toLocaleLowerCase());
@@ -468,12 +463,9 @@ onBeforeUnmount(() => {
   window.clearTimeout(reviewKeywordTimer);
 });
 
-/** 样本批注入口只在质检模式展示；iframe 内不渲染弹窗，点击仅通知宿主。 */
+/** 质检模式提供样本批注入口，由宿主打开弹窗。 */
 const sampleCommentVisible = computed(
-  () =>
-    props.showSampleComment &&
-    route.query.mode === "quality" &&
-    canComment.value,
+  () => props.showSampleComment && route.query.mode === "quality",
 );
 
 /** 请求宿主关闭当前质检历史 iframe。 */

@@ -6,7 +6,12 @@
         class="sip__empty"
         :description="panelState.message"
       />
-      <section v-else class="sip__panel" :data-layout-id="panelState.layoutId">
+      <section
+        v-else
+        class="sip__panel"
+        :class="{ 'sip__panel--host-border': usesHostPanelBorder }"
+        :data-layout-id="panelState.layoutId"
+      >
         <ScenarioMessageManager
           :platform-type="getPanelPlatformType(panelState)"
           :message-events="panelState.messageEvents"
@@ -85,6 +90,14 @@ const layoutId = computed(() => {
   const value = route.query.layoutId;
   return typeof value === "string" ? value.trim() : "";
 });
+
+/** 图像宿主提供主面板外框，属性面板和独立访问沿用各自边界。 */
+const usesHostPanelBorder = computed(
+  () =>
+    params.value.scenarioType === "2d" &&
+    route.query.panelBorder === "host" &&
+    (layoutId.value === "label-panel" || layoutId.value === "qc"),
+);
 
 /** 校验路由参数并解析受控布局，参数或布局缺失时返回空状态。 */
 const panelState = computed<ScenarioPanelState>(() => {
@@ -208,6 +221,13 @@ html.theme-dark.scenario-embedded-page {
 .sip__panel {
   flex: 1;
   min-height: 0;
+}
+
+.sip__panel.sip__panel--host-border :deep(.scenario-label-panel),
+.sip__panel.sip__panel--host-border :deep(.qc-history-layout) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* 普通对象使用独立底色，选中态继续由模板自身的主题变量控制。 */

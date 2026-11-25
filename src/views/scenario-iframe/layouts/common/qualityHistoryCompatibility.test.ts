@@ -1,12 +1,30 @@
-import { createApp, h, nextTick } from "vue";
+import { createApp, h, nextTick, type Component } from "vue";
 import Antd from "ant-design-vue";
+import { createPinia } from "pinia";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import QcHistory from "./QcHistory.vue";
+import PropertyPanel from "./PropertyPanel.vue";
 import type { QualityHistoryItem } from "../../templates/qualityComment";
 import type { QualityDataSource, QualitySession } from "./qualitySession";
 
-const route = vi.hoisted(() => ({ query: { mode: "quality" }, params: {} }));
+const route = vi.hoisted(() => ({
+  query: { mode: "quality" },
+  params: { scenarioType: "", taskId: "1", itemId: "2" },
+}));
+const getTaskInfo = vi.hoisted(() => vi.fn());
+const saveQualityIssue = vi.hoisted(() => vi.fn());
+vi.mock("@/views/scenario-iframe/api", async (original) => {
+  const api = await original<typeof import("@/views/scenario-iframe/api")>();
+  return {
+    ...api,
+    scenarioIframeApi: {
+      ...api.scenarioIframeApi,
+      getTaskInfo,
+      saveQualityIssue,
+    },
+  };
+});
 vi.mock("vue-router", async (original) => ({
   ...(await original<typeof import("vue-router")>()),
   useRoute: () => route,
@@ -16,6 +34,7 @@ vi.mock("../../templates", async () => ({
   SCENARIO_TEMPLATE_COMPONENTS: {
     "qc-history": (await import("../../templates/QcHistory.vue")).default,
     qc: (await import("../../templates/QcForm.vue")).default,
+    property: (await import("../../templates/PropertyForm.vue")).default,
   },
 }));
 const cleanups: Array<() => void> = [];
@@ -31,11 +50,14 @@ const session: QualitySession = {
 };
 
 /** 以真实组件和控件检查调用方可观察的事件与展示。 */
-function mount(props: Record<string, unknown>) {
+function mount(
+  props: Record<string, unknown>,
+  component: Component = QcHistory,
+) {
   const root = document.createElement("div");
   document.body.append(root);
-  const app = createApp({ render: () => h(QcHistory, props) });
-  app.use(Antd).use(i18n).mount(root);
+  const app = createApp({ render: () => h(component, props) });
+  app.use(Antd).use(createPinia()).use(i18n).mount(root);
   cleanups.push(() => {
     app.unmount();
     root.remove();
@@ -62,6 +84,7 @@ function namedButton(root: HTMLElement, label: string) {
 
 beforeEach(() => {
   route.query.mode = "quality";
+  route.params.scenarioType = "";
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addListener() {},
@@ -85,6 +108,63 @@ it("旧 items 模式保留上游样本批注入口", async () => {
   namedButton(root, "样本批注")!.click();
   expect(sampleComment).toHaveBeenCalledOnce();
 });
+
+it.each(["UNREVIEWED", "REWORK_REVIEW", "REVIEWED"])(
+  "2D 质检样本 %s 可填写样本和对象批注",
+  async (itemStatus) => {
+    route.params.scenarioType = "2d";
+    getTaskInfo.mockClear().mockResolvedValue({
+      samples: [{ itemId: 2, itemName: "样本", itemStatus, editable: false }],
+    });
+    saveQualityIssue.mockClear().mockResolvedValue(21);
+    const sampleComment = vi.fn();
+    const history = mount({
+      showSampleComment: true,
+      onSampleComment: sampleComment,
+    });
+    const property = mount(
+      {
+        initialSnapshot: {
+          objectId: "car",
+          schema: [],
+          values: {},
+          qualityTarget: {
+            scope: "OBJECT",
+            objectId: "car",
+            objectName: "车",
+            annotationIds: [1],
+            annotationObjectId: 1,
+          },
+        },
+      },
+      PropertyPanel,
+    );
+    await settle();
+
+    const sampleButton = namedButton(history, "样本批注");
+    expect(sampleButton?.disabled).toBe(false);
+    sampleButton?.click();
+    expect(sampleComment).toHaveBeenCalledOnce();
+    const textarea = property.querySelector("textarea");
+    expect(textarea?.disabled).toBe(false);
+    expect(getTaskInfo).not.toHaveBeenCalled();
+    textarea!.value = "请核对对象";
+    textarea!.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const save = namedButton(property, "保存");
+    expect(save?.disabled).toBe(false);
+    save?.click();
+    await settle();
+    expect(saveQualityIssue).toHaveBeenCalledWith(
+      "1",
+      expect.objectContaining({
+        itemId: 2,
+        annotationObjectId: 1,
+        description: "请核对对象",
+      }),
+    );
+  },
+);
 
 const currentSampleIssue = {
   id: 6101,
