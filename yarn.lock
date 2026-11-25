@@ -2074,6 +2074,94 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@tsparticles/engine@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/engine@npm:3.9.1"
+  checksum: 10c0/85106d28e9a9f5b019e80c8767376319e6fe6873af4b773727ce48edf13b964d0d1c9ca7faff9f9edd1410e001455fdf789d956b55b94f35fdf3e41fa9f0507a
+  languageName: node
+  linkType: hard
+
+"@tsparticles/interaction-external-repulse@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/interaction-external-repulse@npm:3.9.1"
+  dependencies:
+    "@tsparticles/engine": "npm:3.9.1"
+  checksum: 10c0/56b0a96e14214562c70035c96becff59ae93e8211a1dcc99b085c5aa7da8100ad4043ff9fb1308393cb1e10ef4bfd6caa24f50353bee440e512aed5c31e66235
+  languageName: node
+  linkType: hard
+
+"@tsparticles/interaction-particles-links@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/interaction-particles-links@npm:3.9.1"
+  dependencies:
+    "@tsparticles/engine": "npm:3.9.1"
+  checksum: 10c0/97c610cf215678dd7b4a4a73968f75437da0a119d9697e4a255d192b782c7048e73d3331f30546e39015e11897738a3c6f14889b3af4a502a12b0f6ea93de933
+  languageName: node
+  linkType: hard
+
+"@tsparticles/move-base@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/move-base@npm:3.9.1"
+  dependencies:
+    "@tsparticles/engine": "npm:3.9.1"
+  checksum: 10c0/ce8ebb799eefad946128da5e64e7f20d6c9254ef58f7deab3328ecd3c8801b941046f090244bad1ac2bc09a46e37968cd90e360fe182e52255cf59fecb67d4c1
+  languageName: node
+  linkType: hard
+
+"@tsparticles/plugin-hex-color@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/plugin-hex-color@npm:3.9.1"
+  dependencies:
+    "@tsparticles/engine": "npm:3.9.1"
+  checksum: 10c0/2d53f948f671e3baf5e5c326c4f536c5fd6bd04eed6310425339a6e6a1df6416118a40565ca420873af34af7ffc1a17cf5d80520b9ea81be3a6e1146a04e0268
+  languageName: node
+  linkType: hard
+
+"@tsparticles/shape-circle@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/shape-circle@npm:3.9.1"
+  dependencies:
+    "@tsparticles/engine": "npm:3.9.1"
+  checksum: 10c0/fb63cca0a2fc6b7ec1307d19fb85942c3a134c97e7445a3212f456aa2738bb20d82e38c588f3c6afd2c0de8a90885257357e7bc10a3d051fe3e61cf6184e5674
+  languageName: node
+  linkType: hard
+
+"@tsparticles/updater-color@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/updater-color@npm:3.9.1"
+  dependencies:
+    "@tsparticles/engine": "npm:3.9.1"
+  checksum: 10c0/260038627b6d3187a1c3ea96d9ca88704043dbad25b39e9cc7fee0c217ae36541419035a56d40432cf4bebf61763a6a80361312b4637e131d252e1e852b60789
+  languageName: node
+  linkType: hard
+
+"@tsparticles/updater-opacity@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/updater-opacity@npm:3.9.1"
+  dependencies:
+    "@tsparticles/engine": "npm:3.9.1"
+  checksum: 10c0/6f9c73f0dd8910bbb4b6944086eca1c3ca7b2da79d80e159f7cf96c92e29ff15da4770bfa64d466bd6181618fdeb5f1bffc340bb01b908bc061e6e76ba37b33a
+  languageName: node
+  linkType: hard
+
+"@tsparticles/updater-out-modes@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/updater-out-modes@npm:3.9.1"
+  dependencies:
+    "@tsparticles/engine": "npm:3.9.1"
+  checksum: 10c0/28ba6f20793384b5f4dc0dc81137418c8ebd905f3b66df7dca5ebc19459c89c626e0230ff2d189feedba780cbdc97ed2ba5a483a03f78ea469550d93f53f9a8f
+  languageName: node
+  linkType: hard
+
+"@tsparticles/updater-size@npm:3.9.1":
+  version: 3.9.1
+  resolution: "@tsparticles/updater-size@npm:3.9.1"
+  dependencies:
+    "@tsparticles/engine": "npm:3.9.1"
+  checksum: 10c0/c1c0dbfab23bc92612d12522d328eb8f8b28599cd4944665ee30b0da19d87d64cbe2934f26297a040fd901515b70568d6c0105244f4220c787b23908cbc63a7e
+  languageName: node
+  linkType: hard
+
 "@types/chai@npm:^5.2.2":
   version: 5.2.3
   resolution: "@types/chai@npm:5.2.3"
@@ -6528,6 +6616,16 @@ __metadata:
   dependencies:
     "@eslint/js": "npm:9.22.0"
     "@tsconfig/node22": "npm:22.0.0"
+    "@tsparticles/engine": "npm:3.9.1"
+    "@tsparticles/interaction-external-repulse": "npm:3.9.1"
+    "@tsparticles/interaction-particles-links": "npm:3.9.1"
+    "@tsparticles/move-base": "npm:3.9.1"
+    "@tsparticles/plugin-hex-color": "npm:3.9.1"
+    "@tsparticles/shape-circle": "npm:3.9.1"
+    "@tsparticles/updater-color": "npm:3.9.1"
+    "@tsparticles/updater-opacity": "npm:3.9.1"
+    "@tsparticles/updater-out-modes": "npm:3.9.1"
+    "@tsparticles/updater-size": "npm:3.9.1"
     "@types/lodash-es": "npm:4.17.12"
     "@types/node": "npm:22.13.10"
     "@uppy/aws-s3": "npm:5.1.0"

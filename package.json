@@ -21,6 +21,16 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@tsparticles/engine": "3.9.1",
+    "@tsparticles/interaction-external-repulse": "3.9.1",
+    "@tsparticles/interaction-particles-links": "3.9.1",
+    "@tsparticles/move-base": "3.9.1",
+    "@tsparticles/plugin-hex-color": "3.9.1",
+    "@tsparticles/shape-circle": "3.9.1",
+    "@tsparticles/updater-color": "3.9.1",
+    "@tsparticles/updater-opacity": "3.9.1",
+    "@tsparticles/updater-out-modes": "3.9.1",
+    "@tsparticles/updater-size": "3.9.1",
     "@uppy/aws-s3": "5.1.0",
     "@uppy/core": "5.2.0",
     "ant-design-vue": "4.2.6",
