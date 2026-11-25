@@ -4,7 +4,9 @@ WORKDIR /app
 ENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
 COPY package.json yarn.lock .yarnrc.yml ./
 # COPY .yarn/ .yarn/
-RUN corepack enable \
+RUN --mount=type=secret,id=NPM_AUTH_TOKEN,required=true \
+    export NPM_AUTH_TOKEN="$(cat /run/secrets/NPM_AUTH_TOKEN)" \
+    && corepack enable \
     && corepack prepare yarn@4.16.0 --activate \
     && yarn config set npmRegistryServer https://registry.npmmirror.com \
     && yarn install --immutable
