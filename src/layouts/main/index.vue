@@ -26,7 +26,7 @@ const route = useRoute();
 const { t } = useI18n();
 const { user } = storeToRefs(useUserStore());
 
-/** 登录后挂载脱敏水印，会话变化或布局卸载时清理水印和身份缓存。 */
+/** 登录后挂载身份水印，会话变化或布局卸载时清理水印和身份缓存。 */
 onMounted(() => {
   watch(
     () => user.value?.id,

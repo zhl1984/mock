@@ -20,7 +20,7 @@
 
 ## 方案
 
-管理端从用户 Store 监听当前用户 ID，在主布局挂载且用户已登录后调用 `mountWatermark()`。模块通过同源 Cookie 请求 `/api/users/me`，展示姓名及脱敏手机号，返回清理函数。同一页面内的并发调用复用身份请求。退出登录、账号切换或布局卸载时，清理水印和共享身份缓存；迟到的挂载结果立即清理。
+管理端从用户 Store 监听当前用户 ID，在主布局挂载且用户已登录后调用 `mountWatermark()`。模块通过同源 Cookie 请求 `/api/users/me`，展示姓名和接口返回的手机号，返回清理函数。同一页面内的并发调用复用身份请求。退出登录、账号切换或布局卸载时，清理水印和共享身份缓存；迟到的挂载结果立即清理。
 
 ```ts
 import {
@@ -36,7 +36,7 @@ clearCurrentUserIdentity();
 
 ## 范围
 
-管理端和 `image-tool` 从 GitLab npm Registry 安装 `@autolabeling/fe-libs`，管理端锁定 `1.0.0`。管理端使用 Yarn 4，认证配置位于 `.yarnrc.yml`。`autolabeling` scope 的令牌同时用于组端点查询包元数据和从项目端点下载 tarball。参见 [fe-libs 接入说明](http://git.whdei.com:8929/autolabeling/fe-libs)。
+管理端和 `image-tool` 从 GitLab npm Registry 安装 `@autolabeling/fe-libs`，管理端锁定 `1.0.3`。管理端使用 Yarn 4，认证配置位于 `.yarnrc.yml`。`autolabeling` scope 的令牌同时用于组端点查询包元数据和从项目端点下载 tarball。参见 [fe-libs 接入说明](http://git.whdei.com:8929/autolabeling/fe-libs)。
 
 ## image-tool 迁移顺序
 

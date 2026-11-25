@@ -36,7 +36,7 @@
 - `src/layouts/main/header.vue`：负责现有 `a-layout-header`、平台标题和头部样式。
 - `src/layouts/main/asider.vue`：负责左侧完整区域，包括 Logo、`a-layout-sider`、主题读取、动态分组菜单、当前菜单选中和菜单跳转。
 - `src/layouts/main/index.vue`：负责组合 `header.vue`、`asider.vue`、内容区域和 `RouterView`，并通过根布局 CSS 变量声明 Header 与 Logo 共用高度。
-- 主布局确认用户 Store 中存在登录身份后，调用 `@autolabeling/fe-libs/watermark` 获取并显示脱敏水印，覆盖整个视口和普通弹窗。登录页和独立全屏路由不启动水印。
+- 主布局确认用户 Store 中存在登录身份后，调用 `@autolabeling/fe-libs/watermark` 获取并显示身份水印，覆盖整个视口和普通弹窗。登录页和独立全屏路由不启动水印。
 - 两个子组件直接放在 `src/layouts/main/`，不创建额外的 `components/` 目录。
 
 ## 交互规则
@@ -90,7 +90,7 @@
 - 用户信息左侧展示通用头像，右侧两行展示用户名和角色名称，长文本不得破坏 Header 布局。
 - Header 主题按钮只在浅色和深色之间切换；当前为 `system` 时根据实际主题切换为相反的显式模式。
 - 点击用户信息区域可打开包含“退出登录”的下拉菜单。
-- 登录后获取身份成功时显示脱敏水印，覆盖浅色、深色和普通弹窗，不拦截点击。退出后水印立即清除。
+- 登录后获取身份成功时显示身份水印，覆盖浅色、深色和普通弹窗，不拦截点击。退出后水印立即清除。
 - 退出登录调用 `logoutApi`，成功后清理 user store 并替换跳转 `/login`；失败时保留当前会话和页面。
 - 主布局路由变化后面包屑整体更新，并保留变化前的完整路径列表供 `addPath` 回调读取。
 - 动态路由标题优先于默认国际化标题，面包屑使用稳定路由地址作为渲染标识。
