@@ -24,6 +24,12 @@ export const roadLayouts: ScenarioLayoutCollection = {
     component: defineAsyncComponent(() => import("./QualityEntry.vue")),
     messageEvents: {
       "quality-ready": { type: "QUALITY_PANEL_READY", target: "scenario" },
+      "quality-open-sample": {
+        type: "QUALITY_OPEN_SAMPLE",
+        target: "scenario",
+      },
+      "quality-saved": { type: "QUALITY_SAVED", target: "scenario" },
+      "quality-validate": { type: "QUALITY_VALIDATE", target: "scenario" },
       "quality-close": { type: "QUALITY_CLOSE", target: "scenario" },
       "quality-locate": { type: "QUALITY_LOCATE", target: "scenario" },
     },
@@ -35,6 +41,8 @@ export const roadLayouts: ScenarioLayoutCollection = {
     component: defineAsyncComponent(() => import("./PropertyEntry.vue")),
     messageEvents: {
       "property-ready": { type: "PROPERTY_PANEL_READY", target: "scenario" },
+      "quality-saved": { type: "QUALITY_SAVED", target: "scenario" },
+      "quality-validate": { type: "QUALITY_VALIDATE", target: "scenario" },
       "property-change": { type: "PROPERTY_VALUES_CHANGE", target: "scenario" },
       "road-intent": { type: "ROAD_PANEL_INTENT", target: "scenario" },
     },
@@ -46,6 +54,7 @@ export const roadLayouts: ScenarioLayoutCollection = {
     component: defineAsyncComponent(() => import("./Pc.vue")),
     messageEvents: {
       "label-ready": { type: "LABEL_PANEL_READY", target: "scenario" },
+      close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
       "road-intent": { type: "ROAD_PANEL_INTENT", target: "scenario" },
     },
   },

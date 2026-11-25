@@ -26,6 +26,10 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 `road/pc`（label）收到宿主 `ROAD_PANEL_SYNC` 后，点击对象行只发送 `ROAD_PANEL_INTENT` 的 `select-object`；对象区“编辑属性”独立发送 `open-object-properties`。宿主不能因普通选择或新建标注自动展开属性浮窗；显式打开后仍复用 `road/pc-property` 及既有属性快照、字段更新和保存协议。查看和质检模式可打开查看，编辑权限仍取宿主限制。
 
+嵌入式 `road/pc` 点击标题栏关闭按钮时，向场景宿主发送无载荷的 `LABEL_PANEL_CLOSE`。宿主收到后收起对象栏，保留 iframe 及当前搜索和展开状态。
+
+`ROAD_PANEL_SYNC.objects[].sourceType` 可为 `MODEL` 或 `HUMAN`。道路对象行对应显示「AI」或「人工」，省略时显示「人工」。
+
 `open-object-properties` 只属于 road 的动作类型与事件扩展，公共 common 面板默认不发送该意图；其他工作台继续使用各自原有的属性入口和协议。
 
 两类意图均携带当前快照的 `{ taskId, itemId, frameId, revision }`，不得复用已过期的上下文。宿主先验证上下文及目标对象，再选择目标并展开详情；未知对象或过期消息直接拒绝，不创建替代对象。联调示例中 `context` 和 `objectId` 必须取当前宿主确认快照：

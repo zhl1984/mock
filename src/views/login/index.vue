@@ -1,11 +1,7 @@
 ﻿<template>
   <main class="login-page">
-    <div class="login-bg"></div>
-    <div class="login-grid"></div>
-    <div class="login-scan"></div>
-    <div class="orb orb-primary"></div>
-    <div class="orb orb-success"></div>
-    <div class="top-line"></div>
+    <LoginCloudBackground />
+    <LoginParticleBackground />
 
     <section class="form-panel">
       <button
@@ -184,6 +180,9 @@ import {
   SafetyCertificateOutlined,
   UserOutlined,
 } from "@ant-design/icons-vue";
+
+import LoginCloudBackground from "@/views/login/components/LoginCloudBackground.vue";
+import LoginParticleBackground from "@/views/login/components/LoginParticleBackground.vue";
 
 import { loginApi, loginBySmsCodeApi, sendSmsLoginCodeApi } from "@/api/auth";
 import type { LoginPlatform } from "@/api/auth";
@@ -405,7 +404,7 @@ async function submitSms() {
   min-height: 100vh;
   overflow: hidden;
   color: #0f172a;
-  background: #f8fafc;
+  background: #f3f8ff;
   font-family:
     Inter,
     -apple-system,
@@ -414,76 +413,6 @@ async function submitSms() {
     "PingFang SC",
     "Microsoft YaHei",
     sans-serif;
-}
-
-.login-bg,
-.login-grid,
-.login-scan {
-  position: absolute;
-  inset: 0;
-}
-
-.login-bg {
-  background:
-    radial-gradient(circle at 18% 16%, rgb(37 99 235 / 22%), transparent 28%),
-    radial-gradient(circle at 78% 18%, rgb(16 185 129 / 16%), transparent 24%),
-    radial-gradient(circle at 50% 88%, rgb(139 92 246 / 14%), transparent 30%),
-    linear-gradient(135deg, #f8fafc 0%, #eff6ff 48%, #f8fafc 100%);
-}
-
-.login-grid {
-  opacity: 0.55;
-  background-image:
-    linear-gradient(rgb(96 165 250 / 12%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(96 165 250 / 12%) 1px, transparent 1px);
-  background-size: 52px 52px;
-  animation: grid-flow 18s linear infinite;
-}
-
-.login-scan {
-  background: linear-gradient(
-    115deg,
-    transparent 0%,
-    rgb(96 165 250 / 16%) 45%,
-    transparent 60%
-  );
-  animation: login-scan 8s ease-in-out infinite;
-}
-
-.orb {
-  position: absolute;
-  border-radius: 999px;
-  filter: blur(64px);
-}
-
-.orb-primary {
-  top: 12%;
-  left: -12%;
-  width: 288px;
-  height: 288px;
-  background: rgb(96 165 250 / 35%);
-  animation: orb-float 9s ease-in-out infinite;
-}
-
-.orb-success {
-  right: -10%;
-  bottom: 10%;
-  width: 320px;
-  height: 320px;
-  background: rgb(52 211 153 / 26%);
-  animation: orb-float-delayed 11s ease-in-out infinite;
-}
-
-.top-line {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(96 165 250 / 70%),
-    transparent
-  );
 }
 
 .form-panel {
@@ -744,57 +673,5 @@ async function submitSms() {
 .submit-button > span:not(.button-shine),
 .submit-button .anticon {
   position: relative;
-}
-
-@keyframes grid-flow {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-
-  to {
-    transform: translate3d(52px, 52px, 0);
-  }
-}
-
-@keyframes login-scan {
-  0% {
-    opacity: 0;
-    transform: translateX(-80%) skew(-12deg);
-  }
-
-  18% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.65;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateX(90%) skew(-12deg);
-  }
-}
-
-@keyframes orb-float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  50% {
-    transform: translate3d(34px, -26px, 0) scale(1.12);
-  }
-}
-
-@keyframes orb-float-delayed {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  50% {
-    transform: translate3d(-30px, 22px, 0) scale(1.08);
-  }
 }
 </style>

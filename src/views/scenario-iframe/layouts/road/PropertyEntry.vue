@@ -14,6 +14,17 @@
           v-on="panelEvents"
         >
           <component :is="form" />
+          <template v-if="state.qualitySession !== undefined" #quality>
+            <RoadIssueForm
+              v-if="objectSession"
+              :key="objectSession.sessionId"
+              :session="objectSession"
+              :refresh-key="refreshKey"
+              :validate="validateObject"
+              inline
+              @saved="issueSaved"
+            />
+          </template>
         </RoadPropertyPanel>
       </template>
     </CommonPropertyPanel>
@@ -21,13 +32,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useThemeStore } from "@/stores/theme";
 import type { DynamicFormTheme } from "@/dynamic-form/types";
 import type { ScenarioLayoutMessageProps } from "../../type";
 import CommonPropertyPanel from "../common/PropertyPanel.vue";
 import RoadPropertyPanel from "./PropertyPanel.vue";
+import RoadIssueForm from "./RoadIssueForm.vue";
+import { parseQualitySession } from "./qualitySession";
+import { createRoadQualityRequests } from "./qualityRequests";
+import type { QualitySession } from "../common/qualitySession";
 import type {
   RoadIntent,
   RoadPropertyPanel as RoadPropertyDetails,
@@ -41,6 +57,7 @@ import {
 
 interface RoadPropertySnapshot extends ControlledPropertySnapshot {
   propertyPanel?: RoadPropertyDetails;
+  qualitySession?: unknown;
 }
 
 const props = defineProps<ScenarioLayoutMessageProps>();
@@ -48,7 +65,13 @@ const emit = defineEmits<{
   (event: "property-ready"): void;
   (event: "property-change", value: ControlledPropertyChange): void;
   (event: "road-intent", value: RoadIntent): void;
+  (
+    event: "quality-validate",
+    value: { sessionId: string; requestId: string },
+  ): void;
+  (event: "quality-saved", value: { sessionId: string; issueId: number }): void;
 }>();
+const { t } = useI18n();
 const route = useRoute();
 const themeStore = useThemeStore();
 const { state, disabled, change, acceptSnapshot, isCurrent } =
@@ -80,6 +103,57 @@ const propertyView = computed(() => ({
   theme: theme.value,
 }));
 const entryClasses = computed(() => ({ "rpe-dark": themeStore.isDark }));
+const requests = createRoadQualityRequests();
+const refreshKey = ref(0);
+// 只对当前帧的单个真实对象显示审核输入；字段权限与审核权限分别计算。
+const objectSession = computed(() => {
+  const snapshot = state.value;
+  const session = parseQualitySession(snapshot?.qualitySession);
+  if (
+    !snapshot?.propertyPanel?.canQualityComment ||
+    route.query.mode !== "quality" ||
+    session?.dataSource !== "real" ||
+    session.target?.scope !== "OBJECT" ||
+    session.taskId !== snapshot.context.taskId ||
+    session.itemId !== snapshot.context.itemId ||
+    session.location?.frameId !== snapshot.context.frameId ||
+    session.location.runtimeObjectId !== String(snapshot.objectId) ||
+    String(session.target.objectId) !== String(snapshot.objectId)
+  )
+    return null;
+  return session;
+});
+// 切换对象与撤权立即清理旧校验，字段同步回声沿用同一审核身份。
+watch(
+  () =>
+    [objectSession.value?.sessionId, objectSession.value?.canCreate] as const,
+  ([id, allowed], [previous]) => {
+    if (previous !== id || !allowed) requests.cancel();
+  },
+);
+
+/** 写入前重新向宿主校验帧、对象与锁，并核对响应到达时的身份。 */
+async function validateObject(session: QualitySession) {
+  const current = () =>
+    objectSession.value?.sessionId === session.sessionId &&
+    objectSession.value.canCreate;
+  if (!current()) throw new Error(t("scenarioQuality.targetUnavailable"));
+  const result = await requests.request(
+    session.sessionId,
+    "validate",
+    (payload) => emit("quality-validate", payload),
+  );
+  if (result.status !== "success" || !current())
+    throw new Error(t("scenarioQuality.targetUnavailable"));
+}
+/** 由宿主广播问题变化，属性窗口保留当前对象和滚动位置。 */
+function issueSaved(issueId: number) {
+  if (objectSession.value)
+    emit("quality-saved", {
+      sessionId: objectSession.value.sessionId,
+      issueId,
+    });
+}
 
 /** 校验道路元信息及可选显示开关，不给公共属性状态引入工作台依赖。 */
 function isRoadSnapshot(value: unknown): value is RoadPropertySnapshot {
@@ -108,14 +182,34 @@ watch(
   () => props.registerMessageHandler,
   (register, _previous, onCleanup) => {
     const unregister = register?.((message) => {
+      if (message.source !== "scenario") return;
+      if (message.type === "QUALITY_VALIDATE_RESULT") {
+        requests.receive(
+          "validate",
+          message.payload,
+          objectSession.value?.sessionId,
+        );
+        return;
+      }
+      if (message.type === "QUALITY_HISTORY_REFRESH") {
+        const payload = message.payload as { sessionId?: string } | null;
+        if (
+          objectSession.value &&
+          payload?.sessionId === objectSession.value.sessionId
+        )
+          refreshKey.value++;
+        return;
+      }
       if (
-        message.source === "scenario" &&
         message.type === "PROPERTY_OBJECT_SYNC" &&
         isRoadSnapshot(message.payload)
       )
         acceptSnapshot(message.payload);
     });
-    onCleanup(() => unregister?.());
+    onCleanup(() => {
+      unregister?.();
+      requests.cancel();
+    });
   },
   { immediate: true },
 );

@@ -25,15 +25,6 @@
           <strong :title="row.value">{{ row.value }}</strong>
         </div>
       </div>
-      <div v-if="panel.canQualityComment" class="rpp-card m-t-12 pd-12">
-        <a-button
-          class="rpp-quality"
-          size="small"
-          @click="handleQualityComment"
-        >
-          {{ $t("scenarioRoad.qualityComment") }}
-        </a-button>
-      </div>
       <div class="rpp-card rpp-attributes flex-column m-t-12 pd-12">
         <div class="rpp-section-title font-bold m-b-10">
           {{ $t("scenarioRoad.attributes") }}
@@ -65,6 +56,19 @@
             /></a-button>
           </div>
         </div>
+        <slot name="quality" />
+      </div>
+      <div
+        v-if="panel.canQualityComment && !$slots.quality"
+        class="rpp-card m-t-12 pd-12"
+      >
+        <a-button
+          class="rpp-quality"
+          size="small"
+          @click="handleQualityComment"
+        >
+          {{ $t("scenarioRoad.qualityComment") }}
+        </a-button>
       </div>
     </div>
   </section>

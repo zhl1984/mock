@@ -1,5 +1,23 @@
 # pc-tool 道路工作台接入需求
 
+## v0.9 审核批注（2026-11-25）
+
+- PC 质检请求优先取入口独立的 `qualityTaskId`，统一入口仅在 `taskType=review` 时使用 `taskId`。只携带标注任务 ID 的工作台继续读标注任务的只读历史。
+- 标注对象页复用公共名称搜索与标签分组，按当前帧渲染。结果来源入口已删除，全局标签仍在对象页底部。
+
+右栏在当前样本范围查询当前审核和全部归档分组，可搜索批注正文。宿主提供完整的跨帧标注对象索引后才标出已删除目标，记录按真实标注对象主键定位。历史问题只读。
+
+审核用户从标题打开样本批注，在对象详情底部编辑对象批注。保存前同时检查当前审核的编辑权限、宿主忙碌状态及冻结目标。正文去除首尾空白后必填，上限 100 字。同一轮同一对象按后端标注对象主键回填、更新，样本批注单独匹配。保存成功刷新对应审核列表，对象属性继续展开，失败保留输入。
+
+验收覆盖同轨不同帧批注隔离、删除后再次新增、搜索期间保存的列表刷新、样本弹窗取消与真实权限撤回。道路布局通过现有公共审核列表与质检 API 接入。
+
+宿主联调约定：
+
+- 审核页使用 `pc-qc-history`。沿用 `QUALITY_SESSION_SYNC`，QC 模式允许写当前样本时 `canCreate` 为 true。页内发出 `QUALITY_OPEN_SAMPLE {sessionId}`，宿主打开已有的居中 `pc-qc` 样本弹窗。
+- 宿主发送 `QUALITY_TARGET_INDEX {sessionId, targets: [{annotationObjectId, trackId}] | null}`。只在跨帧索引完整时传数组。`QUALITY_LOCATE` 沿用 record，顶层增加 `openProperty`，区分当前问题和历史。
+- `PROPERTY_OBJECT_SYNC` 顶层携带可选 `qualitySession`（完整 OBJECT 会话，真实标注 ID 放在 `location.annotationObjectId`）。宿主在切换任务、样本、帧或对象时换 sessionId；只更新权限时保留。
+- `qc`、`qc-history`、`property` 写入前发送 `QUALITY_VALIDATE {sessionId,requestId}`，宿主发回对应端点的 `QUALITY_VALIDATE_RESULT`。成功写入或删除通知为 `QUALITY_SAVED {sessionId,issueId}`。宿主向其他已打开的面板广播 `QUALITY_HISTORY_REFRESH {sessionId}`，其中 sessionId 为接收面板当前会话。
+
 ## 对象属性显式展开（2026-11-20）
 
 - 点击画布对象、对象行及完成标注只更新选择，不自动展开对象详情；详情已打开时仍同步当前对象，关闭后普通选择不重新展开。
@@ -143,7 +161,9 @@ common QualityPanel 负责单条保存、草稿和反馈，common QcHistory 负�
 - 展示内容包括多帧、标签及对象数量、对象名称和关联标注、对象属性。标签、对象、帧选择互相同步；取消选择或删除当前对象清空属性区，不沿用之前对象的值。
 - 支持标签/对象临时显隐、对象改名/删除、属性编辑、模拟保存及回读、失败重试和提交校验。所有 Mock 写入只作用于开发模拟状态，不请求真实保存或提交接口；失败保留编辑数据，保存失败不能继续提交。
 - road 通过 `deleteEnabled` 显式开启标签批量删除：入口位于标签标题操作区，空标签禁用、只读状态隐藏，确认后发送 `delete-label-objects` 意图；宿主删除对象及关联标注并保留标签配置，随后用全量快照确认结果。
-- 非 Mock 分支只消费宿主的 `ROAD_PANEL_SYNC` 全量快照，界面操作通过 `ROAD_PANEL_INTENT` 通知宿主；宿主执行命令并回填权威状态。注册完成后发送 `LABEL_PANEL_READY`，卸载注销监听和 collector；快照接收不得形成意图回发循环。
+- 非 Mock 分支只消费宿主的 `ROAD_PANEL_SYNC` 全量快照，标注操作通过 `ROAD_PANEL_INTENT` 通知宿主；宿主执行命令并回填权威状态。注册完成后发送 `LABEL_PANEL_READY`，卸载注销监听和 collector；快照接收不得形成意图回发循环。
+- 嵌入式标注对象标题栏复用圆形关闭按钮。点击后发送 `LABEL_PANEL_CLOSE`，宿主收起当前对象栏并保留 iframe，重新展开时保留搜索和分组状态。右侧入口仅显示图标，选中时仅切换图标颜色。标签分组行保留可见性与展开操作，零对象和非零对象分组均不展示批量删除按钮。对象行隐藏重命名，保留编辑属性、显隐及单条删除。
+- 对象名称与操作区之间显示只读来源，模型为蓝色「AI」，人工为绿色「人工」。帧结果读取兼容来源大小写，缺失或空值按人工处理。宿主通过 `ROAD_PANEL_SYNC.objects[].sourceType` 提供来源，旧宿主省略该字段时道路列表按人工显示。
 - 操作关联任务、样本、帧、对象及版本上下文，拒绝旧上下文写入；`frameId` 与 `itemId` 保持独立。属性编辑最终接入 pc-tool 时必须经过已有命令系统，不直接修改 `userData`。
 - `road-panel-state` 是自定义 UI 快照收集用途，不能用于 SDK 正式保存。首版不注册 `annotation-draft`、`annotation-submit`，不伪造几何数据、人工对象身份或 `idMappings`。当前实现返回 `valid/data`，与实际 SDK 的 `status/message/data` 契约不符，已列入后续修正；此处不将现有回执写法视为规范。
 - 只读/质检查看禁止改名、删除和属性持久化修改，仍允许选择及临时显隐；空数据展示公共组件空状态，请求失败使用 `message.error`，不追加影响排版的固定错误文案。
