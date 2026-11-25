@@ -1,12 +1,35 @@
 <template>
   <section
     class="road-quality-entry"
-    :class="{ 'rqe-history': history }"
+    :class="{ 'rqe-history': history && mockEnabled }"
     @click.capture="handleHistoryClick"
   >
     <a-empty
       v-if="!session"
       :description="t('scenarioQuality.targetUnavailable')"
+    />
+    <RoadReviewList
+      v-else-if="!mockEnabled && history"
+      :key="session.sessionId"
+      :session="session"
+      :targets="targets"
+      :refresh-key="refreshKey"
+      :validate="beforeSave"
+      :locate="locate"
+      @open-sample="
+        emit('quality-open-sample', { sessionId: session.sessionId })
+      "
+      @saved="issueSaved"
+      @close="close"
+    />
+    <RoadIssueForm
+      v-else-if="!mockEnabled"
+      :key="session.sessionId"
+      :session="session"
+      :refresh-key="refreshKey"
+      :validate="beforeSave"
+      @saved="issueSaved"
+      @close="close"
     />
     <CommonQcHistory
       v-else-if="history"
@@ -40,16 +63,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { generateId } from "@/utils/id";
+import { createRoadQualityRequests } from "./qualityRequests";
 import { createQualityMockDataSource } from "@/api/scenario-iframe/qualityMock";
-import { createQualityRealDataSource } from "@/api/scenario-iframe/qualityReal";
+import RoadReviewList from "./RoadReviewList.vue";
+import RoadIssueForm from "./RoadIssueForm.vue";
+import { readRoadTargetIndex } from "./roadReview";
+import type { QualityAnnotationTarget } from "../../templates/qualityReview";
 import CommonQualityPanel from "../common/QualityPanel.vue";
 import CommonQcHistory from "../common/QcHistory.vue";
 import type {
-  QualityActionResult,
   QualitySession,
   QualitySessionRecord,
 } from "../common/qualitySession";
@@ -60,9 +85,12 @@ const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
   (event: "quality-ready"): void;
   (event: "quality-close", payload: { sessionId: string }): void;
+  (event: "quality-open-sample", payload: { sessionId: string }): void;
   (
     event: "quality-saved",
-    payload: { sessionId: string; record: QualitySessionRecord },
+    payload:
+      | { sessionId: string; record: QualitySessionRecord }
+      | { sessionId: string; issueId: number },
   ): void;
   (
     event: "quality-validate",
@@ -74,12 +102,15 @@ const emit = defineEmits<{
       sessionId: string;
       requestId: string;
       record: QualitySessionRecord;
+      openProperty?: boolean;
     },
   ): void;
 }>();
 const route = useRoute();
 const { t } = useI18n();
 const session = shallowRef<QualitySession>();
+const targets = shallowRef<QualityAnnotationTarget[] | null>(null);
+const refreshKey = ref(0);
 // 只有新增专属布局启用 Mock，既有 qc/2D 不读取此开关。
 const mockEnabled = import.meta.env.DEV && route.query.qualityMock === "1";
 const history = computed(() => route.query.layoutId === "pc-qc-history");
@@ -87,6 +118,7 @@ const history = computed(() => route.query.layoutId === "pc-qc-history");
 /** PC 暂停详情入口；捕获卡片鼠标及键盘合成点击，保留搜索、刷新和分页操作。 */
 function handleHistoryClick(event: MouseEvent) {
   if (
+    mockEnabled &&
     history.value &&
     event.target instanceof Element &&
     event.target.closest(".sqh-record")
@@ -96,16 +128,7 @@ function handleHistoryClick(event: MouseEvent) {
   }
 }
 
-const REQUEST_TIMEOUT_MS = 10000;
-const pending = new Map<
-  string,
-  {
-    sessionId: string;
-    kind: "validate" | "locate";
-    resolve: (value: QualityActionResult) => void;
-    timer: ReturnType<typeof setTimeout>;
-  }
->();
+const requests = createRoadQualityRequests();
 /** 写入前向宿主重新检查冻结目标和权限，不能只信任打开时的会话。 */
 async function beforeSave(snapshot: QualitySession) {
   if (
@@ -113,7 +136,11 @@ async function beforeSave(snapshot: QualitySession) {
     snapshot.sessionId !== session.value.sessionId
   )
     throw new Error(t("scenarioQuality.targetUnavailable"));
-  const result = await requestHost("validate");
+  const result = await requests.request(
+    snapshot.sessionId,
+    "validate",
+    (payload) => emit("quality-validate", payload),
+  );
   if (
     result.status !== "success" ||
     !session.value?.canCreate ||
@@ -131,44 +158,12 @@ const dataSource = mockEnabled
       delayMs: Number(route.query.qualityMockDelay) || 0,
       beforeSave,
     })
-  : createQualityRealDataSource({ beforeSave });
-
-/** 布局只做道路通信适配，公共 Panel 管理请求期间的展示状态。 */
-function requestHost(
-  kind: "validate" | "locate",
-  record?: QualitySessionRecord,
-): Promise<QualityActionResult> {
-  const sessionId = session.value?.sessionId ?? "";
-  const requestId = generateId();
-  if (!sessionId)
-    return Promise.resolve({ sessionId, requestId, status: "unavailable" });
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      pending.delete(requestId);
-      resolve({ sessionId, requestId, status: "failed" });
-    }, REQUEST_TIMEOUT_MS);
-    pending.set(requestId, { sessionId, kind, resolve, timer });
-    if (kind === "locate" && record)
-      emit("quality-locate", { sessionId, requestId, record });
-    else emit("quality-validate", { sessionId, requestId });
-  });
-}
+  : undefined;
 
 /** 用历史自身的样本/帧提示请求定位，不替换为当前选择。 */
-function locate(record: QualitySessionRecord) {
-  return requestHost("locate", record);
-}
-
-/** 新旧会话互斥；销毁、撤权时释放计时器并结束待决操作。 */
-function cancelPending(kind?: "validate") {
-  pending.forEach(
-    ({ sessionId, kind: pendingKind, resolve, timer }, requestId) => {
-      // 新增权限撤销不影响只读历史定位，只有会话销毁才取消全部请求。
-      if (kind && pendingKind !== kind) return;
-      clearTimeout(timer);
-      resolve({ sessionId, requestId, status: "unavailable" });
-      pending.delete(requestId);
-    },
+function locate(record: QualitySessionRecord, openProperty = false) {
+  return requests.request(session.value?.sessionId ?? "", "locate", (payload) =>
+    emit("quality-locate", { ...payload, record, openProperty }),
   );
 }
 
@@ -184,14 +179,34 @@ const unregister = props.registerMessageHandler?.((message) => {
       incoming.itemId !== String(route.params.itemId)
     )
       return;
-    if (session.value && incoming.sessionId !== session.value.sessionId)
-      cancelPending();
+    if (session.value && incoming.sessionId !== session.value.sessionId) {
+      requests.cancel();
+      targets.value = null;
+    }
+    // 正式只读入口不能被旧窗口的能力回声提升为可写。
+    const canCreate =
+      incoming.canCreate && (mockEnabled || route.query.mode === "quality");
     // 同一会话只更新能力，不能让选择回声悄悄迁移已冻结的目标。
     session.value =
       session.value?.sessionId === incoming.sessionId
-        ? { ...session.value, canCreate: incoming.canCreate }
-        : incoming;
-    if (!incoming.canCreate) cancelPending("validate");
+        ? { ...session.value, canCreate }
+        : { ...incoming, canCreate };
+    if (!canCreate) requests.cancel("validate");
+    return;
+  }
+  if (
+    message.type === "QUALITY_TARGET_INDEX" ||
+    message.type === "QUALITY_HISTORY_REFRESH"
+  ) {
+    const payload = message.payload as {
+      sessionId?: string;
+      targets?: unknown;
+    } | null;
+    if (!session.value || payload?.sessionId !== session.value.sessionId)
+      return;
+    if (message.type === "QUALITY_TARGET_INDEX")
+      targets.value = readRoadTargetIndex(payload.targets);
+    else refreshKey.value++;
     return;
   }
   if (
@@ -199,29 +214,20 @@ const unregister = props.registerMessageHandler?.((message) => {
     message.type !== "QUALITY_LOCATE_RESULT"
   )
     return;
-  if (!message.payload || typeof message.payload !== "object") return;
-  const result = message.payload as QualityActionResult;
-  const waiter = pending.get(result.requestId);
-  const kind =
-    message.type === "QUALITY_VALIDATE_RESULT" ? "validate" : "locate";
-  if (
-    !waiter ||
-    waiter.kind !== kind ||
-    result.sessionId !== session.value?.sessionId ||
-    waiter.sessionId !== result.sessionId ||
-    !["success", "unavailable", "failed"].includes(result.status)
-  )
-    return;
-  clearTimeout(waiter.timer);
-  pending.delete(result.requestId);
-  waiter.resolve(result);
+  requests.receive(
+    message.type === "QUALITY_VALIDATE_RESULT" ? "validate" : "locate",
+    message.payload,
+    session.value?.sessionId,
+  );
 });
 onMounted(() => {
+  document.body.classList.add("road-quality-embedded");
   emit("quality-ready");
 });
 onBeforeUnmount(() => {
+  document.body.classList.remove("road-quality-embedded");
   unregister?.();
-  cancelPending();
+  requests.cancel();
   session.value = undefined;
 });
 
@@ -229,6 +235,12 @@ onBeforeUnmount(() => {
 function saved(record: QualitySessionRecord) {
   if (session.value)
     emit("quality-saved", { sessionId: session.value.sessionId, record });
+}
+
+/** 通知宿主刷新同一样本内的其他审核面板。 */
+function issueSaved(issueId: number) {
+  if (session.value)
+    emit("quality-saved", { sessionId: session.value.sessionId, issueId });
 }
 
 /** 关闭沿用当前会话标识，旧窗口响应不能关闭新窗口。 */
@@ -239,6 +251,9 @@ function close() {
 </script>
 
 <style scoped>
+:global(body.road-quality-embedded) {
+  min-width: 0;
+}
 .road-quality-entry {
   width: 100%;
   height: 100%;

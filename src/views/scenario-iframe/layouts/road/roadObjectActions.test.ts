@@ -10,10 +10,12 @@ import {
   SCENARIO_PROTOCOL_VERSION,
 } from "../../config";
 
+let labelsEmbedded = true;
+
 vi.mock("vue-router", () => ({
   useRoute: () => ({
     params: { taskId: "task-1", itemId: "item-1" },
-    query: { mode: "annotation", panel: "labels" },
+    query: { mode: "annotation", panel: labelsEmbedded ? "labels" : undefined },
   }),
 }));
 vi.mock("@/utils", async () => {
@@ -50,7 +52,9 @@ afterEach(() => {
 async function mountPanel(
   readOnly = false,
   allowMultipleAnnotationsPerObject = false,
+  embedded = true,
 ) {
+  labelsEmbedded = embedded;
   let receive: Parameters<ScenarioRegisterMessageHandler>[0] | undefined;
   const intent = vi.fn();
   const snapshot: RoadSnapshot = {
@@ -170,13 +174,15 @@ describe("road 公共对象操作契约", () => {
     expect(host.querySelector('button[title="car-2-annotation"]')).toBeNull();
   });
 
-  it("真实改名入口提交单对象补丁，不改变当前选中对象", async () => {
-    const { host, intent, snapshot } = await mountPanel();
+  it("独立面板的改名入口提交单对象补丁，不改变当前选中对象", async () => {
+    const { host, intent, snapshot } = await mountPanel(false, false, false);
     objectAction(host, i18n.global.t("scenarioTemplates.rename")).click();
     await nextTick();
     await vi.dynamicImportSettled();
     await nextTick();
-    const input = host.querySelector<HTMLInputElement>("input");
+    const input = host.querySelector<HTMLInputElement>(
+      `input[aria-label="${i18n.global.t("scenarioTemplates.objectName")}"]`,
+    );
     if (!input) throw new Error("未显示对象名称输入框");
     input.value = "  车辆2  ";
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -213,8 +219,8 @@ describe("road 公共对象操作契约", () => {
     expect(host.textContent).toContain("car-2");
   });
 
-  it("只读快照保留禁用入口，不发送改名和删除意图", async () => {
-    const { host, intent } = await mountPanel(true);
+  it("只读独立面板保留禁用入口，不发送改名和删除意图", async () => {
+    const { host, intent } = await mountPanel(true, false, false);
     for (const key of ["rename", "deleteObject"]) {
       const button = objectAction(
         host,
@@ -226,7 +232,22 @@ describe("road 公共对象操作契约", () => {
     await nextTick();
     await vi.dynamicImportSettled();
     await nextTick();
-    expect(host.querySelector("input")).toBeNull();
+    expect(
+      host.querySelector(
+        `input[aria-label="${i18n.global.t("scenarioTemplates.objectName")}"]`,
+      ),
+    ).toBeNull();
     expect(intent).not.toHaveBeenCalled();
   });
+
+  it.each([false, true])(
+    "嵌入对象栏隐藏改名入口，只读=%s",
+    async (readOnly) => {
+      const { host } = await mountPanel(readOnly);
+      const titles = [...host.querySelectorAll("button")].map(
+        (button) => button.title,
+      );
+      expect(titles).not.toContain(i18n.global.t("scenarioTemplates.rename"));
+    },
+  );
 });

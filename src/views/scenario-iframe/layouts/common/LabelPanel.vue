@@ -63,7 +63,7 @@
           :expanded-keys="searchExpandedKeys"
           object-actions
           :multiple="searching || !controlledView"
-          :delete-enabled="!!controlledView"
+          :delete-enabled="!!controlledView && groupDeleteEnabled"
           :disabled="disabled"
           v-on="labelEvents"
         >
@@ -85,7 +85,7 @@
               v-bind="getObjectProps(label.id)"
               visibility-enabled
               :delete-enabled="deleteEnabled"
-              :rename-enabled="!!controlledView"
+              :rename-enabled="!!controlledView && objectRenameEnabled"
               :disabled="disabled"
               v-on="objectEvents"
               @property-edit="handlePropertyEdit"
@@ -108,20 +108,22 @@
                   @active="handleAnnotationActive"
                   @delete="handleAnnotationDelete"
                 />
-                <template v-else-if="!controlledView">
-                  <span
-                    v-if="item.sourceType === 'MODEL'"
-                    class="slp-object-source font-xxs"
-                  >
-                    {{ $t("scenarioIframeLayout.objectSourceAi") }}
-                  </span>
-                  <span
-                    v-else-if="item.sourceType === 'HUMAN'"
-                    class="slp-object-source slp-object-source--human font-xxs"
-                  >
-                    {{ $t("scenarioIframeLayout.objectSourceHuman") }}
-                  </span>
-                </template>
+                <slot v-else name="object-suffix" :item="item">
+                  <template v-if="!controlledView">
+                    <span
+                      v-if="item.sourceType === 'MODEL'"
+                      class="slp-object-source font-xxs"
+                    >
+                      {{ $t("scenarioIframeLayout.objectSourceAi") }}
+                    </span>
+                    <span
+                      v-else-if="item.sourceType === 'HUMAN'"
+                      class="slp-object-source slp-object-source--human font-xxs"
+                    >
+                      {{ $t("scenarioIframeLayout.objectSourceHuman") }}
+                    </span>
+                  </template>
+                </slot>
               </template>
             </ScenarioObjectForm>
           </template>
@@ -203,6 +205,9 @@ const props = withDefaults(
       loading?: boolean;
       /** 2D 隐藏空普通分组；保留完整标签配置供快照解析及其他工作台使用。 */
       hideEmptyGroups?: boolean;
+      /** 受控工作台可关闭分组批量删除或对象重命名入口。 */
+      groupDeleteEnabled?: boolean;
+      objectRenameEnabled?: boolean;
     }
   >(),
   {
@@ -210,6 +215,8 @@ const props = withDefaults(
     objects: () => [],
     controlledView: undefined,
     loading: false,
+    groupDeleteEnabled: true,
+    objectRenameEnabled: true,
   },
 );
 
