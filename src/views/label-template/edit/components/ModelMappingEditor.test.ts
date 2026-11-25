@@ -81,7 +81,7 @@ afterEach(() => {
 });
 
 describe("模型标签对应关系", () => {
-  it("候选和已选项仅显示标签名，跨模型同名候选仍按各自 ID 提交", async () => {
+  it("候选和已选项显示标签名与模型名，跨模型同名候选按各自 ID 提交", async () => {
     const { host, state } = mountEditor();
     state.candidates = [
       { id: "101", name: "车辆", modelId: "1", modelName: "车辆检测" },
@@ -91,8 +91,8 @@ describe("模型标签对应关系", () => {
     await nextTick();
     await openSelect(host, 0);
     expect(visibleOptions().map((item) => item.textContent)).toEqual([
-      "车辆",
-      "车辆",
+      "车辆 (车辆检测)",
+      "车辆 (车辆分割)",
     ]);
     const input = host.querySelector<HTMLInputElement>(
       'input[role="combobox"]',
@@ -106,7 +106,7 @@ describe("模型标签对应关系", () => {
       { labelId: "car", modelLabelId: "201", modelLabelName: "车辆" },
     ]);
     expect(host.querySelector(".ant-select-selection-item")?.textContent).toBe(
-      "车辆",
+      "车辆 (车辆分割)",
     );
   });
 

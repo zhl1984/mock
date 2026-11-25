@@ -79,7 +79,7 @@ const chartOption = computed<EChartsOption>(() => {
     grid: { top: 44 },
     xAxis: {
       type: "category",
-      data: props.points.map((point) => point.date),
+      data: props.points.map((point) => point.slot ?? point.date),
       axisLabel: {
         formatter: (date: string) =>
           props.period === "month"

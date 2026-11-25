@@ -52,12 +52,9 @@ const enumTarget = computed(() =>
       )
     : undefined,
 );
-const enumOptions = computed(() =>
-  enumTarget.value?.options.map((value) => ({ label: value, value })),
-);
-// 数字仅用于控件内部，避免与任意模型属性字符串重名。
-const unknownValue = -1;
-
+function isReusableMappingValue(value: string) {
+  return value === "未知" || value.trim().toLowerCase() === "unknown";
+}
 /** 浏览另一个标签时重新定位其第一个属性。 */
 function selectLabel(id: string) {
   if (label.value?.id !== id) propertyId.value = undefined;
@@ -65,22 +62,29 @@ function selectLabel(id: string) {
 }
 /** 缺失的历史选项保留回显，同时允许改选。 */
 function attributeOptions(p: TemplateProperty) {
+  const selectedByOtherProperty = new Set(
+    (label.value?.properties ?? [])
+      .filter(
+        (item) =>
+          item.id !== p.id &&
+          typeof item.modelAttribute === "string" &&
+          !isReusableMappingValue(item.modelAttribute),
+      )
+      .map((item) => item.modelAttribute as string),
+  );
   const options: {
     value: string | number;
     label: string;
     disabled?: boolean;
   }[] = (candidate.value?.attributes ?? [])
     .filter((a) => a.valueType === p.type.toUpperCase())
-    .map((a) => ({ label: a.attributeName, value: a.attributeName }));
-  const allowUnknown = Boolean(
-    candidate.value && p.required && !options.length,
-  );
-  if (allowUnknown || p.modelAttribute === null)
-    options.push({
-      value: unknownValue,
-      label: m("unknown"),
-      disabled: !allowUnknown,
-    });
+    .map((a) => ({
+      label: a.attributeName,
+      value: a.attributeName,
+      disabled:
+        !isReusableMappingValue(a.attributeName) &&
+        selectedByOtherProperty.has(a.attributeName),
+    }));
   if (
     typeof p.modelAttribute === "string" &&
     !options.some((a) => a.value === p.modelAttribute)
@@ -91,6 +95,23 @@ function attributeOptions(p: TemplateProperty) {
       disabled: true,
     });
   return options;
+}
+function enumOptionsFor(optionId: string) {
+  const selectedByOtherOption = new Set(
+    (property.value?.options ?? [])
+      .filter(
+        (item) =>
+          item.id !== optionId &&
+          typeof item.modelValue === "string" &&
+          !isReusableMappingValue(item.modelValue),
+      )
+      .map((item) => item.modelValue as string),
+  );
+  return enumTarget.value?.options.map((value) => ({
+    label: value,
+    value,
+    disabled: !isReusableMappingValue(value) && selectedByOtherOption.has(value),
+  }));
 }
 /** 上级改选后移除旧枚举映射，保留选项定义及默认值。 */
 function remap(
@@ -117,16 +138,19 @@ function updateProperties(
     ),
   );
 }
-/** 未知与清空在草稿中分别为 null 和 undefined。 */
+/** 选择模型属性后更新草稿，清空选择则移除映射。 */
 function changeAttribute(p: TemplateProperty, value: SelectValue) {
   if (!label.value || props.disabled || !candidate.value) return;
   propertyId.value = p.id;
-  const next =
-    value === unknownValue
-      ? null
-      : typeof value === "string"
-        ? value
-        : undefined;
+  const next = typeof value === "string" ? value : undefined;
+  if (
+    next &&
+    !isReusableMappingValue(next) &&
+    label.value.properties.some(
+      (item) => item.id !== p.id && item.modelAttribute === next,
+    )
+  )
+    return;
   if (next !== p.modelAttribute)
     updateProperties(label.value.id, (item) =>
       item.id === p.id ? remap(item, next) : item,
@@ -135,6 +159,15 @@ function changeAttribute(p: TemplateProperty, value: SelectValue) {
 /** 每个模板枚举项独立映射，可只配置部分选项。 */
 function changeEnum(id: string, value: SelectValue) {
   if (!label.value || !enumTarget.value || props.disabled) return;
+  const next = typeof value === "string" ? value : undefined;
+  if (
+    next &&
+    !isReusableMappingValue(next) &&
+    property.value?.options?.some(
+      (item) => item.id !== id && item.modelValue === next,
+    )
+  )
+    return;
   updateProperties(label.value.id, (p) =>
     p.id === property.value?.id
       ? {
@@ -143,7 +176,7 @@ function changeEnum(id: string, value: SelectValue) {
             o.id === id
               ? {
                   ...o,
-                  modelValue: typeof value === "string" ? value : undefined,
+                  modelValue: next,
                 }
               : o,
           ),
@@ -159,6 +192,10 @@ const rows = computed(() => {
   const names = new Map(props.labels.map((label) => [label.id, label.name]));
   return props.labels.map((label) => {
     const options = props.candidates.map((candidate) => {
+      // 模型名用于区分同名标签，旧候选可能只有标签名。
+      const displayName = candidate.modelName
+        ? `${candidate.name} (${candidate.modelName})`
+        : candidate.name;
       const owner = props.mappings.find(
         (mapping) =>
           mapping.modelLabelId === candidate.id &&
@@ -169,10 +206,10 @@ const rows = computed(() => {
         value: candidate.id,
         label: owner
           ? t("labelTemplate.editor.matching.occupied", {
-              name: candidate.name,
+              name: displayName,
               label: names.get(owner.labelId),
             })
-          : candidate.name,
+          : displayName,
         disabled: Boolean(owner),
       };
     });
@@ -292,7 +329,7 @@ function handleChange(labelId: string, value: SelectValue) {
         @focusin="propertyId = p.id"
       >
         <button type="button" @click="propertyId = p.id">
-          {{ p.name }}<sup v-if="p.required">*</sup>（{{
+          {{ p.name }}（{{
             t("labelTemplate.editor.property.types." + p.type)
           }}）
         </button>
@@ -302,7 +339,7 @@ function handleChange(labelId: string, value: SelectValue) {
           :placeholder="m('propertyPlaceholder')"
           :disabled="disabled || !candidate"
           :options="attributeOptions(p)"
-          :value="p.modelAttribute === null ? unknownValue : p.modelAttribute"
+          :value="p.modelAttribute ?? undefined"
           @change="changeAttribute(p, $event)"
         />
       </div>
@@ -322,7 +359,7 @@ function handleChange(labelId: string, value: SelectValue) {
             :disabled="disabled"
             :placeholder="m('enumPlaceholder')"
             :value="o.modelValue"
-            :options="enumOptions"
+            :options="enumOptionsFor(o.id)"
             @change="changeEnum(o.id, $event)"
           />
         </div>
@@ -371,6 +408,7 @@ function handleChange(labelId: string, value: SelectValue) {
 }
 .mme-label-name {
   font-weight: 600;
+  padding-left: 0;
 }
 .mme-row button {
   background: transparent;
@@ -379,8 +417,8 @@ function handleChange(labelId: string, value: SelectValue) {
   color: inherit;
   cursor: pointer;
   overflow-wrap: anywhere;
-}
-.mme-row sup {
-  color: var(--dm-danger);
+  padding-left: 0;
+  display: flex;
+  align-items: center;
 }
 </style>

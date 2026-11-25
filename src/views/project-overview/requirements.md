@@ -9,7 +9,7 @@
 - 页头：标题「项目总览」、统计周期、刷新。
 - 区块标题「项目总览」，标题旁不附说明。
 - 项目状态分布：页面内环形图组件，绘制方式与数据总览一致。中心为各状态项目数合计。图例展示接口返回的状态：待开始、处理中、进行中、已完成、异常，并显示数量和百分比。“异常”对应接口状态 FAILED。
-- 项目进度分布：页面内柱状图组件，绘制方式与数据总览一致，标题为「项目进度分布」。横轴为风险项目、超期项目、即将到期项目、长期未收敛项目，柱顶显示数量。数量为 0 的类目仍显示 1px 矮柱，由公共柱状图 `barMinHeight` 处理，不在本页单独写最小高度。各项数量都为 0 时，Y 轴仍显示 0 到 5 共 6 条横向分割线，由公共坐标轴配置处理，不在本页单独写最大值。
+- 项目进度分布：横轴按接口顺序显示完成进度区间，蓝色柱体和柱顶数字表示项目数。零值沿用公共图表的 1px 矮柱和整数坐标轴。
 - 布局、页头间距、卡片内边距和双列间距与数据总览保持一致。窄屏改为单列。
 - 工作概览位于项目状态和进度卡片下方。标题「工作概览」，标题旁不附说明。标题与上方卡片的间距与数据总览各区块一致：上一区块下内边距 24px，本区块上内边距 22px。
 - 标注样本、审核样本各一张卡片。卡片上方展示汇总数，右侧图例对应下方分组柱。汇总数与图例的间距为 32px。图例色块与文字垂直居中，使用公共图表配置 `baseOption.legend`，不在本页单独写对齐。悬停提示只显示日期、系列名称和数量。汇总数等于各日数量之和。指标名称旁的说明图标展示下方口径，正式文案确定后只替换文案。当天标注样本柱宽 44px，审核样本柱宽 20px。近 7 天时，标注样本柱宽 20px，审核样本柱宽 10px。近 30 天日期点变密，两张图的柱宽都改为 3px，避免相邻日期的分组柱挤在一起。
@@ -86,14 +86,7 @@
 | 已完成 | COMPLETED  |
 | 异常   | FAILED     |
 
-数量和百分比使用接口 `statusDistribution`。百分比按接口数值保留两位小数并追加 `%`。进度四项没有百分比。
-
-| 进度项         | 接口字段       |
-| -------------- | -------------- |
-| 风险项目       | risk           |
-| 超期项目       | overdue        |
-| 即将到期项目   | dueSoon        |
-| 长期未收敛项目 | longUnfinished |
+状态数量和百分比使用接口 `statusDistribution`。百分比按接口数值保留两位小数并追加 `%`。进度图使用 `progressPercentageDistribution` 的区间标签 `label` 和项目数量 `count`。
 
 进度图悬停提示只显示名称和数量，不显示百分比。
 
@@ -209,7 +202,7 @@
 
 三个接口都在 `src/api/project-overview.ts`，处于联调期，请求配置 `redirectOnNotFound: false`。业务码不是 `0` 时按统一包装读取错误消息。页面不直接使用后端字段。
 
-- `GET /project-dashboard/projects`：项目状态分布和进度分布。查询参数 `window` 为 `DAY`、`WEEK` 或 `MONTH`。状态使用 `statusDistribution[].code/count/percentage`，进度使用 `progressDistribution` 的 `risk`、`overdue`、`dueSoon`、`longUnfinished`。
+- `GET /project-dashboard/projects`：项目状态分布和进度分布。查询参数 `window` 为 `DAY`、`WEEK` 或 `MONTH`。状态使用 `statusDistribution`，进度使用 `progressPercentageDistribution`。
 - `GET /project-dashboard/charts`：工作、效率和人员共 6 张图，`window` 必填。按日点使用 `points`：标注提交 `annotationSubmitCount`、返修提交 `rework_submit_count`、标注中 `annotation_in_progress_count`、审核提交 `qualitySubmitCount`、审核通过 `quality_pass_count`、复审通过 `recheck_pass_count`、审核拒绝 `qualityRejectCount`、自动通过 `auto_pass_count`、标注/审核效率 `annotationEfficiency`/`qualityEfficiency`、平均时长 `annotationAverageSeconds`/`qualityAverageSeconds`（接口说明单位为分钟/样本）、活跃人数 `annotation_active`/`quality_active`。近 30 天的横轴只展示日号，其余周期展示月-日。效率和时长字段返回 null 或 undefined（含字段缺失）时，在 API 层统一转换为 0，折线与悬停提示均按 0 展示；有效数值原样保留，没有日期点仍展示空图表。
 - `GET /project-dashboard/performance`：绩效表。`tab` 为 `ANNOTATION` 或 `QUALITY`，`startDate`、`endDate` 必填，分页 `pageNo`、`pageSize`。标注行读取 `annotation_sample`、`annotationSubmitCount`、`created_object_count`、`globalLabelCount` 及返修、被审核字段；审核行读取 `quality_sample`、`qualitySubmitCount`、`pass_sample`、`qualityPassCount`、`reject_sample`、`qualityRejectCount`、`qualityObjectCount`、`globalLabelCount` 及复检字段。时长、效率和通过率仍保留原始数值，单元格使用 `*Display`。
 - 展示文案由页面按 key 做国际化。
@@ -222,7 +215,7 @@
 - 进入页面会请求 `/project-dashboard/projects` 和 `/project-dashboard/charts`，默认窗口为 `WEEK`。绩效表再请求 `/project-dashboard/performance`，标注页签 `tab=ANNOTATION`，审核页签 `tab=QUALITY`。
 - 绩效概览默认展示标注表。成员列固定在左侧并居左，其余列居右。标注列表、字段管理器和 Excel 导出均不包含「结果准确率」。切换到审核后展示审核绩效，再切回标注时保留各自改过的日期区间和列显隐。
 - 绩效表使用表格自带导出按钮。下载文件包含全部列和已加载的全部行；分页时不是只有当前页。带单位的列在表头列名后用括号标出单位，页面表头不显示单位。文件名带当前页签的日期区间。
-- 状态图例为待开始、处理中、进行中、已完成、异常；进度分布为风险、超期、即将到期、长期未收敛。数量为 0 的进度柱仍显示 1px 矮柱。
+- 状态图例为待开始、处理中、进行中、已完成、异常；进度分布为 0-25%、25-50%、50-75%、75-99%、100%。数量为 0 的进度柱仍显示 1px 矮柱。
 - 标注样本、审核样本的提示中不出现百分比。近 30 天时这两张图的柱宽为 3px，当天分别为 44px 和 20px，近 7 天分别为 20px 和 10px。
 - 生产效率纵轴随两条序列峰值自适应并均分 5 段，低值不再固定上限 100，峰值必须可见；空序列或全零使用 0–5。生产效率提示不附加百分号，单位写在名称后，例如「标注效率(样本/小时)：100」。生产平均时长纵轴使用与生产效率相同的自适应算法，不再保留固定 15 的下限，提示保留原小数位，标注时长和审核时长的单位也写在名称后，例如「标注时长(分钟)：12.34」。
 - 标注活跃人数、审核活跃人数的纵轴分别为 0–18 和 0–12。近 30 天时这两张图的柱宽为 12px，当天为 44px，近 7 天为 28px。

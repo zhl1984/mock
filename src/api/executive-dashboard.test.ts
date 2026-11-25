@@ -301,10 +301,36 @@ describe("数据总览业务字段转换", () => {
         ],
       }),
     );
-    expect(await getDashboardTrendApi({ period: "7d" }, "day")).toEqual([
+    expect(await getDashboardTrendApi({ period: "7d" }, "week")).toEqual([
       { date: "2026-09-20", manual: 12, model: 0 },
       { date: "2026-09-21", manual: null, model: null },
     ]);
+  });
+
+  it("日趋势使用四小时时段的计数", async () => {
+    const date = "2026-11-24";
+    const slots = [
+      "00:00-04:00",
+      "04:00-08:00",
+      "08:00-12:00",
+      "12:00-16:00",
+      "16:00-20:00",
+      "20:00-24:00",
+    ];
+    httpMock.get.mockResolvedValueOnce(
+      success({
+        points: [{ date, slot: null, humanBoxCount: 15, modelBoxCount: 30 }],
+        timeSlotPoints: slots.map((slot, i) => ({
+          date,
+          slot,
+          humanBoxCount: i,
+          modelBoxCount: i * 2,
+        })),
+      }),
+    );
+    expect(await getDashboardTrendApi({ period: "7d" }, "day")).toEqual(
+      slots.map((slot, i) => ({ date, slot, manual: i, model: i * 2 })),
+    );
   });
 });
 

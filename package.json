@@ -21,6 +21,7 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@autolabeling/fe-libs": "1.0.3",
     "@tsparticles/engine": "3.9.1",
     "@tsparticles/interaction-external-repulse": "3.9.1",
     "@tsparticles/interaction-particles-links": "3.9.1",

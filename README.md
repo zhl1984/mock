@@ -37,12 +37,16 @@ Vite 安全修复基线为 `6.4.6`，继续使用现有 Vue/legacy 插件。升�
 
 ## 本地开发
 
+安装身份水印依赖 `@autolabeling/fe-libs` 前，将 GitLab 个人访问令牌（`api` 权限）或 Deploy Token（`read_package_registry` 权限）通过环境变量 `NPM_AUTH_TOKEN` 提供给 Yarn。GitLab CI 默认使用 `CI_JOB_TOKEN`。Registry 配置见 `.yarnrc.yml`，接入方法见 [身份水印技术方案](docs/architecture/identity-watermark.md)。
+
 场景通信 SDK 以固定文件名 IIFE 文件发布，外部通过普通 `<script>` 引入。接入方法见 [场景接入通讯](src/views/scenario-iframe/场景接入通讯.md)。
 
 ```bash
 yarn install
 yarn dev
 ```
+
+从 `fe-ui` 迁移后，如果运行中的 Vite 仍然尝试读取旧包路径，先停止开发服务，再运行 `yarn dev --force` 重建依赖预构建缓存。
 
 常用检查命令：
 

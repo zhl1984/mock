@@ -52,12 +52,17 @@ interface RisksDto {
   dueSoonProjectTotal?: number | null;
   nonConvergentProjectTotal?: number | null;
 }
+interface TrendPointDto {
+  date: string;
+  slot: string | null;
+  humanBoxCount?: number | null;
+  modelBoxCount?: number | null;
+}
 interface TrendDto {
-  points?: Array<{
-    date: string;
-    humanBoxCount?: number | null;
-    modelBoxCount?: number | null;
-  }> | null;
+  window: Uppercase<TrendPeriod>;
+  points?: TrendPointDto[] | null;
+  timeSlotPoints?: TrendPointDto[] | null;
+  statisticsUpdatedAt: string | null;
 }
 interface DashboardQueryDto {
   period: string;
@@ -258,13 +263,16 @@ export async function getDashboardTrendApi(
     "/executive-dashboard/production/trend",
     toQuery(query, window),
   );
-  if (!Array.isArray(data.points)) return [];
-  return data.points.flatMap((point) => {
-    // 没有日期的点无法定位横轴，丢弃而不补造日期。
+  const points = window === "day" ? data.timeSlotPoints : data.points;
+  if (!Array.isArray(points)) return [];
+  return points.flatMap((point) => {
     if (!point || typeof point.date !== "string" || !point.date) return [];
+    if (window === "day" && (typeof point.slot !== "string" || !point.slot))
+      return [];
     return [
       {
         date: point.date,
+        ...(window === "day" ? { slot: point.slot } : {}),
         manual: count(point.humanBoxCount),
         model: count(point.modelBoxCount),
       },
