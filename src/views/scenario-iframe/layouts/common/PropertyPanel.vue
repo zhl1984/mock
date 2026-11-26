@@ -161,7 +161,12 @@ function PropertyFields() {
     ...view,
     disabled: view.disabled || !permissions.value.annotation,
     onChange: (changes: Record<string, unknown>) => {
-      if (view !== props.controlledView || view.disabled || !permissions.value.annotation) return;
+      if (
+        view !== props.controlledView ||
+        view.disabled ||
+        !permissions.value.annotation
+      )
+        return;
       emit("change", changes);
     },
   });
@@ -219,9 +224,7 @@ const canCreateComment = computed(
   () => permissions.value.review && canComment.value,
 );
 /** 质检和查看只能读取属性；批注表单保留独立的编辑权限。 */
-const propertyDisabled = computed(
-  () => !permissions.value.annotation,
-);
+const propertyDisabled = computed(() => !permissions.value.annotation);
 
 // 接入模式在挂载时确定；受控入口不参与旧 2D 的消息与质检收集生命周期。
 const legacyMessaging: ScenarioLayoutMessageProps = props.controlledView
@@ -306,6 +309,11 @@ async function refillQualityIssue(target: QualityTarget, serial: number) {
       scope: "OBJECT",
       objectId: target.objectId,
       annotationIds: target.annotationIds,
+      // 2D 画布 ID 与批注接口使用的框主键不同。
+      annotationObjectId:
+        route.params.scenarioType === "2d"
+          ? toPositiveInteger(target.annotationObjectId)
+          : undefined,
     });
     if (!matched || serial !== refillSerial) return;
     currentIssueId.value = matched.id;

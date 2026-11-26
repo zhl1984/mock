@@ -15,6 +15,10 @@ client.removeIframe(qualityFrame);
 
 ## 保存意见，再确认审核
 
+联调 2D 对象批注时，用带后端 `annotationObjectId` 的已保存框新增一条意见，再次打开同一个框应回填已有正文和级别。修改保存应更新同一条问题；审核归档后可在历史中查看。
+
+联调审核后的编辑入口时，通过或驳回成功应停在当前样本。点击「编辑」后检查 iframe URL 中的 `taskMode=QUALITY&itemMode=1&reviewCommentEdit=1`，再打开样本或对象批注。旧审核结果继续显示在历史中；保存以现有意见接口结果为准。
+
 ```js
 try {
   // 先检查全部回执，再依次保存；中途失败不回滚已保存项。
