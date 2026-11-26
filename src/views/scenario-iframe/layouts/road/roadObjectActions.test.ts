@@ -15,7 +15,11 @@ let labelsEmbedded = true;
 vi.mock("vue-router", () => ({
   useRoute: () => ({
     params: { taskId: "task-1", itemId: "item-1" },
-    query: { mode: "annotation", panel: labelsEmbedded ? "labels" : undefined },
+    query: {
+      taskMode: "ANNOTATION",
+      itemMode: "1",
+      panel: labelsEmbedded ? "labels" : undefined,
+    },
   }),
 }));
 vi.mock("@/utils", async () => {
