@@ -191,7 +191,9 @@ describe("ScenarioMessageClient annotation state", () => {
   });
 
   it("preserves explicit URL context and fills only missing parameters", () => {
-    const client = new ScenarioMessageClient();
+    const client = new ScenarioMessageClient({
+      params: { taskMode: "REWORK", itemMode: 0 },
+    });
     clients.push(client);
     client.setContext({ theme: "dark", locale: "en-US" });
     const iframe = client.createIframe(
@@ -203,11 +205,14 @@ describe("ScenarioMessageClient annotation state", () => {
     expect(url.searchParams.get("locale")).toBe("en-US");
     expect(url.searchParams.get("layoutId")).toBe("label-panel");
     expect(url.hash).toBe("#details");
-    const explicit = client.createIframe("/panel?locale=zh-CN", {
+    expect(url.searchParams.get("taskMode")).toBe("REWORK");
+    expect(url.searchParams.get("itemMode")).toBe("0");
+    const explicit = client.createIframe("/panel?locale=zh-CN&itemMode=1", {
       type: "label",
     });
     expect(new URL(explicit.src).searchParams.get("theme")).toBe("dark");
     expect(new URL(explicit.src).searchParams.get("locale")).toBe("zh-CN");
+    expect(new URL(explicit.src).searchParams.get("itemMode")).toBe("1");
   });
 
   it("forwards platform state as a business message without caching it", () => {

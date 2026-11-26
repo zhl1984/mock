@@ -19,7 +19,7 @@ import {
 } from "../../config";
 
 vi.mock("vue-router", () => ({
-  useRoute: () => ({ query: { mode: "annotation" } }),
+  useRoute: () => ({ query: { taskMode: "ANNOTATION", itemMode: "1" } }),
 }));
 vi.mock("@/utils", async () => {
   const { lodashUtils } = await import("@/utils/lodash");

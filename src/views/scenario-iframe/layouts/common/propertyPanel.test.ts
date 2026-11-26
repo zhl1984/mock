@@ -18,8 +18,8 @@ const captured = vi.hoisted(() => ({ attrs: {} as Record<string, unknown> }));
 vi.mock("@/views/scenario-iframe/api", () => ({ scenarioIframeApi: {} }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({
-    params: { taskId: "1", itemId: "2" },
-    query: { mode: "annotation" },
+    params: { scenarioType: "health", taskId: "1", itemId: "2" },
+    query: { mode: "quality", taskMode: "ANNOTATION", itemMode: "1" },
   }),
 }));
 vi.mock("@/stores/theme", () => ({ useThemeStore: () => ({ isDark: false }) }));
@@ -85,8 +85,10 @@ describe("公共属性面板兼容入口", () => {
     expect(input.value).toBe("1");
 
     // 使用真实输入控件触发删除，防止空值回退再次阻断连续改名。
+    input.dispatchEvent(new Event("focus"));
     input.value = "";
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("blur"));
     await nextTick();
     expect(input.value).toBe("");
     expect(change).toHaveBeenLastCalledWith({
@@ -95,8 +97,10 @@ describe("公共属性面板兼容入口", () => {
       objectName: "",
     });
 
+    input.dispatchEvent(new Event("focus"));
     input.value = "新名称";
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("blur"));
     await nextTick();
     expect(input.value).toBe("新名称");
     expect(change).toHaveBeenLastCalledWith({

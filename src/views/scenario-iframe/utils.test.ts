@@ -12,11 +12,16 @@ describe("scenario URL task context", () => {
         "/scenario-iframe/health/task%201/item%202?taskId=query&mode=quality&token=hidden",
         { itemId: "configured" },
       ),
-    ).toEqual({ taskId: "query", itemId: "configured", mode: "quality" });
+    ).toEqual({ taskId: "query", itemId: "configured" });
   });
   it("不猜测外部场景路径，缺失字段保持缺失", () => {
+    expect(parseScenarioParams("/?taskMode=QUALITY&itemMode=0")).toEqual({
+      taskMode: "QUALITY",
+      itemMode: "0",
+    });
+    expect(parseScenarioParams("/?itemMode=1")).toEqual({ itemMode: "1" });
+    expect(parseScenarioParams("/?taskMode=unknown&itemMode=")).toEqual({});
     expect(parseScenarioParams("/external/task/item?mode=view")).toEqual({
-      mode: "view",
     });
   });
 });

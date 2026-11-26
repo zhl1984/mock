@@ -16,10 +16,17 @@ const props = withDefaults(
     events?: ChartEventHandlers;
     /** true 展示空状态；false（默认）渲染图表，即使数据为空。 */
     showEmpty?: boolean;
+    /** 首次可见且有数据时播放入场动画。 */
+    animateOnFirstVisible?: boolean;
     /** 空状态文案；未传时使用「暂无数据」。 */
     emptyText?: string;
   }>(),
-  { showEmpty: false, events: undefined, emptyText: undefined },
+  {
+    animateOnFirstVisible: true,
+    showEmpty: false,
+    events: undefined,
+    emptyText: undefined,
+  },
 );
 
 const { t } = useI18n();
@@ -35,6 +42,7 @@ const emptyDescription = computed(
 const { containerRef, getInstance, resize } = useEcharts(
   mergedOption,
   () => props.events,
+  props.animateOnFirstVisible ? () => !props.showEmpty : undefined,
 );
 
 // 从空状态切回画布后补一次 resize，避免隐藏态把实例尺寸留在 0。

@@ -93,7 +93,11 @@
           <ScenarioQcHistory
             v-else-if="reviewEnabled"
             review-mode
-            :review-current="reviewCurrent"
+            :review-current="
+              !permissions.review && reviewCurrent
+                ? { ...reviewCurrent, editable: false }
+                : reviewCurrent
+            "
             :review-groups="reviewGroups"
             @select-review="handleReviewSelect"
             @delete-review="handleReviewDelete"
@@ -130,6 +134,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { getPanelPermissions } from "./permissions";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
@@ -225,6 +230,7 @@ const emit = defineEmits<{
 
 const ScenarioQcHistory = SCENARIO_TEMPLATE_COMPONENTS["qc-history"];
 const route = useRoute();
+const permissions = computed(() => getPanelPermissions(route));
 const keyword = ref("");
 let reviewKeywordTimer = 0;
 const search = computed(() => keyword.value.trim().toLocaleLowerCase());
@@ -409,7 +415,8 @@ function handleReviewSelect(
   }
   if (row.scope === "SAMPLE") {
     // 正在审核的样本行把已展示的正文交给弹窗，避免弹窗再查失败时打开空白表单。
-    if (source === "current") emit("sample-comment", currentSampleDraft(row));
+    if (source === "current" && canOpenSampleComment.value)
+      emit("sample-comment", currentSampleDraft(row));
     return;
   }
   emit("review-select", { row, openProperty: source === "current" });
@@ -417,6 +424,12 @@ function handleReviewSelect(
 
 /** 删除正在审核的问题由接入方调用接口，公共面板不直接改列表。 */
 function handleReviewDelete(row: QualityReviewRow) {
+  if (
+    !permissions.value.review ||
+    !props.reviewCurrent?.editable ||
+    !props.reviewCurrent.issues.some((issue) => issue.id === row.id)
+  )
+    return;
   emit("review-delete", row);
 }
 
@@ -463,9 +476,15 @@ onBeforeUnmount(() => {
   window.clearTimeout(reviewKeywordTimer);
 });
 
-/** 质检模式提供样本批注入口，由宿主打开弹窗。 */
+/** 2D 保留批注入口及只读回填，其他受控历史沿用 v0.9 的限制。 */
+const canOpenSampleComment = computed(
+  () =>
+    permissions.value.comment &&
+    (route.params.scenarioType === "2d" ||
+      props.reviewCurrent?.editable !== false),
+);
 const sampleCommentVisible = computed(
-  () => props.showSampleComment && route.query.mode === "quality",
+  () => props.showSampleComment && canOpenSampleComment.value,
 );
 
 /** 请求宿主关闭当前质检历史 iframe。 */

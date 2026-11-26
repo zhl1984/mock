@@ -12,7 +12,7 @@ import type {
 
 const route = vi.hoisted(() => ({
   params: { itemId: "item" },
-  query: { mode: "quality" },
+  query: { taskMode: "QUALITY", itemMode: "1" },
 }));
 vi.mock("vue-router", async (original) => ({
   ...(await original<typeof import("vue-router")>()),
@@ -232,7 +232,7 @@ it("未提供受控会话仍注册旧 collector，历史 items/select 契约不�
   });
   await settle();
   history.root
-    .querySelector<HTMLButtonElement>('[aria-label="查看质检记录"]')!
+    .querySelector<HTMLButtonElement>(`[aria-label="${i18n.global.t("scenarioQuality.viewHistory")}"]`)!
     .click();
   expect(select).toHaveBeenCalledWith(
     expect.objectContaining({ qcId: record.qcId }),
@@ -260,7 +260,7 @@ it("历史分页使用数据源总数，详情始终可读，定位由回调返�
     10,
   );
   panel.root
-    .querySelector<HTMLButtonElement>('[aria-label="查看质检记录"]')!
+    .querySelector<HTMLButtonElement>(`[aria-label="${i18n.global.t("scenarioQuality.viewHistory")}"]`)!
     .click();
   await settle();
   expect(panel.root.querySelector("textarea")!.disabled).toBe(true);
@@ -300,7 +300,7 @@ it("定位成功使用一次性成功消息，不在详情内容区追加状态�
   });
   await settle();
   panel.root
-    .querySelector<HTMLButtonElement>('[aria-label="查看质检记录"]')!
+    .querySelector<HTMLButtonElement>(`[aria-label="${i18n.global.t("scenarioQuality.viewHistory")}"]`)!
     .click();
   await settle();
   click(panel.root, "定位对象");
@@ -331,11 +331,11 @@ it("历史刷新失败可重试，切换会话不接受迟到列表", async () =
   await settle();
   expect(panel.root.textContent).not.toContain(record.content);
   expect(panel.root.textContent).not.toContain("模拟查询失败");
-  expect(panel.root.textContent).not.toContain("当前没有质检历史记录");
+  expect(panel.root.textContent).not.toContain(i18n.global.t("scenarioQuality.noHistory"));
   expect(message.error).toHaveBeenCalledWith("模拟查询失败");
   click(panel.root, "刷新");
   await settle();
-  expect(panel.root.textContent).toContain("当前没有质检历史记录");
+  expect(panel.root.textContent).toContain(i18n.global.t("scenarioQuality.noHistory"));
 });
 
 it("正文校验阻止空写入，合法意见成功回传原记录且不重复保存", async () => {
@@ -410,7 +410,7 @@ it("只读历史允许定位，返回列表后迟到定位不污染另一条已�
   });
   await settle();
   panel.root
-    .querySelector<HTMLButtonElement>('[aria-label="查看质检记录"]')!
+    .querySelector<HTMLButtonElement>(`[aria-label="${i18n.global.t("scenarioQuality.viewHistory")}"]`)!
     .click();
   await settle();
   click(panel.root, "定位对象");
@@ -418,7 +418,7 @@ it("只读历史允许定位，返回列表后迟到定位不污染另一条已�
   click(panel.root, "返回历史");
   await settle();
   panel.root
-    .querySelectorAll<HTMLButtonElement>('[aria-label="查看质检记录"]')[1]!
+    .querySelectorAll<HTMLButtonElement>(`[aria-label="${i18n.global.t("scenarioQuality.viewHistory")}"]`)[1]!
     .click();
   await settle();
   finish({ sessionId: "s1", requestId: "r1", status: "success" });

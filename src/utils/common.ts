@@ -62,10 +62,8 @@ export interface ScenarioWorkbenchParams {
   taskId: string | number;
   itemId: string | number;
   /** 任务类型；审核任务传 review，标注任务传 annotation。 */
-  taskType: ScenarioWorkbenchTaskType;
-  /** 未传或无对应模式时不写入 mode。 */
+  taskType?: ScenarioWorkbenchTaskType;
   status?: ScenarioWorkbenchStatus;
-  /** 当前样本状态；待返修时 mode 固定为 re。 */
   sampleStatus?: ScenarioWorkbenchSampleStatus;
 }
 
@@ -80,26 +78,6 @@ function isHandledHttpError(error: unknown): boolean {
   return Boolean(
     error && typeof error === "object" && "status" in error && error.status,
   );
-}
-
-/**
- * 解析工作台 mode。
- * 待返修样本固定为 re，覆盖任务级只读或质检模式。
- * 其余：审核进行中为 qc；标注进行中不传 mode；待开始与已完成均为只读。
- */
-function resolveWorkbenchMode(
-  taskType: ScenarioWorkbenchTaskType,
-  status?: ScenarioWorkbenchStatus,
-  sampleStatus?: ScenarioWorkbenchSampleStatus,
-): string | undefined {
-  // 样本待返修时进入返修模式，直接用业务状态判断，不再沿用任务状态对应的 qc 或 readonly。
-  if (sampleStatus === "reworking") return "re";
-  const modeByStatus: Record<ScenarioWorkbenchStatus, string> =
-    taskType === "review"
-      ? { pending: "readonly", inProgress: "qc", completed: "readonly" }
-      : { pending: "readonly", inProgress: "", completed: "readonly" };
-  const mode = status ? modeByStatus[status] : undefined;
-  return mode || undefined;
 }
 
 /**
@@ -120,17 +98,7 @@ export async function goToScenarioWorkbench(
   const url = new URL(workbenchUrl, window.location.origin);
   const taskId = String(params.taskId);
   const itemId = String(params.itemId);
-  /** 标注与审核统一写入 taskId，由 taskType 区分任务类型。 */
   url.searchParams.set("taskId", taskId);
-  /** 查询串直接写入页面业务取值，不再映射为工作台协议编码。 */
-  url.searchParams.set("taskType", params.taskType);
-  // sampleStatus 只参与 mode 判断，不写入查询串。
-  const mode = resolveWorkbenchMode(
-    params.taskType,
-    params.status,
-    params.sampleStatus,
-  );
-  if (mode) url.searchParams.set("mode", mode);
 
   if (designerCode === ScenarioDesignerCode.PointCloud3D) {
     url.searchParams.set("clipId", itemId);
@@ -139,7 +107,6 @@ export async function goToScenarioWorkbench(
   }
 
   url.searchParams.set("itemId", itemId);
-  // 2D 工作台沿用上方任务类型和模式判断，再携带样本 ID 打开配置入口。
   if (designerCode === ScenarioDesignerCode.Image2D) {
     window.open(url.toString(), "_blank", "noopener,noreferrer");
     return;

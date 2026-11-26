@@ -62,8 +62,15 @@
           class="rpc-labels"
           :controlled-view="labelPanelView"
           :disabled="disabled"
-          compact
+          :group-delete-enabled="!labelsEmbedded"
+          :object-rename-enabled="!labelsEmbedded"
+          @close="handleCloseLabels"
         >
+          <template v-if="!labelsEmbedded" #header>
+            <h3 class="rpc-heading pd-12 font-base font-bold">
+              {{ $t("scenarioIframeLayout.annotationObjects") }}
+            </h3>
+          </template>
           <template #label-prefix="{ item }">
             <span
               v-if="getLabelColor(item.id)"
@@ -72,13 +79,19 @@
               aria-hidden="true"
             />
           </template>
+          <template v-if="labelsEmbedded" #object-suffix="{ item }">
+            <span
+              v-if="isModelObject(item.id)"
+              class="rpc-object-source font-xxs"
+              >{{ $t("scenarioIframeLayout.objectSourceAi") }}</span
+            >
+            <span
+              v-else
+              class="rpc-object-source rpc-object-source--human font-xxs"
+              >{{ $t("scenarioIframeLayout.objectSourceHuman") }}</span
+            >
+          </template>
           <template #before>
-            <ResultSourcePanel
-              v-if="resultFilters"
-              :filters="resultFilters"
-              :disabled="resultFiltersDisabled"
-              @change="changeResultFilters"
-            />
             <details
               v-if="state.classifications?.length"
               class="rpc-classifications"
@@ -100,9 +113,6 @@
               </template>
               <a-empty v-else :description="$t('scenarioRoad.noAttributes')" />
             </details>
-            <h3 class="rpc-heading pd-12 font-base">
-              {{ $t("scenarioRoad.labels") }}
-            </h3>
           </template>
         </CommonLabelPanel>
         <section
@@ -192,7 +202,6 @@ import CommonLabelPanel from "../common/LabelPanel.vue";
 import CommonPropertyPanel from "../common/PropertyPanel.vue";
 import ScenarioPropertyForm from "../../templates/PropertyForm.vue";
 import RoadPropertyPanel from "./PropertyPanel.vue";
-import ResultSourcePanel from "./ResultSourcePanel.vue";
 import type { ScenarioLayoutMessageProps } from "../../type";
 import type { RoadAction, RoadIntent } from "./types";
 import { useRoadPanel } from "./useRoadPanel";
@@ -200,6 +209,7 @@ import { useRoadPanel } from "./useRoadPanel";
 const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
   (event: "label-ready"): void;
+  (event: "close"): void;
   (event: "road-intent", intent: RoadIntent): void;
 }>();
 const {
@@ -208,9 +218,6 @@ const {
   activeSchema,
   view: labelPanelView,
   propertyChange,
-  resultFilters,
-  resultFiltersDisabled,
-  changeResultFilters,
   mock,
   mockEnabled,
   readOnly,
@@ -229,6 +236,24 @@ const {
 const themeStore = useThemeStore();
 const route = useRoute();
 const globalExpanded = ref(false);
+const labelsEmbedded = computed(() => route.query.panel === "labels");
+/** 标注对象栏由宿主管理显隐，关闭时保留当前 iframe。 */
+function handleCloseLabels() {
+  if (labelsEmbedded.value) emit("close");
+}
+// 来源读取当前帧快照，旧宿主未提供来源时按人工展示。
+const modelObjectIds = computed(
+  () =>
+    new Set(
+      state.value?.objects
+        .filter((item) => item.sourceType === "MODEL")
+        .map((item) => item.id),
+    ),
+);
+/** 根据对象 ID 判断是否为模型预标注。 */
+function isModelObject(id: string | number) {
+  return modelObjectIds.value.has(id);
+}
 /** 切换底部分区的展开状态，内容在标题下方显示，不改变全局标签选择。 */
 function toggleGlobalLabels() {
   globalExpanded.value = !globalExpanded.value;
@@ -414,7 +439,34 @@ function handleSubmit() {
 .rpc-label-column .rpc-labels {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* PC 复用公共名称搜索，原型里的漏斗暂未定义筛选规则。 */
+.rpc-labels :deep(.slp-filter-button) {
+  display: none;
+}
+.rpc-object-source {
+  flex: 0 0 auto;
+  color: var(--dm-primary);
+  font-weight: 600;
+  line-height: 16px;
+}
+.rpc-object-source--human {
+  color: var(--dm-success);
+}
+.rpc-panel--embedded .rpc-labels :deep(.slp-header) {
+  flex-basis: 48px;
+  padding: 0 8px 0 12px;
+  border-color: var(--dm-border);
+}
+.rpc-panel--embedded .rpc-labels :deep(.slp-toolbar) {
+  padding: 8px 12px;
+  border-color: var(--dm-border);
+}
+.rpc-panel--embedded .rpc-labels :deep(.slp-search) {
+  height: 32px;
 }
 .rpc-label-color {
   display: inline-block;
@@ -508,11 +560,6 @@ function handleSubmit() {
 }
 .rpc-panel--embedded {
   overflow: hidden;
-}
-.rpc-panel--embedded .road-result-source {
-  border: 0;
-  border-bottom: 1px solid var(--dm-border);
-  border-radius: 0;
 }
 .rpc-panel--embedded .rpc-heading {
   font-weight: 600;

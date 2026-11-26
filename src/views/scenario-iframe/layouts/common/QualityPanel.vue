@@ -38,6 +38,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { getPanelPermissions } from "./permissions";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { CloseOutlined } from "@ant-design/icons-vue";
@@ -76,6 +77,7 @@ const emit = defineEmits<{
 
 const ScenarioQcForm = SCENARIO_TEMPLATE_COMPONENTS.qc;
 const route = useRoute();
+const permissions = computed(() => getPanelPermissions(route));
 const { t } = useI18n();
 
 /** 显式数据源/记录即隔离旧收集流程，未就绪不能回落成旧样本评论。 */
@@ -85,8 +87,8 @@ const controlled = computed(() =>
 /** 查看模式和权限独立于属性面板只读；保存中禁止改变已提交正文。 */
 const viewOnly = computed(
   () =>
+    !permissions.value.review ||
     Boolean(props.record) ||
-    route.query.mode === "view" ||
     (controlled.value && !props.session?.canCreate),
 );
 const frozenSession = ref<QualitySession>();
@@ -127,7 +129,7 @@ watch(
     () =>
       controlled.value
         ? ""
-        : `${route.query.mode}:${route.query.qualityTarget}:${itemId.value}`,
+        : `${route.query.taskMode}:${route.query.itemMode}:${route.query.qualityTarget}:${itemId.value}`,
   ],
   () => {
     operation += 1;

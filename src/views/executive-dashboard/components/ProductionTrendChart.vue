@@ -131,7 +131,11 @@ const chartOption = computed<EChartsOption>(() => {
     <div class="ptc-chart">
       <a-spin v-if="loading" />
       <a-alert v-else-if="error" type="error" :message="error" show-icon />
-      <DmCharts v-else :option="chartOption" :show-empty="isEmpty" />
+      <DmCharts
+        v-show="!loading && !error"
+        :option="chartOption"
+        :show-empty="isEmpty"
+      />
     </div>
   </div>
 </template>

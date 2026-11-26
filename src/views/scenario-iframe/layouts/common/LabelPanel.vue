@@ -63,7 +63,7 @@
           :expanded-keys="searchExpandedKeys"
           object-actions
           :multiple="searching || !controlledView"
-          :delete-enabled="!!controlledView"
+          :delete-enabled="deleteEnabled && !!controlledView && groupDeleteEnabled"
           :disabled="disabled"
           v-on="labelEvents"
         >
@@ -85,7 +85,7 @@
               v-bind="getObjectProps(label.id)"
               visibility-enabled
               :delete-enabled="deleteEnabled"
-              :rename-enabled="!!controlledView"
+              :rename-enabled="deleteEnabled && !!controlledView && objectRenameEnabled"
               :disabled="disabled"
               v-on="objectEvents"
               @property-edit="handlePropertyEdit"
@@ -108,20 +108,22 @@
                   @active="handleAnnotationActive"
                   @delete="handleAnnotationDelete"
                 />
-                <template v-else-if="!controlledView">
-                  <span
-                    v-if="item.sourceType === 'MODEL'"
-                    class="slp-object-source font-xxs"
-                  >
-                    {{ $t("scenarioIframeLayout.objectSourceAi") }}
-                  </span>
-                  <span
-                    v-else-if="item.sourceType === 'HUMAN'"
-                    class="slp-object-source slp-object-source--human font-xxs"
-                  >
-                    {{ $t("scenarioIframeLayout.objectSourceHuman") }}
-                  </span>
-                </template>
+                <slot v-else name="object-suffix" :item="item">
+                  <template v-if="!controlledView">
+                    <span
+                      v-if="item.sourceType === 'MODEL'"
+                      class="slp-object-source font-xxs"
+                    >
+                      {{ $t("scenarioIframeLayout.objectSourceAi") }}
+                    </span>
+                    <span
+                      v-else-if="item.sourceType === 'HUMAN'"
+                      class="slp-object-source slp-object-source--human font-xxs"
+                    >
+                      {{ $t("scenarioIframeLayout.objectSourceHuman") }}
+                    </span>
+                  </template>
+                </slot>
               </template>
             </ScenarioObjectForm>
           </template>
@@ -172,6 +174,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { getPanelPermissions } from "./permissions";
 import { useRoute } from "vue-router";
 import {
   CloseCircleOutlined,
@@ -203,6 +206,9 @@ const props = withDefaults(
       loading?: boolean;
       /** 2D 隐藏空普通分组；保留完整标签配置供快照解析及其他工作台使用。 */
       hideEmptyGroups?: boolean;
+      /** 受控工作台可关闭分组批量删除或对象重命名入口。 */
+      groupDeleteEnabled?: boolean;
+      objectRenameEnabled?: boolean;
     }
   >(),
   {
@@ -210,6 +216,8 @@ const props = withDefaults(
     objects: () => [],
     controlledView: undefined,
     loading: false,
+    groupDeleteEnabled: true,
+    objectRenameEnabled: true,
   },
 );
 
@@ -217,9 +225,11 @@ const emit = defineEmits<LabelPanelEmit>();
 
 // 接入模式在挂载时固定：受控面板不创建旧状态、不注册旧消息或自动保存。
 // 旧入口在此注册 ACTIVE_FRAMEID_SYNC；未收到帧号时仍展示全量对象，供其他场景复用。
+const route = useRoute();
+const permissions = computed(() => getPanelPermissions(route));
 const legacy = props.controlledView
   ? undefined
-  : useLabelPanelState(props, emit);
+  : useLabelPanelState(props, emit, () => permissions.value.annotation);
 // 两种协议共享下方模板编排，旧默认分组、固定对象和操作保持原样。
 const labelId = computed(
   () => props.controlledView?.labelId ?? legacy?.labelId.value ?? null,
@@ -362,16 +372,16 @@ function handleAnnotationDelete(value: {
   objectId: string | number;
   annotationId: string | number;
 }) {
+  if (annotationDeleteDisabled.value) return;
   props.controlledView?.objectEvents["annotation-delete"](value);
   legacy?.handleAnnotationDelete(value);
 }
 
 const ScenarioLabelForm = SCENARIO_TEMPLATE_COMPONENTS.label;
 const ScenarioObjectForm = SCENARIO_TEMPLATE_COMPONENTS.object;
-const route = useRoute();
 /** 删除属于标注编辑能力，质检和查看模式均不显示危险操作。 */
 const deleteEnabled = computed(
-  () => !!props.controlledView || route.query.mode === "annotation",
+  () => permissions.value.annotation,
 );
 /** 对象下框的删除与对象删除同一规则，质检模式只保留选中。 */
 const annotationDeleteDisabled = computed(

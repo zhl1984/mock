@@ -9,7 +9,11 @@ import type { QualityHistoryItem } from "../../templates/qualityComment";
 import type { QualityDataSource, QualitySession } from "./qualitySession";
 
 const route = vi.hoisted(() => ({
-  query: { mode: "quality" },
+  query: {
+    mode: "quality",
+    taskMode: "QUALITY" as string | undefined,
+    itemMode: "1",
+  },
   params: { scenarioType: "", taskId: "1", itemId: "2" },
 }));
 const getTaskInfo = vi.hoisted(() => vi.fn());
@@ -83,7 +87,8 @@ function namedButton(root: HTMLElement, label: string) {
 }
 
 beforeEach(() => {
-  route.query.mode = "quality";
+  route.query.taskMode = "QUALITY";
+  route.query.itemMode = "1";
   route.params.scenarioType = "";
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -99,6 +104,8 @@ afterEach(() => {
 });
 
 it("旧 items 模式保留上游样本批注入口", async () => {
+  route.params.scenarioType = "2d";
+  route.query.taskMode = undefined;
   const sampleComment = vi.fn();
   const root = mount({
     showSampleComment: true,
@@ -109,15 +116,22 @@ it("旧 items 模式保留上游样本批注入口", async () => {
   expect(sampleComment).toHaveBeenCalledOnce();
 });
 
-it.each(["UNREVIEWED", "REWORK_REVIEW", "REVIEWED"])(
-  "2D 质检样本 %s 可填写样本和对象批注",
-  async (itemStatus) => {
-    route.params.scenarioType = "2d";
+it.each([
+  { scenarioType: "2d", itemStatus: "UNREVIEWED", closesOnSave: false },
+  { scenarioType: "2d", itemStatus: "REWORK_REVIEW", closesOnSave: false },
+  { scenarioType: "2d", itemStatus: "REVIEWED", closesOnSave: false },
+  { scenarioType: "health", itemStatus: "UNREVIEWED", closesOnSave: true },
+])(
+  "$scenarioType 质检样本 $itemStatus 保存批注后遵循各自的面板行为",
+  async ({ scenarioType, itemStatus, closesOnSave }) => {
+    route.params.scenarioType = scenarioType;
+    route.query.itemMode = scenarioType === "2d" ? "0" : "1";
     getTaskInfo.mockClear().mockResolvedValue({
       samples: [{ itemId: 2, itemName: "样本", itemStatus, editable: false }],
     });
     saveQualityIssue.mockClear().mockResolvedValue(21);
     const sampleComment = vi.fn();
+    const closePropertyPanel = vi.fn();
     const history = mount({
       showSampleComment: true,
       onSampleComment: sampleComment,
@@ -136,6 +150,7 @@ it.each(["UNREVIEWED", "REWORK_REVIEW", "REVIEWED"])(
             annotationObjectId: 1,
           },
         },
+        onClose: closePropertyPanel,
       },
       PropertyPanel,
     );
@@ -163,6 +178,8 @@ it.each(["UNREVIEWED", "REWORK_REVIEW", "REVIEWED"])(
         description: "请核对对象",
       }),
     );
+    expect(closePropertyPanel).toHaveBeenCalledTimes(closesOnSave ? 1 : 0);
+    if (!closesOnSave) expect(textarea?.value).toBe("");
   },
 );
 
@@ -202,7 +219,9 @@ it("正在审核的样本批注打开弹窗时带上已有正文", async () => {
   });
 });
 
-it("正在审核不可编辑时点击样本行仍传递正文和只读权限", async () => {
+it("2D 正在审核不可编辑时仍保留入口并传递只读批注", async () => {
+  route.params.scenarioType = "2d";
+  route.query.itemMode = "0";
   const sampleComment = vi.fn();
   const root = mount({
     showSampleComment: true,
@@ -217,6 +236,7 @@ it("正在审核不可编辑时点击样本行仍传递正文和只读权限", a
   });
   await settle();
   namedButton(root, i18n.global.t("scenarioQuality.viewHistory"))!.click();
+  expect(namedButton(root, "样本批注")).toBeDefined();
   expect(sampleComment).toHaveBeenCalledWith({
     id: 6101,
     description: "请核对样本",
@@ -265,7 +285,7 @@ it("样本批注默认关闭且查看模式不开放新增入口", async () => {
   const defaultRoot = mount({});
   await settle();
   expect(namedButton(defaultRoot, "样本批注")).toBeUndefined();
-  route.query.mode = "view";
+  route.query.taskMode = "READONLY";
   const viewRoot = mount({ showSampleComment: true });
   await settle();
   expect(namedButton(viewRoot, "样本批注")).toBeUndefined();

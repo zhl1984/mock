@@ -641,6 +641,12 @@
         "event": "label-ready"
       },
       {
+        "type": "LABEL_PANEL_CLOSE",
+        "target": "scenario",
+        "payload": "无载荷；宿主收起对象栏并保留 iframe。",
+        "event": "close"
+      },
+      {
         "type": "ROAD_PANEL_INTENT",
         "target": "scenario",
         "payload": "{ context: { taskId, itemId, frameId, revision }, action }；点击对象发送 select-object，编辑属性发送 open-object-properties { objectId }。前者只选择，后者由宿主校验并展开属性，只读可查看。",

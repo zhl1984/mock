@@ -7,98 +7,172 @@ import {
   ref,
   watch,
 } from "vue";
-import { UploadOutlined } from "@ant-design/icons-vue";
+import { DownOutlined } from "@ant-design/icons-vue";
 import { message, type FormInstance, type UploadFile } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
 import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave } from "vue-router";
 import {
-  createDatasetImportApi,
-  getDatasetUploadSessionApi,
   getDatasetTypesApi,
+  type DatasetImportMethod,
   type DatasetTypeOption,
-  type DatasetUploadSessionSummary,
 } from "@/api/dataset";
-import { hashFile } from "@/composables/upload/file-hash";
-import { useUpload } from "@/composables/upload";
+import { useScenarioStore } from "@/stores/scenario";
+import DatasetBrowserUpload from "./DatasetBrowserUpload.vue";
+import { useDatasetImport } from "./useDatasetImport";
+import DatasetObjectStorageField from "./DatasetObjectStorageField.vue";
 import {
-  buildDatasetImportInput,
-  buildDatasetPreparationKey,
-  createClientRequestId,
   getAllowedDatasetFileExtensions,
+  getDatasetTypeOptions,
   getDefaultDatasetFormat,
   isDatasetFileExtensionAllowed,
   isDatasetFileSizeAllowed,
+  normalizeDatasetObjectPath,
   validateDatasetName,
   type CreateDatasetFormValues,
+  type DatasetImportValues,
   type DatasetNameValidationError,
 } from "./create-dataset";
-import { formatFileSize } from "@/utils/format";
 
 defineOptions({ name: "CreateDataset" });
-type CreateDatasetModel = CreateDatasetFormValues & { files: UploadFile[] };
-type UploadStatus = "creating" | "error" | "hashing" | "idle";
-type PendingPreparation = {
-  clientRequestId: string;
-  key: string;
-  sha256: string;
+type CreateDatasetModel = Omit<
+  CreateDatasetFormValues,
+  "autoGenerateVectors" | "sceneIds" | "typeConfig"
+> & {
+  files: UploadFile[];
+  importMethod: DatasetImportMethod;
+  relativePath: string;
+  frameInterval: number | null;
+  autoGenerateVectors: boolean;
 };
 const emit = defineEmits<{ cancel: []; created: [] }>();
 const { t } = useI18n();
-const { addDatasetUpload } = useUpload();
+const scenarioStore = useScenarioStore();
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
 const loadingOptions = ref(false);
-const uploadBytes = ref(0);
-const uploadPercent = ref(0);
-const uploadStatus = ref<UploadStatus>("idle");
-const pendingPreparation = ref<PendingPreparation>();
+const scenarioLoadFailed = ref(false);
+const {
+  uploadBytes,
+  uploadPercent,
+  uploadStatus,
+  resetImport,
+  submitBrowserImport,
+  submitObjectImport,
+} = useDatasetImport();
 const datasetTypes = ref<DatasetTypeOption[]>([]);
 const formModel = reactive<CreateDatasetModel>({
   description: "",
   files: [],
+  importMethod: "BROWSER_UPLOAD",
+  relativePath: "",
+  frameInterval: 1,
+  autoGenerateVectors: false,
   name: "",
   dataType: undefined,
   dataFormat: undefined,
 });
 const typeOptions = computed(() =>
-  datasetTypes.value.map(({ code, name }) => ({ label: name, value: code })),
+  getDatasetTypeOptions(datasetTypes.value, (key) => t(key)),
 );
-const formatOptions = computed(
+const selectedTypeKey = computed(
   () =>
-    datasetTypes.value
-      .find(({ code }) => code === formModel.dataType)
-      ?.formats.map(({ code, name }) => ({ label: name, value: code })) ?? [],
+    typeOptions.value.find(({ value }) => value === formModel.dataType)?.key,
+);
+const isImage2D = computed(() => selectedTypeKey.value === "image2D");
+const showFrameInterval = computed(() => selectedTypeKey.value === "video");
+const showVectorSwitch = computed(
+  () => isImage2D.value || showFrameInterval.value,
+);
+const defaultSceneByType = {
+  medicalImaging: "datasetManagement.create.types.medicalImaging",
+  autonomousDriving: "datasetManagement.create.types.autonomousDriving",
+  image2D: undefined,
+  video: "datasetManagement.create.scenes.embodiedIntelligence",
+} as const;
+const registeredFormats = computed(
+  () =>
+    datasetTypes.value.find(({ code }) => code === formModel.dataType)
+      ?.formats ?? [],
+);
+const singleFormatLabels = {
+  medicalImaging: "DICOM",
+  video: "MP4",
+};
+const formatOptions = computed(() => {
+  const formats = registeredFormats.value;
+  // 这两种类型的唯一格式按设计稿展示，保留接口返回的编码用于提交。
+  const type = selectedTypeKey.value;
+  const fixedLabel =
+    formats.length === 1 && (type === "medicalImaging" || type === "video")
+      ? singleFormatLabels[type]
+      : undefined;
+  return formats.map(({ code, name }) => ({
+    label: fixedLabel ?? name,
+    value: code,
+  }));
+});
+const formatDisabled = computed(
+  () =>
+    formatOptions.value.length === 0 ||
+    (!isImage2D.value && formatOptions.value.length === 1),
 );
 const selectedFormat = computed(() =>
-  datasetTypes.value
-    .find(({ code }) => code === formModel.dataType)
-    ?.formats.find(({ code }) => code === formModel.dataFormat),
+  registeredFormats.value.find(({ code }) => code === formModel.dataFormat),
+);
+const scenarioOptions = computed(() =>
+  scenarioStore.scenarios.map(({ id, sceneName }) => ({
+    label: sceneName,
+    value: id,
+  })),
+);
+const editedScenesByType = reactive(new Map<string, number[]>());
+const selectedSceneIds = computed({
+  // 分类型保留手动选择（包括清空），同时兼容场景列表晚于类型加载。
+  get() {
+    const type = selectedTypeKey.value;
+    const edited = editedScenesByType.get(type ?? "");
+    if (edited) return edited;
+    const sceneKey = type && defaultSceneByType[type];
+    const match = sceneKey
+      ? scenarioOptions.value.find(({ label }) => label === t(sceneKey))
+      : undefined;
+    return match ? [match.value] : [];
+  },
+  set(ids: number[]) {
+    editedScenesByType.set(selectedTypeKey.value ?? "", ids);
+  },
+});
+const importMethodOptions = computed(() => [
+  {
+    label: t("datasetManagement.create.importMethods.browser"),
+    value: "BROWSER_UPLOAD",
+  },
+  {
+    label: t("datasetManagement.create.importMethods.objectStorage"),
+    value: "OBJECT_STORAGE",
+  },
+]);
+const browserUpload = computed(
+  () => formModel.importMethod === "BROWSER_UPLOAD",
 );
 const allowedFileExtensions = computed(() =>
   getAllowedDatasetFileExtensions(selectedFormat.value?.fileExtensions ?? []),
 );
-const uploadAccept = computed(() => {
-  return allowedFileExtensions.value
-    .map((extension) => `.${extension}`)
-    .join(",");
+const objectPath = computed(() => {
+  const path = normalizeDatasetObjectPath(formModel.relativePath);
+  return path &&
+    allowedFileExtensions.value.length &&
+    isDatasetFileExtensionAllowed(path, allowedFileExtensions.value)
+    ? path
+    : undefined;
 });
-const uploadHint = computed(() => {
-  return t("datasetManagement.create.upload.extensionsAndSizeHint", {
-    formats: allowedFileExtensions.value
-      .map((extension) => `.${extension}`)
-      .join("、"),
-  });
-});
-const uploadProgressStatus = computed(() =>
-  uploadStatus.value === "error" ? "exception" : "active",
-);
-const uploadStatusText = computed(() => {
-  if (uploadStatus.value === "error")
-    return t("datasetManagement.create.upload.failed");
-  if (uploadStatus.value === "creating")
-    return t("datasetManagement.create.upload.creating");
-  return t("datasetManagement.create.upload.hashing");
+const objectCheckInput = computed(() => {
+  const { dataType, dataFormat } = formModel;
+  const relativePath = objectPath.value;
+  return dataType && dataFormat && relativePath
+    ? { dataType, dataFormat, relativePath }
+    : undefined;
 });
 const datasetNameValidationKeys = {
   characters: "datasetManagement.create.validation.nameCharacters",
@@ -134,6 +208,28 @@ const rules: Record<string, RuleObject[]> = {
       trigger: "change",
     },
   ],
+  dataFormat: [
+    {
+      required: true,
+      message: t("datasetManagement.create.validation.format"),
+      trigger: "change",
+    },
+  ],
+  relativePath: [
+    {
+      trigger: "blur",
+      validator: () => {
+        // 空路径与不合规的路径分别提示，检查按钮与提交校验使用同一规范。
+        if (objectPath.value) return Promise.resolve();
+        const key = formModel.relativePath.trim()
+          ? "objectPathInvalid"
+          : "objectPathRequired";
+        return Promise.reject(
+          new Error(t(`datasetManagement.create.validation.${key}`)),
+        );
+      },
+    },
+  ],
   files: [
     {
       required: true,
@@ -149,10 +245,11 @@ const rules: Record<string, RuleObject[]> = {
           : undefined;
         const fileName = uploadFile?.originFileObj?.name ?? uploadFile?.name;
         // 空值由必选规则统一提示，避免同一字段渲染两条相同错误。
-        if (!fileName) {
+        if (!uploadFile || !fileName) {
           return Promise.resolve();
         }
         if (
+          !allowedFileExtensions.value.length ||
           !isDatasetFileExtensionAllowed(fileName, allowedFileExtensions.value)
         ) {
           return Promise.reject(
@@ -175,6 +272,15 @@ const rules: Record<string, RuleObject[]> = {
       },
     },
   ],
+  frameInterval: [
+    {
+      type: "number",
+      min: 0.01,
+      required: true,
+      message: t("datasetManagement.create.validation.frameInterval"),
+      trigger: "change",
+    },
+  ],
 };
 
 /** 加载后端允许的数据类型及对应导入格式。 */
@@ -182,8 +288,9 @@ async function loadDatasetTypes(): Promise<void> {
   loadingOptions.value = true;
   try {
     const response = await getDatasetTypesApi();
-    if (response.code !== "0") throw new Error(response.message);
-    datasetTypes.value = response.data ?? [];
+    if (String(response.code) !== "0" || !Array.isArray(response.data))
+      throw new Error(response.message ?? undefined);
+    datasetTypes.value = response.data;
   } catch {
     message.error(t("datasetManagement.create.feedback.optionsError"));
   } finally {
@@ -195,14 +302,16 @@ function resetForm(): void {
   Object.assign(formModel, {
     description: "",
     files: [],
+    importMethod: "BROWSER_UPLOAD",
+    relativePath: "",
+    frameInterval: 1,
+    autoGenerateVectors: false,
     name: "",
     dataType: undefined,
     dataFormat: undefined,
   });
-  pendingPreparation.value = undefined;
-  uploadBytes.value = 0;
-  uploadPercent.value = 0;
-  uploadStatus.value = "idle";
+  editedScenesByType.clear();
+  resetImport();
   formRef.value?.clearValidate();
 }
 /** 非提交期间清理表单并通知页面返回列表。 */
@@ -211,10 +320,6 @@ function handleCancel(): void {
     resetForm();
     emit("cancel");
   }
-}
-/** 阻止 Upload 自动上传，统一由提交流程直传。 */
-function handleBeforeUpload(): boolean {
-  return false;
 }
 /** 上传或启动尚未结束时阻止页面被无提示刷新或关闭。 */
 function handleBeforeUnload(event: BeforeUnloadEvent): void {
@@ -229,88 +334,54 @@ function getSubmitErrorMessage(error: unknown): string {
   return t("datasetManagement.create.feedback.error");
 }
 
-/** INITIALIZING 会话轮询到可上传状态，异常终态立即停止等待。 */
-async function resolveUploadSession(
-  importId: number,
-  initialSession: DatasetUploadSessionSummary,
-): Promise<DatasetUploadSessionSummary> {
-  let session = initialSession;
-  while (session.status === "INITIALIZING") {
-    await new Promise((resolve) => window.setTimeout(resolve, 2_000));
-    session = await getDatasetUploadSessionApi(importId);
-  }
-  // 创建流程只允许把可上传会话交给 Uppy，其他状态需要用户重新处理。
-  if (session.status !== "UPLOADING") {
-    throw new Error(t("datasetManagement.create.feedback.error"));
-  }
-  return session;
-}
-
-/** 校验文件、创建 Multipart 会话并交给全局上传管理器。 */
+/** 校验当前来源并提交相应流程；隐藏来源不参与创建。 */
 async function handleSubmit(): Promise<void> {
   if (submitting.value) return;
+  submitting.value = true;
+  const isBrowserUpload = browserUpload.value;
   try {
     await formRef.value?.validate();
-    const file = formModel.files[0]?.originFileObj;
-    if (!formModel.dataType || !file) return;
-    // 所选数据类型必须包含后端允许的导入格式，否则不能创建导入记录。
-    if (!formModel.dataFormat) {
-      message.error(t("datasetManagement.create.validation.format"));
-      return;
-    }
-    submitting.value = true;
-    const values = {
-      ...formModel,
+    if (!formModel.dataType || !formModel.dataFormat) return;
+    const values: DatasetImportValues = {
+      name: formModel.name,
+      description: formModel.description,
+      sceneIds: selectedSceneIds.value,
       dataType: formModel.dataType,
       dataFormat: formModel.dataFormat,
+      autoGenerateVectors: formModel.autoGenerateVectors,
+      // 类型配置只对视频有效，避免其他数据类型收到不适用配置。
+      ...(showFrameInterval.value && formModel.frameInterval != null
+        ? {
+            typeConfig: {
+              frameIntervalSeconds: formModel.frameInterval,
+            },
+          }
+        : {}),
     };
-    const preparationKey = buildDatasetPreparationKey(values, file);
-    let preparation = pendingPreparation.value;
-
-    // 同一页面内表单和 File 未变化时复用 SHA-256 与 clientRequestId。
-    if (!preparation || preparation.key !== preparationKey) {
-      const clientRequestId = createClientRequestId();
-      uploadStatus.value = "hashing";
-      const sha256 = await hashFile(clientRequestId, file, (progress) => {
-        uploadBytes.value = progress.loaded;
-        uploadPercent.value = progress.percent;
-      });
-      preparation = { clientRequestId, key: preparationKey, sha256 };
-      pendingPreparation.value = preparation;
+    if (isBrowserUpload) {
+      // 浏览器来源必须存在本地文件，表单字段会先给出缺失提示。
+      const file = formModel.files[0]?.originFileObj;
+      if (!file) return;
+      await submitBrowserImport(values, file);
+    } else {
+      // 对象来源只发送通过表单校验的规范化路径。
+      const path = objectPath.value;
+      if (!path) return;
+      await submitObjectImport(values, path);
     }
-
-    uploadStatus.value = "creating";
-    const response = await createDatasetImportApi(
-      buildDatasetImportInput(
-        values,
-        file,
-        preparation.clientRequestId,
-        preparation.sha256,
+    message.success(
+      t(
+        isBrowserUpload
+          ? "datasetManagement.create.feedback.success"
+          : "datasetManagement.create.feedback.objectImportSuccess",
       ),
     );
-    if (String(response.code) !== "0")
-      throw new Error(
-        response.message || t("datasetManagement.create.feedback.error"),
-      );
-    if (!response.data?.uploadSession || response.data.importId == null)
-      throw new Error(t("datasetManagement.create.feedback.error"));
-    const session = await resolveUploadSession(
-      response.data.importId,
-      response.data.uploadSession,
-    );
-    addDatasetUpload({
-      datasetId: response.data.datasetId,
-      datasetName: values.name.trim(),
-      file,
-      importId: response.data.importId,
-      session,
-    });
-    message.success(t("datasetManagement.create.feedback.success"));
     resetForm();
     emit("created");
   } catch (error: unknown) {
+    // 字段错误已由表单展示，接口错误保留输入供用户重试。
     if (!(error && typeof error === "object" && "errorFields" in error)) {
-      uploadStatus.value = "error";
+      if (isBrowserUpload) uploadStatus.value = "error";
       message.error(getSubmitErrorMessage(error));
     }
   } finally {
@@ -321,6 +392,10 @@ async function handleSubmit(): Promise<void> {
 onMounted(() => {
   window.addEventListener("beforeunload", handleBeforeUnload);
   void loadDatasetTypes();
+  void scenarioStore.initialize().catch(() => {
+    // 场景请求已统一处理接口反馈，空状态提示失败但不阻断创建。
+    scenarioLoadFailed.value = true;
+  });
 });
 onBeforeUnmount(() =>
   window.removeEventListener("beforeunload", handleBeforeUnload),
@@ -332,11 +407,22 @@ onBeforeRouteLeave(() => !submitting.value);
 watch(
   () => formModel.dataType,
   () => {
-    formModel.dataFormat = getDefaultDatasetFormat(formatOptions.value);
-    // 类型变化后重新校验现有文件，防止沿用不兼容的源文件。
-    if (formModel.files.length > 0) {
+    // 2D 保留选择提示，由用户确认接口提供的格式。
+    formModel.dataFormat = isImage2D.value
+      ? undefined
+      : getDefaultDatasetFormat(formatOptions.value);
+    formRef.value?.clearValidate(["dataFormat"]);
+  },
+);
+
+watch(
+  () => formModel.dataFormat,
+  () => {
+    // 手动选择或改变类型时按新格式重新校验浏览器源文件。
+    if (browserUpload.value && formModel.files.length > 0) {
       void formRef.value?.validateFields(["files"]).catch(() => undefined);
     }
+    formRef.value?.clearValidate(["relativePath"]);
   },
 );
 </script>
@@ -346,16 +432,20 @@ watch(
     <div class="cdp-body secondary-form-body">
       <a-form
         ref="formRef"
+        class="cdp-form"
         :label-col="{ span: 24 }"
         :model="formModel"
         :rules="rules"
+        :disabled="submitting"
         :wrapper-col="{ span: 24 }"
         layout="vertical"
         size="middle"
       >
         <a-form-item
+          class="secondary-form-field"
           :label="t('datasetManagement.create.fields.name')"
           name="name"
+          required
           ><a-input
             v-model:value="formModel.name"
             :maxlength="50"
@@ -363,6 +453,7 @@ watch(
             size="middle"
         /></a-form-item>
         <a-form-item
+          class="secondary-form-field"
           :label="t('datasetManagement.create.fields.type')"
           name="dataType"
           ><a-select
@@ -373,44 +464,112 @@ watch(
             size="middle"
         /></a-form-item>
         <a-form-item
-          :label="t('datasetManagement.create.fields.file')"
-          name="files"
-          ><a-upload-dragger
-            v-model:file-list="formModel.files"
-            :accept="uploadAccept"
-            :before-upload="handleBeforeUpload"
-            class="cdp-upload"
-            :max-count="1"
-          >
-            <div class="cdp-upload-select">
-              <UploadOutlined class="cdp-upload-icon" />
-              <span>{{ t("datasetManagement.create.upload.select") }}</span>
-            </div>
-          </a-upload-dragger>
-          <div class="create-dataset__hint font-xs m-t-8">
-            {{ uploadHint }}
-          </div>
-          <div
-            v-if="uploadStatus !== 'idle'"
-            class="create-dataset__progress m-t-12"
-          >
-            <div class="create-dataset__progress-meta font-xs flex-between">
-              <span>{{ uploadStatusText }}</span>
-              <span>
-                {{ formatFileSize(uploadBytes) }} /
-                {{
-                  formatFileSize(formModel.files[0]?.originFileObj?.size ?? 0)
-                }}
-              </span>
-            </div>
-            <a-progress
-              :percent="uploadPercent"
-              :status="uploadProgressStatus"
-              size="small"
-            />
-          </div>
+          class="secondary-form-field"
+          :label="t('datasetManagement.create.fields.format')"
+          name="dataFormat"
+        >
+          <a-select
+            v-model:value="formModel.dataFormat"
+            :disabled="formatDisabled"
+            :options="formatOptions"
+            :placeholder="t('datasetManagement.create.placeholders.format')"
+            size="middle"
+          />
         </a-form-item>
         <a-form-item
+          class="secondary-form-field"
+          :label="t('datasetManagement.create.fields.scenes')"
+          html-for="dataset-sceneIds"
+        >
+          <a-select
+            id="dataset-sceneIds"
+            v-model:value="selectedSceneIds"
+            :loading="scenarioStore.status === 'loading'"
+            :not-found-content="
+              scenarioLoadFailed
+                ? t('datasetManagement.create.feedback.scenesError')
+                : undefined
+            "
+            :options="scenarioOptions"
+            :placeholder="t('datasetManagement.create.placeholders.scenes')"
+            mode="multiple"
+            option-filter-prop="label"
+            show-arrow
+            size="middle"
+            allow-clear
+          >
+            <template v-if="scenarioStore.status !== 'loading'" #suffixIcon>
+              <DownOutlined class="ant-select-suffix" />
+            </template>
+          </a-select>
+        </a-form-item>
+        <a-form-item
+          class="secondary-form-field"
+          :label="t('datasetManagement.create.fields.importMethod')"
+          name="importMethod"
+          required
+        >
+          <a-radio-group
+            v-model:value="formModel.importMethod"
+            :options="importMethodOptions"
+            option-type="button"
+            size="default"
+          />
+        </a-form-item>
+        <DatasetBrowserUpload
+          v-if="browserUpload"
+          v-model:files="formModel.files"
+          :extensions="allowedFileExtensions"
+          :status="uploadStatus"
+          :bytes="uploadBytes"
+          :percent="uploadPercent"
+        />
+        <a-form-item
+          v-else
+          class="cdp-object-field"
+          :label="t('datasetManagement.create.fields.objectPath')"
+          name="relativePath"
+        >
+          <DatasetObjectStorageField
+            v-model:value="formModel.relativePath"
+            :input="objectCheckInput"
+            :disabled="submitting"
+          />
+        </a-form-item>
+        <a-form-item
+          v-if="showFrameInterval"
+          class="cdp-frame-field"
+          :label="t('datasetManagement.create.fields.frameInterval')"
+          name="frameInterval"
+        >
+          <a-input-number
+            v-model:value="formModel.frameInterval"
+            class="cdp-frame-input"
+            :controls="false"
+            :min="0.01"
+            :precision="2"
+            aria-describedby="dataset-frame-interval-hint"
+            size="middle"
+          />
+          <div id="dataset-frame-interval-hint" class="cdp-frame-hint">
+            {{ t("datasetManagement.create.frameIntervalHint") }}
+          </div>
+        </a-form-item>
+        <div
+          v-if="showVectorSwitch"
+          class="cdp-vector-setting secondary-form-field flex-between"
+        >
+          <label id="dataset-vector-setting-label">
+            {{ t("datasetManagement.create.fields.autoGenerateVectors") }}
+          </label>
+          <a-switch
+            v-model:checked="formModel.autoGenerateVectors"
+            :disabled="submitting"
+            aria-labelledby="dataset-vector-setting-label"
+          />
+        </div>
+        <a-form-item
+          class="cdp-description secondary-form-field"
           :label="t('datasetManagement.create.fields.description')"
           name="description"
           ><a-textarea
@@ -450,87 +609,66 @@ watch(
   background: var(--dm-bg-container);
 }
 
-.cdp-body {
+.create-dataset-panel .cdp-body {
   box-sizing: border-box;
   width: 100%;
+  min-height: 0;
   flex: 1;
+  overflow-y: auto;
   padding: 20px;
 }
 
-.cdp-body :deep(.ant-form-item) {
-  width: 400px;
-  max-width: 100%;
-  margin-bottom: 24px;
+/* 与设计稿的表单节奏对齐，控制字段间距及标签到控件的距离。 */
+.cdp-form :deep(.ant-form-item) {
+  margin-bottom: 20px;
 }
 
-.cdp-body :deep(.ant-form-item-control-input-content > *) {
-  width: 100%;
+.cdp-form :deep(.ant-form-item-label) {
+  padding-bottom: 5px;
 }
 
-.cdp-body :deep(.ant-form-item-label > label) {
-  color: #1f1f1f;
+.cdp-frame-input {
+  width: 90px;
+}
+
+.cdp-frame-hint {
+  color: var(--dm-text-3);
+}
+
+.cdp-vector-setting {
+  min-height: 22px;
+  align-items: center;
+  margin-bottom: 25px;
+  padding-top: 5px;
+  color: var(--dm-text-1);
   font-weight: 600;
+}
+
+.cdp-frame-field + .cdp-vector-setting {
+  padding-top: 7px;
+}
+
+/* 与添加角色页同样从单行高度开始，保留浏览器的纵向拖拽手柄。 */
+.cdp-description :deep(textarea.ant-input.ant-input) {
+  height: 32px;
+  min-height: 32px;
+  resize: vertical;
+}
+
+/* 文件地址与检查按钮在宽屏共用一行，窄屏随正文收缩。 */
+.cdp-body .cdp-object-field {
+  width: min(100%, 840px);
 }
 
 .cdp-body :deep(.ant-form-item:last-child) {
   margin-bottom: 0;
 }
 
-.cdp-footer {
+.create-dataset-panel .cdp-footer {
   display: flex;
   flex: 0 0 auto;
   justify-content: flex-start;
   gap: 8px;
   padding: 16px 20px;
-  border-top: 1px solid #f0f0f0;
-}
-
-.cdp-footer :deep(.ant-btn) {
-  min-width: 80px;
-}
-
-.create-dataset__hint {
-  color: var(--dm-text-3);
-}
-
-.create-dataset__progress-meta {
-  color: var(--dm-text-3);
-}
-
-.cdp-upload :deep(.ant-upload-drag) {
-  min-height: 120px;
-  border-color: var(--dm-border);
-  background: var(--dm-fill-4);
-}
-
-.cdp-upload :deep(.ant-upload-btn) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px 16px;
-}
-
-.cdp-upload-select {
-  display: flex;
-  width: 100%;
-  min-height: 92px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--dm-text-2);
-  font-weight: 500;
-  text-align: left;
-}
-
-.cdp-upload-icon {
-  color: #595959;
-  font-size: 28px;
-}
-
-@media (width <= 900px) {
-  .cdp-body {
-    width: 100%;
-  }
 }
 </style>

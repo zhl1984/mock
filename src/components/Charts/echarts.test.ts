@@ -9,6 +9,8 @@ import type { ChartEventHandlers } from "./types";
 type MockChart = {
   setOption: ReturnType<typeof vi.fn>;
   resize: ReturnType<typeof vi.fn>;
+  getWidth: () => number;
+  getHeight: () => number;
   dispose: ReturnType<typeof vi.fn>;
   on: ReturnType<typeof vi.fn>;
   off: ReturnType<typeof vi.fn>;
@@ -22,6 +24,8 @@ const { init, getInstanceByDom } = vi.hoisted(() => {
     const chart: MockChart = {
       setOption: vi.fn(),
       resize: vi.fn(),
+      getWidth: () => 320,
+      getHeight: () => 200,
       dispose: vi.fn(function dispose(this: MockChart) {
         this.disposed = true;
       }),
@@ -60,10 +64,15 @@ const mountedApps: Array<() => void> = [];
 function mountChartHost(
   option: Ref<EChartsOption>,
   events?: Ref<ChartEventHandlers | undefined>,
+  readyForEntrance?: () => boolean,
 ) {
   const host = defineComponent({
     setup() {
-      const { containerRef, getInstance, resize } = useEcharts(option, events);
+      const { containerRef, getInstance, resize } = useEcharts(
+        option,
+        events,
+        readyForEntrance,
+      );
       return { containerRef, getInstance, resize };
     },
     render() {
@@ -152,6 +161,48 @@ describe("getOrCreateChart", () => {
 });
 
 describe("useEcharts", () => {
+  it.each([true, false])(
+    "waits for visibility and data (data first: %s)",
+    async (dataFirst) => {
+      const ready = ref(dataFirst);
+      const option = ref<EChartsOption>({ series: [] });
+      const { vm } = mountChartHost(option, undefined, () => ready.value);
+      const observer = observerStores.intersection[0]!;
+      /** 模拟浏览器分别派发进入和离开视口的通知。 */
+      function intersect(isIntersecting: boolean) {
+        observer.callback(
+          [{ isIntersecting } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      }
+      /** 等待尺寸观察与可见性回调合并后的绘制帧。 */
+      const frame = () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      intersect(!dataFirst);
+      await frame();
+      expect(init).not.toHaveBeenCalled();
+      option.value = { series: [{ type: "bar", data: [42] }] };
+      ready.value = true;
+      if (dataFirst) intersect(true);
+      else observerStores.resize[0]?.callback();
+      await frame();
+      const chart = vm.getInstance();
+      expect(chart?.setOption).toHaveBeenCalledWith(
+        { ...option.value, animation: true, animationDuration: 800 },
+        { notMerge: true },
+      );
+      intersect(false);
+      intersect(true);
+      await frame();
+      expect(chart?.setOption).toHaveBeenCalledTimes(1);
+      option.value = { series: [] };
+      await nextTick();
+      expect(chart?.setOption).toHaveBeenLastCalledWith(
+        expect.objectContaining({ animation: false }),
+        { notMerge: true },
+      );
+    },
+  );
   it("replaces option by reference and binds events", async () => {
     const option = ref<EChartsOption>({
       series: [{ type: "bar", data: [1] }],

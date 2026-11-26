@@ -55,7 +55,7 @@
       />
     </div>
 
-    <section v-if="isQualityMode" class="spp-quality">
+    <section v-if="canCreateComment" class="spp-quality">
       <ScenarioQcForm
         v-model:form="qualityForm"
         :target="qualityTarget"
@@ -83,6 +83,7 @@ import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
+import { getPanelPermissions } from "./permissions";
 import { useRoute } from "vue-router";
 
 import type { DynamicFormField, DynamicFormTheme } from "@/dynamic-form/types";
@@ -157,14 +158,21 @@ function PropertyFields() {
   if (!view) return null;
   return h(ScenarioPropertyForm, {
     ...view,
+    disabled: view.disabled || !permissions.value.annotation,
     onChange: (changes: Record<string, unknown>) => {
-      if (view !== props.controlledView || view.disabled) return;
+      if (
+        view !== props.controlledView ||
+        view.disabled ||
+        !permissions.value.annotation
+      )
+        return;
       emit("change", changes);
     },
   });
 }
 const themeStore = useThemeStore();
 const route = useRoute();
+const permissions = computed(() => getPanelPermissions(route));
 const { t } = useI18n();
 // 初始快照只在挂载时读取一次，避免消息与 props 同时更新时互相覆盖。
 const schema = ref<DynamicFormField[] | undefined>(
@@ -185,7 +193,7 @@ const objectNameEditing = ref(false);
 const labelOptions = ref<NonNullable<ScenarioPropertySnapshot["labelOptions"]>>(
   props.initialSnapshot?.labelOptions ?? [],
 );
-const identityDisabled = computed(() => route.query.mode !== "annotation");
+const identityDisabled = computed(() => !permissions.value.annotation);
 // 全局标签及空选择不展示普通对象身份；身份不进入动态表单的字段值。
 const visibleIdentity = computed(() =>
   props.showObjectIdentity && objectId.value !== null ? identity.value : null,
@@ -201,21 +209,18 @@ const validationRequested = ref(false);
 const qualitySaving = ref(false);
 const currentIssueId = ref<number | null>(null);
 let refillSerial = 0;
-/** 分组批注先在健康场景启用。其他场景继续新增后清空，避免未切换的接口被改写。 */
+/** 健康场景回填和编辑当前批注，2D 沿用直接保存并清空草稿的流程。 */
 const usesQualityReview = computed(
-  () =>
-    route.params.scenarioType === "health" && route.query.mode === "quality",
+  () => route.params.scenarioType === "health" && permissions.value.comment,
 );
 const currentItemName = ref("");
 const theme = computed<DynamicFormTheme>(() =>
   themeStore.isDark ? "dark" : "light",
 );
 /** 质检入口允许录入批注，保存时再校验目标和正文。 */
-const isQualityMode = computed(() => route.query.mode === "quality");
+const canCreateComment = computed(() => permissions.value.comment);
 /** 质检和查看只能读取属性；批注表单保留独立的编辑权限。 */
-const propertyDisabled = computed(
-  () => isQualityMode.value || route.query.mode === "view",
-);
+const propertyDisabled = computed(() => !permissions.value.annotation);
 
 // 接入模式在挂载时确定；受控入口不参与旧 2D 的消息与质检收集生命周期。
 const legacyMessaging: ScenarioLayoutMessageProps = props.controlledView
@@ -375,7 +380,7 @@ function buildQualityIssueInput(
 const unregisterCollector = legacyMessaging.registerCollector?.(
   "quality-submit",
   async () => {
-    if (!isQualityMode.value)
+    if (!canCreateComment.value)
       return { status: true, message: "", data: undefined };
     validationRequested.value = true;
     if (!qualityTarget.value) {
@@ -508,7 +513,7 @@ function handleClose() {
 
 /** 校验通过后直接保存质检问题；失败保留草稿供用户重试。 */
 async function handleQualitySave() {
-  if (!isQualityMode.value) return;
+  if (!canCreateComment.value) return;
   validationRequested.value = true;
   if (qualitySaving.value) return;
   if (!qualityTarget.value) {

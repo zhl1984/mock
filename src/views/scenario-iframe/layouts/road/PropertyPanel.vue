@@ -25,15 +25,6 @@
           <strong :title="row.value">{{ row.value }}</strong>
         </div>
       </div>
-      <div v-if="panel.canQualityComment" class="rpp-card m-t-12 pd-12">
-        <a-button
-          class="rpp-quality"
-          size="small"
-          @click="handleQualityComment"
-        >
-          {{ $t("scenarioRoad.qualityComment") }}
-        </a-button>
-      </div>
       <div class="rpp-card rpp-attributes flex-column m-t-12 pd-12">
         <div class="rpp-section-title font-bold m-b-10">
           {{ $t("scenarioRoad.attributes") }}
@@ -66,6 +57,21 @@
           </div>
         </div>
       </div>
+      <div
+        v-if="panel.canQualityComment && !$slots.quality"
+        class="rpp-card m-t-12 pd-12"
+      >
+        <a-button
+          class="rpp-quality"
+          size="small"
+          @click="handleQualityComment"
+        >
+          {{ $t("scenarioRoad.qualityComment") }}
+        </a-button>
+      </div>
+    </div>
+    <div v-if="$slots.quality" class="rpp-quality-content">
+      <slot name="quality" />
     </div>
   </section>
 </template>
@@ -263,5 +269,10 @@ function handleQualityComment() {
   color: var(--dm-text-inverse, #fff);
   background: var(--road-quality-color, #d96b2b);
   border-color: var(--road-quality-color, #d96b2b);
+}
+.rpp-quality-content {
+  flex: 0 0 auto;
+  max-height: 75%;
+  overflow: auto;
 }
 </style>
