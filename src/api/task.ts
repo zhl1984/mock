@@ -905,13 +905,13 @@ export type TaskSampleStatusCode =
   | "REVIEWED";
 
 /** 任务样本状态业务枚举（标注与审核任务各取子集）。 */
-export type TaskDetailSampleStatus =
-  | "unsubmitted"
-  | "submitted"
-  | "reworking"
-  | "unreviewed"
-  | "reworkReview"
-  | "reviewed";
+export type TaskDetailSampleStatus = TaskSampleStatusCode;
+
+/** 样本筛选还允许页签使用组合状态键。 */
+export type TaskDetailSampleFilter =
+  | TaskDetailSampleStatus
+  | "['UNSUBMITTED', 'REWORKING']"
+  | "['UNREVIEWED', 'REWORK_REVIEW']";
 
 /** 样本标注来源过滤枚举（AI 标注标签页专用）。 */
 export type TaskDetailSampleSource = "ai";
@@ -921,35 +921,37 @@ const SAMPLE_STATUS_BY_CODE: Record<
   TaskSampleStatusCode,
   TaskDetailSampleStatus
 > = {
-  UNSUBMITTED: "unsubmitted",
-  SUBMITTED: "submitted",
-  REWORKING: "reworking",
-  UNREVIEWED: "unreviewed",
-  REWORK_REVIEW: "reworkReview",
-  REVIEWED: "reviewed",
+  UNSUBMITTED: "UNSUBMITTED",
+  SUBMITTED: "SUBMITTED",
+  REWORKING: "REWORKING",
+  UNREVIEWED: "UNREVIEWED",
+  REWORK_REVIEW: "REWORK_REVIEW",
+  REVIEWED: "REVIEWED",
 };
 
-/** 业务枚举到样本状态编码的映射（服务端筛选入参）。 */
+/** 单个及组合样本状态对应的服务端筛选入参。 */
 const SAMPLE_CODE_BY_STATUS: Record<
-  TaskDetailSampleStatus,
-  TaskSampleStatusCode
+  TaskDetailSampleFilter,
+  TaskSampleStatusCode | TaskSampleStatusCode[]
 > = {
-  unsubmitted: "UNSUBMITTED",
-  submitted: "SUBMITTED",
-  reworking: "REWORKING",
-  unreviewed: "UNREVIEWED",
-  reworkReview: "REWORK_REVIEW",
-  reviewed: "REVIEWED",
+  UNSUBMITTED: "UNSUBMITTED",
+  SUBMITTED: "SUBMITTED",
+  REWORKING: "REWORKING",
+  UNREVIEWED: "UNREVIEWED",
+  REWORK_REVIEW: "REWORK_REVIEW",
+  REVIEWED: "REVIEWED",
+  "['UNSUBMITTED', 'REWORKING']": ["UNSUBMITTED", "REWORKING"],
+  "['UNREVIEWED', 'REWORK_REVIEW']": ["UNREVIEWED", "REWORK_REVIEW"],
 };
 
-/** 任务详情样本分页查询参数（业务枚举入参，API 层转换为后端编码）。 */
+/** 任务详情样本分页查询参数（样本状态使用后端编码）。 */
 export interface TaskDetailQuery {
   pageNo: number;
   pageSize: number;
   /** 样本名称模糊查询关键字。 */
   keyword?: string;
   /** 样本状态过滤；AI 标注来源过滤时按约定必须为空。 */
-  status?: TaskDetailSampleStatus;
+  status?: TaskDetailSampleFilter;
   /** 标注来源过滤；AI 标注标签页传 ai。 */
   source?: TaskDetailSampleSource;
 }
@@ -1072,7 +1074,7 @@ function convertTaskDetailSample(dto: TaskDetailSampleDto): TaskDetailSample {
  * 用途：任务管理/项目管理任务详情页（共享组件 TaskDetailView）。
  * 参数：taskId 任务 ID（路径参数）；query 为样本分页与筛选，分页由后端执行：
  * keyword 为样本名称模糊查询；status 按样本状态过滤（标注与审核任务状态集
- * 不同，业务枚举在此转为后端编码）；source=ai 为 AI 标注来源过滤，按后端
+ * 不同，使用后端状态编码）；source=ai 为 AI 标注来源过滤，按后端
  * 约定查询时须清空 status。
  * 返回：TaskDetailInfo，任务基础信息与当前页样本。
  * 说明：接口处于前后端联调期，显式配置 redirectOnNotFound: false，联调稳定后移除。
@@ -1094,6 +1096,8 @@ export async function getTaskDetailApi(
           : {}),
         ...(query.source ? { source: "AI" } : {}),
       },
+      // 组合状态使用重复的 status 参数，不使用 Axios 默认的数组方括号。
+      paramsSerializer: { indexes: null },
       // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
       redirectOnNotFound: false,
     },

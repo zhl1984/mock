@@ -35,15 +35,15 @@ const showIssueTag = computed(() => props.sample.issueCount > 0);
 const REVIEW_SAMPLE_TAGS: Partial<
   Record<TaskDetailSampleStatus, { color: string; labelKey: string }>
 > = {
-  reviewed: {
+  REVIEWED: {
     color: "success",
     labelKey: "taskManagement.taskDetail.samples.tabs.reviewed",
   },
-  unreviewed: {
+  UNREVIEWED: {
     color: "default",
     labelKey: "taskManagement.taskDetail.samples.tabs.unreviewed",
   },
-  reworkReview: {
+  REWORK_REVIEW: {
     color: "processing",
     labelKey: "taskManagement.taskDetail.samples.tabs.reworkReview",
   },
