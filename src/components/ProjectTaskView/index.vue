@@ -326,7 +326,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "type",
     key: "type",
     width: 140,
-    align: "center",
+    align: "left",
     dmFilter: {
       type: "enum",
       options: typeFilterOptions.value,
@@ -337,7 +337,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "status",
     key: "status",
     width: 140,
-    align: "center",
+    align: "left",
     dmFilter: {
       type: "enum",
       options: statusFilterOptions.value,
@@ -348,7 +348,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "sampleCount",
     key: "sampleCount",
     width: 140,
-    align: "center",
+    align: "right",
     customRender: ({ record }) => formatThousands(record.sampleCount, 0),
   },
   {
@@ -357,7 +357,7 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "processedCount",
     key: "processedCount",
     width: 140,
-    align: "center",
+    align: "right",
     customRender: ({ record }) => formatThousands(record.processedCount, 0),
   },
   {
