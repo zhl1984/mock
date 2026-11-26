@@ -129,7 +129,7 @@ const maxLength = QUALITY_COMMENT_MAX_LENGTH;
 /** 两种模式共用表单模型与校验，仅外层间距和展示内容由模式决定。 */
 const rootClasses = computed(() =>
   props.compact
-    ? "scenario-qc-form--compact flex-column gap-12 pd-t-16 pd-x-24 pd-b-12"
+    ? "scenario-qc-form--compact flex-column gap-12 pd-t-12 pd-x-12 pd-b-12"
     : "scenario-qc-form--full flex-column gap-16 pd-24",
 );
 

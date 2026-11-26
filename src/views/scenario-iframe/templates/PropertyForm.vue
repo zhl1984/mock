@@ -259,7 +259,7 @@ defineExpose({ validateValues });
   width: 100%;
   height: 100%;
   overflow: auto;
-  padding: 24px;
+  padding: 12px;
 }
 
 .scenario-property-form__control {

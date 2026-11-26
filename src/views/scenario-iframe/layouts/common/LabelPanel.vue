@@ -458,10 +458,10 @@ function handleFilter() {
   display: flex;
   /* 固定标题栏总高度，避免列表挤压时偏离设计尺寸。 */
   box-sizing: border-box;
-  flex: 0 0 55px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px 0 16px;
+  padding: 12px 4px 12px 12px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 

@@ -43,6 +43,8 @@ LabelForm 增加可选 `expandedKeys` 展示覆盖参数，供调用方在搜索
 
 ## 本次 PropertyForm 调试基座
 
+`PropertyForm` 的可滚动表单区域四周内边距均为 12px。
+
 - BOOLEAN 在 schema 与 attributes 两种模式下统一使用“是 / 否”单选，标题在上、控件换行显示；未填值不默认选择“否”，回传值保持布尔类型，遵循整体 disabled 与字段 readOnly。
 - 增加可选 `schema: DynamicFormField[]`，类型直接复用 `src/dynamic-form/types.ts`。
 - schema 存在时复用 `DynamicFormPanel`，支持 RADIO、MULTI_SELECTION、DROPDOWN、TEXT、NUMBER、DATE、BOOLEAN、JSON；空 schema 展示空表单，不回退到 attributes。
