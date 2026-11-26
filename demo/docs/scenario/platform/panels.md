@@ -24,6 +24,31 @@ import PanelCatalog from '../examples/PanelCatalog.vue'
 
 ### 道路点云对象属性联调
 
+道路审核列表的时间、审核人和批注正文使用 13px，审核状态使用常规字重。失去批注编辑权限时，正文、批注类型和保存按钮同时禁用。
+
+点云工作台右栏的审核记录使用 `road/pc-qc-history`。面板发送 `QUALITY_PANEL_READY` 后，宿主向 `qc-history` 发送 `QUALITY_SESSION_SYNC`。从标注或返修任务进入时，只有来源标注任务 ID 也可以查看记录。以下为收到就绪消息后的只读联调示例：
+
+```ts
+client.post(
+  "QUALITY_SESSION_SYNC",
+  {
+    sessionId, // 宿主在打开当前面板时生成
+    taskId: String(annotationTaskId),
+    itemId: String(itemId),
+    itemName,
+    qualityTaskId: "",
+    dataSource: "real",
+    canCreate: false,
+    target: { scope: "SAMPLE", itemId: String(itemId) },
+  },
+  { target: "qc-history" },
+);
+```
+
+用同一样本分别从标注和质检入口打开审核栏。标注入口应以来源任务和样本查询记录，只提供浏览、搜索和定位。点击当前或归档对象问题均定位并打开对象详情，归档问题保持只读。质检入口传实际 `qualityTaskId`，在“审核批注”中可打开样本批注，在已保存对象的详情底部可填写对象批注。关闭样本弹窗后，从标题图标或当前审核记录重开应复用同一 iframe，并以新的会话 ID 回填当前问题。切换样本后再打开，应加载新样本的批注。
+
+点云工作台可在首次打开后检查 iframe 文档请求：关闭表单，再从当前审核记录打开同一条批注，弹窗或属性面板应复用原文档。取消的正文不应回显，已保存的正文和批注类型应正确回填。
+
 `road/pc`（label）收到宿主 `ROAD_PANEL_SYNC` 后，点击对象行只发送 `ROAD_PANEL_INTENT` 的 `select-object`；对象区“编辑属性”独立发送 `open-object-properties`。宿主不能因普通选择或新建标注自动展开属性浮窗；显式打开后仍复用 `road/pc-property` 及既有属性快照、字段更新和保存协议。查看和质检模式可打开查看，编辑权限仍取宿主限制。
 
 嵌入式 `road/pc` 点击标题栏关闭按钮时，向场景宿主发送无载荷的 `LABEL_PANEL_CLOSE`。宿主收到后收起对象栏，保留 iframe 及当前搜索和展开状态。

@@ -2492,6 +2492,8 @@ export default {
           unreviewed: "未审核",
           reworkReview: "返修审核",
           reviewed: "已审核",
+          unsubmittedrework: "未提交/待返修",
+          unreviewedreworkReview: "未审核/复审",
         },
         tagManual: "人工",
         tagAi: "AI",

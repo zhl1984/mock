@@ -24,7 +24,6 @@
     />
     <RoadIssueForm
       v-else-if="!mockEnabled"
-      :key="session.sessionId"
       :session="session"
       :refresh-key="refreshKey"
       :validate="beforeSave"
@@ -171,7 +170,10 @@ function locate(record: QualitySessionRecord, openProperty = false) {
 const unregister = props.registerMessageHandler?.((message) => {
   if (message.source !== "scenario") return;
   if (message.type === "QUALITY_SESSION_SYNC") {
-    const incoming = parseQualitySession(message.payload);
+    const incoming = parseQualitySession(
+      message.payload,
+      history.value && route.query.mode === "view",
+    );
     if (
       !incoming ||
       incoming.dataSource !== (mockEnabled ? "mock" : "real") ||
@@ -238,9 +240,9 @@ function saved(record: QualitySessionRecord) {
 }
 
 /** 通知宿主刷新同一样本内的其他审核面板。 */
-function issueSaved(issueId: number) {
-  if (session.value)
-    emit("quality-saved", { sessionId: session.value.sessionId, issueId });
+function issueSaved(issueId: number, savedSessionId?: string) {
+  const sessionId = savedSessionId ?? session.value?.sessionId;
+  if (sessionId) emit("quality-saved", { sessionId, issueId });
 }
 
 /** 关闭沿用当前会话标识，旧窗口响应不能关闭新窗口。 */

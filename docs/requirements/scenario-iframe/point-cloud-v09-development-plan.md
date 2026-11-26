@@ -234,7 +234,7 @@ P4 涉及右侧「对象」页签的标注对象列表、筛选和底部全局�
 
 ## 10. P7：审核批注与质检交互
 
-2026-11-25 源码复核：当前工作树已接入对象内联批注、样本弹窗和分组审核列表。以下条目保留为验收清单。后续先处理顶栏审核权限与仅有标注任务 ID 的历史定位，再用真实多帧样本验证同轮更新、删除态和归档回读。2D 接入路径、与点云 PRD 的差异及实施顺序见[右栏开发文档第 15 节](./pc-tool-v09-right-panel-development.md#15-对照-2d-工作台后的-p7-开发顺序2026-11-25)。
+2026-11-25 源码复核。点云首版已接入对象内联批注、样本弹窗和分组审核列表。先使用现有公共模块按点云 PRD 验收批注、只读权限、全帧搜索和定位，再针对实际阻塞补工作台适配。医疗宿主的接线、点云验收顺序及新版接口联调项见[右栏开发文档第 15、16 节](./pc-tool-v09-right-panel-development.md#151-医疗工作台的接入参考)。
 
 文件：管理端 `layouts/road/PropertyPanel.vue`、`PropertyEntry.vue`、`QualityEntry.vue`，`layouts/common/QualityPanel.vue`、`QcHistory.vue`、`qualitySession.ts` 与相关 composable；`src/api/scenario-iframe/qualityReal.ts` 及现有质检适配；PC `RoadQuality/`、`QualityCommentLayer.vue`、`QualityCommentIframe.vue` 等实际宿主。依据 PRD 第 13、15、19—21 页和 P0 质检专项文档。
 

@@ -20,7 +20,7 @@ import {
 import type {
   TaskDetailInfo,
   TaskDetailSample,
-  TaskDetailSampleStatus,
+  TaskDetailSampleFilter,
   TaskWorkStatus,
 } from "@/api/task";
 import { goToScenarioWorkbench } from "@/utils/common";
@@ -69,7 +69,7 @@ const statusLabel = computed(() => {
 });
 
 /** 样本标签页键：全部、AI 标注来源与各样本状态。 */
-type SampleTabKey = TaskDetailSampleStatus | "all" | "ai";
+type SampleTabKey = TaskDetailSampleFilter | "all" | "ai";
 
 /** 标签页集合随任务类型变化：审核任务按审核状态，标注任务含 AI 标注来源。 */
 const sampleTabs = computed<{ key: SampleTabKey; labelKey: string }[]>(() => {
@@ -80,34 +80,35 @@ const sampleTabs = computed<{ key: SampleTabKey; labelKey: string }[]>(() => {
     // 审核任务按设计稿顺序：全部、已审核、未审核、返修审核。
     tabs.push(
       {
-        key: "reviewed",
+        key: "REVIEWED",
         labelKey: "taskManagement.taskDetail.samples.tabs.reviewed",
       },
       {
-        key: "unreviewed",
-        labelKey: "taskManagement.taskDetail.samples.tabs.unreviewed",
+        key: "['UNREVIEWED', 'REWORK_REVIEW']",
+        labelKey:
+          "taskManagement.taskDetail.samples.tabs.unreviewedreworkReview",
       },
-      {
-        key: "reworkReview",
-        labelKey: "taskManagement.taskDetail.samples.tabs.reworkReview",
-      },
+      // {
+      //   key: "reworkReview",
+      //   labelKey: "taskManagement.taskDetail.samples.tabs.reworkReview",
+      // },
     );
     return tabs;
   }
   // 标注任务按设计稿顺序：全部、已提交、未提交、待返修、AI标注。
   tabs.push(
     {
-      key: "submitted",
+      key: "SUBMITTED",
       labelKey: "taskManagement.taskDetail.samples.tabs.submitted",
     },
     {
-      key: "unsubmitted",
-      labelKey: "taskManagement.taskDetail.samples.tabs.unsubmitted",
+      key: "['UNSUBMITTED', 'REWORKING']",
+      labelKey: "taskManagement.taskDetail.samples.tabs.unsubmittedrework",
     },
-    {
-      key: "reworking",
-      labelKey: "taskManagement.taskDetail.samples.tabs.rework",
-    },
+    // {
+    //   key: "reworking",
+    //   labelKey: "taskManagement.taskDetail.samples.tabs.rework",
+    // },
     { key: "ai", labelKey: "taskManagement.taskDetail.samples.tabs.ai" },
   );
   return tabs;
@@ -127,6 +128,7 @@ async function loadDetail() {
   } else {
     listLoading.value = true;
   }
+  console.log("activeTab.value", activeTab.value);
   try {
     const result = await getTaskDetailApi(props.taskId ?? "", {
       pageNo: samplePage.value,
@@ -194,8 +196,8 @@ function openWorkbench(sample?: TaskDetailSample) {
     itemId: sample.itemId,
     taskType: current.type,
     status: current.status,
-    // 直接传样本业务状态，待返修由 reworking 决定 mode=re。
-    sampleStatus: sample.status,
+    // 工作台仅使用样本状态识别返修模式，其余状态由任务状态决定模式。
+    sampleStatus: sample.status === "REWORKING" ? "reworking" : undefined,
   });
 }
 

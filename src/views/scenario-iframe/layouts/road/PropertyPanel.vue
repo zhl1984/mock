@@ -56,7 +56,6 @@
             /></a-button>
           </div>
         </div>
-        <slot name="quality" />
       </div>
       <div
         v-if="panel.canQualityComment && !$slots.quality"
@@ -70,6 +69,9 @@
           {{ $t("scenarioRoad.qualityComment") }}
         </a-button>
       </div>
+    </div>
+    <div v-if="$slots.quality" class="rpp-quality-content">
+      <slot name="quality" />
     </div>
   </section>
 </template>
@@ -267,5 +269,10 @@ function handleQualityComment() {
   color: var(--dm-text-inverse, #fff);
   background: var(--road-quality-color, #d96b2b);
   border-color: var(--road-quality-color, #d96b2b);
+}
+.rpp-quality-content {
+  flex: 0 0 auto;
+  max-height: 75%;
+  overflow: auto;
 }
 </style>

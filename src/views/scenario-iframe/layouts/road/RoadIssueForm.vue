@@ -1,47 +1,65 @@
 <template>
-  <a-form layout="vertical" class="road-issue-form pd-12" @submit="save">
-    <strong v-if="inline" class="rif-heading font-base">{{
-      t("scenarioQuality.objectAnnotation")
-    }}</strong>
-    <a-spin :spinning="loading">
-      <a-form-item
-        :label="t('scenarioIframeLayout.sampleCommentContent')"
-        required
-        :help="error || undefined"
-        :validate-status="error ? 'error' : undefined"
+  <a-form
+    layout="vertical"
+    class="road-issue-form"
+    :class="{ 'rif-inline': inline }"
+    :hide-required-mark="true"
+    @submit="save"
+  >
+    <div class="rif-body">
+      <strong v-if="inline" class="rif-heading font-xl">{{
+        t("scenarioQuality.objectAnnotation")
+      }}</strong>
+      <a-spin :spinning="loading">
+        <a-form-item
+          class="rif-field"
+          :label="t('scenarioIframeLayout.sampleCommentContent')"
+          :help="error || undefined"
+          :validate-status="error ? 'error' : undefined"
+        >
+          <a-textarea
+            v-model:value="content"
+            :rows="1"
+            :auto-size="{ minRows: 1, maxRows: 3 }"
+            :maxlength="LIMIT"
+            aria-required="true"
+            :disabled="locked"
+            :placeholder="t('scenarioIframeLayout.sampleCommentPlaceholder')"
+          />
+        </a-form-item>
+        <a-form-item
+          class="rif-field"
+          :label="t('scenarioIframeLayout.sampleCommentType')"
+        >
+          <a-radio-group v-model:value="severity" :disabled="locked">
+            <a-radio value="MUST_FIX" :disabled="locked">{{
+              t("scenarioIframeLayout.mustFix")
+            }}</a-radio>
+            <a-radio value="SUGGESTION" :disabled="locked">{{
+              t("scenarioIframeLayout.suggestion")
+            }}</a-radio>
+          </a-radio-group>
+        </a-form-item>
+      </a-spin>
+    </div>
+    <footer class="rif-actions">
+      <a-button
+        v-if="!inline"
+        size="middle"
+        :disabled="saving"
+        @click="emit('close')"
+        >{{ t("scenarioTemplates.cancel") }}</a-button
       >
-        <a-textarea
-          v-model:value="content"
-          :rows="3"
-          :maxlength="LIMIT"
-          show-count
-          :disabled="locked"
-          :placeholder="t('scenarioIframeLayout.sampleCommentPlaceholder')"
-        />
-      </a-form-item>
-      <a-form-item :label="t('scenarioIframeLayout.sampleCommentType')">
-        <a-radio-group v-model:value="severity" :disabled="locked">
-          <a-radio value="MUST_FIX">{{
-            t("scenarioIframeLayout.mustFix")
-          }}</a-radio>
-          <a-radio value="SUGGESTION">{{
-            t("scenarioIframeLayout.suggestion")
-          }}</a-radio>
-        </a-radio-group>
-      </a-form-item>
-    </a-spin>
-    <footer class="rif-actions gap-8">
-      <a-button v-if="!inline" :disabled="saving" @click="emit('close')">{{
-        t("scenarioTemplates.cancel")
-      }}</a-button>
-      <a-button v-if="loadFailed" @click="load">{{
+      <a-button v-if="loadFailed" size="middle" @click="load">{{
         t("scenarioQuality.refreshHistory")
       }}</a-button>
       <a-button
         type="primary"
+        size="middle"
         html-type="submit"
+        :block="inline"
         :loading="saving"
-        :disabled="locked"
+        :disabled="locked || !content.trim()"
         >{{ t("scenarioIframeLayout.saveQualityComment") }}</a-button
       >
     </footer>
@@ -68,7 +86,10 @@ const props = defineProps<{
   refreshKey: number;
   validate: (session: QualitySession) => Promise<void>;
 }>();
-const emit = defineEmits<{ saved: [issueId: number]; close: [] }>();
+const emit = defineEmits<{
+  saved: [issueId: number, sessionId: string];
+  close: [];
+}>();
 const { t } = useI18n();
 const content = ref("");
 const severity = ref<ScenarioIframeIssueLevel>("MUST_FIX");
@@ -211,12 +232,16 @@ async function save() {
         { ...input, itemId, itemName: current.value.itemName, ...objectFields },
       );
     }
-    if (op !== serial) return;
+    if (op !== serial) {
+      // 已提交的写入仍需刷新审核列表，回执沿用发起保存时的会话。
+      emit("saved", savedId, session.sessionId);
+      return;
+    }
     issueId.value = savedId;
     baseline = { content: description, severity: issueLevel };
     content.value = description;
     message.success(t("scenarioQuality.saveSuccess"));
-    emit("saved", savedId);
+    emit("saved", savedId, session.sessionId);
   } catch (failure) {
     if (op === serial)
       error.value =
@@ -225,28 +250,105 @@ async function save() {
           : t("scenarioQuality.saveFailed");
   } finally {
     saving.value = false;
-    if (op === serial && reloadPending) void load();
+    if (reloadPending) void load();
   }
 }
 
-// 外部审核变更后重新同步；冻结目标由父组件 key 隔离，卸载后屏蔽晚到响应。
-watch(() => props.refreshKey, load, { immediate: true });
+// 样本重开会重置表单会话；已有写入结束后再回读，避免重复创建问题。
+watch(
+  [() => props.session.sessionId, () => props.refreshKey],
+  ([sessionId], [previousId]) => {
+    if (previousId && sessionId !== previousId) {
+      serial++;
+      current.value = null;
+      issueId.value = null;
+      baseline = { content: "", severity: "MUST_FIX" };
+      content.value = baseline.content;
+      severity.value = baseline.severity;
+      error.value = "";
+    }
+    void load();
+  },
+  { immediate: true },
+);
 onBeforeUnmount(() => {
   serial++;
+  reloadPending = false;
 });
 </script>
 
 <style scoped>
+.road-issue-form {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--dm-bg-container);
+}
+.rif-inline {
+  height: auto;
+  border-top: 1px solid var(--dm-border);
+}
+.rif-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 16px;
+}
 .rif-heading {
   display: block;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   color: var(--dm-text);
+  line-height: 24px;
 }
 .rif-actions {
   display: flex;
+  flex-shrink: 0;
   justify-content: flex-end;
+  gap: 20px;
+  padding: 16px;
+  border-top: 1px solid var(--dm-border);
 }
-.road-issue-form :deep(.ant-form-item) {
-  margin-bottom: 12px;
+.rif-actions :deep(.ant-btn) {
+  min-width: 72px;
+  height: 34px;
+  border-radius: 4px;
+}
+.rif-inline .rif-actions {
+  gap: 8px;
+  padding: 15px 16px 14px;
+}
+.rif-inline .rif-body {
+  padding-bottom: 24px;
+}
+.rif-field {
+  margin-bottom: 8px;
+}
+.rif-inline .rif-field {
+  margin-bottom: 20px;
+}
+.rif-field:last-child {
+  margin-bottom: 0;
+}
+.rif-field :deep(.ant-form-item-label) {
+  padding-bottom: 4px;
+}
+.rif-field :deep(.ant-form-item-label > label) {
+  color: var(--dm-text-2);
+  font-size: 0.16rem;
+  font-weight: 500;
+  line-height: 20px;
+}
+.rif-field :deep(textarea.ant-input) {
+  color: var(--dm-text);
+  background: var(--road-input-bg, var(--dm-bg-container));
+  border-color: var(--dm-border);
+  border-radius: 4px;
+}
+.rif-field :deep(.ant-radio-wrapper) {
+  margin-inline-end: 20px;
+}
+.rif-field :deep(.ant-radio-wrapper:last-child) {
+  margin-inline-end: 0;
 }
 </style>

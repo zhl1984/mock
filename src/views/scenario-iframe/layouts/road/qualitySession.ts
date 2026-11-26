@@ -9,13 +9,26 @@ function isId(value: unknown): value is string | number {
 }
 
 /** 仅处理 PC 新质检通信；非法对象不能降级为样本评论。 */
-export function parseQualitySession(value: unknown): QualitySession | null {
+export function parseQualitySession(
+  value: unknown,
+  readOnlyHistory = false,
+): QualitySession | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
+  // 只读历史可以通过标注任务查询，其他入口必须携带质检身份。
+  const annotationHistory =
+    readOnlyHistory &&
+    row.dataSource === "real" &&
+    row.canCreate === false &&
+    row.qualityTaskId === "" &&
+    typeof row.taskId === "string" &&
+    /^\d+$/.test(row.taskId);
   if (
-    !["sessionId", "taskId", "itemId", "qualityTaskId"].every(
+    !["sessionId", "taskId", "itemId"].every(
       (key) => typeof row[key] === "string" && row[key].trim(),
     ) ||
+    (!annotationHistory &&
+      (typeof row.qualityTaskId !== "string" || !row.qualityTaskId.trim())) ||
     typeof row.itemName !== "string" ||
     !["mock", "real"].includes(String(row.dataSource)) ||
     typeof row.canCreate !== "boolean"

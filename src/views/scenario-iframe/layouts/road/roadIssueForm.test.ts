@@ -103,7 +103,9 @@ it("刷新在保存回执前到达时仍通知宿主，再次保存更新同一�
       issueLevel: "MUST_FIX",
     });
     resolveSave(21);
-    await vi.waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(21));
+    await vi.waitFor(() =>
+      expect(saved).toHaveBeenCalledExactlyOnceWith(21, "s"),
+    );
     expect(api.getQualityRecords).toHaveBeenCalledTimes(2);
     input.value = "再次修改";
     input.dispatchEvent(new Event("input"));
@@ -119,6 +121,90 @@ it("刷新在保存回执前到达时仍通知宿主，再次保存更新同一�
     submit();
     await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
     expect(api.saveQualityIssue).toHaveBeenCalledTimes(1);
+  } finally {
+    app.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("样本在保存中重开时清理旧草稿，旧回执仍携带发起会话并回读已保存批注", async () => {
+  const session = ref<QualitySession>({
+    dataSource: "real",
+    sessionId: "first",
+    taskId: "2",
+    itemId: "3",
+    itemName: "样本",
+    qualityTaskId: "4",
+    canCreate: true,
+    target: { scope: "SAMPLE", itemId: "3" },
+  });
+  api.getQualityRecords.mockReset().mockResolvedValue({
+    current: {
+      qualityTaskId: 4,
+      itemId: 3,
+      itemName: "样本",
+      editable: true,
+      issues: [],
+    },
+  });
+  let finish!: (issueId: number) => void;
+  api.saveQualityIssue
+    .mockReset()
+    .mockImplementation(
+      () => new Promise<number>((resolve) => (finish = resolve)),
+    );
+  const saved = vi.fn();
+  const app = createApp(() =>
+    h(RoadIssueForm, {
+      session: session.value,
+      refreshKey: 0,
+      validate: async () => {},
+      onSaved: saved,
+    }),
+  );
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  }));
+  const root = document.createElement("div");
+  app.mount(root);
+  try {
+    const input = root.querySelector("textarea")!;
+    await vi.waitFor(() => expect(input.disabled).toBe(false));
+    input.value = "待保存的样本问题";
+    input.dispatchEvent(new Event("input"));
+    root
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    session.value = { ...session.value, sessionId: "second" };
+    await nextTick();
+    expect(input.value).toBe("");
+    expect(input.disabled).toBe(true);
+    expect(api.getQualityRecords).toHaveBeenCalledTimes(1);
+    api.getQualityRecords.mockResolvedValue({
+      current: {
+        qualityTaskId: 4,
+        itemId: 3,
+        itemName: "样本",
+        editable: true,
+        issues: [
+          {
+            id: 31,
+            annotationObjectId: null,
+            description: "已保存的样本问题",
+            issueLevel: "MUST_FIX",
+          },
+        ],
+      },
+    });
+    finish(31);
+    await vi.waitFor(() =>
+      expect(saved).toHaveBeenCalledExactlyOnceWith(31, "first"),
+    );
+    await vi.waitFor(() => expect(input.value).toBe("已保存的样本问题"));
+    expect(input.disabled).toBe(false);
   } finally {
     app.unmount();
     vi.unstubAllGlobals();

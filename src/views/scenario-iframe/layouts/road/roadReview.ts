@@ -8,6 +8,27 @@ import {
 } from "../../templates/qualityReview";
 import type { QualitySession } from "../common/qualitySession";
 
+/** 未领取与姓名缺失分别展示，只在身份匹配时使用登录人的姓名。 */
+export function roadReviewerDisplay(
+  current: {
+    reviewerName: string | null;
+    reviewerId: number | null;
+    qualityTaskId: number | null;
+  } | null,
+  user: { id: number; userName: string } | null,
+  translate: (key: string) => string,
+) {
+  if (current?.reviewerName?.trim()) return current.reviewerName.trim();
+  if (current?.reviewerId != null) {
+    if (user?.id === current.reviewerId && user.userName?.trim())
+      return user.userName.trim();
+    return `#${current.reviewerId}`;
+  }
+  return current?.qualityTaskId != null
+    ? translate("taskManagement.taskDetail.fields.unassigned")
+    : "—";
+}
+
 /** 只在当前样本本轮问题中精确匹配帧上的标注；跨帧轨迹 ID 不能代替标注主键。 */
 export function findRoadIssue<T extends QualityAnnotationTarget>(
   issues: T[],
@@ -65,20 +86,22 @@ export async function loadRoadReviews(
 ) {
   const pageSize = 100;
   const query = { itemId: session.itemId, pageSize };
-  const result = await scenarioIframeApi.getQualityRecords(
-    session.qualityTaskId,
-    { ...query, pageNo: 1 },
-  );
+  // 标注及返修只读入口由后端按标注任务 ID 解析当前轮次。
+  const taskId = session.qualityTaskId || session.taskId;
+  const result = await scenarioIframeApi.getQualityRecords(taskId, {
+    ...query,
+    pageNo: 1,
+  });
   const groups = [...result.history.list];
   for (
     let pageNo = 2;
     isCurrent() && groups.length < result.history.total;
     pageNo++
   ) {
-    const next = await scenarioIframeApi.getQualityRecords(
-      session.qualityTaskId,
-      { ...query, pageNo },
-    );
+    const next = await scenarioIframeApi.getQualityRecords(taskId, {
+      ...query,
+      pageNo,
+    });
     if (!next.history.list.length) break;
     groups.push(...next.history.list);
   }

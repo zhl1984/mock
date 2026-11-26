@@ -12,6 +12,23 @@ const sample = {
   target: { scope: "SAMPLE", itemId: "item" },
 };
 describe("road 质检会话边界", () => {
+  it("仅真实只读历史允许空质检 ID", () => {
+    const history = {
+      ...sample,
+      taskId: "610",
+      qualityTaskId: "",
+      dataSource: "real",
+      canCreate: false,
+    };
+    expect(parseQualitySession(history, true)?.qualityTaskId).toBe("");
+    expect(parseQualitySession(history)).toBeNull();
+    expect(
+      parseQualitySession({ ...history, canCreate: true }, true),
+    ).toBeNull();
+    expect(
+      parseQualitySession({ ...history, dataSource: "mock" }, true),
+    ).toBeNull();
+  });
   it("接受样本及无正式后端主键的对象，不把非法对象降级样本", () => {
     expect(parseQualitySession(sample)?.target?.scope).toBe("SAMPLE");
     expect(
