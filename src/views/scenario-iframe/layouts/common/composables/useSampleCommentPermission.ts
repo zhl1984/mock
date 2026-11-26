@@ -31,7 +31,7 @@ export function useSampleCommentPermission(
   const applies = computed(
     () =>
       routeId(route.params.scenarioType) === "2d" &&
-      route.query.mode === "quality",
+      route.query.taskMode === "QUALITY",
   );
   const canComment = computed(() => {
     if (!applies.value) return true;

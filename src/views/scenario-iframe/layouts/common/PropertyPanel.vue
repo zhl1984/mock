@@ -83,6 +83,7 @@ import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
+import { getPanelPermissions } from "./permissions";
 import { useRoute } from "vue-router";
 import { useSampleCommentPermission } from "./composables/useSampleCommentPermission";
 
@@ -158,14 +159,16 @@ function PropertyFields() {
   if (!view) return null;
   return h(ScenarioPropertyForm, {
     ...view,
+    disabled: view.disabled || !permissions.value.annotation,
     onChange: (changes: Record<string, unknown>) => {
-      if (view !== props.controlledView || view.disabled) return;
+      if (view !== props.controlledView || view.disabled || !permissions.value.annotation) return;
       emit("change", changes);
     },
   });
 }
 const themeStore = useThemeStore();
 const route = useRoute();
+const permissions = computed(() => getPanelPermissions(route));
 const { t } = useI18n();
 // 初始快照只在挂载时读取一次，避免消息与 props 同时更新时互相覆盖。
 const schema = ref<DynamicFormField[] | undefined>(
@@ -186,7 +189,7 @@ const objectNameEditing = ref(false);
 const labelOptions = ref<NonNullable<ScenarioPropertySnapshot["labelOptions"]>>(
   props.initialSnapshot?.labelOptions ?? [],
 );
-const identityDisabled = computed(() => route.query.mode !== "annotation");
+const identityDisabled = computed(() => !permissions.value.annotation);
 // 全局标签及空选择不展示普通对象身份；身份不进入动态表单的字段值。
 const visibleIdentity = computed(() =>
   props.showObjectIdentity && objectId.value !== null ? identity.value : null,
@@ -202,23 +205,22 @@ const validationRequested = ref(false);
 const qualitySaving = ref(false);
 const currentIssueId = ref<number | null>(null);
 let refillSerial = 0;
-const usesQualityReview = computed(() => route.query.mode === "quality");
+const usesQualityReview = computed(() => permissions.value.quality);
 const currentItemName = ref("");
 const theme = computed<DynamicFormTheme>(() =>
   themeStore.isDark ? "dark" : "light",
 );
 /** 质检操作只属于质检入口，标注模式不保留按钮和分隔线空间。 */
-const isQualityMode = computed(() => route.query.mode === "quality");
 const { canComment } = useSampleCommentPermission(
   route,
   props.registerMessageHandler,
 );
 const canCreateComment = computed(
-  () => isQualityMode.value && canComment.value,
+  () => permissions.value.review && canComment.value,
 );
 /** 质检和查看只能读取属性；批注表单保留独立的编辑权限。 */
 const propertyDisabled = computed(
-  () => isQualityMode.value || route.query.mode === "view",
+  () => !permissions.value.annotation,
 );
 
 // 接入模式在挂载时确定；受控入口不参与旧 2D 的消息与质检收集生命周期。

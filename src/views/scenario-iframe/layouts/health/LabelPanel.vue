@@ -17,6 +17,7 @@ import {
   toLabelPanelLabels,
   toLabelSchemas,
 } from "../2d/data";
+import { getPanelPermissions } from "../common/permissions";
 import CommonLabelPanel from "../common/LabelPanel.vue";
 import { formatHealthAnnotationResults } from "./formatAnnotations";
 import {
@@ -106,6 +107,7 @@ const unregisterMessage = props.registerMessageHandler?.((incoming) => {
     incoming.source === "property" &&
     incoming.type === "PROPERTY_VALUES_CHANGE"
   ) {
+    if (!getPanelPermissions(route)?.annotation) return;
     globalDrafts.value = applyGlobalAttributeChange(
       globalDrafts.value,
       incoming.payload,

@@ -6,7 +6,7 @@ import QcHistory from "./QcHistory.vue";
 import type { QualityHistoryItem } from "../../templates/qualityComment";
 import type { QualityDataSource, QualitySession } from "./qualitySession";
 
-const route = vi.hoisted(() => ({ query: { mode: "quality" }, params: {} }));
+const route = vi.hoisted(() => ({ query: { taskMode: "QUALITY", itemMode: "1" }, params: {} }));
 vi.mock("vue-router", async (original) => ({
   ...(await original<typeof import("vue-router")>()),
   useRoute: () => route,
@@ -61,7 +61,7 @@ function namedButton(root: HTMLElement, label: string) {
 }
 
 beforeEach(() => {
-  route.query.mode = "quality";
+  route.query.taskMode = "QUALITY";
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addListener() {},
@@ -122,7 +122,7 @@ it("正在审核的样本批注打开弹窗时带上已有正文", async () => {
   });
 });
 
-it("正在审核不可编辑时点击样本行仍传递正文和只读权限", async () => {
+it("正在审核不可编辑时隐藏样本批注按钮，点击评论行也不打开弹窗", async () => {
   const sampleComment = vi.fn();
   const root = mount({
     showSampleComment: true,
@@ -137,12 +137,8 @@ it("正在审核不可编辑时点击样本行仍传递正文和只读权限", a
   });
   await settle();
   namedButton(root, i18n.global.t("scenarioQuality.viewHistory"))!.click();
-  expect(sampleComment).toHaveBeenCalledWith({
-    id: 6101,
-    description: "请核对样本",
-    issueLevel: "MUST_FIX",
-    editable: false,
-  });
+  expect(namedButton(root, "样本批注")).toBeFalsy();
+  expect(sampleComment).not.toHaveBeenCalled();
 });
 
 it("历史搜索按内容过滤并展示无命中空状态", async () => {
@@ -185,7 +181,7 @@ it("样本批注默认关闭且查看模式不开放新增入口", async () => {
   const defaultRoot = mount({});
   await settle();
   expect(namedButton(defaultRoot, "样本批注")).toBeUndefined();
-  route.query.mode = "view";
+  route.query.taskMode = "READONLY";
   const viewRoot = mount({ showSampleComment: true });
   await settle();
   expect(namedButton(viewRoot, "样本批注")).toBeUndefined();

@@ -213,7 +213,9 @@ ScenarioDemo 平台工具栏提供“对象支持多标注”选择，初始值�
 
 便捷方法默认读取 `client.params.taskId`、`itemId`，单次 overrides 只覆盖对应任务/样本 ID，不修改默认上下文，不透传 mode、data 或自定义字段。质检场景的 params.taskId 表示质检任务 ID，`saveQualityIssue` 将其作为 qualityTaskId。审核 input 与 overrides 分开传入。
 
-`parseScenarioParams(url, overrides)` 只解析 taskId、itemId、mode：平台固定路由可读路径参数，query 优先，构造 options.params 最后覆盖；不猜测任意外部路径，忽略其他 query。场景与平台客户端共用此逻辑。切换任务时由调用方更新 params，不自动监听路由或加载数据。
+`parseScenarioParams(url, overrides)` 只解析 taskId、itemId、mode、taskMode、itemMode：平台固定路由可读路径参数，query 优先，构造 options.params 最后覆盖；不猜测任意外部路径，忽略其他 query。场景与平台客户端共用此逻辑。切换任务时由调用方更新 params，不自动监听路由或加载数据。
+
+`taskMode` 取 `ANNOTATION`、`QUALITY`、`REWORK` 或 `READONLY`。`itemMode` 在 SDK 中为数字，`0` 表示样本不可编辑，`1` 表示可编辑。创建面板和弹窗时，显式 iframe query 优先，缺失项从场景 params 补齐。旧宿主可省略这两个参数，当前面板继续使用原有编辑规则。
 
 ## 按需收集协议
 

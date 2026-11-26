@@ -110,6 +110,7 @@ export type LabelPanelEmit = {
 export function useLabelPanelState(
   props: LabelPanelProps,
   emit: LabelPanelEmit,
+  canEdit = () => true,
 ) {
   /** 默认展开首个普通标签，其余分组由用户在列表内自行展开。 */
   const labelId = ref<number | null>(null);
@@ -233,6 +234,7 @@ export function useLabelPanelState(
 
   /** 删除普通对象及其关联标注；当前对象被删时同步清空属性上下文。 */
   function handleObjectDelete(payload: { id: ScenarioTemplateItemId }) {
+    if (!canEdit()) return;
     const target = localObjects.value.find((item) => item.id === payload.id);
     if (!target) return;
     localObjects.value = localObjects.value.filter(
@@ -695,7 +697,7 @@ export function useLabelPanelState(
       sendPropertySnapshot();
       return;
     }
-    if (message.type === "PROPERTY_VALUES_CHANGE")
+    if (canEdit() && message.type === "PROPERTY_VALUES_CHANGE")
       handlePropertyChange(message.payload);
   });
 

@@ -15,6 +15,12 @@ describe("scenario URL task context", () => {
     ).toEqual({ taskId: "query", itemId: "configured", mode: "quality" });
   });
   it("不猜测外部场景路径，缺失字段保持缺失", () => {
+    expect(parseScenarioParams("/?taskMode=QUALITY&itemMode=0")).toEqual({
+      taskMode: "QUALITY",
+      itemMode: "0",
+    });
+    expect(parseScenarioParams("/?itemMode=1")).toEqual({ itemMode: "1" });
+    expect(parseScenarioParams("/?taskMode=unknown&itemMode=")).toEqual({});
     expect(parseScenarioParams("/external/task/item?mode=view")).toEqual({
       mode: "view",
     });

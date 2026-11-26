@@ -14,7 +14,7 @@ import type { ScenarioRegisterMessageHandler } from "../../type";
 
 const route = vi.hoisted(() => ({
   params: { scenarioType: "health", taskId: "2001", itemId: "301" },
-  query: { mode: "quality", layoutId: "sample-comment" },
+  query: { taskMode: "QUALITY", itemMode: "1", mode: "annotation", layoutId: "sample-comment" },
 }));
 const api = vi.hoisted(() => ({
   getQualityRecords: vi.fn(),
@@ -134,7 +134,7 @@ it("保存已回填批注使用原问题 ID 更新", async () => {
   });
   receive?.({
     type: "SAMPLE_COMMENT_REFRESH",
-    payload: { ...draft, editable: false },
+    payload: draft,
   });
   await settle();
   expect(textarea()?.disabled).toBe(false);
@@ -207,8 +207,7 @@ it.each([true, false])(
     )!;
     row.click();
     await settle();
-    expect(textarea()?.value).toBe(draft.description);
-    expect(textarea()?.disabled).toBe(false);
+    expect(textarea()?.value).toBe(editable ? draft.description : "");
     expect(api.getQualityRecords).not.toHaveBeenCalled();
   },
 );

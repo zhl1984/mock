@@ -72,6 +72,11 @@ export class ScenarioMessageClient extends BaseMessageClient {
       element.style.pointerEvents = "none";
     }
     const url = new URL(src, window.location.href);
+    // 面板可显式指定上下文；旧宿主未提供时保留缺省状态。
+    for (const key of ["taskMode", "itemMode"]) {
+      if (!url.searchParams.has(key) && this.params[key] != null)
+        url.searchParams.set(key, String(this.params[key]));
+    }
     // 显式 URL 参数优先；仅补齐缺失项，后续上下文变化仍走 setContext。
     if (!url.searchParams.has("theme"))
       url.searchParams.set("theme", this.context.theme);
