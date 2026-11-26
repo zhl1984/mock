@@ -32,7 +32,21 @@ import MedicalSliceScrollbar from "./components/MedicalSliceScrollbar.vue";
 import AnnotationResultPanel from "@/views/image-annotation-workbench/components/AnnotationResultPanel.vue";
 import MedicalMeasurementTools from "./components/MedicalMeasurementTools.vue";
 import MedicalMeasurementLayer from "./components/MedicalMeasurementLayer.vue";
-import type { MedicalMeasurement, MedicalMeasurementTool } from "./types";
+import MedicalMeasurementList from "./components/MedicalMeasurementList.vue";
+import type {
+  MedicalMeasurement,
+  MedicalMeasurementTool,
+  MedicalNoduleAttributes,
+} from "./types";
+import MedicalNoduleFields from "./components/MedicalNoduleFields.vue";
+import MedicalWindowImage from "./components/MedicalWindowImage.vue";
+import MedicalWindowPanel from "./components/MedicalWindowPanel.vue";
+import MedicalWindowDrag from "./components/MedicalWindowDrag.vue";
+import {
+  medicalWindowPresets,
+  type MedicalWindowPreset,
+  type MedicalWindowValues,
+} from "./windowing";
 
 import { useWorkbenchLayout } from "@/views/image-annotation-workbench/useWorkbenchLayout";
 import { validateAnnotationObjectNames } from "@/views/image-annotation-workbench/validation";
@@ -51,6 +65,21 @@ const isLightTheme = ref(false);
 const helpOpen = ref(false);
 const tools = ref<HTMLElement>();
 const canvas = ref<InstanceType<typeof AnnotationCanvas>>();
+const windowButton = ref<HTMLButtonElement>();
+const windowPanelOpen = ref(false);
+const windowPreviewEnabled = ref(true);
+const windowValues = ref<MedicalWindowValues>(medicalWindowPresets[0]);
+const windowPreset = computed(() =>
+  medicalWindowPresets.find(
+    ({ width, level }) =>
+      width === windowValues.value.width && level === windowValues.value.level,
+  ),
+);
+const windowPreview = ref<MedicalWindowPreset>();
+const windowUnavailable = ref(false);
+const effectiveWindow = computed(
+  () => windowPreview.value ?? windowValues.value,
+);
 const resultPanel = ref<InstanceType<typeof AnnotationResultPanel>>();
 const resultPanelOpen = ref(true);
 const workspace = ref<HTMLElement>();
@@ -63,11 +92,16 @@ const { style: layoutStyle, startResize } = useWorkbenchLayout(
 const validationIssues = computed(() =>
   validateAnnotationObjectNames(annotations.value),
 );
-const activeTool = ref<ImageAnnotationTool>("move");
+const activeTool = ref<"move" | "rectangle" | "measurement" | "window">("move");
 const measurementTool = ref<MedicalMeasurementTool>("length");
-const measuring = ref(false);
+const measuring = computed(() => activeTool.value === "measurement");
+const windowing = computed(() => activeTool.value === "window");
 const measurementMenu = ref<InstanceType<typeof MedicalMeasurementTools>>();
-const canvasTool = computed(() => (measuring.value ? null : activeTool.value));
+const canvasTool = computed<ImageAnnotationTool | null>(() =>
+  activeTool.value === "move" || activeTool.value === "rectangle"
+    ? activeTool.value
+    : null,
+);
 const showLabels = ref(true);
 const displaySettings = ref(createAnnotationDisplaySettings());
 const settingsOpen = ref(false);
@@ -96,6 +130,19 @@ const {
   future,
   isSaved,
 } = state;
+const selectedObject = computed(() =>
+  annotations.value.find(
+    (item) => item.id === selectedId.value && !item.isGlobalTag,
+  ),
+);
+const selectedNodule = computed(() =>
+  annotations.value.find(
+    (item) =>
+      item.id === selectedId.value &&
+      !item.isGlobalTag &&
+      item.label === t("medicalWorkbench.nodule"),
+  ),
+);
 const busy = computed(
   () => initializing.value || navigationBusy.value || state.busy.value,
 );
@@ -125,38 +172,63 @@ const currentAnnotations = computed(() =>
 const currentMeasurements = computed(() =>
   measurements.value.filter((item) => item.slice === currentSlice.value),
 );
+const objectMeasurements = computed(() =>
+  selectedObject.value
+    ? measurements.value.filter(
+        (item) => item.annotationId === selectedObject.value?.id,
+      )
+    : [],
+);
+const measurementDisabled = computed(
+  () => busy.value || qualityMode.value || !selectedObject.value,
+);
 
 /** 测量工具与原标注工具互斥，重复打开菜单保留最近使用的图标。 */
 function chooseMeasurement(tool: MedicalMeasurementTool): void {
+  if (measurementDisabled.value) return;
   measurementTool.value = tool;
-  measuring.value = true;
-  selectedId.value = undefined;
+  activeTool.value = "measurement";
   selectedMeasurementId.value = undefined;
 }
 /** 打开测量菜单同时激活最近工具并收起矩形配置；关闭只影响浮层。 */
 function handleMeasurementOpenChange(open: boolean): void {
-  if (!open) return;
+  if (!open || measurementDisabled.value) return;
+  closeWindowPanel();
   canvas.value?.closeToolPanel();
-  if (!measuring.value) chooseMeasurement(measurementTool.value);
+  if (!measuring.value) {
+    chooseMeasurement(measurementTool.value);
+    if (selectedObject.value)
+      void resultPanel.value?.focusResult(selectedObject.value, {
+        openDetail: true,
+      });
+  }
 }
 /** 恢复选择工具，现有医疗左键平移和右键缩放继续生效。 */
 function chooseSelection(): void {
+  closeWindowPanel();
   measurementMenu.value?.close();
-  measuring.value = false;
   activeTool.value = "move";
 }
-/** 测量只进入独立辅助集合，不生成对象标签、序号或属性卡片。 */
+/** 测量留在辅助集合，通过对象ID显示在属性列表中。 */
 function createMeasurement(measurement: MedicalMeasurement): void {
-  if (busy.value || qualityMode.value || loading.value || failed.value) return;
+  const owner = selectedObject.value;
+  if (
+    !owner ||
+    !measuring.value ||
+    measurementDisabled.value ||
+    loading.value ||
+    failed.value
+  )
+    return;
   const item = {
     id: crypto.randomUUID(),
+    annotationId: owner.id,
     visible: true,
     slice: currentSlice.value,
     measurement,
   };
   state.changeMeasurements([...measurements.value, item]);
   selectedMeasurementId.value = item.id;
-  selectedId.value = undefined;
 }
 /** 整体拖动和控制点编辑仅替换独立测量，不修改右侧对象列表。 */
 function updateMeasurement(id: string, measurement: MedicalMeasurement): void {
@@ -167,10 +239,37 @@ function updateMeasurement(id: string, measurement: MedicalMeasurement): void {
     ),
   );
 }
-/** 画布选中测量不触发对象面板；与矩形的选择互斥。 */
+/** 选中附属测量时保留其对象属性上下文，旧测量没有所属对象。 */
 function selectMeasurement(id: string): void {
+  const item = measurements.value.find((entry) => entry.id === id);
+  if (!item) return;
   selectedMeasurementId.value = id;
-  selectedId.value = undefined;
+  selectedId.value = item.annotationId;
+}
+
+/** 列表定位到测量实际绘制的层，显示控制点以便继续调整。 */
+function locateMeasurement(id: string): void {
+  const item = objectMeasurements.value.find((entry) => entry.id === id);
+  if (!item || busy.value) return;
+  chooseSelection();
+  moveToSlice(item.slice);
+  selectMeasurement(id);
+}
+
+/** 显隐只影响画布，属性行继续保留。 */
+function toggleMeasurementVisibility(id: string): void {
+  if (busy.value || qualityMode.value) return;
+  state.changeMeasurements(
+    measurements.value.map((item) =>
+      item.id === id ? { ...item, visible: !item.visible } : item,
+    ),
+  );
+}
+
+/** 列表删除和快捷键共用历史。 */
+function removeMeasurement(id: string): void {
+  if (busy.value || qualityMode.value) return;
+  state.changeMeasurements(measurements.value.filter((item) => item.id !== id));
 }
 let timer: ReturnType<typeof setInterval> | undefined;
 let previousTitle = "";
@@ -304,6 +403,11 @@ function updateResult(patch: Partial<ImageAnnotationResult>): void {
 function updateNotes(value: string): void {
   updateResult({ customText1: value });
 }
+/** 肺结节字段复用对象历史及样本保存。 */
+function updateNodule(patch: MedicalNoduleAttributes): void {
+  if (busy.value || qualityMode.value || !selectedNodule.value) return;
+  state.update(selectedNodule.value.id, patch);
+}
 /** 医疗标签分组的显隐覆盖所有CT层，不改变全局属性。 */
 function groupVisibility(label: string): void {
   const visible = !annotations.value.some(
@@ -365,11 +469,38 @@ function selectValidation(id: string): void {
 }
 /** 首次激活由画布打开配置；重复点击只切换面板，不取消矩形选中。 */
 function rectangle(): void {
-  const alreadyActive = !measuring.value && activeTool.value === "rectangle";
+  const alreadyActive = activeTool.value === "rectangle";
+  closeWindowPanel();
   measurementMenu.value?.close();
-  measuring.value = false;
   activeTool.value = "rectangle";
   if (alreadyActive) canvas.value?.toggleToolPanel();
+}
+
+/** 关闭预设浮层并恢复已应用的数值，保留当前工具。 */
+function closeWindowPanel(): void {
+  windowPanelOpen.value = false;
+  windowPreview.value = undefined;
+}
+
+/** 首次点击接管画布，后续点击只切换预设浮层。 */
+function toggleWindowPanel(): void {
+  if (windowPanelOpen.value) closeWindowPanel();
+  else {
+    measurementMenu.value?.close();
+    canvas.value?.closeToolPanel();
+    activeTool.value = "window";
+    windowPanelOpen.value = true;
+  }
+}
+
+/** 按钮和 N 快捷键共用显示偏好，当前层选中对象的测量同步过滤。 */
+function handleOnlySelectedChange(value: boolean): void {
+  displaySettings.value = { ...displaySettings.value, onlySelected: value };
+}
+
+/** 标注总开关只影响画布展示，保留对象和测量自身的显隐。 */
+function handleShowAnnotationsChange(value: boolean): void {
+  displaySettings.value = { ...displaySettings.value, showAnnotations: value };
 }
 
 /** 表单、弹窗及组合输入由宿主处理，工作台快捷键不得打断编辑。 */
@@ -406,14 +537,17 @@ function keydown(event: KeyboardEvent): void {
     selectedId.value = undefined;
   }
   if (event.key === "2" && !qualityMode.value) rectangle();
-  if (!qualityMode.value && event.key === "3") measurementMenu.value?.toggle();
+  if (!measurementDisabled.value && event.key === "3")
+    measurementMenu.value?.toggle();
   if (event.key.toLowerCase() === "n")
-    displaySettings.value = {
-      ...displaySettings.value,
-      onlySelected: !displaySettings.value.onlySelected,
-    };
+    handleOnlySelectedChange(!displaySettings.value.onlySelected);
   if (event.key.toLowerCase() === "m") showLabels.value = !showLabels.value;
   if (event.key === "Escape") {
+    if (windowPanelOpen.value) {
+      closeWindowPanel();
+      windowButton.value?.focus();
+      return;
+    }
     selectedId.value = undefined;
     selectedMeasurementId.value = undefined;
   }
@@ -423,12 +557,7 @@ function keydown(event: KeyboardEvent): void {
     selectedMeasurementId.value
   ) {
     event.preventDefault();
-    state.changeMeasurements(
-      measurements.value.filter(
-        (item) => item.id !== selectedMeasurementId.value,
-      ),
-    );
-    selectedMeasurementId.value = undefined;
+    removeMeasurement(selectedMeasurementId.value);
     return;
   }
   if (
@@ -457,8 +586,11 @@ function clearData(): void {
     cancelText: t("medicalWorkbench.review.cancel"),
     wrapClassName: modalClass.value,
     onOk() {
-      state.change(annotations.value.filter((item) => item.isGlobalTag));
-      state.changeMeasurements([]);
+      state.change(
+        annotations.value.filter((item) => item.isGlobalTag),
+        [],
+      );
+      selectedId.value = undefined;
     },
   });
 }
@@ -466,6 +598,13 @@ function clearData(): void {
 watch(qualityMode, (enabled) => {
   if (enabled) chooseSelection();
 });
+// 清空选择、删除或切样本后退出绘制，防止未归属的草稿提交。
+watch(
+  () => selectedObject.value?.id,
+  (id) => {
+    if (!id && measuring.value) chooseSelection();
+  },
+);
 /** 浏览器关闭前保护尚未保存的标注，不把草稿冒充已落盘。 */
 function beforeUnload(event: BeforeUnloadEvent): void {
   if (!isSaved.value) {
@@ -538,7 +677,7 @@ onBeforeUnmount(() => {
           <button
             :aria-label="t('medicalWorkbench.selection')"
             :title="`${t('medicalWorkbench.selection')}（1）`"
-            :class="{ 'iaw-tool--active': !measuring && activeTool === 'move' }"
+            :class="{ 'iaw-tool--active': activeTool === 'move' }"
             :disabled="busy"
             @click="chooseSelection"
           >
@@ -551,7 +690,7 @@ onBeforeUnmount(() => {
             :aria-label="t('medicalWorkbench.rectangle')"
             :title="`${t('medicalWorkbench.rectangle')}（2）`"
             :class="{
-              'iaw-tool--active': !measuring && activeTool === 'rectangle',
+              'iaw-tool--active': activeTool === 'rectangle',
             }"
             :disabled="busy || qualityMode"
             @click="rectangle"
@@ -566,11 +705,35 @@ onBeforeUnmount(() => {
             :tool="measurementTool"
             :active="measuring"
             :light="isLightTheme"
-            :busy="busy || qualityMode"
+            :busy="measurementDisabled"
             :canvas-element="canvas?.element"
             @select="chooseMeasurement"
             @open-change="handleMeasurementOpenChange"
           />
+          <button
+            ref="windowButton"
+            type="button"
+            :aria-label="t('medicalWorkbench.windowing.title')"
+            :title="t('medicalWorkbench.windowing.title')"
+            aria-haspopup="dialog"
+            :aria-expanded="windowPanelOpen"
+            :aria-pressed="windowing"
+            :class="{ 'iaw-tool--active': windowing }"
+            :disabled="busy"
+            @click="toggleWindowPanel"
+          >
+            <svg class="maw-window-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle
+                cx="12"
+                cy="12"
+                r="8.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path d="M18 6A8.5 8.5 0 0 1 6 18Z" fill="currentColor" />
+            </svg>
+          </button>
           <AnnotationWorkbenchSettings
             medical
             :light="isLightTheme"
@@ -595,6 +758,7 @@ onBeforeUnmount(() => {
           <AnnotationCanvas
             v-if="!initializationFailed"
             ref="canvas"
+            show-view-controls
             :tool="canvasTool"
             :results="currentAnnotations"
             :selected-result-id="selectedId"
@@ -609,22 +773,58 @@ onBeforeUnmount(() => {
             :labels="labels"
             wheel-navigation
             medical-navigation
+            :external-pointer-interaction="windowing"
             :readonly="busy || qualityMode"
             :display-settings="displaySettings"
             :light="isLightTheme"
             :tools-element="tools"
+            @show-labels-change="showLabels = $event"
+            @only-selected-change="handleOnlySelectedChange"
+            @show-annotations-change="handleShowAnnotationsChange"
             @create="create"
             @select="select"
             @transform="transform"
             @slice-step="stepSlice"
             @retry="retry"
           >
-            <template #image-overlay="{ zoom }">
+            <template #stage-overlay>
+              <MedicalWindowDrag
+                v-if="
+                  windowing &&
+                  !busy &&
+                  !loading &&
+                  !failed &&
+                  !windowUnavailable
+                "
+                :key="`${currentSample?.id ?? ''}:${currentSlice}`"
+                :values="windowValues"
+                @start="closeWindowPanel"
+                @change="windowValues = $event"
+              />
+            </template>
+            <template #sample-image="{ appearance }">
+              <MedicalWindowImage
+                :slice="currentSlice"
+                :image-url="imageUrl"
+                :image-name="currentSample?.name ?? ''"
+                :appearance="appearance"
+                :preset="effectiveWindow"
+                @unavailable="windowUnavailable = $event"
+              />
+            </template>
+            <template
+              #image-overlay="{ zoom, annotationsVisible, isolatedResultId }"
+            >
               <MedicalMeasurementLayer
+                v-if="annotationsVisible"
                 :measurements="currentMeasurements"
+                :isolated-annotation-id="isolatedResultId"
                 :selected-id="selectedMeasurementId"
-                :active-tool="measuring ? measurementTool : undefined"
-                :selectable="!measuring && activeTool === 'move'"
+                :annotation-id="selectedObject?.id"
+                :active-tool="
+                  measuring && selectedObject ? measurementTool : undefined
+                "
+                :selectable="activeTool === 'move'"
                 :disabled="busy || qualityMode || loading || failed || helpOpen"
                 :slice="currentSlice"
                 :image-url="imageUrl"
@@ -649,6 +849,36 @@ onBeforeUnmount(() => {
             :loaded="loaded"
             @change="moveToSlice"
           />
+          <MedicalWindowPanel
+            v-if="windowPanelOpen"
+            v-model:preview-enabled="windowPreviewEnabled"
+            :preset="windowPreset"
+            :light="isLightTheme"
+            :tools-element="tools"
+            :canvas-element="canvas?.element"
+            :anchor-element="windowButton"
+            @close="closeWindowPanel"
+            @select="windowValues = $event"
+            @preview="windowPreview = $event"
+          />
+          <div
+            v-if="
+              imageUrl &&
+              !failed &&
+              !loading &&
+              !initializing &&
+              !initializationFailed
+            "
+            class="maw-window-values font-sm"
+          >
+            <template v-if="windowUnavailable">
+              {{ t("medicalWorkbench.windowing.unavailable") }}
+            </template>
+            <template v-else>
+              W: {{ effectiveWindow.width }} &nbsp; L:
+              {{ effectiveWindow.level }}
+            </template>
+          </div>
           <div class="maw-slice-count font-sm" aria-live="polite">
             I: {{ currentSlice }} ({{ currentSlice }}/{{ MEDICAL_SLICE_COUNT }})
           </div>
@@ -686,14 +916,33 @@ onBeforeUnmount(() => {
           @panel-open-change="resultPanelOpen = $event"
         >
           <template #attributes="{ result }">
-            <span>{{ t("medicalWorkbench.notes") }}</span>
-            <a-textarea
-              :value="result.customText1 ?? ''"
-              :rows="3"
-              :disabled="busy || qualityMode"
-              :placeholder="t('medicalWorkbench.notesPlaceholder')"
-              @update:value="updateNotes"
+            <MedicalMeasurementList
+              v-if="!result.isGlobalTag"
+              :measurements="objectMeasurements"
+              :selected-id="selectedMeasurementId"
+              :busy="busy"
+              :readonly="qualityMode"
+              @select="locateMeasurement"
+              @visibility="toggleMeasurementVisibility"
+              @remove="removeMeasurement"
             />
+            <MedicalNoduleFields
+              v-if="selectedNodule?.id === result.id"
+              :key="result.id"
+              :attributes="selectedNodule"
+              :disabled="busy || qualityMode"
+              @change="updateNodule"
+            />
+            <label v-else class="adp-field">
+              <span>{{ t("medicalWorkbench.notes") }}</span>
+              <a-textarea
+                :value="result.customText1 ?? ''"
+                :rows="3"
+                :disabled="busy || qualityMode"
+                :placeholder="t('medicalWorkbench.notesPlaceholder')"
+                @update:value="updateNotes"
+              />
+            </label>
           </template>
         </AnnotationResultPanel>
       </section>
@@ -750,6 +999,10 @@ onBeforeUnmount(() => {
   </ConfigProvider>
 </template>
 
+<style
+  lang="less"
+  src="../image-annotation-workbench/workbench-tool-rail.less"
+></style>
 <style scoped lang="less">
 @import "@/views/image-annotation-workbench/workbench-shared.less";
 .medical-annotation-workbench {
@@ -776,6 +1029,8 @@ onBeforeUnmount(() => {
   gap: var(--iaw-card-gap);
 }
 .maw-canvas-column {
+  // 保留切层滑轨两侧的鼠标命中和键盘焦点空间。
+  --ac-view-right: 25px;
   // 面板使用2D悬浮布局；滚动条随画布边界一起避开对象栏。
   --maw-panel-space: calc(var(--iaw-function-rail-width) + var(--iaw-card-gap));
   position: relative;
@@ -793,11 +1048,12 @@ onBeforeUnmount(() => {
   margin-right: 0;
 }
 .maw-canvas-column :deep(.ac-stage) {
+  isolation: isolate;
   background: #000;
 }
-.maw-slice-count {
+.maw-slice-count,
+.maw-window-values {
   position: absolute;
-  right: 27px;
   bottom: 14px;
   padding: 3px 5px;
   color: #b7c4d7;
@@ -805,6 +1061,16 @@ onBeforeUnmount(() => {
   background: #0009;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
+}
+.maw-slice-count {
+  right: 27px;
+}
+.maw-window-values {
+  left: 14px;
+}
+.maw-window-icon {
+  width: 21px;
+  height: 21px;
 }
 .maw-error {
   display: grid;

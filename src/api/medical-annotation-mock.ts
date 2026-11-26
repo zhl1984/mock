@@ -4,11 +4,13 @@ import { createMedicalTaskDetail } from "./medical-project-task";
 import { MEDICAL_PROJECT_CODE } from "./project-design-seed";
 import { i18n } from "@/locales";
 import { validMeasurement } from "@/views/medical-annotation-workbench/measurementGeometry";
-import type {
-  MedicalAnnotation,
-  MedicalContext,
-  MedicalMeasurementEntry,
-  MedicalSnapshot,
+import {
+  medicalImagingSigns,
+  medicalLobes,
+  type MedicalAnnotation,
+  type MedicalContext,
+  type MedicalMeasurementEntry,
+  type MedicalSnapshot,
 } from "@/views/medical-annotation-workbench/types";
 
 export const MEDICAL_SLICE_COUNT = 113;
@@ -84,6 +86,13 @@ export function isMedicalSnapshot(value: unknown): value is MedicalSnapshot {
         typeof item.labelName === "string" &&
         (item.customText1 === undefined ||
           typeof item.customText1 === "string") &&
+        (item.meanCtValue == null || Number.isFinite(item.meanCtValue)) &&
+        (item.lungLobe == null || medicalLobes.includes(item.lungLobe)) &&
+        (item.imagingSigns === undefined ||
+          (Array.isArray(item.imagingSigns) &&
+            item.imagingSigns.every((sign) =>
+              medicalImagingSigns.includes(sign),
+            ))) &&
         (item.isGlobalTag === undefined ||
           typeof item.isGlobalTag === "boolean") &&
         Number.isFinite(item.order) &&
@@ -118,6 +127,14 @@ export function isMedicalSnapshot(value: unknown): value is MedicalSnapshot {
             item &&
             typeof item.id === "string" &&
             typeof item.visible === "boolean" &&
+            (item.annotationId === undefined ||
+              (typeof item.annotationId === "string" &&
+                snapshot.annotations!.some(
+                  (owner) =>
+                    owner.id === item.annotationId &&
+                    !owner.isGlobalTag &&
+                    !owner.measurement,
+                ))) &&
             Number.isInteger(item.slice) &&
             item.slice >= 1 &&
             item.slice <= MEDICAL_SLICE_COUNT &&

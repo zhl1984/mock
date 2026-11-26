@@ -40,6 +40,36 @@ function key(value: MedicalContext): string {
 }
 
 describe("医疗标注样本状态", () => {
+  it("肺结节属性随对象撤回、恢复、保存和清空，兼容旧备注", async () => {
+    const state = useMedicalAnnotations();
+    await state.load(context);
+    state.change([{ ...rectangle, customText1: "旧备注" }]);
+    const attributes = {
+      meanCtValue: -71.2,
+      lungLobe: "rightMiddle",
+      imagingSigns: ["lobulation", "shortSpiculation"],
+    } as const;
+    state.update(rectangle.id, {
+      ...attributes,
+      imagingSigns: [...attributes.imagingSigns],
+    });
+    state.undo();
+    expect(state.annotations.value[0]?.meanCtValue).toBeUndefined();
+    state.redo();
+    await state.save();
+    await state.load(context);
+    expect(state.annotations.value[0]).toMatchObject({
+      ...attributes,
+      customText1: "旧备注",
+      slice: rectangle.slice,
+    });
+    const cleared = { meanCtValue: null, lungLobe: null, imagingSigns: [] };
+    state.update(rectangle.id, cleared);
+    await state.save();
+    await state.load(context);
+    expect(state.annotations.value[0]).toMatchObject(cleared);
+  });
+
   it("旧快照补齐全局标签，备注可撤回恢复、保存刷新且样本隔离", async () => {
     await writeTestMockRecord(key(context), {
       status: "saved",
@@ -211,6 +241,40 @@ describe("医疗标注样本状态", () => {
     ).toBe(false);
   });
 });
+it("关联的测量随所属对象删除及撤回，旧测量继续独立显示", async () => {
+  const state = useMedicalAnnotations();
+  await state.load(context);
+  state.change([rectangle]);
+  const legacy = {
+    id: "legacy-length",
+    slice: 8,
+    visible: true,
+    measurement: {
+      tool: "length" as const,
+      points: [
+        { x: 25, y: 30 },
+        { x: 25, y: 40 },
+      ],
+    },
+  };
+  const linked = {
+    ...legacy,
+    id: "linked-length",
+    annotationId: rectangle.id,
+  };
+  state.changeMeasurements([legacy, linked]);
+  await state.save();
+  await state.load(context);
+  expect(state.measurements.value).toEqual([legacy, linked]);
+  state.change([]);
+  expect(state.measurements.value).toEqual([legacy]);
+  state.undo();
+  expect(state.annotations.value).toContainEqual(rectangle);
+  expect(state.measurements.value).toEqual([legacy, linked]);
+  state.redo();
+  expect(state.measurements.value).toEqual([legacy]);
+});
+
 it("测量独立保存、撤回恢复且不产生标注对象", async () => {
   const state = useMedicalAnnotations();
   await state.load(context);

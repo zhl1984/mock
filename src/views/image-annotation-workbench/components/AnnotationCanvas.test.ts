@@ -78,6 +78,7 @@ function mountEditable() {
   });
   const transform = vi.fn();
   const create = vi.fn();
+  const sliceStep = vi.fn();
   const select = vi.fn((id: string) => {
     state.selectedResultId = id;
   });
@@ -90,6 +91,7 @@ function mountEditable() {
         onTransform: transform,
         onCreate: create,
         onSelect: select,
+        onSliceStep: sliceStep,
         onShowLabelsChange: (value: boolean) => {
           state.showLabels = value;
         },
@@ -147,11 +149,42 @@ function mountEditable() {
     transform,
     create,
     select,
+    sliceStep,
     pointer,
   };
 }
 
 describe("AnnotationCanvas", () => {
+  it("医疗画布显示相同的六个按钮，按钮缩放与滚轮切层可独立使用", async () => {
+    const { container, state, viewport, stage, sliceStep } = mountEditable();
+    state.showViewControls = true;
+    state.medicalNavigation = true;
+    state.wheelNavigation = true;
+    await nextTick();
+
+    const buttons = container.querySelectorAll<HTMLButtonElement>(
+      ".ac-view-controls button",
+    );
+    expect(buttons).toHaveLength(6);
+    buttons[0]!.click();
+    await nextTick();
+    expect(viewport.style.transform).toContain("scale(1.1)");
+    stage.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: 120, bubbles: true }),
+    );
+    await nextTick();
+    expect(sliceStep).toHaveBeenCalledWith(1);
+    expect(viewport.style.transform).toContain("scale(1.1)");
+
+    buttons[2]!.click();
+    buttons[5]!.click();
+    await nextTick();
+    expect(viewport.style.transform).toContain("scale(1)");
+    expect(state.displaySettings?.showAnnotations).toBe(false);
+    expect(container.querySelector(".ac-result")).toBeNull();
+    expect(state.results[0]!.visible).toBe(true);
+  });
+
   it("视图按钮缩放有边界，自适应复位，且不会创建或选择对象", async () => {
     const { container, state, viewport, create, select, stage, pointer } =
       mountEditable();

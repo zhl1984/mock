@@ -408,10 +408,8 @@ function handleHeaderPointerDown(event: PointerEvent): void {
         :light="light"
         @change="handleSkeletonPointStatesChange"
       />
-      <!-- 业务页复用字段容器并提供属性内容，2D保留原有表单。 -->
-      <label v-if="$slots.attributes" class="adp-field">
-        <slot name="attributes" :result="props.result" />
-      </label>
+      <!-- 业务页提供完整字段，可包含多个输入和分组。 -->
+      <slot v-if="$slots.attributes" name="attributes" :result="props.result" />
       <a-config-provider v-else :theme="optionTheme">
         <template v-if="isEnvironment">
           <fieldset

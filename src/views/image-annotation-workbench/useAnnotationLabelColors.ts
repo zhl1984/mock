@@ -50,29 +50,36 @@ export function provideAnnotationLabelColors() {
     requestVersion++;
     window.removeEventListener("focus", refreshOnFocus);
   });
-  return state;
+  return {
+    ...state,
+    getColor: (target: ColorTarget) => resolveColor(target, state),
+  };
 }
 
 /** ID优先，名称次之；旧骨骼快照兜底。独立/医疗调用不依赖模板上下文。 */
 export function useAnnotationLabelColors() {
   const context = inject(colorKey, undefined);
-  /** 所有标签级展示共用此解析，骨骼点边自身配色不经过此入口。 */
-  function getColor(target: ColorTarget): string {
-    const item = typeof target === "string" ? undefined : target;
-    const option = item && "color" in item ? item : undefined;
-    const result = item && "skeleton" in item ? item : undefined;
-    const labelId = option?.id ?? result?.skeleton?.labelId;
-    const label = typeof target === "string" ? target : target.label;
-    const colors = context?.labels.value ?? [];
-    const template =
-      (labelId && colors.find((item) => item.id === labelId)) ||
-      colors.find((item) => item.label === label);
-    return (
-      template?.color ||
-      option?.color ||
-      result?.skeleton?.color ||
-      getImageAnnotationLabelColor(label)
-    );
-  }
-  return { getColor, refresh: context?.refresh };
+  return {
+    getColor: (target: ColorTarget) => resolveColor(target, context),
+    refresh: context?.refresh,
+  };
+}
+
+/** 所有标签级展示共用此解析，骨骼点边自身配色不经过此入口。 */
+function resolveColor(target: ColorTarget, context?: LabelColors): string {
+  const item = typeof target === "string" ? undefined : target;
+  const option = item && "color" in item ? item : undefined;
+  const result = item && "skeleton" in item ? item : undefined;
+  const labelId = option?.id ?? result?.skeleton?.labelId;
+  const label = typeof target === "string" ? target : target.label;
+  const colors = context?.labels.value ?? [];
+  const template =
+    (labelId && colors.find((item) => item.id === labelId)) ||
+    colors.find((item) => item.label === label);
+  return (
+    template?.color ||
+    option?.color ||
+    result?.skeleton?.color ||
+    getImageAnnotationLabelColor(label)
+  );
 }

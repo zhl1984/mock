@@ -43,50 +43,52 @@ const display = computed(
   () => props.displaySettings ?? createAnnotationDisplaySettings(),
 );
 // 行配置统一滑块范围和右侧读数，避免在模板里做数值转换。
-const sliderGroups = computed(() => [
-  {
-    key: "image",
-    rows: [
-      {
-        key: "brightness",
-        min: -100,
-        max: 100,
-        step: 1,
-        value: display.value.brightness,
-        text: String(display.value.brightness),
-      },
-      {
-        key: "contrast",
-        min: -100,
-        max: 100,
-        step: 1,
-        value: display.value.contrast,
-        text: String(display.value.contrast),
-      },
-    ],
-  },
-  {
-    key: "result",
-    rows: [
-      {
-        key: "opacity",
-        min: 0,
-        max: 1,
-        step: 0.01,
-        value: display.value.opacity,
-        text: display.value.opacity.toFixed(2),
-      },
-      {
-        key: "borderWidth",
-        min: 1,
-        max: 6,
-        step: 1,
-        value: display.value.borderWidth,
-        text: `${display.value.borderWidth}px`,
-      },
-    ],
-  },
-]);
+const sliderGroups = computed(() =>
+  [
+    {
+      key: "image",
+      rows: [
+        {
+          key: "brightness",
+          min: -100,
+          max: 100,
+          step: 1,
+          value: display.value.brightness,
+          text: String(display.value.brightness),
+        },
+        {
+          key: "contrast",
+          min: -100,
+          max: 100,
+          step: 1,
+          value: display.value.contrast,
+          text: String(display.value.contrast),
+        },
+      ],
+    },
+    {
+      key: "result",
+      rows: [
+        {
+          key: "opacity",
+          min: 0,
+          max: 1,
+          step: 0.01,
+          value: display.value.opacity,
+          text: display.value.opacity.toFixed(2),
+        },
+        {
+          key: "borderWidth",
+          min: 1,
+          max: 6,
+          step: 1,
+          value: display.value.borderWidth,
+          text: `${display.value.borderWidth}px`,
+        },
+      ],
+    },
+  ].filter((group) => !props.medical || group.key !== "image"),
+);
 /** 数字滑块仅更新当前显示配置，不改变标注数据或保存状态。 */
 function handleSliderChange(key: string, value: number | number[]): void {
   if (Array.isArray(value)) return;

@@ -49,6 +49,7 @@ async function mountSettings(medical = false) {
     setup: () => () =>
       h(AnnotationWorkbenchSettings, {
         ...state,
+        medical,
         onDisplaySettingsChange: (value) => {
           state.displaySettings = value;
         },
@@ -78,13 +79,24 @@ describe("2D工作台显示设置", () => {
   it.each([false, true])(
     "2D/医疗%s均以对应画布左边和底边定位",
     async (medical) => {
-      await mountSettings(medical);
+      const { panel } = await mountSettings(medical);
       const overlay = document.querySelector<HTMLElement>(".aws-popover")!;
       expect(overlay.style.getPropertyValue("--wsp-left")).toBe("72px");
       expect(overlay.style.getPropertyValue("--wsp-bottom")).toBe(
         `${window.innerHeight - 672}px`,
       );
       expect(overlay.style.getPropertyValue("--wsp-arrow-width")).toBe("12px");
+      expect(
+        [...panel.querySelectorAll("h3")].map((heading) =>
+          heading.textContent?.trim(),
+        ),
+      ).toEqual(medical ? ["结果", "其他"] : ["图像", "结果", "其他"]);
+      expect(Boolean(panel.querySelector("#aws-smoothing"))).toBe(!medical);
+      expect(
+        [...panel.querySelectorAll("output")].map(
+          (output) => output.textContent,
+        ),
+      ).toEqual(medical ? ["0.00", "1px"] : ["0", "0", "0.00", "1px"]);
     },
   );
   it("从设置浮层打开标签配置后，Esc 放弃草稿且不提前应用", async () => {

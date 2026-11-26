@@ -47,7 +47,7 @@
                         :options="labelOptions"
                         show-search
                         option-filter-prop="label"
-                        dropdown-class-name="iaw-property-select-dropdown"
+                        dropdown-class-name="iaw-property-select-dropdown font-base"
                         @change="handleLabelChange"
                     />
                 </label>
@@ -74,18 +74,24 @@
                     <a-radio-group
                         :value="state.customProperties.customProperty2"
                         :disabled="!canEdit()"
-                        :options="propertyOptions"
                         @update:value="handleCustomRadioChange"
-                    />
+                    >
+                        <a-radio v-for="option in propertyOptions" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </a-radio>
+                    </a-radio-group>
                 </fieldset>
                 <fieldset class="adp-fieldset">
                     <legend>{{ $$('property-custom-3') }}</legend>
                     <a-checkbox-group
                         :value="state.customProperties.customProperty3"
                         :disabled="!canEdit()"
-                        :options="propertyOptions"
                         @update:value="handleCustomChecksChange"
-                    />
+                    >
+                        <a-checkbox v-for="option in propertyOptions" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </a-checkbox>
+                    </a-checkbox-group>
                 </fieldset>
             </div>
         </div>

@@ -42,7 +42,7 @@ const props = defineProps<{
   results: ImageAnnotationResult[];
   selectedResultId?: string;
   showLabels?: boolean;
-  /** 仅2D入口启用视图操作，不改变医疗共用画布。 */
+  /** 各工作台按需启用共用的画布视图操作。 */
   showViewControls?: boolean;
   showMeasurement?: boolean;
   resultPanelOpen?: boolean;
@@ -65,6 +65,8 @@ const props = defineProps<{
   wheelNavigation?: boolean;
   /** 医疗选择工具使用右键纵向拖动缩放，默认2D仍为右键平移。 */
   medicalNavigation?: boolean;
+  /** 由画布上的自定义工具接管指针，滚轮和视图按钮仍由画布处理。 */
+  externalPointerInteraction?: boolean;
   /** 2D显示偏好；未传入时保留医疗共享画布现有外观。 */
   displaySettings?: AnnotationDisplaySettings;
 }>();
@@ -783,6 +785,7 @@ function finishPan(): void {
 }
 /** 右键捕获优先操作视图，避免对象或控制点把医疗缩放误判为几何编辑。 */
 function handlePanPointerDown(event: PointerEvent): void {
+  if (props.externalPointerInteraction) return;
   if (paste.place(event)) return;
   // Mask 在捕获阶段做真实像素命中，允许绘制覆盖其他类型对象。
   if (event.button !== 2) {
@@ -828,6 +831,7 @@ onBeforeUnmount(finishPan);
 
 /** 分派左键的单击、平移起点或立体框确认操作；右键由捕获处理。 */
 function handlePointerDown(event: PointerEvent): void {
+  if (props.externalPointerInteraction) return;
   closeToolPanel();
   // 帧资源未准备好时禁止在前一帧场景或空场景上创建几何。
   if (props.loading || props.loadFailed) return;
@@ -1244,14 +1248,17 @@ defineExpose({
         :class="{ 'ac-image-viewport--image': imageUrl }"
         :style="imageViewportStyle"
       >
-        <img
-          v-if="imageUrl"
-          class="ac-sample-image"
-          :style="imageAppearanceStyle"
-          :src="imageUrl"
-          :alt="imageName"
-          draggable="false"
-        />
+        <template v-if="imageUrl">
+          <slot name="sample-image" :appearance="imageAppearanceStyle">
+            <img
+              class="ac-sample-image"
+              :style="imageAppearanceStyle"
+              :src="imageUrl"
+              :alt="imageName"
+              draggable="false"
+            />
+          </slot>
+        </template>
         <div
           v-else
           class="ac-scene"
@@ -1529,7 +1536,13 @@ defineExpose({
             ...activeLabelStyle,
           }"
         />
-        <slot name="image-overlay" :viewport="imageViewport" :zoom="zoom" />
+        <slot
+          name="image-overlay"
+          :viewport="imageViewport"
+          :zoom="zoom"
+          :annotations-visible="annotationsVisible"
+          :isolated-result-id="isolatedResultId"
+        />
         <AnnotationPastePreview
           v-if="annotationsVisible && pastePreview"
           :result="pastePreview"
@@ -1564,6 +1577,7 @@ defineExpose({
           :style="{ backgroundColor: skeletonCursor.color }"
         />{{ skeletonCursor.name }}
       </div>
+      <slot name="stage-overlay" />
       <div v-if="loading || loadFailed" class="ac-frame-state" role="status">
         <span>{{
           t(

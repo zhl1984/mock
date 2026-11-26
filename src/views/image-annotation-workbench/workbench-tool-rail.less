@@ -24,9 +24,7 @@
   display: none;
 }
 
-// 设置按钮渲染在子组件内，需跨过页面的 scoped 样式边界。
-.iaw-tools button,
-.iaw-tools :deep(.iaw-settings-trigger) {
+.iaw-tools button {
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
@@ -47,8 +45,7 @@
   cursor: pointer;
 }
 
-.iaw-tools button::before,
-.iaw-tools :deep(.iaw-settings-trigger::before) {
+.iaw-tools button::before {
   position: absolute;
   z-index: -1;
   top: 50%;
@@ -157,8 +154,7 @@
   box-shadow: inset 0 0 0 1px var(--iaw-light-border);
 }
 
-.annotation-workbench--light .iaw-tools button,
-.annotation-workbench--light .iaw-tools :deep(.iaw-settings-trigger) {
+.annotation-workbench--light .iaw-tools button {
   color: var(--iaw-light-text-muted);
 }
 
@@ -177,9 +173,9 @@
   color: var(--dm-primary);
 }
 
-.annotation-workbench .iaw-tools :deep(.iaw-settings-trigger:hover),
-.annotation-workbench .iaw-tools :deep(.iaw-settings-trigger:focus-visible),
-.annotation-workbench .iaw-tools :deep(.iaw-settings-trigger--active) {
+.annotation-workbench .iaw-tools button.iaw-settings-trigger:hover:not(:disabled),
+.annotation-workbench .iaw-tools button.iaw-settings-trigger:focus-visible,
+.annotation-workbench .iaw-tools button.iaw-settings-trigger--active {
   --iaw-tool-state-border: transparent;
   --iaw-tool-state-bg: color-mix(in srgb, var(--dm-primary) 12%, transparent);
   color: var(--dm-primary);

@@ -1,15 +1,15 @@
 <template>
     <div class="main-container">
         <div class="layout-wrap">
-            <Layout>
-                <template #main-view>
-                    <MainView> </MainView>
-                </template>
-                <template #img-view><ImgView /></template>
-                <template #side-view="{ expandedAxis, expand, close }">
-                    <SideView :expanded-axis="expandedAxis" @expand="expand" @close="close" />
-                </template>
-            </Layout>
+            <div class="layout-surface">
+                <Layout>
+                    <template #main-view><MainView /></template>
+                    <template #img-view><ImgView /></template>
+                    <template #side-view="{ expandedAxis, expand, close }">
+                        <SideView :expanded-axis="expandedAxis" @expand="expand" @close="close" />
+                    </template>
+                </Layout>
+            </div>
         </div>
         <TimeLine
             v-if="state.isSeriesFrame"
@@ -42,11 +42,16 @@
             flex: 1;
             min-height: 0;
             position: relative;
+        }
+
+        // 悬窗以外层画布边缘为原点，边框和圆角只裁切内层视图。
+        .layout-surface {
+            position: absolute;
+            inset: 0;
             overflow: hidden;
             border: 1px solid var(--pc-card-border);
             border-radius: var(--pc-card-radius);
             background: var(--pc-card-background);
         }
-
     }
 </style>

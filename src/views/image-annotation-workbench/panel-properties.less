@@ -95,6 +95,7 @@
   flex: 0 1 auto;
   overflow-y: auto;
   padding: 12px;
+  line-height: 1.5714285714;
   // 隐藏滚动条但保留原生滚动和控件聚焦时的自动滚入。
   scrollbar-width: none;
 }
@@ -143,6 +144,17 @@
   color: var(--iaw-text-secondary, #b7c4d7) !important;
   font-size: 13px;
 }
+.annotation-detail-panel
+  .adp-field
+  :is(.ant-input, .ant-input-number, .ant-select-selector) {
+  border-radius: 6px;
+}
+.annotation-detail-panel .adp-field :is(.ant-input, .ant-select-selector) {
+  padding-inline: 11px;
+}
+.annotation-detail-panel .adp-field .ant-select-selection-search {
+  inset-inline: 11px;
+}
 .annotation-detail-panel .adp-field .ant-input-number {
   width: 100%;
 }
@@ -172,6 +184,7 @@
   resize: vertical;
 }
 .annotation-detail-panel .adp-fieldset {
+  min-inline-size: 0;
   margin: 0 0 12px;
   padding: 0;
   border: 0;
@@ -179,16 +192,11 @@
   font-size: 12px;
 }
 .annotation-detail-panel .adp-fieldset legend {
-  margin-bottom: 8px;
-}
-.annotation-detail-panel .adp-option {
-  margin: 0 14px 8px 0;
-  color: var(--iaw-text-secondary, #b7c4d7);
-  font-size: 13px;
-}
-.annotation-detail-panel .adp-option .ant-radio-wrapper,
-.annotation-detail-panel .adp-option .ant-checkbox-wrapper {
-  font-size: 13px;
+  float: none;
+  width: auto;
+  margin: 0 0 8px;
+  padding: 0;
+  color: inherit;
 }
 .annotation-detail-panel .adp-footer {
   flex-shrink: 0;
@@ -212,21 +220,37 @@
   background: var(--dm-primary-hover);
 }
 
-.annotation-detail-panel :is(.ant-radio-wrapper, .ant-checkbox-wrapper) {
+.annotation-detail-panel
+  .adp-form
+  :is(.ant-radio-wrapper, .ant-checkbox-wrapper) {
+  display: inline-flex;
+  align-items: center;
   margin: 0 14px 8px 0;
   color: var(--iaw-text-secondary, #b7c4d7);
   font-size: 13px;
   line-height: 1.5714285714;
 }
+.annotation-detail-panel .adp-form :is(.ant-radio, .ant-checkbox) {
+  top: 0;
+}
+.annotation-detail-panel .adp-form :is(.ant-radio, .ant-checkbox) + span {
+  padding-inline: 8px;
+}
 .annotation-detail-panel .ant-select-arrow {
-  color: var(--iaw-text-secondary, #b7c4d7);
+  color: var(--iaw-text-muted, #8798b1);
 }
 .annotation-detail-panel .ant-select {
   width: 100%;
 }
 .annotation-detail-panel :is(.ant-radio-inner, .ant-checkbox-inner) {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
   background: var(--iaw-input-bg, #111c2d);
   border-color: var(--iaw-control-border, #2a405d);
+}
+.annotation-detail-panel .ant-checkbox-inner {
+  border-radius: 4px;
 }
 .annotation-detail-panel
   :is(
@@ -236,6 +260,38 @@
   background: var(--dm-primary, #1668dc);
   border-color: var(--dm-primary, #1668dc);
 }
-.annotation-detail-panel .ant-radio-inner::after {
+// 统一两版 Ant Design Vue 的白点直径，避免再次按组件版本缩放。
+.annotation-detail-panel .adp-form .ant-radio-inner::after {
+  inset: 50% auto auto 50%;
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+}
+.annotation-detail-panel .adp-form .ant-radio-checked .ant-radio-inner::after {
   background: #fff;
+  transform: translate(-50%, -50%);
+  opacity: 1;
+}
+.annotation-detail-panel:not(.annotation-detail-panel--light) .adp-form {
+  :is(
+    .ant-select-selection-item,
+    .ant-radio-wrapper-disabled span,
+    .ant-checkbox-wrapper-disabled span
+  ) {
+    color: var(--iaw-text-secondary, #b7c4d7);
+  }
+  .ant-input::placeholder {
+    color: var(--iaw-text-muted, #8798b1);
+  }
+  :is(
+    .ant-radio-checked .ant-radio-inner,
+    .ant-checkbox-checked .ant-checkbox-inner
+  ) {
+    border-color: #2f72f6;
+    background: #2f72f6;
+  }
 }

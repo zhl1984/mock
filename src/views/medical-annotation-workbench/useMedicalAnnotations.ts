@@ -79,7 +79,10 @@ export function useMedicalAnnotations() {
     return true;
   }
   /** 对象编辑只接收标注数据，并保留样本的固定全局属性入口。 */
-  function change(next: MedicalAnnotation[]): void {
+  function change(
+    next: MedicalAnnotation[],
+    nextMeasurements = measurements.value,
+  ): void {
     if (!record()) return;
     const globals = annotations.value.filter(
       (item) =>
@@ -89,11 +92,24 @@ export function useMedicalAnnotations() {
       ...next.filter((item) => !item.measurement),
       ...globals,
     ]);
+    // 对象及其测量属于同一次编辑，撤回时一起恢复。
+    const objectIds = new Set(annotations.value.map((item) => item.id));
+    replaceMeasurements(
+      nextMeasurements.filter(
+        (item) => !item.annotationId || objectIds.has(item.annotationId),
+      ),
+    );
+  }
+  /** 替换测量集合并清除已经失效的绘图选择。 */
+  function replaceMeasurements(next: MedicalMeasurementEntry[]): void {
+    measurements.value = utils.cloneDeep(next);
+    if (!next.some((item) => item.id === selectedMeasurementId.value))
+      selectedMeasurementId.value = undefined;
   }
   /** 测量集合无标签和对象编号，修改不触碰任何标注对象。 */
   function changeMeasurements(next: MedicalMeasurementEntry[]): void {
     if (!record()) return;
-    measurements.value = utils.cloneDeep(next);
+    replaceMeasurements(next);
   }
   /** 批注与样本统一保存，失败保留编辑；切层不改变其关联。 */
   function changeComments(next: ImageAnnotationComment[]): void {

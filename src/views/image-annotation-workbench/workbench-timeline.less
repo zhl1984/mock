@@ -37,7 +37,10 @@
 .atl-title {
   color: var(--atl-text);
 }
-.atl-delete.ant-btn {
+.atl-delete {
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
   justify-self: end;
   width: 25px;
   height: 25px;
@@ -46,11 +49,14 @@
   border-radius: 5px;
   background: var(--atl-panel);
   color: var(--atl-text);
+  font-size: 14px;
+  cursor: pointer;
 }
-.atl-delete.ant-btn:disabled {
+.atl-delete:disabled {
   color: var(--atl-disabled);
+  cursor: default;
 }
-.atl-delete.ant-btn:not(:disabled):hover {
+.atl-delete:not(:disabled):is(:hover, :focus-visible) {
   color: var(--atl-accent, #1677ff);
   border-color: currentColor;
 }
@@ -74,12 +80,38 @@
   padding: 0 10px 0 12px;
   background: var(--atl-ruler);
 }
-// 深色关闭态以灰蓝轨道与白色滑块区分，不添加第三种描边颜色。
-.annotation-timeline:not(.annotation-timeline--light)
-  .atl-auto-load
-  .ant-switch:not(.ant-switch-checked) {
+.atl-auto-switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  flex: 0 0 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
   background: #293d58;
-  box-shadow: none;
+  cursor: pointer;
+}
+.annotation-timeline--light .atl-auto-switch {
+  background: rgb(0 0 0 / 25%);
+}
+.atl-auto-load .atl-auto-switch[aria-checked="true"] {
+  background: var(--atl-accent, #1677ff);
+}
+.atl-auto-switch::after {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 12px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+  transition: transform 0.2s;
+}
+.atl-auto-switch[aria-checked="true"]::after {
+  transform: translateX(12px);
+}
+.atl-auto-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .atl-object-label {
   overflow: hidden;
@@ -163,6 +195,10 @@
 }
 .atl-frame-cell--interpolated {
   background: var(--atl-gray);
+}
+.atl-frame-cell--invalid {
+  outline: 1px solid #ff3653;
+  outline-offset: -2px;
 }
 /* 保留与实心格一致的外侧分隔，虚线只描绘同一块内部矩形。 */
 .atl-frame-cell--interpolated::before {

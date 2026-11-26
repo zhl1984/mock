@@ -1,6 +1,5 @@
-// 设计器共用尺寸、配色和左侧工具栏。
+// 设计器共用尺寸和配色。
 @import "./workbench-tokens.less";
-@import "./workbench-tool-rail.less";
 
 // 点云深色卡片内的分区、输入及交互状态；浅色主题继续使用下方既有规则。
 .annotation-workbench:not(.annotation-workbench--light) {
@@ -15,37 +14,6 @@
   }
   :deep(.arp-result:hover:not(.arp-result--selected)) {
     background: var(--iaw-hover-bg);
-  }
-  :deep(.adp-form .ant-input),
-  :deep(.adp-form .ant-select-selector),
-  :deep(.adp-form .ant-select-disabled .ant-select-selector) {
-    border-color: var(--iaw-control-border);
-    background: var(--iaw-input-bg);
-    color: var(--iaw-text-secondary);
-  }
-  :deep(.adp-form .ant-radio-wrapper),
-  :deep(.adp-form .ant-checkbox-wrapper),
-  :deep(.adp-form .ant-radio-wrapper-disabled span),
-  :deep(.adp-form .ant-checkbox-wrapper-disabled span),
-  :deep(.adp-form .ant-select-selection-item) {
-    color: var(--iaw-text-secondary);
-  }
-  :deep(.adp-form .ant-input::placeholder),
-  :deep(.adp-form .ant-select-arrow) {
-    color: var(--iaw-text-muted);
-  }
-  :deep(.adp-form .ant-radio-inner),
-  :deep(.adp-form .ant-checkbox-inner) {
-    border-color: var(--iaw-control-border);
-    background: var(--iaw-input-bg);
-  }
-  :deep(.adp-form .ant-radio-checked .ant-radio-inner),
-  :deep(.adp-form .ant-checkbox-checked .ant-checkbox-inner) {
-    border-color: #2f72f6;
-    background: #2f72f6;
-  }
-  :deep(.adp-form .ant-radio-checked .ant-radio-inner::after) {
-    background: #fff;
   }
 }
 

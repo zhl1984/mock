@@ -25,15 +25,38 @@ export interface MedicalMeasurement {
 }
 
 /** 复用2D百分比几何；矩形归属CT层，全局属性用零层号且不投影。 */
-export interface MedicalAnnotation extends ImageAnnotationResult {
+export interface MedicalAnnotation
+  extends ImageAnnotationResult,
+    MedicalNoduleAttributes {
   slice: number;
   /** 只用于读取旧版快照，加载后迁移至独立测量集合；禁止新增此类对象。 */
   measurement?: MedicalMeasurement;
 }
 
+export const medicalLobes = [
+  "rightUpper",
+  "rightMiddle",
+  "rightLower",
+  "leftUpper",
+  "leftLower",
+] as const;
+export const medicalImagingSigns = [
+  "lobulation",
+  "longSpiculation",
+  "shortSpiculation",
+] as const;
+
+export interface MedicalNoduleAttributes {
+  meanCtValue?: number | null;
+  lungLobe?: (typeof medicalLobes)[number] | null;
+  imagingSigns?: (typeof medicalImagingSigns)[number][];
+}
+
 /** 测量辅助图形独立于标注对象，没有对象标签、序号或属性卡片。 */
 export interface MedicalMeasurementEntry {
   id: string;
+  /** 已保存的旧版测量可能没有所属对象。 */
+  annotationId?: string;
   slice: number;
   visible: boolean;
   measurement: MedicalMeasurement;
