@@ -35,7 +35,10 @@ import {
 } from "./create-dataset";
 
 defineOptions({ name: "CreateDataset" });
-type CreateDatasetModel = Omit<CreateDatasetFormValues, "sceneIds"> & {
+type CreateDatasetModel = Omit<
+  CreateDatasetFormValues,
+  "autoGenerateVectors" | "sceneIds" | "typeConfig"
+> & {
   files: UploadFile[];
   importMethod: DatasetImportMethod;
   relativePath: string;
@@ -269,6 +272,15 @@ const rules: Record<string, RuleObject[]> = {
       },
     },
   ],
+  frameInterval: [
+    {
+      type: "number",
+      min: 0.01,
+      required: true,
+      message: t("datasetManagement.create.validation.frameInterval"),
+      trigger: "change",
+    },
+  ],
 };
 
 /** 加载后端允许的数据类型及对应导入格式。 */
@@ -336,6 +348,15 @@ async function handleSubmit(): Promise<void> {
       sceneIds: selectedSceneIds.value,
       dataType: formModel.dataType,
       dataFormat: formModel.dataFormat,
+      autoGenerateVectors: formModel.autoGenerateVectors,
+      // 类型配置只对视频有效，避免其他数据类型收到不适用配置。
+      ...(showFrameInterval.value && formModel.frameInterval != null
+        ? {
+            typeConfig: {
+              frameIntervalSeconds: formModel.frameInterval,
+            },
+          }
+        : {}),
     };
     if (isBrowserUpload) {
       // 浏览器来源必须存在本地文件，表单字段会先给出缺失提示。
@@ -525,8 +546,8 @@ watch(
             v-model:value="formModel.frameInterval"
             class="cdp-frame-input"
             :controls="false"
-            :min="1"
-            :precision="0"
+            :min="0.01"
+            :precision="2"
             aria-describedby="dataset-frame-interval-hint"
             size="middle"
           />

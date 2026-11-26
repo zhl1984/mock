@@ -11,6 +11,8 @@ export type CreateDatasetFormValues = {
   sceneIds: number[];
   dataType?: string;
   dataFormat?: string;
+  autoGenerateVectors: boolean;
+  typeConfig?: { frameIntervalSeconds: number };
 };
 
 export type DatasetFormatSelectOption = { label: string; value: string };
@@ -52,6 +54,18 @@ export function getDatasetTypeOptions(
       disabled: !type,
     };
   });
+}
+
+/** 生成列表与筛选共用的类型展示映射，确保名称与创建表单一致。 */
+export function getDatasetTypeLabelMap(
+  types: readonly DatasetTypeOption[],
+  translate: (key: string) => string,
+): ReadonlyMap<string, string> {
+  return new Map(
+    getDatasetTypeOptions(types, translate)
+      .filter(({ disabled }) => !disabled)
+      .map(({ label, value }) => [value, label]),
+  );
 }
 
 export const DATASET_ARCHIVE_EXTENSIONS = [
@@ -159,6 +173,8 @@ function buildDatasetImportFields(values: DatasetImportValues) {
     dataType: values.dataType,
     dataFormat: values.dataFormat,
     sceneIds: [...new Set(values.sceneIds)].sort((left, right) => left - right),
+    autoGenerateVectors: values.autoGenerateVectors,
+    ...(values.typeConfig ? { typeConfig: values.typeConfig } : {}),
   };
 }
 

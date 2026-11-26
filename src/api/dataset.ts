@@ -78,6 +78,13 @@ type DatasetImportFields = {
   dataType: string;
   dataFormat: string;
   sceneIds?: number[];
+  autoGenerateVectors: boolean;
+  typeConfig?: DatasetImportTypeConfig;
+};
+
+/** 按数据类型传递的导入配置；当前仅视频支持按秒抽帧。 */
+export type DatasetImportTypeConfig = {
+  frameIntervalSeconds: number;
 };
 
 export type BrowserDatasetImportInput = DatasetImportFields & {
@@ -283,10 +290,6 @@ export async function createDatasetImportApi(
     await http.post<ApiResponse<CreateDatasetImportResult>>(
       "/dataset-imports",
       input,
-      // 对象导入处于联调期，接口尚未部署时保留当前表单。
-      input.importMethod === "OBJECT_STORAGE"
-        ? { redirectOnNotFound: false }
-        : undefined,
     )
   ).data;
 }

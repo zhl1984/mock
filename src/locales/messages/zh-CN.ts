@@ -476,6 +476,7 @@ export default {
         file: "请选择数据文件",
         fileFormat: "请选择 {formats} 格式的文件",
         fileSize: "文件大小超过 5GB，请选择 5GB 以内的压缩包",
+        frameInterval: "抽帧间隔不能小于 0.01 秒",
       },
       actions: {
         cancel: "取消",

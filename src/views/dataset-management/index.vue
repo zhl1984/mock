@@ -14,6 +14,7 @@ import {
 } from "@/api/dataset";
 import { useUpload } from "@/composables/upload";
 import { useDatasetStore } from "@/stores/dataset";
+import { getDatasetTypeLabelMap } from "@/views/dataset-management/components/create-dataset";
 import type { DatasetDisplayRow } from "@/views/dataset-management/types";
 import {
   buildDatasetDisplayRows,
@@ -174,13 +175,13 @@ const tableScroll = computed(() => ({
   x: columns.value.reduce((width, column) => width + Number(column.width), 0),
 }));
 
-/** 加载类型名称，接口不可用时继续使用数据集的原始编码。 */
+/** 加载与创建表单一致的产品类型名称，接口不可用时沿用原始编码。 */
 async function loadDataTypeLabels(): Promise<void> {
   try {
     const response = await getDatasetTypesApi();
     if (String(response.code) === "0" && Array.isArray(response.data)) {
-      dataTypeLabels.value = new Map(
-        response.data.map(({ code, name }) => [code, name]),
+      dataTypeLabels.value = getDatasetTypeLabelMap(response.data, (key) =>
+        t(key),
       );
     }
   } catch {
