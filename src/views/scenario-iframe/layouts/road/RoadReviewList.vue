@@ -23,6 +23,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
+import { useUserStore } from "@/stores/user";
 import CommonQcHistory from "../common/QcHistory.vue";
 import {
   scenarioIframeApi,
@@ -39,7 +40,11 @@ import {
   type QualityReviewQuery,
   type QualityReviewRow,
 } from "../../templates/qualityReview";
-import { canEditRoadIssue, loadRoadReviews } from "./roadReview";
+import {
+  canEditRoadIssue,
+  loadRoadReviews,
+  roadReviewerDisplay,
+} from "./roadReview";
 
 const props = defineProps<{
   session: QualitySession;
@@ -57,6 +62,7 @@ const emit = defineEmits<{
   saved: [issueId: number];
 }>();
 const { t } = useI18n();
+const userStore = useUserStore();
 const records = shallowRef<ScenarioIframeQualityReviewRecords | null>(null);
 const keyword = ref("");
 const loading = ref(true);
@@ -76,6 +82,11 @@ const views = computed(() => {
   const current = view.current
     ? {
         ...view.current,
+        reviewerName: roadReviewerDisplay(
+          records.value.current,
+          userStore.user,
+          t,
+        ),
         editable: editable.value && !deleting.value && !loading.value,
         issues: view.current.issues.filter(matches),
       }
@@ -156,7 +167,8 @@ async function select({
     },
     location: { itemId: session.itemId, annotationObjectId: id },
   };
-  const result = await props.locate(record, openProperty);
+  // 历史对象问题也需要打开详情，批注写权限由当前审核会话控制。
+  const result = await props.locate(record, true);
   if (mounted && result.status !== "success")
     message.warning(t("scenarioQuality.locate." + result.status));
 }
@@ -210,5 +222,13 @@ onBeforeUnmount(() => {
 }
 .road-review-list :deep(.qch-filter-button) {
   display: none;
+}
+.road-review-list :deep(.sqh-card-header time),
+.road-review-list :deep(.sqh-reviewer),
+.road-review-list :deep(.sqh-content) {
+  font-size: 0.13rem;
+}
+.road-review-list :deep(.sqh-reviewing) {
+  font-weight: 400;
 }
 </style>

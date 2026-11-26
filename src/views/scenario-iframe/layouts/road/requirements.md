@@ -2,19 +2,27 @@
 
 ## v0.9 审核批注（2026-11-25）
 
-- PC 质检请求优先取入口独立的 `qualityTaskId`，统一入口仅在 `taskType=review` 时使用 `taskId`。只携带标注任务 ID 的工作台继续读标注任务的只读历史。
+审核列表的审核时间、审核人、批注正文使用 13px，正在审核状态使用常规字重。只读批注表单的正文、类型和保存均禁用。
+
+点云工作台首次打开样本批注时创建 iframe。同一任务和样本从标题图标或当前审核记录重开时，沿用 iframe 并以新的 `QUALITY_SESSION_SYNC.sessionId` 回填当前问题。关闭时禁用提交，任务或样本切换清理旧窗口。样本弹窗使用 600px 上限，随窄屏收缩。样本及对象批注的「批注内容」和「批注类型」均为 16px。正文默认一行，随输入增高至三行，超过三行后内部滚动。样本弹窗右对齐取消、保存，按钮尺寸为 72 × 34px。对象批注的保存按钮通栏，高 34px。
+
+- PC 质检请求优先取入口独立的 `qualityTaskId`，统一入口在 `taskType=review` 时使用 `taskId`。标注与返修入口只提供标注任务 ID 时，使用只读 `pc-qc-history`，以标注任务 ID 调用 `GET /quality-tasks/{taskId}/quality-records`，携带当前 `itemId` 和历史分页参数。由服务端解析关联的质检任务。会话中的 `qualityTaskId` 保持空字符串，禁止创建、修改或删除问题。
 - 标注对象页复用公共名称搜索与标签分组，按当前帧渲染。结果来源入口已删除，全局标签仍在对象页底部。
 
-右栏在当前样本范围查询当前审核和全部归档分组，可搜索批注正文。宿主提供完整的跨帧标注对象索引后才标出已删除目标，记录按真实标注对象主键定位。历史问题只读。
+右栏在当前样本范围查询当前审核和全部归档分组，可搜索批注正文。宿主提供完整的跨帧标注对象索引后才标出已删除目标，点击当前或归档对象问题均按真实标注对象主键定位并打开对象详情。历史问题只读。
 
-审核用户从标题打开样本批注，在对象详情底部编辑对象批注。保存前同时检查当前审核的编辑权限、宿主忙碌状态及冻结目标。正文去除首尾空白后必填，上限 100 字。同一轮同一对象按后端标注对象主键回填、更新，样本批注单独匹配。保存成功刷新对应审核列表，对象属性继续展开，失败保留输入。
+当前审批人从「审核批注」标题旁的图标打开样本批注，在单个对象的属性区下方编辑对象批注。两个入口沿用现有批注接口。保存前同时检查当前审核的编辑权限、宿主忙碌状态及冻结目标。正文去除首尾空白后必填，上限 100 字。同一轮同一对象按后端标注对象主键回填、更新，样本批注单独匹配。保存成功刷新对应审核列表，对象属性继续展开，失败保留输入。
+
+样本弹窗与对象属性按需加载。同一任务、样本内，从标题或本轮记录反复打开时复用各自的 iframe。关闭时丢弃未保存输入，重开时按当前记录回填。切换样本或任务后清理旧会话。样本弹窗居中，对象表单内联于详情底部；两处「批注类型」均与各自的「批注内容」同字号。
+
+当前审核人取样本的 `current.reviewerName`。当前质检任务尚未领取时显示「未领取」；有负责人 ID 但缺姓名时，登录用户 ID 匹配则取其姓名，否则显示负责人编号。待开始任务从管理端以只读模式进入，不提供批注写入口。
 
 验收覆盖同轨不同帧批注隔离、删除后再次新增、搜索期间保存的列表刷新、样本弹窗取消与真实权限撤回。道路布局通过现有公共审核列表与质检 API 接入。
 
 宿主联调约定：
 
 - 审核页使用 `pc-qc-history`。沿用 `QUALITY_SESSION_SYNC`，QC 模式允许写当前样本时 `canCreate` 为 true。页内发出 `QUALITY_OPEN_SAMPLE {sessionId}`，宿主打开已有的居中 `pc-qc` 样本弹窗。
-- 宿主发送 `QUALITY_TARGET_INDEX {sessionId, targets: [{annotationObjectId, trackId}] | null}`。只在跨帧索引完整时传数组。`QUALITY_LOCATE` 沿用 record，顶层增加 `openProperty`，区分当前问题和历史。
+- 宿主发送 `QUALITY_TARGET_INDEX {sessionId, targets: [{annotationObjectId, trackId}] | null}`。只在跨帧索引完整时传数组。道路场景的对象问题通过 `QUALITY_LOCATE` 发送 record，顶层 `openProperty` 为 true，以便打开对象详情；编辑权限沿用当前会话控制。
 - `PROPERTY_OBJECT_SYNC` 顶层携带可选 `qualitySession`（完整 OBJECT 会话，真实标注 ID 放在 `location.annotationObjectId`）。宿主在切换任务、样本、帧或对象时换 sessionId；只更新权限时保留。
 - `qc`、`qc-history`、`property` 写入前发送 `QUALITY_VALIDATE {sessionId,requestId}`，宿主发回对应端点的 `QUALITY_VALIDATE_RESULT`。成功写入或删除通知为 `QUALITY_SAVED {sessionId,issueId}`。宿主向其他已打开的面板广播 `QUALITY_HISTORY_REFRESH {sessionId}`，其中 sessionId 为接收面板当前会话。
 
