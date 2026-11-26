@@ -38,8 +38,13 @@ export function useSampleCommentPermission(
     const sample = samples.value.find(
       (item) => String(item.itemId) === routeId(route.params.itemId),
     );
+    // 宿主显式进入当前样本的批注编辑态后，仍要求样本已加载且路由允许编辑。
+    const editingReviewedComments =
+      route.query.reviewCommentEdit === "1" && route.query.itemMode === "1";
     return (
-      !loading.value && !!sample && sample.itemStatus !== REWORK_REVIEW_STATUS
+      !loading.value &&
+      !!sample &&
+      (editingReviewedComments || sample.itemStatus !== REWORK_REVIEW_STATUS)
     );
   });
 
