@@ -115,21 +115,16 @@ function handleTrendPeriodChange(value: TrendPeriod) {
     </div>
     <div class="edo-grid">
       <div class="edo-card edo-composition">
-        <div class="edo-composition-head">
-          <h3>{{ $t("executiveDashboard.dataOverview.composition.title") }}</h3>
-          <span>{{
-            $t("executiveDashboard.dataOverview.composition.subtitle")
-          }}</span>
-        </div>
+        <h3>{{ $t("executiveDashboard.dataOverview.composition.title") }}</h3>
         <div class="edo-composition-values">
           <div>
-            <strong>{{ composition.manualDisplay }}</strong>
+            <div class="edo-value">{{ composition.manualDisplay }}</div>
             <span>{{
               $t("executiveDashboard.dataOverview.composition.manual")
             }}</span>
           </div>
           <div>
-            <strong>{{ composition.modelDisplay }}</strong>
+            <div class="edo-value">{{ composition.modelDisplay }}</div>
             <span>{{
               $t("executiveDashboard.dataOverview.composition.model")
             }}</span>
@@ -200,17 +195,8 @@ function handleTrendPeriodChange(value: TrendPeriod) {
   color: var(--dm-text);
   font-size: 16px;
 }
-.edo-composition-head {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-.edo-composition-head h3 {
+.edo-composition h3 {
   margin-bottom: 0;
-}
-.edo-composition-head span {
-  color: var(--dm-text-2);
-  font-size: 12px;
 }
 .edo-metrics {
   display: grid;
@@ -255,14 +241,10 @@ function handleTrendPeriodChange(value: TrendPeriod) {
   justify-content: space-between;
   margin: 70px 0 28px;
 }
-.edo-composition-values div {
+.edo-composition-values > div {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.edo-composition-values strong {
-  color: var(--dm-text);
-  font-size: 24px;
 }
 .edo-progress-label,
 .edo-progress-legend {
