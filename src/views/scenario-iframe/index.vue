@@ -6,7 +6,12 @@
         class="sip__empty"
         :description="panelState.message"
       />
-      <section v-else class="sip__panel" :data-layout-id="panelState.layoutId">
+      <section
+        v-else
+        class="sip__panel"
+        :class="{ 'sip__panel--2d-label': isTwoDLabelPanel }"
+        :data-layout-id="panelState.layoutId"
+      >
         <ScenarioMessageManager
           :platform-type="getPanelPlatformType(panelState)"
           :message-events="panelState.messageEvents"
@@ -85,6 +90,10 @@ const layoutId = computed(() => {
   const value = route.query.layoutId;
   return typeof value === "string" ? value.trim() : "";
 });
+// 2D 标注对象面板右侧紧贴宿主工具栏，其他面板沿用各自的外框。
+const isTwoDLabelPanel = computed(
+  () => params.value.scenarioType === "2d" && layoutId.value === "label-panel",
+);
 
 /** 校验路由参数并解析受控布局，参数或布局缺失时返回空状态。 */
 const panelState = computed<ScenarioPanelState>(() => {
@@ -208,6 +217,11 @@ html.theme-dark.scenario-embedded-page {
 .sip__panel {
   flex: 1;
   min-height: 0;
+}
+
+.sip__panel--2d-label :deep(.scenario-label-panel) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* 普通对象使用独立底色，选中态继续由模板自身的主题变量控制。 */

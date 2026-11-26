@@ -636,6 +636,8 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 2D 质检历史与标注对象共用右侧 308px iframe 区域，外侧 48px 工具栏由宿主渲染。宿主按工具栏操作创建并切换 `label`、`qc` iframe，不销毁隐藏 iframe；历史列表关闭时发送 `LABEL_PANEL_CLOSE`，宿主收起整个右栏。对象属性面板底部保存按钮只提交当前内联批注，不切换右栏、不打开独立弹窗。
 
+2D 标注对象面板的右上、右下为直角，与宿主右侧工具栏贴合；左侧保持原圆角。浅色、深色主题一致。样式仅作用于 `2d/label-panel`，不增加接口或消息依赖。
+
 质检历史 iframe 被复用时不会重新挂载，因此每次重新显示都必须重读记录，不能沿用首次加载结果：宿主工具栏切换到已创建的 `qc` iframe 时发送 `QUALITY_HISTORY_REFRESH`（目标 `qc`）要求重读记录。`/scenario-iframe/` 在 Vue 启动前先由入口 HTML 展示居中静态 Spinner，Vue 挂载后公共质检历史面板通过 `loading` prop 复用 `ScenarioPanelLoading`，各工作台只维护自身业务 loading，不重复实现加载布局、文案或 `Suspense` fallback。首次请求结束后再展示历史内容或空状态。刷新失败时清空列表并提示接口错误，不回退旧数据或静态数据。
 
 2D 质检历史标题栏在质检模式（`mode=quality`）展示“样本批注”入口，入口按 UI 稿紧邻标题右侧，使用主题蓝实心主按钮和白色文字；关闭按钮保持在标题栏最右侧。入口只由 2D 适配层传入 `showSampleComment` 开启，`health`、`road` 等复用公共历史面板的工作台不展示。点击入口时面板发出 `sample-comment`，由 `layouts/2d/index.ts` 映射为 `SAMPLE_COMMENT_OPEN`（`target: scenario`）通知宿主。宿主通过 SDK 创建全屏 modal iframe 并加载 `sample-comment` 公共布局；公共布局完成表单校验和样本级问题保存，取消与保存结果通过场景消息回传。保存成功后宿主发送 `QUALITY_HISTORY_REFRESH`（`target: qc`）刷新列表；宿主未实现该消息时入口点击不影响已有质检历史展示。
@@ -779,7 +781,10 @@ onBeforeUnmount(() => unregister?.());
 
 ## 2D 返修审核样本的批注权限
 
-- 功能目标：质检模式下按 `/task-items/{taskId}` 的 `samples` 匹配当前 `itemId`；`itemStatus=REWORK_REVIEW` 隐藏批注入口和对象批注区并阻止保存。`UNREVIEWED`、`REVIEWED` 沿用既有权限，不改审核业务状态。
+- 对象已有本轮可编辑批注时，按宿主提供的 `qualityTarget.annotationObjectId` 精确匹配问题并回填，保存更新原问题 ID。前端画布 ID 不作为已保存框的匹配依据；归档批注沿用只读规则。
+- 2D 宿主在当前会话成功审核后点击「编辑」时，可为当前样本传 `reviewCommentEdit=1`。仅当任务为质检、`itemMode=1` 且当前样本查询成功时，此状态允许显示样本和对象批注入口，包括返修审核样本。已有审核结果、归档记录及后端保存校验保持原行为。
+
+- 功能目标：质检模式下按 `/task-items/{taskId}` 的 `samples` 匹配当前 `itemId`；未进入批注编辑态时，`itemStatus=REWORK_REVIEW` 隐藏批注入口和对象批注区并阻止保存。`UNREVIEWED`、`REVIEWED` 沿用既有权限，不改审核业务状态。
 - 使用与展示：首次进入及切样本均重算当前样本权限；任务数据在当前 iframe 内复用，切任务重新读取。状态加载中、请求失败或找不到样本时不允许新增批注；失败显示接口错误。其他场景与标注模式维持原行为。
 - 交互：宿主驳回接口成功后发送 `SAMPLE_STATUS_CHANGE`，载荷 `{ taskId, itemId, itemStatus: "REWORK_REVIEW" }`；iframe 校验当前任务、样本身份后立即更新权限。已挂载表单不得绕过隐藏状态提交，质检历史仍可查看。
 - 接口依赖：使用现有 task-items 查询及消息通道，不新增 API；状态字段为可选，兼容旧响应。

@@ -78,6 +78,10 @@ const propertyIntent = {
 
 整段语义和操作片段面板收到有效 `SCENARIO_DATA_INIT` 前持续显示 loading，切换样本重新等待；不会提前显示空态或可编辑表单。初次标注也需要显式发送 `null`，非法载荷不会结束等待。面板仍正常发送 READY，请场景收到后及时初始化。
 
+### 2D 标注对象面板联调
+
+在浅色和深色主题下打开 `2d/label-panel`，确认右上、右下为直角并与宿主右侧工具栏贴合，左侧保留原圆角。沿用原面板参数和消息。
+
 ### 整段语义面板联调
 
 整段语义 `global-label-panel`（label）加载配置成功后发出 PLATFORM_READY，场景通过 SCENARIO_DATA_INIT 初始化。payload 直接传 null（初次标注，采用配置默认值）或历史 GLOBAL 数组，例如 `[{ "labelId": 1, "name": "环境", "labelAttributes": { "7": "室内" } }]`，ID 使用真实配置值。[] 清空全部属性，数组缺失的分组也清空。未收到有效初始化前收集返回失败；初始化后 annotation-draft 和 annotation-submit 均返回原有 `{ GLOBAL }`，暂存允许未完成，提交校验各组动态属性并展示字段错误；失败返回 valid=false 与 errors，字段路径为 GLOBAL.<labelId>.<attributeId>，保存由场景执行。切样本重新发出就绪通知。本次仅该面板采用新事件，其他面板按下方真实契约联调。

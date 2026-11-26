@@ -79,7 +79,8 @@ export function qualityIssueTargetKey(issue: {
   trackId?: string | null;
   annotationObjectId?: number | null;
 }): string {
-  if (issue.annotationObjectId != null) return `box:${issue.annotationObjectId}`;
+  if (issue.annotationObjectId != null)
+    return `box:${issue.annotationObjectId}`;
   const trackId = issue.trackId?.trim();
   if (trackId) return `track:${trackId}`;
   return "sample";
@@ -110,12 +111,14 @@ export function isQualityReviewTargetMissing(
     );
   }
   const trackId = issue.trackId?.trim();
-  return !targets.some((item) => item.trackId != null && item.trackId === trackId);
+  return !targets.some(
+    (item) => item.trackId != null && item.trackId === trackId,
+  );
 }
 
 /**
  * 查找正在审核里的同一目标。
- * 框 ID 优先；没有框 ID 时匹配对象级问题。同一轨道有多条框批注时不猜测其中一条。
+ * 有明确的后端框主键时只精确匹配。其他场景继续按框列表和轨道查找。
  */
 export function findCurrentQualityIssue<T extends QualityReviewIssueInput>(
   issues: T[],
@@ -125,10 +128,20 @@ export function findCurrentQualityIssue<T extends QualityReviewIssueInput>(
         scope: "OBJECT";
         objectId: string | number;
         annotationIds: Array<string | number>;
+        annotationObjectId?: number;
       },
 ): T | null {
   if (target.scope === "SAMPLE") {
-    return issues.find((issue) => qualityReviewScope(issue) === "SAMPLE") ?? null;
+    return (
+      issues.find((issue) => qualityReviewScope(issue) === "SAMPLE") ?? null
+    );
+  }
+  if (target.annotationObjectId !== undefined) {
+    return (
+      issues.find(
+        (issue) => issue.annotationObjectId === target.annotationObjectId,
+      ) ?? null
+    );
   }
   const boxIds = target.annotationIds
     .map((id) => Number(id))
