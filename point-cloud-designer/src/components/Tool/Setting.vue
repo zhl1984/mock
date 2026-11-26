@@ -56,20 +56,6 @@
                 />
                 <output aria-labelledby="pcs-brightness-label">{{ config.brightness }}</output>
             </div>
-            <div class="pcs-row pcs-color-mode">
-                <span>{{ $$('setting_pointcolor') }}</span>
-                <a-radio-group v-model:value="config.pointColorMode" size="small">
-                    <a-radio-button :value="ColorModeEnum.PURE">{{
-                        $$('setting_colorsingle')
-                    }}</a-radio-button>
-                    <a-radio-button :value="ColorModeEnum.HEIGHT">{{
-                        $$('setting_colorheight')
-                    }}</a-radio-button>
-                    <a-radio-button v-if="config.pointInfo.hasRGB" :value="ColorModeEnum.RGB"
-                        >RGB</a-radio-button
-                    >
-                </a-radio-group>
-            </div>
             <ColorSlider />
             <template v-if="config.pointInfo.hasIntensity">
                 <div class="pcs-row">
@@ -234,7 +220,7 @@
     import { IConfig } from './useTool';
     import ColorSlider from './colorSlider.vue';
     import AnnotationRangeSettings from '../MainView/setting.vue';
-    import { ColorModeEnum, StatusType } from 'pc-editor';
+    import { StatusType } from 'pc-editor';
     import {
         clearDemoTaskData,
         getDemoTaskClipIds,
@@ -389,9 +375,6 @@
             case 'pointSize':
                 options.pointSize = config.pointSize * 10;
                 break;
-            case 'colorType':
-                options.colorMode = config.pointColorMode || 0;
-                break;
             case 'intensity':
                 options.openIntensity = config.openIntensity ? 1.0 : -1.0;
                 break;
@@ -414,12 +397,6 @@
     function onResetIntensity() {
         config.pointIntensity = [0, 255];
     }
-    watch(
-        () => config.pointColorMode,
-        () => {
-            update('colorType');
-        },
-    );
 
     watch(
         () => [config.pointIntensity[0], config.pointIntensity[1]],
@@ -553,10 +530,6 @@
             padding: 0;
             border: 1px solid #dce6f5;
             cursor: pointer;
-        }
-        .pcs-color-mode {
-            flex-wrap: wrap;
-            gap: 4px 12px;
         }
         .pcs-range-inputs {
             display: flex;

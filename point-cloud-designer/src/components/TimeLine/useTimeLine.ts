@@ -1,4 +1,4 @@
-import { reactive, onMounted, onBeforeUnmount, watch, ref } from 'vue';
+import { reactive, onMounted, onBeforeUnmount, watch } from 'vue';
 import { Event as EditorEvent, Const } from 'pc-editor';
 import { IUserData } from 'pc-editor';
 import * as THREE from 'three';
@@ -68,16 +68,9 @@ export interface IBottomState {
         classType: any;
         modelClass: any;
     };
-    frameConfig: {
-        curFrameIndex: number;
-        interval: number;
-        spanWidth: number;
-        // showProcess: boolean;
-    };
 }
 export default function useBottom() {
     const editor = useInjectEditor();
-    const zoomContainer = ref<HTMLElement>();
     const iState = reactive<IBottomState>({
         tip: async (option: IMsgOption) => {},
         _config: {},
@@ -106,12 +99,6 @@ export default function useBottom() {
             classType: undefined as any,
             modelClass: undefined as any,
         },
-        frameConfig: {
-            curFrameIndex: editor.state.frameIndex + 1,
-            interval: 5, // default 5
-            spanWidth: 20,
-            // showProcess: false,
-        },
     });
     //@ts-ignore
     window.iSState = iState;
@@ -128,12 +115,6 @@ export default function useBottom() {
         { immediate: true },
     );
 
-    watch(
-        () => editor.state.frameIndex,
-        () => {
-            iState.frameConfig.curFrameIndex = editor.state.frameIndex + 1;
-        },
-    );
     watch(
         () => editor.state.frames,
         () => {
@@ -160,10 +141,6 @@ export default function useBottom() {
         editor.cmdManager.addEventListener(EditorEvent.UNDO, onUpdate);
         editor.cmdManager.addEventListener(EditorEvent.REDO, onUpdate);
         // editor.addEventListener(EditorEvent.CLEAR_MERGE_SPLIT, onClear);
-        if (zoomContainer.value) {
-            const container = zoomContainer.value as HTMLElement;
-            container.addEventListener('wheel', onMouseWheel);
-        }
     });
 
     onBeforeUnmount(() => {
@@ -179,10 +156,6 @@ export default function useBottom() {
         editor.cmdManager.removeEventListener(EditorEvent.UNDO, onUpdate);
         editor.cmdManager.removeEventListener(EditorEvent.REDO, onUpdate);
         // editor.removeEventListener(EditorEvent.CLEAR_MERGE_SPLIT, onClear);
-        if (zoomContainer.value) {
-            const container = zoomContainer.value as HTMLElement;
-            container.removeEventListener('wheel', onMouseWheel);
-        }
     });
 
     // function updateAnnotationStatus() {
@@ -222,17 +195,6 @@ export default function useBottom() {
     function onFrameStop() {
         iState.play = false;
         editor.loadManager.loadFrame(editor.state.frameIndex, false, true);
-    }
-
-    /** 与2D保持相同的20–50px帧宽；横向滚动和Shift滚动交给浏览器。 */
-    function onMouseWheel(event: WheelEvent) {
-        if (!event.deltaY || event.shiftKey) return;
-        event.preventDefault();
-        iState.frameConfig.spanWidth = Math.min(
-            50,
-            Math.max(20, iState.frameConfig.spanWidth + (event.deltaY < 0 ? 2 : -2)),
-        );
-        iState.frameConfig.interval = 5;
     }
 
     function onPreMergeEvent(data: any) {
@@ -600,7 +562,6 @@ export default function useBottom() {
         editor,
         iState,
         setConfig,
-        zoomContainer,
         updateTrackLine,
         onHandleTrackAction,
     };

@@ -25,7 +25,9 @@ import { useMeasurementDrawing } from "../useMeasurementDrawing";
 
 const props = defineProps<{
   measurements: MedicalMeasurementEntry[];
+  isolatedAnnotationId?: string;
   selectedId?: string;
+  annotationId?: string;
   activeTool?: MedicalMeasurementTool;
   selectable: boolean;
   disabled: boolean;
@@ -110,7 +112,12 @@ onBeforeUnmount(() => {
 /** 所有视图模型在脚本派生，模板只绘制路径、控制点和文本。 */
 const models = computed(() => {
   const items = props.measurements
-    .filter((item) => item.visible)
+    .filter(
+      (item) =>
+        item.visible &&
+        (!props.isolatedAnnotationId ||
+          item.annotationId === props.isolatedAnnotationId),
+    )
     .map((item) => ({
       annotation: item,
       measurement:

@@ -17,16 +17,16 @@
         <div class="adp-form">
             <label class="adp-field"
                 ><span>{{ propertyText('property-label') }}</span
-                ><a-input :value="$$('global-tag')" disabled
+                ><a-select :value="$$('global-tag')" disabled
             /></label>
             <label class="adp-field"
                 ><span>{{ propertyText('property-object-name') }}</span
                 ><a-input :value="name" disabled
             /></label>
-            <div v-for="field in fields" :key="field.key" class="adp-field">
-                <span>{{ $$(field.title) }}</span>
+            <template v-for="field in fields" :key="field.key">
+              <fieldset v-if="field.options" class="adp-fieldset">
+                <legend>{{ $$(field.title) }}</legend>
                 <a-radio-group
-                    v-if="field.options"
                     :value="values[field.key]"
                     :disabled="!canEdit()"
                     @change="emit('radio-change', field.key, $event)"
@@ -38,8 +38,10 @@
                         >{{ option.label }}</a-radio
                     >
                 </a-radio-group>
+              </fieldset>
+              <label v-else class="adp-field">
+                <span>{{ $$(field.title) }}</span>
                 <input
-                    v-else
                     class="ant-input"
                     type="number"
                     min="1"
@@ -48,7 +50,8 @@
                     :disabled="!canEdit()"
                     @change="emit('lane-change', $event)"
                 />
-            </div>
+              </label>
+            </template>
         </div>
     </section>
 </template>

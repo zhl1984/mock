@@ -126,7 +126,7 @@ const paths = {
   --ac-view-text: var(--iaw-text, #dce6f5);
   position: absolute;
   top: 12px;
-  right: 12px;
+  right: var(--ac-view-right, 12px);
   z-index: 12;
   display: flex;
   gap: 8px;

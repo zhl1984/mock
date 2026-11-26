@@ -8,11 +8,12 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
-import { Button, Modal } from "ant-design-vue";
+import { Modal } from "ant-design-vue";
 import { DeleteOutlined } from "@ant-design/icons-vue";
 import AnnotationTimelineControls from "./AnnotationTimelineControls.vue";
 import type { ImageAnnotationResult } from "../types";
-import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
+import { getImageAnnotationLabelColor } from "../labelColors";
+import type { TimelinePlayback, TimelineTranslate } from "../timeline-types";
 
 const props = withDefaults(
   defineProps<{
@@ -33,6 +34,16 @@ const props = withDefaults(
     isKeyframe?: boolean;
     canToggleKeyframe?: boolean;
     deleteDisabled?: boolean;
+    navigationDisabled?: boolean;
+    autoLoadDisabled?: boolean;
+    overlayDisabled?: boolean;
+    trackName?: string;
+    trackColor?: string;
+    invalidFrames?: number[];
+    playback?: TimelinePlayback;
+    translate?: TimelineTranslate;
+    interpolationHint?: string;
+    embedded?: boolean;
   }>(),
   {
     resultPanelOpen: true,
@@ -44,6 +55,12 @@ const props = withDefaults(
     selectedResult: undefined,
     keyframes: () => [],
     interpolatedFrames: () => [],
+    invalidFrames: () => [],
+    trackName: undefined,
+    trackColor: undefined,
+    playback: undefined,
+    translate: undefined,
+    interpolationHint: undefined,
     canInterpolate: false,
     readonly: false,
     loading: false,
@@ -60,6 +77,7 @@ const emit = defineEmits<{
   overlayChange: [enabled: boolean];
   keyframeChange: [enabled: boolean];
   deleteTrack: [id: string];
+  requestDeleteTrack: [];
 }>();
 const deleteTarget = ref<ImageAnnotationResult>();
 const deleteTargetName = computed(
@@ -79,8 +97,8 @@ const deleteConfirmDisabled = computed(
 );
 const canDeleteTrack = computed(() =>
   Boolean(
-    props.selectedResult &&
-      !props.selectedResult.isGlobalTag &&
+    (props.embedded ||
+      (props.selectedResult && !props.selectedResult.isGlobalTag)) &&
       !props.readonly &&
       !props.loading &&
       !props.loadFailed &&
@@ -89,7 +107,9 @@ const canDeleteTrack = computed(() =>
 );
 /** 固定确认时的对象身份，之后更换选择不会误删新的对象。 */
 function handleDeleteOpen(): void {
-  if (canDeleteTrack.value) deleteTarget.value = props.selectedResult;
+  if (!canDeleteTrack.value) return;
+  if (props.embedded) emit("requestDeleteTrack");
+  else deleteTarget.value = props.selectedResult;
 }
 /** 取消只收起确认窗口，不写入标注或操作历史。 */
 function handleDeleteCancel(): void {
@@ -108,8 +128,9 @@ function handleDeleteConfirm(): void {
   emit("deleteTrack", deleteTarget.value.id);
   deleteTarget.value = undefined;
 }
-const { t } = useI18n();
-const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
+const i18n = props.translate ? undefined : useI18n();
+const t: TimelineTranslate = (key, values = {}) =>
+  props.translate?.(key, values) ?? i18n?.t(key, values) ?? key;
 const timelineZoom = ref(1);
 const trackScroll = ref<HTMLElement>();
 const trackArea = ref<HTMLElement>();
@@ -132,19 +153,27 @@ const rulerCount = computed(() =>
 const loadedSet = computed(() => new Set(props.loadedFrames));
 const keyframeSet = computed(() => new Set(props.keyframes));
 const interpolatedSet = computed(() => new Set(props.interpolatedFrames));
+const invalidSet = computed(() => new Set(props.invalidFrames));
+const trackDisabled = computed(
+  () => props.navigationDisabled || props.playback?.playing,
+);
 const current = computed(() =>
   Math.max(1, Math.min(frameCount.value, props.currentFrame)),
 );
-const objectName = computed(() =>
-  props.selectedResult
-    ? (props.selectedResult.labelName ??
-      props.selectedResult.label + props.selectedResult.order)
-    : t("imageAnnotationTimeline.noObject"),
+const objectName = computed(
+  () =>
+    props.trackName ??
+    (props.selectedResult
+      ? (props.selectedResult.labelName ??
+        props.selectedResult.label + props.selectedResult.order)
+      : t("imageAnnotationTimeline.noObject")),
 );
 const timelineStyle = computed(() => ({
-  "--atl-label-color": props.selectedResult
-    ? getImageAnnotationLabelColor(props.selectedResult)
-    : "var(--dm-primary)",
+  "--atl-label-color":
+    props.trackColor ??
+    (props.selectedResult
+      ? getImageAnnotationLabelColor(props.selectedResult.label)
+      : "var(--dm-primary)"),
 }));
 
 /** 预先计算两行共用的帧状态，选帧不会替换资源加载颜色。 */
@@ -158,9 +187,13 @@ const rulerFrames = computed(() =>
       major: frame % 5 === 0,
       outside: frame > frameCount.value,
       selected: frame === current.value,
-      keyframe: Boolean(props.selectedResult) && keyframeSet.value.has(frame),
+      keyframe:
+        (props.embedded || Boolean(props.selectedResult)) &&
+        keyframeSet.value.has(frame),
       interpolated:
-        Boolean(props.selectedResult) && interpolatedSet.value.has(frame),
+        (props.embedded || Boolean(props.selectedResult)) &&
+        interpolatedSet.value.has(frame),
+      invalid: invalidSet.value.has(frame),
       label: t("imageAnnotationTimeline.frame", { frame }),
       title:
         t("imageAnnotationTimeline.frame", { frame }) +
@@ -185,7 +218,7 @@ const playheadStyle = computed(() => ({
 
 /** 只发出有效帧号，由父级负责切换画布和异步资源加载。 */
 function moveToFrame(frame: number): void {
-  if (!frameCount.value) return;
+  if (!frameCount.value || trackDisabled.value) return;
   emit("frameChange", Math.max(1, Math.min(frameCount.value, frame)));
 }
 
@@ -230,7 +263,13 @@ function selectAtPointer(event: PointerEvent): void {
 
 /** 两行都支持拖动，空白扩展刻度不允许直接选择不存在的帧。 */
 function handlePointerDown(event: PointerEvent): void {
-  if (event.button !== 0 || !frameCount.value || !trackArea.value) return;
+  if (
+    event.button !== 0 ||
+    !frameCount.value ||
+    !trackArea.value ||
+    trackDisabled.value
+  )
+    return;
   const offset = event.clientX - trackArea.value.getBoundingClientRect().left;
   if (offset < 0 || offset >= frameCount.value * frameWidth.value) return;
   dragging.value = true;
@@ -315,7 +354,8 @@ onBeforeUnmount(() => {
     class="annotation-timeline"
     :style="timelineStyle"
     :class="{
-      'annotation-timeline--panel-open': resultPanelOpen,
+      'annotation-timeline--managed-layout': !embedded,
+      'annotation-timeline--panel-open': !embedded && resultPanelOpen,
       'annotation-timeline--light': light,
     }"
     :aria-label="t('imageAnnotationTimeline.ariaLabel')"
@@ -326,7 +366,6 @@ onBeforeUnmount(() => {
         t("imageAnnotationTimeline.title")
       }}</strong>
       <AnnotationTimelineControls
-        :light="light"
         :current-frame="current"
         :total-frames="frameCount"
         :loading="loading"
@@ -336,22 +375,30 @@ onBeforeUnmount(() => {
         :overlay="overlay"
         :keyframe="isKeyframe"
         :can-toggle-keyframe="canToggleKeyframe"
+        :navigation-disabled="navigationDisabled"
+        :overlay-disabled="overlayDisabled"
+        :playback="playback"
+        :translate="translate"
+        :interpolation-hint="interpolationHint"
         @frame-change="moveToFrame"
         @interpolate="emit('interpolate')"
         @overlay-change="emit('overlayChange', $event)"
         @keyframe-change="emit('keyframeChange', $event)"
       />
-      <Button
+      <button
         v-if="!readonly"
+        type="button"
         class="atl-delete"
         :disabled="!canDeleteTrack"
         :title="t('imageAnnotationTimeline.deleteTrack')"
         :aria-label="t('imageAnnotationTimeline.deleteTrack')"
         @click="handleDeleteOpen"
-        ><DeleteOutlined
-      /></Button>
+      >
+        <DeleteOutlined />
+      </button>
     </header>
     <Modal
+      v-if="!embedded"
       :open="Boolean(deleteTarget)"
       :title="t('imageAnnotationTimeline.deleteTrack')"
       :ok-text="t('imageAnnotationTimeline.confirmDelete')"
@@ -371,11 +418,14 @@ onBeforeUnmount(() => {
       <div class="atl-labels font-sm">
         <label class="atl-auto-load">
           <span>{{ t("imageAnnotationTimeline.autoLoad") }}</span>
-          <a-switch
-            size="small"
-            :checked="autoLoad"
+          <button
+            type="button"
+            class="atl-auto-switch"
+            role="switch"
+            :aria-checked="autoLoad"
             :aria-label="t('imageAnnotationTimeline.autoLoad')"
-            @change="handleAutoLoad"
+            :disabled="autoLoadDisabled"
+            @click="handleAutoLoad(!autoLoad)"
           />
         </label>
         <span class="atl-object-label" :title="objectName">{{
@@ -413,7 +463,7 @@ onBeforeUnmount(() => {
                 'atl-frame--loaded': item.loaded,
                 'atl-frame--major': item.major,
               }"
-              :disabled="item.outside"
+              :disabled="item.outside || trackDisabled"
               :data-loaded="item.loaded"
               :aria-label="item.label"
               :aria-current="
@@ -434,8 +484,10 @@ onBeforeUnmount(() => {
               :class="{
                 'atl-frame-cell--keyframe': item.keyframe,
                 'atl-frame-cell--interpolated': item.interpolated,
+                'atl-frame-cell--invalid': item.invalid,
               }"
               :aria-label="item.label"
+              :disabled="trackDisabled"
               @click="moveToFrame(item.frame)"
             />
           </div>
@@ -448,7 +500,7 @@ onBeforeUnmount(() => {
 
 <style lang="less" src="../workbench-timeline.less"></style>
 <style scoped lang="less">
-.annotation-timeline {
+.annotation-timeline--managed-layout {
   margin-right: calc(
     var(--iaw-function-rail-width, 48px) + var(--iaw-card-gap, 12px)
   );

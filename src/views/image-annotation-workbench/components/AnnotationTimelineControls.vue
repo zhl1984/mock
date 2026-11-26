@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { theme } from "ant-design-vue";
-import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
+import type { TimelinePlayback, TimelineTranslate } from "../timeline-types";
 import {
   FastBackwardFilled,
   FastForwardFilled,
@@ -16,7 +15,6 @@ import {
 const props = withDefaults(
   defineProps<{
     currentFrame: number;
-    light?: boolean;
     totalFrames: number;
     loading?: boolean;
     loadFailed?: boolean;
@@ -25,16 +23,23 @@ const props = withDefaults(
     overlay?: boolean;
     keyframe?: boolean;
     canToggleKeyframe?: boolean;
+    navigationDisabled?: boolean;
+    overlayDisabled?: boolean;
+    playback?: TimelinePlayback;
+    translate?: TimelineTranslate;
+    interpolationHint?: string;
   }>(),
   {
     loading: false,
-    light: false,
     loadFailed: false,
     canInterpolate: false,
     readonly: false,
     overlay: false,
     keyframe: false,
     canToggleKeyframe: false,
+    playback: undefined,
+    translate: undefined,
+    interpolationHint: undefined,
   },
 );
 const emit = defineEmits<{
@@ -43,33 +48,27 @@ const emit = defineEmits<{
   overlayChange: [enabled: boolean];
   keyframeChange: [enabled: boolean];
 }>();
-const { t } = useI18n();
-// 工作台主题独立于管理端，Ant 控件需显式切换算法及禁用色，避免继承浅色文字。
-const controlTheme = computed(() => ({
-  algorithm: props.light ? theme.defaultAlgorithm : theme.darkAlgorithm,
-  token: props.light
-    ? {}
-    : {
-        colorBgContainer: "#0b1220",
-        colorBgContainerDisabled: "#111c2d",
-        colorText: "#dce6f5",
-        colorTextDisabled: "#4f5d72",
-        colorBorder: "#2a405d",
-        colorPrimary: "#1677ff",
-      },
-}));
-const playing = ref(false);
+const i18n = props.translate ? undefined : useI18n();
+const t: TimelineTranslate = (key, values = {}) =>
+  props.translate?.(key, values) ?? i18n?.t(key, values) ?? key;
+const localPlaying = ref(false);
+const playing = computed(() => props.playback?.playing ?? localPlaying.value);
 const playbackSpeeds = [0.5, 1, 2, 4] as const;
 const speedIndex = ref(1);
-const playbackSpeed = computed(() => playbackSpeeds[speedIndex.value]);
+const playbackSpeed = computed(
+  () => props.playback?.speed ?? playbackSpeeds[speedIndex.value],
+);
+const playbackDisabled = computed(
+  () => empty.value || props.loadFailed || Boolean(props.playback?.disabled),
+);
 const speedTitle = computed(() =>
   t("imageAnnotationTimeline.speed", { speed: playbackSpeed.value }),
 );
 const decreaseSpeedDisabled = computed(
-  () => empty.value || speedIndex.value === 0,
+  () => empty.value || props.playback?.disabled || playbackSpeed.value <= 0.5,
 );
 const increaseSpeedDisabled = computed(
-  () => empty.value || speedIndex.value === playbackSpeeds.length - 1,
+  () => empty.value || props.playback?.disabled || playbackSpeed.value >= 4,
 );
 const inputFrame = ref<string | number>(props.currentFrame);
 let timer: number | undefined;
@@ -78,7 +77,9 @@ const atStart = computed(() => empty.value || props.currentFrame <= 1);
 const atEnd = computed(
   () => empty.value || props.currentFrame >= props.totalFrames,
 );
-const jumpDisabled = computed(() => empty.value || playing.value);
+const jumpDisabled = computed(
+  () => empty.value || playing.value || props.navigationDisabled,
+);
 const backDisabled = computed(() => jumpDisabled.value || atStart.value);
 const forwardDisabled = computed(() => jumpDisabled.value || atEnd.value);
 const keyframeDisabled = computed(
@@ -92,13 +93,13 @@ const keyframeDisabled = computed(
 );
 
 /** 真实复选框事件统一转换为受控状态，避免点击文字与方框触发两次。 */
-function handleKeyframeChange(event: CheckboxChangeEvent): void {
-  emit("keyframeChange", Boolean(event.target.checked));
+function handleKeyframeChange(event: Event): void {
+  emit("keyframeChange", (event.currentTarget as HTMLInputElement).checked);
 }
 
 /** 叠帧仅更改展示开关，不更改当前对象或当前帧。 */
-function handleOverlayChange(event: CheckboxChangeEvent): void {
-  emit("overlayChange", Boolean(event.target.checked));
+function handleOverlayChange(event: Event): void {
+  emit("overlayChange", (event.currentTarget as HTMLInputElement).checked);
 }
 const playLabel = computed(() =>
   t(
@@ -118,19 +119,21 @@ const playTitle = computed(() =>
     { speed: playbackSpeed.value },
   ),
 );
-const interpolationTitle = computed(() =>
-  t(
-    props.canInterpolate
-      ? "imageAnnotationTimeline.interpolateTip"
-      : "imageAnnotationTimeline.interpolateUnavailable",
-  ),
+const interpolationTitle = computed(
+  () =>
+    props.interpolationHint ??
+    t(
+      props.canInterpolate
+        ? "imageAnnotationTimeline.interpolateTip"
+        : "imageAnnotationTimeline.interpolateUnavailable",
+    ),
 );
 
 /** 暂停及卸载共享清理入口，不允许隐藏的工作台继续推进帧号。 */
 function stop(): void {
   if (timer !== undefined) window.clearInterval(timer);
   timer = undefined;
-  playing.value = false;
+  localPlaying.value = false;
 }
 
 /** 倍速变动时替换计时器，保持当前帧及播放状态，不累计多个推进任务。 */
@@ -142,6 +145,10 @@ function startTimer(): void {
 /** 仅在四个离散倍速间逐档切换，播放中立即应用新的帧间隔。 */
 function changeSpeed(direction: -1 | 1): void {
   if (empty.value) return;
+  if (props.playback) {
+    props.playback.changeSpeed(direction);
+    return;
+  }
   const nextIndex = speedIndex.value + direction;
   // 边界不循环，禁用按钮之外也防止越界调用。
   if (nextIndex < 0 || nextIndex >= playbackSpeeds.length) return;
@@ -168,22 +175,30 @@ function play(): void {
   if (empty.value || props.loadFailed) return;
   stop();
   if (atEnd.value) emit("frameChange", 1);
-  playing.value = true;
+  localPlaying.value = true;
   startTimer();
 }
 
 /** 播放按钮在运行时变成暂停，始终占据同一个固定位置。 */
 function handlePlay(): void {
+  if (props.playback) {
+    props.playback.toggle();
+    return;
+  }
   if (playing.value) stop();
   else play();
 }
 
 /** 重播固定从首帧开始，保留选中对象及现有标注。 */
 function handleReplay(): void {
+  if (props.playback) {
+    props.playback.replay();
+    return;
+  }
   stop();
   if (empty.value) return;
   emit("frameChange", 1);
-  playing.value = true;
+  localPlaying.value = true;
   startTimer();
 }
 
@@ -228,112 +243,121 @@ onBeforeUnmount(stop);
 </script>
 
 <template>
-  <a-config-provider :auto-insert-space-in-button="false" :theme="controlTheme">
-    <div
-      class="annotation-timeline-controls font-sm"
-      :aria-label="t('imageAnnotationTimeline.controls')"
+  <div
+    class="annotation-timeline-controls font-sm"
+    :aria-label="t('imageAnnotationTimeline.controls')"
+  >
+    <a-tooltip :title="speedTitle">
+      <span class="atc-tooltip-trigger">
+        <button
+          type="button"
+          class="atc-icon font-md"
+          :aria-label="t('imageAnnotationTimeline.decreaseSpeed')"
+          :disabled="decreaseSpeedDisabled"
+          @click="changeSpeed(-1)"
+        >
+          <FastBackwardFilled />
+        </button>
+      </span>
+    </a-tooltip>
+    <button
+      type="button"
+      class="atc-icon atc-replay font-md"
+      :title="t('imageAnnotationTimeline.replay')"
+      :aria-label="t('imageAnnotationTimeline.replay')"
+      :disabled="empty || playback?.disabled"
+      @click="handleReplay"
     >
-      <a-tooltip :title="speedTitle">
-        <span class="atc-tooltip-trigger">
-          <a-button
-            class="atc-icon font-md"
-            :aria-label="t('imageAnnotationTimeline.decreaseSpeed')"
-            :disabled="decreaseSpeedDisabled"
-            @click="changeSpeed(-1)"
-          >
-            <template #icon><FastBackwardFilled /></template>
-          </a-button>
-        </span>
-      </a-tooltip>
-      <a-button
-        class="atc-icon atc-replay font-md"
-        :title="t('imageAnnotationTimeline.replay')"
-        :aria-label="t('imageAnnotationTimeline.replay')"
-        :disabled="empty"
-        @click="handleReplay"
-      >
-        <template #icon><ReloadOutlined /></template>
-      </a-button>
-      <a-button
-        class="atc-icon font-md"
-        :title="t('imageAnnotationTimeline.previous')"
-        :aria-label="t('imageAnnotationTimeline.previous')"
-        :disabled="backDisabled"
-        @click="jump(currentFrame - 1)"
-      >
-        <template #icon><StepBackwardFilled /></template>
-      </a-button>
-      <a-input
-        v-model:value="inputFrame"
-        class="atc-frame font-sm"
-        inputmode="numeric"
-        :aria-label="t('imageAnnotationTimeline.current')"
-        :disabled="jumpDisabled"
-        @press-enter="handleInputCommit"
-        @blur="handleInputCommit"
-      />
-      <span class="atc-total font-sm">/ {{ totalFrames }}</span>
-      <a-button
-        class="atc-icon font-md"
-        :title="t('imageAnnotationTimeline.next')"
-        :aria-label="t('imageAnnotationTimeline.next')"
-        :disabled="forwardDisabled"
-        @click="jump(currentFrame + 1)"
-      >
-        <template #icon><StepForwardFilled /></template>
-      </a-button>
-      <a-tooltip :title="playTitle">
-        <span class="atc-tooltip-trigger">
-          <a-button
-            class="atc-icon atc-play font-md"
-            :aria-label="playLabel"
-            :disabled="empty || loadFailed"
-            @click="handlePlay"
-          >
-            <template #icon><component :is="playIcon" /></template>
-          </a-button>
-        </span>
-      </a-tooltip>
-      <a-tooltip :title="speedTitle">
-        <span class="atc-tooltip-trigger">
-          <a-button
-            class="atc-icon font-md"
-            :aria-label="t('imageAnnotationTimeline.increaseSpeed')"
-            :disabled="increaseSpeedDisabled"
-            @click="changeSpeed(1)"
-          >
-            <template #icon><FastForwardFilled /></template>
-          </a-button>
-        </span>
-      </a-tooltip>
-      <a-button
-        v-if="!readonly"
-        class="atc-command font-sm"
-        :title="interpolationTitle"
-        :aria-label="t('imageAnnotationTimeline.interpolate')"
-        :disabled="!canInterpolate || playing"
-        @click="emit('interpolate')"
-        >{{ t("imageAnnotationTimeline.interpolate") }}</a-button
-      >
-      <a-checkbox
-        v-if="!readonly"
-        class="atc-toggle font-sm"
+      <ReloadOutlined />
+    </button>
+    <button
+      type="button"
+      class="atc-icon font-md"
+      :title="t('imageAnnotationTimeline.previous')"
+      :aria-label="t('imageAnnotationTimeline.previous')"
+      :disabled="backDisabled"
+      @click="jump(currentFrame - 1)"
+    >
+      <StepBackwardFilled />
+    </button>
+    <input
+      v-model="inputFrame"
+      class="atc-frame font-sm"
+      inputmode="numeric"
+      :aria-label="t('imageAnnotationTimeline.current')"
+      :disabled="jumpDisabled"
+      @keydown.enter.prevent="handleInputCommit"
+      @blur="handleInputCommit"
+    />
+    <span class="atc-total font-sm">/ {{ totalFrames }}</span>
+    <button
+      type="button"
+      class="atc-icon font-md"
+      :title="t('imageAnnotationTimeline.next')"
+      :aria-label="t('imageAnnotationTimeline.next')"
+      :disabled="forwardDisabled"
+      @click="jump(currentFrame + 1)"
+    >
+      <StepForwardFilled />
+    </button>
+    <a-tooltip :title="playTitle">
+      <span class="atc-tooltip-trigger">
+        <button
+          type="button"
+          class="atc-icon atc-play font-md"
+          :aria-label="playLabel"
+          :disabled="playbackDisabled"
+          @click="handlePlay"
+        >
+          <component :is="playIcon" />
+        </button>
+      </span>
+    </a-tooltip>
+    <a-tooltip :title="speedTitle">
+      <span class="atc-tooltip-trigger">
+        <button
+          type="button"
+          class="atc-icon font-md"
+          :aria-label="t('imageAnnotationTimeline.increaseSpeed')"
+          :disabled="increaseSpeedDisabled"
+          @click="changeSpeed(1)"
+        >
+          <FastForwardFilled />
+        </button>
+      </span>
+    </a-tooltip>
+    <button
+      v-if="!readonly"
+      type="button"
+      class="atc-command font-sm"
+      :title="interpolationTitle"
+      :aria-label="t('imageAnnotationTimeline.interpolate')"
+      :disabled="!canInterpolate || playing"
+      @click="emit('interpolate')"
+    >
+      {{ t("imageAnnotationTimeline.interpolate") }}
+    </button>
+    <label v-if="!readonly" class="atc-toggle font-sm">
+      <input
+        type="checkbox"
         :checked="keyframe"
         :disabled="keyframeDisabled"
         :aria-label="t('imageAnnotationTimeline.keyframe')"
         @change="handleKeyframeChange"
-        >{{ t("imageAnnotationTimeline.keyframe") }}</a-checkbox
-      >
-      <a-checkbox
-        class="atc-toggle font-sm"
+      />
+      <span>{{ t("imageAnnotationTimeline.keyframe") }}</span>
+    </label>
+    <label class="atc-toggle font-sm">
+      <input
+        type="checkbox"
         :checked="overlay"
-        :disabled="empty"
+        :disabled="empty || overlayDisabled"
         :aria-label="t('imageAnnotationTimeline.overlay')"
         @change="handleOverlayChange"
-        >{{ t("imageAnnotationTimeline.overlay") }}</a-checkbox
-      >
-    </div>
-  </a-config-provider>
+      />
+      <span>{{ t("imageAnnotationTimeline.overlay") }}</span>
+    </label>
+  </div>
 </template>
 
 <style lang="less" src="../workbench-timeline-controls.less"></style>

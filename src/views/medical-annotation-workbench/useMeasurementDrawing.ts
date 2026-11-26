@@ -24,6 +24,7 @@ import utils from "@/utils";
 
 interface DrawingProps {
   activeTool?: MedicalMeasurementTool;
+  annotationId?: string;
   selectable: boolean;
   disabled: boolean;
   slice: number;
@@ -361,6 +362,13 @@ export function useMeasurementDrawing(
   watch(
     () => [props.activeTool, props.slice, props.imageUrl, props.disabled],
     cancel,
+  );
+  // 只取消绘制草稿，选择已有测量切换归属时仍允许拖动。
+  watch(
+    () => props.annotationId,
+    () => {
+      if (props.activeTool) cancel();
+    },
   );
   onMounted(() => document.addEventListener("keydown", keydown, true));
   onBeforeUnmount(() => {

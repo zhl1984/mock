@@ -54,7 +54,7 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 // 配色会话自行管理刷新及卸载，避免页面初始化依赖单独的配色变量。
-provideAnnotationLabelColors();
+const timelineLabelColors = provideAnnotationLabelColors();
 const annotationSamples = computed(() => IMAGE_ANNOTATION_SAMPLES);
 // 页面及 Ant 控件共用点云字体；主题上下文同时覆盖挂载到 body 的浮层。
 const workbenchTheme = {
@@ -1492,6 +1492,9 @@ function handleToolDragStart(
             :current-frame="currentFrame"
             :auto-load="autoLoad"
             :selected-result="selectedResult"
+            :track-color="
+              selectedResult && timelineLabelColors.getColor(selectedResult)
+            "
             :keyframes="keyframes"
             :interpolated-frames="interpolatedFrames"
             :can-interpolate="canInterpolate"
@@ -1667,6 +1670,7 @@ function handleToolDragStart(
   </ConfigProvider>
 </template>
 
+<style lang="less" src="./workbench-tool-rail.less"></style>
 <style scoped lang="less">
 // 覆盖整个工作台，在演示推理期间统一阻止鼠标操作。
 .iaw-ai-loading {

@@ -1,74 +1,43 @@
 <template>
-    <div v-if="[ColorModeEnum.HEIGHT].includes(config.pointColorMode)" class="pcs-color-range"
-        >{{ $$('setting_colorheight') }}
+    <div class="pcs-row">
+        <span>{{ $$('setting_pointcolor') }}</span>
         <a-button
-            :title="$$('setting_pointreset')"
-            size="small"
             class="pcs-reset-icon"
-            @click="onResetHeight"
+            :title="$$('setting_colorreset')"
+            :aria-label="$$('setting_colorreset')"
+            size="small"
+            @click="onResetColor"
         >
-            <template #icon>
-                <RetweetOutlined />
-            </template>
+            <RetweetOutlined />
         </a-button>
-
+    </div>
+    <div class="pcs-color-range">
+        <label for="pcs-color-height-lower">{{ heightText('height-lower') }}</label>
         <a-input-number
+            id="pcs-color-height-lower"
             v-model:value="config.pointHeight[0]"
             size="small"
+            :precision="1"
             :step="0.1"
-            :formatter="formatter"
-            @change="() => updateHeight(false)"
-            @blur="onBlur"
             :min="config.pointInfo.min.z"
-            :max="config.pointHeight[1] || config.pointInfo.max.z"
-        ></a-input-number>
+            :max="config.pointHeight[1] ?? config.pointInfo.max.z"
+            @change="updateHeight()"
+            @blur="onBlur"
+        />
+        <label for="pcs-color-height-upper">{{ heightText('height-upper') }}</label>
         <a-input-number
+            id="pcs-color-height-upper"
             v-model:value="config.pointHeight[1]"
             size="small"
+            :precision="1"
             :step="0.1"
-            :formatter="formatter"
-            @blur="onBlur"
-            @change="() => updateHeight(false)"
-            :min="config.pointHeight[0] || config.pointInfo.min.z"
+            :min="config.pointHeight[0] ?? config.pointInfo.min.z"
             :max="config.pointInfo.max.z"
-        ></a-input-number>
-    </div>
-    <div
-        v-else-if="[ColorModeEnum.VELOCITY].includes(config.pointColorMode)"
-        class="pcs-color-range"
-        >{{ $$('setting_colorvelocity') }}
-        <a-button
-            :title="$$('setting_pointreset')"
-            size="small"
-            class="pcs-reset-icon"
-            @click="onResetVelocity"
-        >
-            <template #icon>
-                <RetweetOutlined />
-            </template>
-        </a-button>
-        <a-input-number
-            v-model:value="config.pointVelocity[0]"
-            size="small"
-            :step="0.1"
-            :formatter="formatter"
-            @change="() => updateVelocity(false)"
+            @change="updateHeight()"
             @blur="onBlur"
-            :min="config.pointInfo.vRange.x"
-            :max="config.pointVelocity[1] || config.pointInfo.vRange.y"
-        ></a-input-number>
-        <a-input-number
-            v-model:value="config.pointVelocity[1]"
-            size="small"
-            :step="0.1"
-            :formatter="formatter"
-            @blur="onBlur"
-            @change="() => updateVelocity(false)"
-            :min="config.pointVelocity[0] || config.pointInfo.vRange.x"
-            :max="config.pointInfo.vRange.y"
-        ></a-input-number>
+        />
     </div>
-    <div class="color-item-container" v-show="config.pointColorMode === ColorModeEnum.HEIGHT">
+    <div class="color-item-container">
         <a-tooltip trigger="click" placement="topLeft">
             <template #title>
                 <color-picker
@@ -78,37 +47,22 @@
                     :disableAlpha="true"
                     :disableHistory="true"
                     v-model:pureColor="config.edgeColor[0]"
-                    @pureColorChange="() => asyncUpdate('edgeColor')"
+                    @pureColorChange="() => refreshColors()"
                 ></color-picker>
             </template>
             <div class="color-span" :style="{ background: config.edgeColor[0] }"></div>
         </a-tooltip>
-        <div :style="{ background: colorCodeBg() }" class="color-slider">
-            <!-- <div class="color-slider-indicator" :style="{ left: range[0] + '%' }"></div>
-              <div class="color-slider-indicator" :style="{ left: range[1] + '%' }"></div> -->
+        <div :style="{ background: colorGradient }" class="color-slider">
             <a-slider
-                v-if="config.pointColorMode === ColorModeEnum.HEIGHT"
                 style="margin: 0; width: 100%"
-                :value="_pointHeight"
+                :value="sliderHeight"
                 range
                 :min="round(config.pointInfo.min.z)"
                 :max="round(config.pointInfo.max.z)"
                 :step="0.1"
                 :tipFormatter="tipFormatter"
                 @change="onChangeHeight"
-                @afterChange="() => updateHeight(true)"
-            />
-            <a-slider
-                v-else-if="config.pointColorMode === ColorModeEnum.VELOCITY"
-                style="margin: 0; width: 100%"
-                :value="_pointVelocity"
-                range
-                :min="round(config.pointInfo.vRange.x)"
-                :max="round(config.pointInfo.vRange.y)"
-                :step="0.1"
-                :tipFormatter="tipFormatter"
-                @change="onChangeVelocity"
-                @afterChange="() => updateVelocity(true)"
+                @afterChange="updateHeight(true)"
             />
         </div>
         <a-tooltip trigger="click" placement="topLeft">
@@ -120,227 +74,117 @@
                     :disableAlpha="true"
                     :disableHistory="true"
                     v-model:pureColor="config.edgeColor[1]"
-                    @pureColorChange="() => asyncUpdate('edgeColor')"
+                    @pureColorChange="() => refreshColors()"
                 />
             </template>
             <div class="color-span" :style="{ background: config.edgeColor[1] }"></div>
         </a-tooltip>
     </div>
-    <div class="color-item-container" v-show="config.pointColorMode === ColorModeEnum.PURE">
-        <a-tooltip trigger="click" placement="topLeft">
-            <template #title>
-                <color-picker
-                    :isWidget="true"
-                    pickerType="chrome"
-                    useType="pure"
-                    :disableAlpha="true"
-                    :disableHistory="true"
-                    v-model:pureColor="config.singleColor"
-                    @pureColorChange="() => asyncUpdate('singleColor')"
-                />
-            </template>
-            <div class="color-span" :style="{ background: config.singleColor }"></div>
-        </a-tooltip>
-    </div>
-    <div class="pcs-color-reset">
-        <a-button size="small" @click="onResetColor">{{ $$('setting_colorreset') }}</a-button>
-    </div>
 </template>
+
 <script lang="ts" setup>
     import { RetweetOutlined } from '@ant-design/icons-vue';
-    import { computed } from 'vue';
-    import { ColorModeEnum, utils } from 'pc-editor';
+    import { computed, onBeforeUnmount } from 'vue';
     import * as THREE from 'three';
-    import { PointsMaterial } from 'pc-render';
-    import * as _ from 'lodash';
+    import { PointsMaterial, utils as renderUtils } from 'pc-render';
+    import { throttle } from 'lodash';
     import { useInjectEditor } from '../../state';
     import * as locale from './lang';
-    import { utils as renderUtils } from 'pc-render';
+    import * as rangeLocale from '../MainView/lang';
 
     const editor = useInjectEditor();
     const config = editor.state.config;
-    let $$ = editor.bindLocale(locale);
-    const colorCodeBg = () => {
-        let color: string[];
-        if (config.pointColorMode === ColorModeEnum.VELOCITY) {
-            const vRange = config.pointInfo.vRange;
-            const velocity = config.pointVelocity;
-            const value0 = ((velocity[0] - vRange.x) / (vRange.y - vRange.x)) * 100;
-            const value1 = ((velocity[1] - vRange.x) / (vRange.y - vRange.x)) * 100;
+    const $$ = editor.bindLocale(locale);
+    const heightText = editor.bindLocale(rangeLocale);
 
-            color = [`${config.edgeColor[0]} 0%`, `${config.edgeColor[0]} ${value0}%`];
-            color.push(`${config.edgeColor[1]} ${value1}%`, `${config.edgeColor[1]} 100%`);
-        } else {
-            const colors = renderUtils.getThemeColor(config.edgeColor);
-            const pointInfo = config.pointInfo;
-            const _min = pointInfo.min.z;
-            const _max = pointInfo.max.z;
-            const [min, max] = config.pointHeight;
-            const mapLinear = (value: number) => {
-                const height = THREE.MathUtils.mapLinear(value, 0, colors.length - 1, min, max);
-                const ratio = THREE.MathUtils.mapLinear(height, _min, _max, 0, 100);
-                return ratio;
-            };
-            color = [`${config.edgeColor[0]} 0%`, `${config.edgeColor[0]} ${mapLinear(0)}%`];
-            colors.forEach((item, index) => {
-                color.push(`${item} ${mapLinear(index)}%`);
-            });
-            color.push(
-                `${config.edgeColor[1]} ${mapLinear(colors.length - 1)}%`,
-                `${config.edgeColor[1]} 100%`,
-            );
+    // 色带上的位置与当前帧实际高度范围对应。
+    const colorGradient = computed(() => {
+        const colors = renderUtils.getThemeColor(config.edgeColor);
+        const low = config.pointInfo.min.z;
+        const high = config.pointInfo.max.z;
+        if (high <= low) {
+            return `linear-gradient(90deg, ${config.edgeColor.join(', ')})`;
         }
+        const [min, max] = sliderHeight.value;
+        const stops = colors.map((color, index) => {
+            const height = THREE.MathUtils.mapLinear(index, 0, colors.length - 1, min, max);
+            return `${color} ${THREE.MathUtils.mapLinear(height, low, high, 0, 100)}%`;
+        });
+        return `linear-gradient(90deg, ${config.edgeColor[0]} 0%, ${stops.join(', ')}, ${config.edgeColor[1]} 100%)`;
+    });
 
-        return `linear-gradient(90deg, ${color.join(',')})`;
-    };
+    const sliderHeight = computed(() =>
+        config.pointHeight.map((value, index) => {
+            const min = round(config.pointInfo.min.z);
+            const max = round(config.pointInfo.max.z);
+            return Number.isFinite(value)
+                ? THREE.MathUtils.clamp(value, min, max)
+                : index === 0 ? min : max;
+        }),
+    );
 
-    const update = (type: 'pointHeight' | 'edgeColor' | 'singleColor' | 'pointVelocity') => {
-        let points = editor.pc.groupPoints.children[0] as THREE.Points;
-        let material = points.material as PointsMaterial;
-        switch (type) {
-            case 'edgeColor':
-                material.setUniforms({
-                    edgeColor: config.edgeColor,
-                });
-                break;
-            case 'singleColor':
-                material.setUniforms({
-                    singleColor: config.singleColor,
-                });
-                break;
-            case 'pointVelocity':
-                material.setUniforms({
-                    pointVelocity: new THREE.Vector2().fromArray(config.pointVelocity),
-                });
-                break;
-            case 'pointHeight':
-                material.setUniforms({
-                    pointHeight: new THREE.Vector2().fromArray(config.pointHeight),
-                });
-                editor.pc.ground.plane.constant = config.pointHeight[0];
-                editor.pc.groupTrack.position.z = config.pointHeight[0];
-                break;
-        }
+    /** 色带或其端点变化时只刷新当前点云材质。 */
+    const refreshColors = throttle(() => {
+        const points = editor.pc.groupPoints.children[0] as THREE.Points | undefined;
+        if (!points) return;
+        const material = points.material as PointsMaterial;
+        material.setUniforms({
+            pointHeight: new THREE.Vector2().fromArray(config.pointHeight),
+            edgeColor: config.edgeColor,
+        });
         editor.pc.render();
-    };
-    const asyncUpdate = _.throttle(update, 100);
-    const _pointHeight = computed(() => {
-        return config.pointHeight.map((value) => {
-            return THREE.MathUtils.clamp(
-                value,
-                round(config.pointInfo.min.z),
-                round(config.pointInfo.max.z),
-            );
-        });
-    });
-    const _pointVelocity = computed(() => {
-        return config.pointVelocity.map((value) => {
-            return THREE.MathUtils.clamp(
-                value,
-                round(config.pointInfo.vRange.x),
-                round(config.pointInfo.vRange.y),
-            );
-        });
-    });
-    function onChangeHeight(value: any) {
-        config.pointHeight = value;
+    }, 100);
+    onBeforeUnmount(() => refreshColors.cancel());
+
+    /** 拖动色带把新上下限同步到数字输入框。 */
+    function onChangeHeight(value: number[]): void {
+        config.pointHeight = [value[0], value[1]];
         updateHeight();
-    }
-    function onChangeVelocity(value: any) {
-        config.pointVelocity = value;
-        updateVelocity();
-    }
-    function updateHeight(force = false) {
-        if (config.pointHeight.find((value) => isNaN(value) || utils.empty(value))) return;
-        const frame = editor.getCurrentFrame();
-        editor.dataResource.setGround(config.pointHeight[0], frame?.id);
-        if (force) {
-            update('pointHeight');
-            update('edgeColor');
-        } else {
-            asyncUpdate('pointHeight');
-            asyncUpdate('edgeColor');
-        }
-    }
-    function updateVelocity(force = false) {
-        if (config.pointVelocity.find((value) => isNaN(value) || utils.empty(value))) return;
-        if (force) {
-            update('pointVelocity');
-            update('edgeColor');
-        } else {
-            asyncUpdate('pointVelocity');
-            asyncUpdate('edgeColor');
-        }
-    }
-    function tipFormatter(value: any) {
-        return Number(value).toFixed(1);
-    }
-    function onResetHeight() {
-        const { frameIndex, frames } = editor.state;
-        const dataId = frames[frameIndex].id;
-        const ground = editor.dataResource.dataMap[dataId].ground || 0;
-        config.pointHeight = [ground, config.pointInfo.max.z];
-        updateHeight();
-    }
-    function onResetVelocity() {
-        config.pointVelocity = [0, 1];
-        updateVelocity();
     }
 
-    function formatter(value: any) {
-        const n = ('' + value).split('.');
-        if (n[1] && n[1].length > 1) {
-            return Number(value).toFixed(1);
-        } else {
-            return value;
-        }
+    /** 编辑中的空值暂不更新；保留原有地面参考高度联动。 */
+    function updateHeight(force = false): void {
+        const [min, max] = config.pointHeight;
+        if (!Number.isFinite(min) || !Number.isFinite(max) || min > max) return;
+        const frame = editor.getCurrentFrame();
+        if (frame) editor.dataResource.setGround(min, frame.id);
+        editor.pc.ground.plane.constant = min;
+        editor.pc.groupTrack.position.z = min;
+        refreshColors();
+        if (force) refreshColors.flush();
     }
-    function onBlur() {
-        const pointHeight = config.pointHeight;
-        if (isNaN(pointHeight[0]) || utils.empty(pointHeight[0])) {
-            pointHeight[0] = config.pointInfo.min.z;
-        }
-        if (isNaN(pointHeight[1]) || utils.empty(pointHeight[1])) {
-            pointHeight[1] = config.pointInfo.max.z;
-        }
-        updateHeight();
+
+    /** 输入留空时恢复当前帧的对应高度边界。 */
+    function onBlur(): void {
+        if (!Number.isFinite(config.pointHeight[0])) config.pointHeight[0] = config.pointInfo.min.z;
+        if (!Number.isFinite(config.pointHeight[1])) config.pointHeight[1] = config.pointInfo.max.z;
+        updateHeight(true);
     }
-    function onResetColor() {
-        const mode = config.pointColorMode;
-        if (mode === ColorModeEnum.PURE) {
-            config.singleColor = '#87abff';
-            asyncUpdate('singleColor');
-        } else if ([ColorModeEnum.HEIGHT, ColorModeEnum.VELOCITY].includes(mode)) {
-            config.edgeColor = ['#000dff', '#ff0000'];
-            asyncUpdate('edgeColor');
-        }
+
+    /** 恢复原有的蓝红端点颜色。 */
+    function onResetColor(): void {
+        config.edgeColor = ['#000dff', '#ff0000'];
+        refreshColors();
+        refreshColors.flush();
     }
-    function round(value: any) {
-        return Math.round(value * 10) / 10;
-    }
+
+    const tipFormatter = (value: number) => value.toFixed(1);
+    const round = (value: number) => Math.round(value * 10) / 10;
 </script>
 <style lang="less">
-    // Use the same field indent as the 2D settings; preserve the existing gradient slider.
     .pc-workbench-settings-popover .setting {
         .pcs-color-range {
             display: grid;
-            grid-template-columns: minmax(40px, 1fr) minmax(0, 68px) minmax(0, 68px) 24px;
+            grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+            gap: 6px 8px;
             align-items: center;
-            gap: 6px;
             min-height: 34px;
             padding-left: 8px;
+
             .ant-input-number {
+                min-width: 0;
                 width: 100%;
             }
-            .pcs-reset-icon {
-                grid-column: 4;
-                grid-row: 1;
-            }
-        }
-        .pcs-color-reset {
-            display: flex;
-            justify-content: flex-end;
-            margin: 8px 0;
         }
         .color-item-container {
             margin: 8px 0 8px 8px;
@@ -366,15 +210,6 @@
             height: 10px;
             flex: 1;
 
-            .color-slider-indicator {
-                position: absolute;
-                top: -4px;
-                bottom: -4px;
-                border-radius: 2px;
-                width: 4px;
-                background: white;
-                cursor: pointer;
-            }
 
             .ant-slider-track {
                 background-color: transparent !important;

@@ -8,10 +8,11 @@
             overlayClassName="pc-workbench-settings-popover"
             :overlayStyle="settingsStyle"
         >
-            <template #content
-                ><div @wheel.stop
-                    ><Setting :config="config" @label-settings="openLabelSettings" /></div
-            ></template>
+            <template #content>
+                <div class="pc-settings-scroll" tabindex="0" @wheel.capture="scrollSettings">
+                    <Setting :config="config" @label-settings="openLabelSettings" />
+                </div>
+            </template>
             <button
                 ref="trigger"
                 type="button"
@@ -54,6 +55,24 @@
     const $$ = useInjectEditor().bindLocale(locale);
     const settingsOpen = ref(false);
     const labelSettingsOpen = ref(false);
+    /** 在设置区内消费纵向滚轮，包括指针停在输入框或滑块上时。 */
+    function scrollSettings(event: WheelEvent): void {
+        const panel = event.currentTarget;
+        if (!(panel instanceof HTMLElement) || event.ctrlKey || event.shiftKey) return;
+        if (!event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+        if (panel.scrollHeight <= panel.clientHeight) return;
+
+        const unit =
+            event.deltaMode === WheelEvent.DOM_DELTA_LINE
+                ? parseFloat(getComputedStyle(panel).lineHeight) || 22
+                : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+                  ? panel.clientHeight
+                  : 1;
+        event.preventDefault();
+        event.stopPropagation();
+        panel.scrollBy({ top: event.deltaY * unit, behavior: 'instant' });
+    }
+
     /** 配置弹窗独立于设置浮层，关闭浮层后仍保留草稿。 */
     function openLabelSettings(): void {
         settingsOpen.value = false;
@@ -122,19 +141,23 @@
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
     }
     .pc-workbench-settings-popover .ant-popover-inner-content {
-        box-sizing: border-box;
-        // Popover内部另有包装层，直接以面板高度限位，不依赖百分比高度传递。
-        max-height: calc(var(--wsp-height) - 2px);
         padding: 0;
+        color: inherit;
+    }
+    .pc-settings-scroll {
+        // 滚动和限高由设置内容负责，箭头仍由外层弹窗定位。
+        box-sizing: border-box;
+        max-height: calc(var(--wsp-height, 75vh) - 2px);
         overflow-y: auto;
         overflow-x: hidden;
         overscroll-behavior: contain;
-        scrollbar-width: none;
-        border-radius: inherit;
-        color: inherit;
+        scrollbar-width: thin;
+        scrollbar-color: #3d4d65 transparent;
+        border-radius: 7px;
     }
-    .pc-workbench-settings-popover .ant-popover-inner-content::-webkit-scrollbar {
-        display: none;
+    .pc-settings-scroll:focus-visible {
+        outline: 1px solid var(--dm-primary, #1677ff);
+        outline-offset: -1px;
     }
     .pc-workbench-settings-popover .ant-popover-arrow {
         display: none;

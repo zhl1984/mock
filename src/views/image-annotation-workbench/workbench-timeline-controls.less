@@ -31,6 +31,20 @@
   font-family: inherit;
   font-weight: 400;
 }
+.atc-icon,
+.atc-command,
+.atc-toggle {
+  line-height: 1;
+}
+.atc-icon:not(:disabled):is(:hover, :focus-visible),
+.atc-command:not(:disabled):is(:hover, :focus-visible),
+.atc-frame:not(:disabled):is(:hover, :focus-visible) {
+  border-color: var(--atl-accent, #1677ff);
+}
+.atc-icon:disabled,
+.atc-command:disabled {
+  cursor: default;
+}
 .atc-icon {
   display: inline-flex;
   width: 25px;
@@ -69,9 +83,11 @@
   white-space: nowrap;
 }
 .atc-command {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: auto;
   padding: 0 10px;
-  line-height: 23px;
   font-size: inherit;
 }
 .atc-toggle {
@@ -83,20 +99,33 @@
   white-space: nowrap;
   font-size: inherit;
 }
-.atc-toggle .ant-checkbox {
-  top: 0;
-}
-.atc-toggle .ant-checkbox-inner {
+.atc-toggle input {
+  appearance: none;
+  display: grid;
   width: 14px;
   height: 14px;
+  flex: 0 0 14px;
+  margin: 0;
+  place-items: center;
+  border: 1px solid var(--atl-control-border, #2a405d);
+  border-radius: 4px;
+  background: var(--atl-panel, #fff);
 }
-.atc-toggle .ant-checkbox + span {
-  padding: 0;
+.atc-toggle input:checked {
+  border-color: var(--atl-accent, #1677ff);
+  background: var(--atl-accent, #1677ff);
 }
-.atc-toggle .ant-checkbox-inner::after {
+.atc-toggle input:checked::after {
   width: 4px;
   height: 7px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+  content: "";
 }
-.atc-toggle.ant-checkbox-wrapper-disabled {
+.atc-toggle:has(input:disabled) {
   color: var(--atl-disabled, var(--iaw-text-muted, #8798b1));
+}
+.atc-toggle input:disabled {
+  opacity: 0.55;
 }

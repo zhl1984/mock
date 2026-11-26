@@ -1,7 +1,6 @@
 <template>
   <main class="login-page">
-    <div class="login-bg"></div>
-    <div class="login-grid"></div>
+    <LoginParticleBackground />
 
     <section class="form-panel">
       <div class="card-brand">
@@ -48,6 +47,8 @@
               class="login-input"
               :maxlength="11"
               autocomplete="tel"
+              inputmode="numeric"
+              :aria-label="t('login.phonePlaceholder')"
               :placeholder="t('login.phonePlaceholder')"
             >
               <template #prefix>
@@ -62,6 +63,8 @@
               class="login-input verification-input"
               :maxlength="6"
               autocomplete="one-time-code"
+              inputmode="numeric"
+              :aria-label="t('login.verificationCodePlaceholder')"
               :placeholder="t('login.verificationCodePlaceholder')"
             >
               <template #prefix>
@@ -88,6 +91,7 @@
               class="login-input"
               :maxlength="100"
               autocomplete="username"
+              :aria-label="t('login.accountLabel')"
               :placeholder="t('login.accountPlaceholder')"
             >
               <template #prefix>
@@ -102,6 +106,7 @@
               class="login-input"
               :maxlength="32"
               autocomplete="current-password"
+              :aria-label="t('login.passwordLabel')"
               :placeholder="t('login.passwordPlaceholder')"
             >
               <template #prefix>
@@ -111,7 +116,7 @@
           </a-form-item>
         </template>
 
-        <div :class="['error-message', { 'is-visible': error }]">
+        <div v-if="error" class="error-message" role="alert">
           {{ error }}
         </div>
 
@@ -128,6 +133,7 @@
         </a-form-item>
       </a-form>
     </section>
+    <footer class="login-copyright">{{ t("login.copyright") }}</footer>
   </main>
 </template>
 
@@ -146,6 +152,7 @@ import {
 import { loginApi } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
 import { getPublicImageUrl } from "@/utils/common";
+import LoginParticleBackground from "./LoginParticleBackground.vue";
 
 type LoginMode = "verification" | "password";
 
@@ -264,47 +271,40 @@ onBeforeUnmount(() => {
 <style scoped lang="less">
 .login-page {
   position: relative;
-  display: grid;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   min-height: 100vh;
-  padding: 48px 24px;
+  padding: 56px 24px 40px;
   overflow: hidden;
-  place-items: center;
-  color: #0f172a;
-  background: #f3f7ff;
-  font-family:
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "PingFang SC",
-    "Microsoft YaHei",
-    sans-serif;
-}
-
-.login-bg,
-.login-grid {
-  position: absolute;
-  inset: 0;
-}
-
-.login-bg {
+  color: #18181b;
   background:
-    radial-gradient(circle at 4% 6%, rgb(87 130 238 / 16%), transparent 37%),
-    radial-gradient(circle at 97% 8%, rgb(53 194 215 / 14%), transparent 34%),
     radial-gradient(
-      circle at 50% 100%,
-      rgb(113 111 241 / 14%),
-      transparent 36%
+      ellipse 62% 62% at 8% 12%,
+      rgb(214 229 253 / 72%),
+      transparent 68%
     ),
-    linear-gradient(135deg, #eef4ff 0%, #f2f8ff 52%, #f7faff 100%);
-}
-
-.login-grid {
-  opacity: 0.55;
-  background-image:
-    linear-gradient(rgb(96 165 250 / 12%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(96 165 250 / 12%) 1px, transparent 1px);
-  background-size: 52px 52px;
+    radial-gradient(
+      ellipse 58% 58% at 92% 16%,
+      rgb(200 236 236 / 90%),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 60% 56% at 92% 88%,
+      rgb(205 240 233 / 88%),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 54% 50% at 6% 90%,
+      rgb(222 235 255 / 68%),
+      transparent 70%
+    ),
+    linear-gradient(135deg, #eaf1ff 0%, #f6faff 50%, #eef9f7 100%);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
 }
 
 .form-panel {
@@ -312,13 +312,14 @@ onBeforeUnmount(() => {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  width: min(450px, 100%);
-  min-height: 548px;
-  border: 1px solid rgb(255 255 255 / 70%);
-  border-radius: 11px;
-  background: rgb(255 255 255 / 88%);
-  box-shadow: 0 20px 50px rgb(54 97 191 / 15%);
-  backdrop-filter: blur(28px);
+  width: min(420px, 100%);
+  padding: 42px 40px 34px;
+  border: 1px solid rgb(226 232 240 / 90%);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow:
+    0 24px 60px rgb(30 58 138 / 14%),
+    0 6px 18px rgb(30 58 138 / 7%);
 }
 
 .card-brand {
@@ -326,71 +327,74 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin-top: 38px;
+  text-align: center;
 }
 
 .card-logo {
   display: block;
-  width: 74px;
-  height: 74px;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 20px;
+  object-fit: contain;
 }
 
 .card-title {
-  margin: 18px 0 0;
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0;
+  margin: 0;
+  font-size: 0.21rem;
+  font-weight: 700;
+  line-height: 1.45;
 }
 
 .card-subtitle {
-  margin: 10px 0 0;
-  padding: 8px;
+  margin: 9px 0 0;
   color: #94a3b8;
-  font-size: 14px;
+  font-size: 0.13rem;
   font-weight: 400;
-  line-height: 1;
 }
 
 .login-mode-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 3px 40px 0;
-  border-bottom: 1px solid #e2e8f0;
+  margin-top: 30px;
+  border-bottom: 1px solid #e4e4e7;
 }
 
 .login-mode-tab {
   position: relative;
-  height: 51px;
-  padding: 0;
-  color: #94a3b8;
+  padding: 12px 0 13px;
+  color: #71717a;
   font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 51px;
+  font-size: 0.14rem;
   text-align: center;
   background: transparent;
   border: 0;
   border-radius: 0;
   cursor: pointer;
+  transition: color 0.25s ease;
 }
 
 .login-mode-tab::after {
   position: absolute;
-  right: 0;
+  right: 24%;
   bottom: -1px;
-  left: 0;
+  left: 24%;
   height: 2px;
   content: "";
   background: transparent;
+  border-radius: 2px;
 }
 
+.login-mode-tab:hover,
 .login-mode-tab.is-active {
   color: #2563eb;
 }
 
+.login-mode-tab.is-active {
+  font-weight: 600;
+}
+
 .login-mode-tab.is-active::after {
-  background: #2563eb;
+  background: linear-gradient(90deg, #1d4ed8, #3b82f6);
 }
 
 .login-mode-tab:focus-visible {
@@ -399,22 +403,22 @@ onBeforeUnmount(() => {
 }
 
 .login-form {
-  padding: 24px 40px 42px;
+  padding-top: 24px;
 }
 
 .login-form :deep(.ant-form-item) {
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .login-form :deep(.login-input.ant-input-affix-wrapper) {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 52px;
-  padding: 10px 12px 10px 18px;
-  font-size: 16px;
-  background: rgb(255 255 255 / 72%);
-  border: 1px solid #cfe1ff;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  font-size: 0.16rem;
+  background: #fff;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
   transition:
     border-color 0.2s ease,
@@ -423,36 +427,36 @@ onBeforeUnmount(() => {
 
 .login-form :deep(.login-input.ant-input-affix-wrapper:hover),
 .login-form :deep(.login-input.ant-input-affix-wrapper-focused) {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 2px rgb(37 99 235 / 8%);
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgb(59 130 246 / 10%);
 }
 
 .login-form :deep(.ant-input-prefix) {
-  margin-right: 4px;
+  margin-right: 0;
 }
 
 .login-form :deep(.ant-input-prefix .anticon),
 .login-form :deep(.ant-input-suffix .anticon) {
-  color: #2875f5;
+  color: #94a3b8;
 }
 
 .login-form :deep(.ant-input-suffix .anticon) {
-  font-size: 18px;
+  font-size: 0.17rem;
 }
 
 .login-form :deep(.login-input .ant-input) {
   width: 100%;
   min-width: 0;
   padding: 0;
-  color: #0f172a;
-  font-size: 14px;
+  color: #18181b;
+  font-size: 0.13rem;
   background: transparent;
   border: 0;
   outline: 0;
 }
 
 .login-form :deep(.login-input .ant-input::placeholder) {
-  color: #94a3b8;
+  color: #a1a1aa;
 }
 
 .login-form :deep(.ant-input-password-icon:hover) {
@@ -460,11 +464,10 @@ onBeforeUnmount(() => {
 }
 
 .verification-code-button {
-  min-width: 86px;
-  padding: 0 0 0 12px;
+  padding: 4px 2px;
   color: #2563eb;
   font: inherit;
-  font-size: 14px;
+  font-size: 0.13rem;
   line-height: 28px;
   white-space: nowrap;
   background: transparent;
@@ -473,7 +476,7 @@ onBeforeUnmount(() => {
 }
 
 .verification-code-button:disabled {
-  color: #2563eb;
+  color: #94a3b8;
   cursor: not-allowed;
 }
 
@@ -483,70 +486,75 @@ onBeforeUnmount(() => {
 }
 
 .error-message {
-  min-height: 18px;
   margin: -4px 0 2px 2px;
   color: #ef4444;
-  font-size: 12px;
+  font-size: 0.12rem;
   line-height: 18px;
-  visibility: hidden;
-}
-
-.error-message.is-visible {
-  visibility: visible;
 }
 
 .login-form :deep(.submit-item) {
-  margin-top: 20px;
+  margin-top: 24px;
   margin-bottom: 0;
 }
 
 .submit-button {
   width: 100%;
-  height: 50px;
+  height: 44px;
   color: #fff;
-  font-size: 16px;
+  font-size: 0.15rem;
   font-weight: 600;
-  background: linear-gradient(90deg, #2863ed 0%, #4c7bf0 100%);
+  background: linear-gradient(90deg, #1d4ed8, #2563eb 55%, #3b82f6);
   border: 0;
   border-radius: 8px;
-  box-shadow: 0 18px 42px rgb(37 99 235 / 25%);
+  box-shadow: 0 10px 24px rgb(37 99 235 / 26%);
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.submit-button:hover,
-.submit-button:focus {
-  background: linear-gradient(90deg, #1d55dc 0%, #3e6ee3 100%);
+.submit-button:not(:disabled):hover {
+  background: linear-gradient(90deg, #1d4ed8, #2563eb 55%, #3b82f6);
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 14px 30px rgb(37 99 235 / 34%);
 }
 
-@media (max-width: 520px) {
+.submit-button:not(:disabled):active {
+  transform: translateY(0);
+}
+
+.login-copyright {
+  position: relative;
+  margin-top: 28px;
+  color: #94a3b8;
+  font-size: 0.12rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (max-width: 480px) {
   .login-page {
-    padding: 24px 16px;
-    overflow-y: auto;
+    padding: 40px 18px 30px;
   }
 
   .form-panel {
-    min-height: 0;
-  }
-
-  .card-brand {
-    margin-top: 32px;
-  }
-
-  .card-logo {
-    width: 64px;
-    height: 64px;
+    padding: 34px 24px 28px;
   }
 
   .card-title {
-    font-size: 24px;
+    font-size: 0.18rem;
   }
+}
 
-  .login-mode-tabs {
-    margin-right: 24px;
-    margin-left: 24px;
+@media (prefers-reduced-motion: reduce) {
+  .login-mode-tab,
+  .login-form :deep(.login-input.ant-input-affix-wrapper),
+  .submit-button {
+    transition: none;
   }
-
-  .login-form {
-    padding: 24px;
+  .submit-button:not(:disabled):hover {
+    transform: none;
   }
 }
 </style>
