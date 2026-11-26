@@ -7,6 +7,7 @@ export function isMockStorageKey(key: string): boolean {
       "dataset-annotation-results-v1",
       "llm-image-system-config-v1",
       "llm-image-model-options-v2",
+      "model-card-overrides-v1",
       "merchant-switch-design-v1",
       "generic-rule-design-v1",
       "scenario-design-v1",
@@ -14,6 +15,7 @@ export function isMockStorageKey(key: string): boolean {
       "dataset-unified-import-v09",
       "dataset-catalog-v1",
       "platform-dataset-catalog-v1",
+      "ops-workflows-v1",
       "label-template-mocks",
       "label-template-mocks:sequence",
       "upload-task-mock",
@@ -24,7 +26,8 @@ export function isMockStorageKey(key: string): boolean {
       "vla-annotation:PJLOCAL9009:project-task-3",
       "vla-annotation:PJLOCAL9009:project-task-5",
     ].includes(key) ||
-    /^(hkydesign-project-detail|project-task-mocks|label-template-editor|image-annotation-mock|medical-annotation|point-cloud-qc|lane-line-qc|lane-line-annotations|embodied-annotation|embodied-task-media|scenario-workbench-v1|scenario-workflow-config-v1):[^\r\n]{1,300}$/.test(
+    /^prompt-templates-v1:(single-merchant|[1-9][0-9]*)$/.test(key) ||
+    /^(hkydesign-project-detail|project-task-mocks|label-template-editor|image-annotation-mock|medical-annotation|point-cloud-qc|embodied-annotation|embodied-task-media|scenario-workbench-v1|scenario-workflow-config-v1):[^\r\n]{1,300}$/.test(
       key,
     )
   );

@@ -336,7 +336,7 @@ export function useWorkbenchObjects(context: ObjectContext) {
           : target?.attributes;
     if (
       currentValues &&
-      Object.hasOwn(currentValues, attributeId) &&
+      Object.prototype.hasOwnProperty.call(currentValues, attributeId) &&
       JSON.stringify(currentValues[attributeId]) === JSON.stringify(answer)
     )
       return;

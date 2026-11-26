@@ -80,6 +80,21 @@ afterEach(() => {
 });
 
 describe("角色功能权限", () => {
+  it("配置管理可独立勾选提示词模板权限", async () => {
+    const container = mountRoleForm();
+    await nextTick();
+    const group = findPermissionNode(container, "配置管理");
+    const templates = findPermissionNode(container, "提示词模板");
+    const checkbox = templates.querySelector<HTMLInputElement>("input");
+
+    expect(group.closest("section")?.contains(templates)).toBe(true);
+    expect(checkbox?.checked).toBe(false);
+    checkbox?.click();
+    await nextTick();
+    expect(checkbox?.checked).toBe(true);
+    expect(group.querySelector(".ant-checkbox-indeterminate")).not.toBeNull();
+  });
+
   it("描述字段使用统一文案并保留输入内容", async () => {
     const container = mountRoleForm();
     await nextTick();

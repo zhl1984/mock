@@ -14,6 +14,20 @@ const mocks = vi.hoisted(() => ({
   breadcrumb: vi.fn(),
   refresh: vi.fn(),
   scenes: vi.fn(),
+  savePromptSettings: vi.fn(),
+  templates: vi.fn(),
+}));
+vi.mock("@/api/prompt-templates", async (original) => ({
+  ...(await original<typeof import("@/api/prompt-templates")>()),
+  listDatasetPromptTemplates: mocks.templates,
+  saveDatasetPromptSettings: mocks.savePromptSettings,
+  validateDatasetPromptSettings: async (settings: {
+    enabled: boolean;
+    templateId?: string;
+  }) => {
+    if (settings.enabled && !settings.templateId)
+      throw new Error("请选择提示词模板");
+  },
 }));
 vi.mock("@/stores/user", () => ({
   useUserStore: () => ({ user: { userName: "新建操作人" } }),
@@ -192,6 +206,8 @@ beforeEach(() => {
   mocks.identity.mockResolvedValue(undefined);
   mocks.submit.mockResolvedValue({ id: 890001, preview: true });
   mocks.refresh.mockResolvedValue(undefined);
+  mocks.savePromptSettings.mockReset().mockResolvedValue(undefined);
+  mocks.templates.mockResolvedValue([{ id: "roads", name: "道路标注模板" }]);
   mocks.scan.mockResolvedValue({
     id: "images:train/",
     directory: "train/",
@@ -396,7 +412,7 @@ describe("统一新建数据集", () => {
     ).toEqual(["医学影像", "自动驾驶", "2D图像", "视频"]);
     await choose(page, 0, "医学影像");
     expect(page.textContent).toContain("DICOM");
-    expect(page.textContent).not.toContain("自动生成检索向量");
+    expect(page.textContent).not.toContain("生成向量");
   });
   it("支持tar.gz选择和移除，不自动提交；超5GB文件不替换当前有效文件", async () => {
     const page = await mountPage();
@@ -427,10 +443,26 @@ describe("统一新建数据集", () => {
     name.dispatchEvent(new Event("input", { bubbles: true }));
     await selectFile(page, new File(["zip"], "real.zip"));
     page.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    const annotationSwitch = page.querySelector<HTMLButtonElement>(
+      '[aria-label="多模态标注"]',
+    )!;
+    expect(annotationSwitch.getAttribute("aria-checked")).toBe("false");
+    expect(page.textContent).toContain("生成向量");
+    expect(page.querySelector('[aria-label="提示词模板"]')).toBeNull();
+    annotationSwitch.click();
     await nextTick();
-    [...page.querySelectorAll("button")]
-      .find((b) => b.textContent?.replace(/\s/g, "") === "确认")!
-      .click();
+    expect(page.querySelector('[aria-label="提示词模板"]')).not.toBeNull();
+    const confirm = [...page.querySelectorAll("button")].find(
+      (b) => b.textContent?.replace(/\s/g, "") === "确认",
+    )!;
+    confirm.click();
+    await vi.waitFor(() =>
+      expect(page.querySelector(".dcp-import-status")).not.toBeNull(),
+    );
+    expect(mocks.submit).not.toHaveBeenCalled();
+    await choose(page, 3, "道路标注模板");
+    mocks.savePromptSettings.mockRejectedValueOnce(new Error("配置保存失败"));
+    confirm.click();
     await vi.waitFor(() =>
       expect(mocks.submit).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -442,6 +474,15 @@ describe("统一新建数据集", () => {
         undefined,
       ),
     );
+    await vi.waitFor(() => expect(page.textContent).toContain("配置保存失败"));
+    expect(mocks.push).not.toHaveBeenCalled();
+    confirm.click();
+    await vi.waitFor(() => expect(mocks.push).toHaveBeenCalled());
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+    expect(mocks.savePromptSettings).toHaveBeenLastCalledWith(920012, {
+      enabled: true,
+      templateId: "roads",
+    });
     await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
     expect(mocks.identity).toHaveBeenCalledWith(920012, expect.anything());
   });
@@ -558,7 +599,7 @@ describe("统一新建数据集", () => {
     );
     expect(page.textContent).not.toContain("其他商户");
   });
-  it("真实目录可继续加载并保留单选，确认不伪造导入成功", async () => {
+  it("真实目录分页保留单选，确认创建明确标示的设计记录并保存模板", async () => {
     mocks.folders.mockResolvedValueOnce({
       address: "s3://merchant-12/datasets/road-images/",
       folders: [{ name: "训练集", path: "训练集/" }],
@@ -597,13 +638,26 @@ describe("统一新建数据集", () => {
         'input[type="radio"][value="训练集/"]',
       )!.checked,
     ).toBe(true);
+    page.querySelector<HTMLButtonElement>('[aria-label="多模态标注"]')!.click();
+    await nextTick();
+    await choose(page, 3, "道路标注模板");
     [...page.querySelectorAll("button")]
       .find((b) => b.textContent?.replace(/\s/g, "") === "确认")!
       .click();
-    await vi.waitFor(() =>
-      expect(page.textContent).toContain("正式对象存储导入接口尚未接入"),
+    await vi.waitFor(() => expect(mocks.push).toHaveBeenCalled());
+    expect(mocks.submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: "storage",
+        directory: "训练集/",
+        scanId: "images:训练集/",
+        autoVector: false,
+      }),
+      undefined,
     );
-    expect(mocks.submit).not.toHaveBeenCalled();
+    expect(mocks.savePromptSettings).toHaveBeenCalledWith(890001, {
+      enabled: true,
+      templateId: "roads",
+    });
   });
   it("入库超时保留已上传阶段和表单，禁止再次确认创建副本", async () => {
     mocks.submit.mockImplementationOnce(
@@ -643,6 +697,98 @@ describe("统一新建数据集", () => {
       .click();
     expect(mocks.push).toHaveBeenCalledWith({ name: "dataset-management" });
   });
+  it("自动驾驶数据的两个处理开关各自显示主视角提示", async () => {
+    const page = await mountPage();
+    const hint = "仅处理样本主视角拍摄图片";
+    await choose(page, 0, "自动驾驶");
+    const vector = page.querySelector<HTMLButtonElement>(
+      '[aria-label="生成向量"]',
+    )!;
+    const annotation = page.querySelector<HTMLButtonElement>(
+      '[aria-label="多模态标注"]',
+    )!;
+    const vectorRow = vector.parentElement!;
+    const annotationRow = annotation.parentElement!;
+    expect(page.textContent).not.toContain(hint);
+    vector.click();
+    await nextTick();
+    expect(vectorRow.textContent).toContain(hint);
+    expect(annotationRow.textContent).not.toContain(hint);
+    annotation.click();
+    await nextTick();
+    expect(vectorRow.textContent).toContain(hint);
+    expect(annotationRow.textContent).toContain(hint);
+    vector.click();
+    await nextTick();
+    expect(vectorRow.textContent).not.toContain(hint);
+    expect(annotationRow.textContent).toContain(hint);
+    annotation.click();
+    await nextTick();
+    expect(page.textContent).not.toContain(hint);
+    await choose(page, 0, "视频");
+    page.querySelector<HTMLButtonElement>('[aria-label="生成向量"]')!.click();
+    await nextTick();
+    expect(page.textContent).not.toContain(hint);
+  });
+
+  it.each([
+    { type: "自动驾驶", format: "KITTI", dataType: "autonomous" },
+    { type: "视频", format: "MP4", dataType: "video" },
+  ])(
+    "$type 共用向量和标注开关，确认后保存配置",
+    async ({ type, format, dataType }) => {
+      const page = await mountPage();
+      await choose(page, 0, type);
+      if (dataType === "autonomous") await choose(page, 1, format);
+      const vector = page.querySelector<HTMLButtonElement>(
+        '[aria-label="生成向量"]',
+      )!;
+      const annotation = page.querySelector<HTMLButtonElement>(
+        '[aria-label="多模态标注"]',
+      )!;
+      expect(vector?.getAttribute("aria-checked")).toBe("false");
+      expect(annotation?.getAttribute("aria-checked")).toBe("false");
+      expect(page.querySelector('[aria-label="提示词模板"]')).toBeNull();
+      vector.click();
+      expect(annotation.getAttribute("aria-checked")).toBe("false");
+      annotation.click();
+      const name = page.querySelector<HTMLInputElement>(
+        'input[placeholder="请输入数据集名称"]',
+      )!;
+      name.value = "配置测试";
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+      await selectFile(page, new File(["zip"], "data.zip"));
+      const confirm = [...page.querySelectorAll("button")].find(
+        (button) => button.textContent?.replace(/\s/g, "") === "确认",
+      )!;
+      confirm.click();
+      await vi.waitFor(() =>
+        expect(page.querySelector(".dcp-import-status")?.textContent).toContain(
+          "请选择提示词模板",
+        ),
+      );
+      expect(mocks.submit).not.toHaveBeenCalled();
+      await choose(page, 3, "道路标注模板");
+      annotation.click();
+      await nextTick();
+      expect(page.querySelector('[aria-label="提示词模板"]')).toBeNull();
+      annotation.click();
+      await nextTick();
+      expect(page.textContent).toContain("道路标注模板");
+      confirm.click();
+      await vi.waitFor(() =>
+        expect(mocks.savePromptSettings).toHaveBeenCalledWith(890001, {
+          enabled: true,
+          templateId: "roads",
+        }),
+      );
+      expect(mocks.submit.mock.calls[0]?.[0]).toMatchObject({
+        dataType,
+        autoVector: true,
+      });
+    },
+  );
+
   it("确认提交完整格式和可空场景，等待保存后刷新列表，失败保留输入", async () => {
     const page = await mountPage();
     await choose(page, 0, "视频");

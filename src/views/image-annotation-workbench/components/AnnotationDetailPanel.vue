@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import AnnotationPanelHeader from "./AnnotationPanelHeader.vue";
 import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import type { RadioChangeEvent } from "ant-design-vue/es/radio/interface";
+import type { SelectValue } from "ant-design-vue/es/select";
 
 import type { ImageAnnotationResult, SkeletonPointState } from "../types";
 import AnnotationSkeletonPointInfo from "./AnnotationSkeletonPointInfo.vue";

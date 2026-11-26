@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { message, type FormInstance } from "ant-design-vue";
+import { message, type FormInstance, type TreeProps } from "ant-design-vue";
 import { Modal as ModalView } from "ant-design-vue/es";
 import {
   DeleteOutlined,
@@ -29,6 +29,7 @@ type LabelTreeNode = {
   disabled?: boolean;
   title: string;
 };
+type LabelTreeSelectInfo = Parameters<NonNullable<TreeProps["onSelect"]>>[1];
 export interface ConnectModelForm {
   apiKey: string;
   designers: string[];
@@ -170,16 +171,19 @@ function handleDesignersChange(value: string[]): void {
 function handleSelectLabel(
   index: number,
   _keys: (number | string)[],
-  info: { node: LabelTreeNode },
+  info: LabelTreeSelectInfo,
 ): void {
-  if (
-    info.node.disabled ||
-    info.node.children?.length ||
-    info.node.selectable === false
-  )
+  const { node } = info;
+  // 禁用节点、非叶子节点或不可选分类节点不允许绑定为输出标签。
+  if (node.disabled || node.children?.length || node.selectable === false) {
     return;
-  form.labels[index].related = info.node.title;
-  form.labels[index].relatedKey = info.node.key;
+  }
+  // 在脚本层收窄树节点标题与数字主键类型，避免模板内使用类型断言。
+  if (typeof node.title !== "string" || typeof node.key !== "number") {
+    return;
+  }
+  form.labels[index].related = node.title;
+  form.labels[index].relatedKey = node.key;
   labelTreeData.value = rawLabelTreeData.value.map(mapLabelTreeNode);
   expandedLabelIndex.value = null;
 }
@@ -420,14 +424,7 @@ function handleCancel(): void {
                 default-expand-all
                 block-node
                 :selected-keys="label.relatedKey ? [label.relatedKey] : []"
-                @select="
-                  (keys, info) =>
-                    handleSelectLabel(
-                      index,
-                      keys,
-                      info as { node: LabelTreeNode },
-                    )
-                "
+                @select="(keys, info) => handleSelectLabel(index, keys, info)"
               />
             </a-spin>
           </div>

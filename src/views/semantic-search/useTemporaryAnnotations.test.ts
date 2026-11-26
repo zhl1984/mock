@@ -12,12 +12,19 @@ afterEach(() => {
 });
 
 /** 每个用例只持有组件内存，真实API是受控异步替身。 */
-function mount() {
+function mount(
+  scenePrompts: Record<string, string> = { 1: "道路", 2: "场景二" },
+) {
   const user = ref("u");
   const ids = ref(["a"]);
   const task = ref("task");
   const scene = ref(1);
-  const config = shallowRef({ enabled: true, endpoint: "api", model: "model" });
+  const config = shallowRef({
+    enabled: true,
+    endpoint: "api",
+    model: "model",
+    scenePrompts,
+  });
   let result!: ReturnType<typeof useTemporaryAnnotations>;
   const app = createApp({
     setup() {
@@ -36,6 +43,19 @@ function mount() {
   dispose = () => app.unmount();
   return { result, ids, user, config, task, scene };
 }
+
+it.each([{}, { 1: "  " }, { 2: "另一个场景" }])(
+  "does not request annotations without a prompt for the search scene (%j)",
+  async (scenePrompts) => {
+    api.annotate.mockResolvedValue({ sampleId: "a" });
+    const { result, ids } = mount(scenePrompts);
+    ids.value = ["a", "b"];
+    await nextTick();
+    result.retry("a");
+    expect(api.annotate).not.toHaveBeenCalled();
+    expect(result.states.value).toEqual({});
+  },
+);
 
 it("starts on the first retained image and maintains four bounded requests without waiting for rerank completion", async () => {
   const finish: Record<string, (result: object) => void> = {};
@@ -115,7 +135,7 @@ it("discards late results on model change and unmount, without storing business 
       }),
   );
   const { result, config } = mount();
-  config.value = { enabled: false, endpoint: "api", model: "model" };
+  config.value = { ...config.value, enabled: false };
   await nextTick();
   finish({ sampleId: "a" });
   await nextTick();

@@ -38,7 +38,7 @@ export function readJsonPath(
     if (
       current === null ||
       typeof current !== "object" ||
-      !Object.hasOwn(current, part)
+      !Object.prototype.hasOwnProperty.call(current, part)
     )
       return undefined;
     current = Array.isArray(current) ? current[Number(part)] : current[part];
@@ -267,7 +267,7 @@ export function replaceMappedOutput(
           mapping.attributesPath,
           isRecord(attribute)
             ? object.attributes
-            : Object.hasOwn(object.attributes, key)
+            : Object.prototype.hasOwnProperty.call(object.attributes, key)
               ? object.attributes[key]!
               : (attribute ?? null),
         );

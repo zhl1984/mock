@@ -62,7 +62,7 @@ describe("模型列表自迭代状态", () => {
     try {
       await nextTick();
       expect(
-        [...container.querySelectorAll("tbody .ant-tag")].map(
+        [...container.querySelectorAll(".ant-tag")].map(
           (tag) => tag.textContent,
         ),
       ).toEqual(["开启", "关闭", "开启", "关闭"]);

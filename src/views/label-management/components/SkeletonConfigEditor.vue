@@ -219,15 +219,15 @@ function deleteEdge(id: string): void {
   });
 }
 /** 显示名称只影响本标签的画布显示，并随完整配置保存。 */
-function toggleNames(value: boolean): void {
-  publishConfig({ ...config.value, showNames: value });
+function toggleNames(value: boolean | string | number): void {
+  publishConfig({ ...config.value, showNames: Boolean(value) });
 }
 /** 切换同步策略保留现有配色和预设选择，下一次同类改色时才应用。 */
 function toggleColorSync(
   field: "syncPointColors" | "syncEdgeColors",
-  value: boolean,
+  value: boolean | string | number,
 ): void {
-  emit("update:modelValue", { ...config.value, [field]: value });
+  emit("update:modelValue", { ...config.value, [field]: Boolean(value) });
 }
 </script>
 

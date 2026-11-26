@@ -1,7 +1,6 @@
 <template>
   <a-card :bordered="false" class="platform-datasets management-list-card">
     <DmAppTable
-      class="pdc-list-header"
       :columns="[]"
       :table-title="t('platformDatasets.title')"
       :pagination="false"
@@ -45,7 +44,7 @@
           :items="filterItems"
         />
       </a-card>
-      <a-spin :spinning="loading">
+      <a-spin wrapper-class-name="pdc-results" :spinning="loading">
         <a-empty
           v-if="!results.items.length && !loading"
           :description="t('platformDatasets.empty')"
@@ -60,33 +59,34 @@
             }"
             class="pdc-link"
           >
-            <a-card hoverable class="pdc-dataset">
+            <a-card class="pdc-dataset">
               <div class="pdc-card-heading">
                 <DatabaseOutlined class="pdc-card-icon" />
                 <strong class="font-md" :title="dataset.name">{{
                   dataset.name
                 }}</strong>
-                <a-tag>{{
+                <a-tag :color="modalityColors[dataset.modality]">{{
                   t(`platformDatasets.modalities.${dataset.modality}`)
                 }}</a-tag>
               </div>
-              <div class="pdc-card-meta font-sm">
-                <span :title="dataset.id"
-                  >{{ t("platformDatasets.id") }} {{ dataset.id }}</span
-                >
-                <span :title="getOwnerName(dataset)">{{
-                  getOwnerName(dataset)
-                }}</span>
-              </div>
-              <div class="pdc-card-footer font-xs">
-                <span
-                  >{{ t("platformDatasets.count") }}
-                  {{ dataset.sampleCount }}</span
-                >
-                <time :datetime="dataset.updatedAt">{{
-                  formatDateTime(dataset.updatedAt)
-                }}</time>
-              </div>
+              <dl class="pdc-card-meta font-base">
+                <dt>{{ t("platformDatasets.id") }}</dt>
+                <dd :title="dataset.id">{{ dataset.id }}</dd>
+                <dt>{{ t("platformDatasets.cardOwner") }}</dt>
+                <dd :title="getOwnerName(dataset)">
+                  {{ getOwnerName(dataset) }}
+                </dd>
+                <dt>{{ t("platformDatasets.count") }}</dt>
+                <dd>{{ dataset.sampleCount }}</dd>
+                <dt>{{ t("platformDatasets.time") }}</dt>
+                <dd>
+                  <time
+                    :datetime="dataset.updatedAt"
+                    :title="formatDateTime(dataset.updatedAt)"
+                    >{{ formatDateTime(dataset.updatedAt) }}</time
+                  >
+                </dd>
+              </dl>
             </a-card>
           </RouterLink>
         </div>
@@ -133,6 +133,14 @@ const selectedModalities = ref<string[]>(["all"]);
 const page = ref(1);
 const pageSize = 12;
 const filterStyle = { padding: "8px" };
+const modalityColors: Record<Modality, string> = {
+  text: "green",
+  image: "blue",
+  audio: "purple",
+  video: "orange",
+  multimodal: "magenta",
+  other: "default",
+};
 const filterItems = computed(() => [
   { key: "all", label: t("platformDatasets.all") },
   ...modalities.map((value) => ({
@@ -199,36 +207,43 @@ onMounted(load);
   height: 100%;
   background: var(--dm-bg-container);
 }
-.pdc-list-header {
+.platform-datasets > :deep(.ant-card-body) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.platform-datasets > :deep(.ant-card-body > .dm-table) {
+  /* 目录只使用表头插槽，表格容器无需占用内容区高度。 */
+  flex: none;
   height: auto;
 }
 .pdc-owner-filter {
   width: 164px;
 }
-.pdc-card-heading,
-.pdc-card-meta,
-.pdc-card-footer {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 .pdc-body {
+  container-type: inline-size;
   display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: 160px minmax(0, 1fr);
-  align-items: start;
   gap: 16px;
+}
+.pdc-filter,
+.pdc-body > :deep(.pdc-results) {
+  overflow: auto;
 }
 .pdc-filter :deep(.ant-menu) {
   border-inline-end: 0;
 }
 .pdc-grid {
   display: grid;
-  /* 大屏最多四列，保留数据集名称和归属的阅读空间。 */
+  /* 沿用目标尺寸计算列数，让每列平分剩余宽度。 */
   grid-template-columns: repeat(
     auto-fill,
-    minmax(min(100%, max(300px, calc((100% - 48px) / 4))), 1fr)
+    minmax(min(100%, var(--dm-management-card-width)), 1fr)
   );
-  gap: 16px;
+  gap: var(--dm-management-card-gap);
 }
 .pdc-link {
   display: block;
@@ -237,35 +252,48 @@ onMounted(load);
 }
 .pdc-dataset {
   height: 100%;
+  min-height: var(--dm-management-card-min-height);
+  border: 1px solid var(--dm-border-2);
+  cursor: pointer;
+}
+.pdc-dataset:hover {
+  border-color: var(--dm-primary-border);
 }
 .pdc-dataset > :deep(.ant-card-body) {
   padding: 16px;
 }
 .pdc-card-heading {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  margin-bottom: 12px;
 }
 .pdc-card-heading strong,
-.pdc-card-meta span {
+.pdc-card-meta dd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .pdc-card-heading .ant-tag {
+  flex-shrink: 0;
   margin-inline-start: auto;
   margin-inline-end: 0;
 }
 .pdc-card-icon {
+  flex-shrink: 0;
   color: var(--dm-primary, currentColor);
 }
-.pdc-card-meta,
-.pdc-card-footer {
+.pdc-card-meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
   color: var(--dm-text-3);
-  margin-top: 8px;
-  justify-content: space-between;
 }
-.pdc-card-meta span:last-child {
-  flex-shrink: 0;
-  max-width: 48%;
+.pdc-card-meta dd {
+  margin: 0;
+  color: var(--dm-text-2);
 }
 .pdc-pagination {
   display: flex;

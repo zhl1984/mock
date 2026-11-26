@@ -32,7 +32,7 @@ function isImportRecord(value: unknown): value is ImportRecord {
   return (
     typeof record.key === "string" &&
     isMockStorageKey(record.key) &&
-    Object.hasOwn(record, "value") &&
+    Object.prototype.hasOwnProperty.call(record, "value") &&
     ["localStorage", "sessionStorage"].includes(String(record.source))
   );
 }

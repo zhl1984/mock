@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import io
 from PIL import Image
-from annotation import TAG_KEYS, parse_annotation, check_scope, annotate_image, prepare_annotation_image
+from annotation import TAG_KEYS, parse_annotation, check_scope, annotate_image, prepare_annotation_image, default_annotation_prompt
 from multimodal import multimodal_defaults
 
 
@@ -30,7 +30,8 @@ class AnnotationTest(unittest.TestCase):
         task = {'id': 'task', 'userId': 'u', 'sampleIds': ['image'], 'threshold': 0.5,
                 'results': [{'sampleId': 'image', 'rerankScore': 0.8}]}
         state = {'histories': [{'id': 'search', 'userId': 'u', 'query': {'sceneId': 1}, 'rerank': task}],
-                 'settings': {'multimodal': {**multimodal_defaults(), 'enabled': True}}}
+                 'settings': {'multimodal': {**multimodal_defaults(), 'enabled': True,
+                                             'scenePrompts': {'1': default_annotation_prompt()}}}}
         raw = io.BytesIO(); Image.new('RGB', (1600, 900)).save(raw, 'PNG')
         service = SimpleNamespace(repo=SimpleNamespace(lock=threading.Lock(), state=lambda: state),
                                   image=lambda sample_id: {'objectKey': 'image'},
@@ -87,6 +88,19 @@ class AnnotationTest(unittest.TestCase):
                 return response
             client.return_value.complete.side_effect = change_current
             with self.assertRaises(ValueError): annotate_image(service, request)
+
+    def test_missing_scene_prompt_stops_before_reading_image_or_calling_model(self):
+        task = {'id': 'task', 'userId': 'u', 'sampleIds': ['image'], 'threshold': None,
+                'results': [{'sampleId': 'image', 'rerankScore': .8}]}
+        config = {**multimodal_defaults(), 'enabled': True, 'scenePrompts': {'2': '另一个场景'}}
+        state = {'histories': [{'id': 'search', 'userId': 'u', 'query': {'sceneId': 1}, 'rerank': task}],
+                 'settings': {'multimodal': config}}
+        service = SimpleNamespace(repo=SimpleNamespace(lock=threading.Lock(), state=lambda: state))
+        request = {'userId': 'u', 'searchId': 'search', 'taskId': 'task', 'sampleId': 'image'}
+        with patch('annotation.MultimodalClient') as client:
+            with self.assertRaisesRegex(ValueError, '当前检索场景未配置提示词'):
+                annotate_image(service, request)
+            client.assert_not_called()
 
     def test_invalid_groups_do_not_discard_other_valid_groups(self):
         invalid = []

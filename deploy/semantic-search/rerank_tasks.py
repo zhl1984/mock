@@ -1,4 +1,5 @@
 """Sequential, durable reranking bound to a user's immutable retrieval snapshot."""
+import hashlib
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -56,7 +57,7 @@ class RerankTaskManager:
             raise ValueError('重排模型版本或配置已变化，请恢复原配置或重新启动任务')
         return config
 
-    def start(self, search_id, user, sample_ids, threshold=None):
+    def start(self, search_id, user, sample_ids, threshold=None, annotation_prompt=None, legacy_prompt=True):
         """Create exactly the selected subset of this user's original recall, never a wider scope."""
         validate_threshold(threshold)
         if not isinstance(sample_ids, list) or not 1 <= len(sample_ids) <= 100 or any(not isinstance(i, str) or not i for i in sample_ids) or len(set(sample_ids)) != len(sample_ids):
@@ -73,10 +74,18 @@ class RerankTaskManager:
             if not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000:
                 raise ValueError('请输入1至1000字的重排查询')
             config = self._config(state)
+            # Pin the exact text privately; the task and history expose only a version marker.
+            prompt = annotation_prompt
+            if legacy_prompt:
+                prompt = (state['settings'].get('multimodal') or {}).get('scenePrompts', {}).get(str(snapshot['query'].get('sceneId')))
+            if prompt is not None and (not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 3800):
+                raise ValueError('场景提示词须为1至3800字的非空内容')
+            config['annotationPrompt'] = prompt
             task = {'id': task_id, 'searchId': search_id, 'userId': user, 'status': 'queued',
                     'sampleIds': sample_ids.copy(), 'results': [], 'failures': [], 'activeSampleId': None,
                     'completed': 0, 'total': len(sample_ids), 'model': MODEL, 'revision': REVISION,
-                    'threshold': threshold}
+                    'threshold': threshold,
+                    'annotationPromptVersion': hashlib.sha256(prompt.encode()).hexdigest() if prompt else None}
             snapshot['rerank'] = task
             return task, config
         with self.repo.lock:

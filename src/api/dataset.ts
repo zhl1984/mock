@@ -26,6 +26,8 @@ export type Dataset = {
   sourceDatasetId?: number;
   /** 本地内置样例关联的场景 ID。 */
   sceneIds?: number[];
+  /** 本地保存的导入向量策略，不代表向量任务已运行。 */
+  autoVector?: boolean;
   name: string;
   dataType: string;
   status: DatasetStatus | null;

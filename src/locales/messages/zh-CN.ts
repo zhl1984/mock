@@ -1,4 +1,7 @@
 import platformDatasets from "./platform-datasets";
+import opsWorkflows from "./ops-workflows";
+import opsCanvas from "./ops-canvas";
+import promptTemplates from "./prompt-templates";
 import llmImageProject from "./llm-image-project";
 import llmImageForm from "./llm-image-form";
 import llmImageWorkbench from "./llm-image-workbench";
@@ -19,7 +22,10 @@ import {
 } from "./image-annotation-workbench";
 
 export default {
+  promptTemplates,
   platformDatasets,
+  opsWorkflows,
+  opsCanvas,
   llmImageProject,
   llmImageForm,
   llmImageWorkbench,
@@ -1525,12 +1531,14 @@ export default {
       confidence: "平均置信度",
       accessTime: "接入时间",
       selfIterationStatus: "自迭代状态",
+      serviceState: "状态",
       actions: "操作",
       outputLabels: "模型输出标签",
       unconfigured: "未配置",
       versionHistory: "版本记录",
       edit: "编辑",
       view: "查看",
+      viewModel: "查看模型 {name}",
       delete: "删除",
       empty: "暂无模型",
       paginationTotal: "第 {start}-{end} 条，共 {total} 条",

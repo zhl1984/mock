@@ -8,6 +8,9 @@ const api = vi.hoisted(() => ({
   resume: vi.fn(),
   threshold: vi.fn(),
 }));
+vi.mock("@/api/prompt-templates", () => ({
+  resolveScenePrompt: async () => null,
+}));
 vi.mock("@/api/semantic-search", () => ({
   startRerank: api.start,
   getRerankTask: api.poll,
@@ -81,7 +84,7 @@ it("uses selection when present, filters only scored failures and sorts after co
   const { result, selected } = mount();
   selected.value = ["b"];
   await result.start(0.5);
-  expect(api.start).toHaveBeenCalledWith("u", "s", ["b"], 0.5);
+  expect(api.start).toHaveBeenCalledWith("u", "s", ["b"], 0.5, null);
   expect(result.ids.value).toEqual(["b"]);
   result.restore({
     ...base,
@@ -120,6 +123,7 @@ it("new query invalidates a late start and pauses the old task", async () => {
   });
   const { result, snapshot } = mount();
   const pending = result.start(null);
+  await vi.waitFor(() => expect(api.start).toHaveBeenCalledOnce());
   result.reset();
   snapshot.value = undefined;
   resolve({ ...base });

@@ -171,23 +171,33 @@ label严格只能是这三个英文单词，不能新增类别；一个独立物
 【目标检测执行顺序】先逐个定位画面内可确认的汽车、交通标志和护栏，再填写标签与描述。JSON中先输出objects，再输出tags、caption，key不变。检测框示例仅说明格式，禁止照抄示例坐标，必须从本图定位。bbox数组仅放4个数字，写完第4个数字必须先用右方括号结束数组，再输出独立的score字段。目标检测是必做任务，不是可选项；检查道路前方及前景，不得为避免坐标计算直接返回空数组。目标类别清楚但自评分不确定时，仍输出真实紧致框并将score置null；只有看不到可辨识目标时才输出[]。若caption提到可见汽车，重新核对画面并确认该目标是否已输出框；不得仅根据文字编造框。同一个物体只输出一次，不重复框，必须同时完成tags和caption。'''
 
 
-def build_annotation_prompt(original_size, prepared_size, template=None):
+def build_annotation_prompt(original_size, prepared_size, template):
     """Apply the selected scene template while keeping the true visual coordinate basis explicit."""
     pw, ph = prepared_size
     dimensions = (f'本次提供的图片宽{pw}像素、高{ph}像素。bbox仅在该图片像素范围内定位，'
                   '平台会将坐标换算回原图。')
-    content = default_annotation_prompt() if template is None else template
-    return dimensions + '\n' + content.replace('{image_width}', str(pw)).replace('{image_height}', str(ph))
+    return dimensions + '\n' + template.replace('{image_width}', str(pw)).replace('{image_height}', str(ph))
 
 
-def annotation_context(state, request):
+def annotation_context(state, request, repo=None):
     """Use the owned snapshot scene, never a caller-supplied or currently edited filter value."""
     sample_id = check_scope(state, request)
     snapshot = next(item for item in state['histories'] if item['id'] == request['searchId'] and item['userId'] == request['userId'])
     scene_id = snapshot.get('query', {}).get('sceneId')
     if type(scene_id) is not int or scene_id <= 0: raise ValueError('标注所属检索场景无效，请重新检索')
     config = validate_config(state['settings']['multimodal'])
-    template = config.get('scenePrompts', {}).get(str(scene_id), default_annotation_prompt())
+    task = snapshot['rerank']
+    if 'annotationPromptVersion' in task:
+        template = None
+        if task['annotationPromptVersion']:
+            _, pinned = repo.rerank_task(task['id'])
+            template = (pinned or {}).get('annotationPrompt')
+            if not isinstance(template, str) or hashlib.sha256(template.encode()).hexdigest() != task['annotationPromptVersion']:
+                raise ValueError('当前重排任务提示词快照无效，请重新检索')
+    else:
+        # Tasks created before the snapshot contract retain their legacy behavior.
+        template = config.get('scenePrompts', {}).get(str(scene_id), '').strip()
+    if not template: raise ValueError('当前检索场景未配置提示词')
     return sample_id, scene_id, config, template
 
 
@@ -205,7 +215,7 @@ def annotate_image(service, request):
     """Read a controlled source image and return a transient result, revalidating before publication."""
     with service.repo.lock:
         state = service.repo.state()
-        sample_id, scene_id, config, template = annotation_context(state, request)
+        sample_id, scene_id, config, template = annotation_context(state, request, service.repo)
     if not config['enabled']: raise ValueError('多模态大模型未启用')
     image = service.image(sample_id)
     raw = service.storage.get(image['objectKey'])
@@ -227,7 +237,7 @@ def annotate_image(service, request):
     # Configuration or filtering changes during inference cannot publish an obsolete result.
     with service.repo.lock:
         state = service.repo.state()
-        _, next_scene, next_config, next_template = annotation_context(state, request)
+        _, next_scene, next_config, next_template = annotation_context(state, request, service.repo)
         # Other scenes may be edited without invalidating this scene's in-flight result.
         if next_scene != scene_id or next_template != template or any(next_config[key] != config[key] for key in ('enabled', 'endpoint', 'model')):
             raise ValueError('多模态配置或当前场景提示词已变化，请重新标注')

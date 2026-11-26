@@ -32,6 +32,8 @@ export interface LlmInputSample {
 export interface LlmImageConfig {
   /** 创建时冻结管理员模型与解析协议版本，历史项目可缺省。 */
   systemConfigVersion?: number;
+  /** 模板引用和提交时名称；历史项目只有正文。 */
+  promptTemplate?: { id: string; name: string };
   prompt: string;
   modelId: string;
   modelName: string;

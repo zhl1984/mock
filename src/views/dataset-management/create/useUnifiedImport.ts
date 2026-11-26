@@ -22,11 +22,17 @@ import {
   resolvePlatformFormat,
   platformTypeFamily,
   submitUnifiedDatasetImport,
+  supportsDatasetProcessing,
   type ImportDataType,
   type ImportDesignState,
 } from "@/api/dataset-import-design";
 
 import { useStorageFolders } from "./useStorageFolders";
+import {
+  saveDatasetPromptSettings,
+  validateDatasetPromptSettings,
+  type DatasetPromptSettings,
+} from "@/api/prompt-templates";
 
 /** 表单草稿由页面独占，类型/来源变化使旧扫描失效。 */
 export function useUnifiedImport() {
@@ -34,10 +40,14 @@ export function useUnifiedImport() {
   const router = useRouter();
   const datasets = useDatasetStore();
   const user = useUserStore();
-  let completedImport:
-    | { id: number; preview: boolean; identity: DatasetIdentity }
-    | undefined;
-  const tr = (key: string) => t(`datasetImport.${key}`);
+  const completedImport = shallowRef<{
+    id: number;
+    preview: boolean;
+    identity: DatasetIdentity;
+  }>();
+  const importComplete = computed(() => completedImport.value !== undefined);
+  const tr = (key: string, params?: Record<string, unknown>) =>
+    params ? t(`datasetImport.${key}`, params) : t(`datasetImport.${key}`);
   const formRef = ref<FormInstance>();
   const config = shallowRef<ImportDesignState>();
   const platformTypes = shallowRef<DatasetTypeOption[]>([]);
@@ -114,8 +124,14 @@ export function useUnifiedImport() {
     return options;
   });
   const isVideo = computed(() => form.dataType === "video");
-  const vectorAvailable = computed(
-    () => form.dataType === "image" || isVideo.value,
+  const processingAvailable = computed(() =>
+    supportsDatasetProcessing(form.dataType),
+  );
+  const annotation = ref<DatasetPromptSettings>({ enabled: false });
+  const storageDesignAvailable = computed(
+    () =>
+      processingAvailable.value &&
+      Boolean(form.format && config.value?.scanSamples[form.format]),
   );
   const file = computed(() => files.value[0]);
   const realImageImport = computed(
@@ -248,6 +264,7 @@ export function useUnifiedImport() {
         size: selected.size,
         originFileObj: Object.assign(selected, {
           uid: `${selected.name}:${selected.lastModified}`,
+          lastModifiedDate: new Date(selected.lastModified),
         }),
       },
     ];
@@ -277,16 +294,26 @@ export function useUnifiedImport() {
     } catch {
       return;
     }
-    if (!form.dataType || !form.format) return;
+    if (submitting.value || !form.dataType || !form.format) return;
     if (
+      !completedImport.value &&
       form.source === "browser" &&
       (!file.value?.originFileObj || fileError.value)
     ) {
       message.error(fileError.value || tr("fileRequired"));
       return;
     }
-    // 目录列举不等于格式解析；正式存储导入未接入前不创建样例成功记录。
-    if (form.source === "storage") {
+    // 有样例的目录可走设计导入，其余格式保留既有待接入状态。
+    const storageDesign =
+      form.source === "storage" && storageDesignAvailable.value;
+    if (
+      !completedImport.value &&
+      form.source === "storage" &&
+      (!storageDesign ||
+        !storageFolders.folders.value.some(
+          ({ path }) => path === form.directory,
+        ))
+    ) {
       message.warning(
         tr(form.directory ? "storageImportPending" : "selectFolder"),
       );
@@ -296,8 +323,10 @@ export function useUnifiedImport() {
     progress.value = 0;
     importError.value = "";
     try {
+      if (processingAvailable.value)
+        await validateDatasetPromptSettings(annotation.value);
       // 已完成导入只重试元信息保存，避免失败重试再次上传原文件。
-      if (!completedImport) {
+      if (!completedImport.value) {
         const identity = createDatasetIdentity(
           user.user?.userName || user.user?.loginName || null,
           confirmedAt,
@@ -311,7 +340,11 @@ export function useUnifiedImport() {
             name: form.name.trim(),
             description: form.description.trim(),
             sceneIds: [...form.sceneIds],
-            file: file.value?.originFileObj,
+            file:
+              form.source === "browser" ? file.value?.originFileObj : undefined,
+            scanId: storageDesign
+              ? `${form.format}:${form.directory.trim()}`
+              : undefined,
             onStage: handleImportStage,
             onProgress: (value) => {
               progress.value = value;
@@ -323,15 +356,25 @@ export function useUnifiedImport() {
             form.format,
           ),
         );
-        completedImport = { ...result, identity };
+        // 自动驾驶原上传协议不接收向量策略，将其保存到本地数据集目录。
+        completedImport.value = {
+          ...result,
+          identity:
+            !result.preview && form.dataType === "autonomous"
+              ? { ...identity, autoVector: form.autoVector }
+              : identity,
+        };
       }
+      const result = completedImport.value;
       try {
-        await saveDatasetIdentity(completedImport.id, completedImport.identity);
+        await saveDatasetIdentity(result.id, result.identity);
       } catch {
         message.error(t("datasetManagement.copy.metadataFailed"));
         return;
       }
-      const result = completedImport;
+      // 与导入结果分开保存，失败重试只更新元数据，不会重新传输文件。
+      if (processingAvailable.value)
+        await saveDatasetPromptSettings(result.id, annotation.value);
       if (result.preview) await datasets.refreshImportDesignRecords();
       else
         await datasets
@@ -339,16 +382,18 @@ export function useUnifiedImport() {
           .catch(() =>
             message.warning(t("semanticSearch.realDatasetUnavailable")),
           );
-      completedImport = undefined;
+      completedImport.value = undefined;
       message.success(
-        realImageImport.value && !result.preview
-          ? tr(
-              form.autoVector
-                ? "realImportAccepted"
-                : "realImportWithoutVectors",
-              { id: result.id },
-            )
-          : tr("imported"),
+        storageDesign
+          ? tr("storageImportDesignSaved")
+          : realImageImport.value && !result.preview
+            ? tr(
+                form.autoVector
+                  ? "realImportAccepted"
+                  : "realImportWithoutVectors",
+                { id: result.id },
+              )
+            : tr("imported"),
       );
       void router.push({ name: "dataset-management" });
     } catch (error) {
@@ -384,6 +429,7 @@ export function useUnifiedImport() {
           ? formatOptions.value[0]?.value
           : undefined;
       form.autoVector = false;
+      annotation.value = { enabled: false };
       applyDefaultScene();
     },
   );
@@ -393,6 +439,9 @@ export function useUnifiedImport() {
     tr,
     formRef,
     form,
+    annotation,
+    processingAvailable,
+    storageDesignAvailable,
     rules,
     loading,
     loadFailed,
@@ -401,6 +450,7 @@ export function useUnifiedImport() {
     scanning,
     progress,
     importOutcomeUnknown,
+    importComplete,
     importStatus,
     importStatusType,
     files,
@@ -411,7 +461,6 @@ export function useUnifiedImport() {
     sceneOptions,
     realImageImport,
     isVideo,
-    vectorAvailable,
     storageAddressPrefix,
     merchantName,
     storageAvailable,

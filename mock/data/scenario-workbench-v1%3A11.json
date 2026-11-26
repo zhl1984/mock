@@ -1,0 +1,54 @@
+{
+  "assets": [],
+  "projects": [],
+  "tasks": [],
+  "models": [],
+  "evaluations": [],
+  "workflows": [
+    {
+      "key": "fd43547c-de47-4625-921f-5474afacb45c",
+      "name": "多传感器 3D 目标检测",
+      "description": "完成多传感器同步、3D 框预标注、人工精修与多级质检，快速构建高质量感知训练集。",
+      "nodes": [
+        "数据导入",
+        "传感器同步",
+        "数据质检",
+        "AI 预标注",
+        "人工标注",
+        "专家复核",
+        "数据交付"
+      ],
+      "version": "v0.1",
+      "usageCount": 0,
+      "type": "Camera + LiDAR",
+      "project": "—",
+      "lastRun": "—",
+      "status": "running",
+      "successRate": 0,
+      "updatedAt": "2026/11/25 18:22:06"
+    },
+    {
+      "key": "87285d20-4720-4dcd-ac62-7a42bd0fa39f",
+      "name": "多传感器 3D 目标检测",
+      "description": "完成多传感器同步、3D 框预标注、人工精修与多级质检，快速构建高质量感知训练集。",
+      "nodes": [
+        "数据导入",
+        "传感器同步",
+        "数据质检",
+        "AI 预标注",
+        "人工标注",
+        "专家复核",
+        "数据交付"
+      ],
+      "version": "v0.1",
+      "usageCount": 0,
+      "type": "Camera + LiDAR",
+      "project": "—",
+      "lastRun": "—",
+      "status": "running",
+      "successRate": 0,
+      "updatedAt": "2026/11/25 18:21:46"
+    }
+  ],
+  "assignmentTeam": "点云一组"
+}

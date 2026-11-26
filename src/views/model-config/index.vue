@@ -19,6 +19,10 @@ import {
   deleteModelConfigApi,
   getModelConfigPageApi,
 } from "@/api/model-config";
+import {
+  loadModelCardOverrides,
+  saveModelCardOverride,
+} from "@/api/model-card-overrides";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -29,7 +33,7 @@ const pageSize = ref(10);
 const total = ref(0);
 const keyword = ref("");
 const selfIterationEnabled = ref<boolean>();
-const pendingSearchModelKey = ref<string>();
+const pendingModelKey = ref<ModelRecord["key"]>();
 const { admin, role, permissions } = useSearchSettingsAccess();
 let loadRevision = 0;
 
@@ -60,7 +64,7 @@ async function loadSearchModels(query: string): Promise<ModelRecord[]> {
             labels: [],
             selfIterationEnabled: false,
             selfIterationSupported: false,
-            searchEnabled: model.enabled,
+            enabled: model.enabled,
             status: "notReady",
             version: "",
             updatedAt: "-",
@@ -86,23 +90,30 @@ async function loadModels(): Promise<void> {
   const iteration = selfIterationEnabled.value;
   loading.value = true;
   try {
-    const fixed = await loadSearchModels(query);
-    const load = (next: number) =>
-      getModelConfigPageApi({
+    const [searchModels, overrides] = await Promise.all([
+      loadSearchModels(query),
+      loadModelCardOverrides(),
+    ]);
+    // 先移出已删除的固定记录，再与服务端分页合并，确保计数准确。
+    const fixed = searchModels.filter((model) => overrides[model.key] !== null);
+    const load = async (next: number) => {
+      const result = await getModelConfigPageApi({
         keyword: query || undefined,
         pageNo: next,
         pageSize: size,
         selfIterationEnabled: iteration,
       });
+      return {
+        ...result,
+        list: result.list.map((record) => {
+          const model = mapModelRecord(record);
+          return { ...model, enabled: overrides[model.key] ?? model.enabled };
+        }),
+      };
+    };
     const result = fixed.length
-      ? await paginateWithSearchModels(fixed, page, size, async (next) => {
-          const result = await load(next);
-          return { ...result, list: result.list.map(mapModelRecord) };
-        })
-      : await load(page).then((result) => ({
-          ...result,
-          list: result.list.map(mapModelRecord),
-        }));
+      ? await paginateWithSearchModels(fixed, page, size, load)
+      : await load(page);
     if (revision !== loadRevision) return;
     modelRecords.value = result.list;
     total.value = result.total;
@@ -142,24 +153,27 @@ function handleViewModel(model: ModelRecord): void {
   void router.push({ name: "model-config-detail", params: { id: model.key } });
 }
 
-/** 按列表操作保存单个模型的启停，防止并行保存整份配置时互相覆盖。 */
-async function handleToggleSearchModel(model: ModelRecord): Promise<void> {
-  const { key, searchEnabled } = model;
-  if (
-    !admin.value ||
-    pendingSearchModelKey.value ||
-    !isSearchModelId(key) ||
-    searchEnabled === undefined
-  )
-    return;
-  pendingSearchModelKey.value = key;
+/** 保存单张卡片的启停，防止并行写入同一份检索配置。 */
+async function handleToggleModel(
+  model: ModelRecord,
+  enabled: boolean,
+): Promise<void> {
+  const { key } = model;
+  if (pendingModelKey.value !== undefined) return;
+  pendingModelKey.value = key;
   try {
-    const { settings } = await loadSearchState();
-    await saveSettings(
-      role.value,
-      setSearchModelEnabled(settings, key, !searchEnabled),
-      permissions.value,
-    );
+    if (isSearchModelId(key)) {
+      if (!admin.value) return;
+      const { settings } = await loadSearchState();
+      await saveSettings(
+        role.value,
+        setSearchModelEnabled(settings, key, enabled),
+        permissions.value,
+      );
+    } else {
+      // 普通模型的启停先由设计 Mock 提供，独立于自迭代。
+      await saveModelCardOverride(key, enabled);
+    }
     await loadModels();
     message.success(t("modelConfig.feedback.updated"));
   } catch (error: unknown) {
@@ -169,15 +183,20 @@ async function handleToggleSearchModel(model: ModelRecord): Promise<void> {
         : t("modelConfig.feedback.operationFailed"),
     );
   } finally {
-    pendingSearchModelKey.value = undefined;
+    pendingModelKey.value = undefined;
   }
 }
 
 /** 删除模型后修正空页并重新加载当前页。 */
 async function handleDeleteModel(model: ModelRecord): Promise<void> {
-  if (isSearchModelId(model.key)) return;
   try {
-    await deleteModelConfigApi(model.key);
+    if (isSearchModelId(model.key)) {
+      if (!admin.value) return;
+      // 预览删除仅移出模型目录，不改动检索服务接入配置。
+      await saveModelCardOverride(model.key, null);
+    } else {
+      await deleteModelConfigApi(model.key);
+    }
     if (modelRecords.value.length === 1 && pageNo.value > 1) pageNo.value -= 1;
     await loadModels();
     message.success(t("modelConfig.feedback.deleted"));
@@ -220,7 +239,7 @@ function handleIterationFilterChange(value: boolean | undefined): void {
       :keyword="keyword"
       :page-no="pageNo"
       :page-size="pageSize"
-      :pending-search-model-key="pendingSearchModelKey"
+      :pending-model-key="pendingModelKey"
       :self-iteration-enabled="selfIterationEnabled"
       :total="total"
       @edit="handleEditModel"
@@ -230,7 +249,7 @@ function handleIterationFilterChange(value: boolean | undefined): void {
       @iteration-filter-change="handleIterationFilterChange"
       @pagination-change="handlePaginationChange"
       @search="handleSearch"
-      @toggle-search-model="handleToggleSearchModel"
+      @toggle-model="handleToggleModel"
     />
   </div>
 </template>
@@ -244,13 +263,6 @@ function handleIterationFilterChange(value: boolean | undefined): void {
   height: 100%;
   min-height: 0;
   color: var(--dm-text);
-}
-
-.model-config-page :deep(.model-list-table-card) {
-  flex: 1;
-  height: 100%;
-  min-height: 0;
-  background: var(--dm-bg-container);
 }
 
 /* 标题卡使用与原型一致的水平主次布局。 */

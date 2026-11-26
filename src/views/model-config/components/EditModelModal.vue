@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { message, type FormInstance } from "ant-design-vue";
+import { message, type FormInstance, type TreeProps } from "ant-design-vue";
 import { Modal as ModalView } from "ant-design-vue/es";
 import FormPageFrame from "@/components/Form/FormPageFrame.vue";
 import {
@@ -25,6 +25,7 @@ type LabelTreeNode = {
   selectable?: boolean;
   title: string;
 };
+type LabelTreeSelectInfo = Parameters<NonNullable<TreeProps["onSelect"]>>[1];
 
 export interface EditOutputLabel {
   code: string;
@@ -188,19 +189,23 @@ function handleToggleLabelTree(index: number): void {
   expandedLabelIndex.value = expandedLabelIndex.value === index ? null : index;
 }
 
+/** 选择叶子标签后回填标题与平台标签 ID，并自动收起树面板。 */
 function handleSelectLabel(
   index: number,
   _keys: (number | string)[],
-  info: { node: LabelTreeNode },
+  info: LabelTreeSelectInfo,
 ): void {
-  if (
-    info.node.disabled ||
-    info.node.children?.length ||
-    info.node.selectable === false
-  )
+  const { node } = info;
+  // 禁用节点、非叶子节点或不可选分类节点不允许绑定为输出标签。
+  if (node.disabled || node.children?.length || node.selectable === false) {
     return;
-  form.labels[index].related = info.node.title;
-  form.labels[index].platformLabelId = info.node.key;
+  }
+  // 在脚本层收窄树节点标题与数字主键类型，避免模板内使用类型断言。
+  if (typeof node.title !== "string" || typeof node.key !== "number") {
+    return;
+  }
+  form.labels[index].related = node.title;
+  form.labels[index].platformLabelId = node.key;
   labelTreeData.value = rawLabelTreeData.value.map(mapLabelTreeNode);
   expandedLabelIndex.value = null;
 }
@@ -486,14 +491,7 @@ function handleCancel(): void {
                 :selected-keys="
                   label.platformLabelId ? [label.platformLabelId] : []
                 "
-                @select="
-                  (keys, info) =>
-                    handleSelectLabel(
-                      index,
-                      keys,
-                      info as { node: LabelTreeNode },
-                    )
-                "
+                @select="(keys, info) => handleSelectLabel(index, keys, info)"
               />
             </a-spin>
           </div>

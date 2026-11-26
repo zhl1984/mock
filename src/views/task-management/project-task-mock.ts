@@ -42,22 +42,6 @@ export type ProjectTaskRow = {
 };
 
 const STORAGE_PREFIX = "project-task-mocks:";
-const ROAD_2D_PROJECT_CODE = "PJ202609230001";
-// Only known legacy names are migrated; user-renamed and custom tasks remain intact.
-const road2DTaskNames: Record<string, { legacy: string; key: string }> = {
-  "project-task-1": { legacy: "医学影像标注任务", key: "road2DAnnotation" },
-  "project-task-2": { legacy: "医学影像审核任务", key: "road2DReview" },
-  "project-task-3": {
-    legacy: "医学影像标注任务二",
-    key: "intersection2DAnnotation",
-  },
-  "project-task-4": { legacy: "历史影像审核任务", key: "intersection2DReview" },
-  "project-task-5": {
-    legacy: "待领取影像标注任务",
-    key: "pedestrian2DAnnotation",
-  },
-  "project-task-6": { legacy: "已完成影像审核任务", key: "pedestrian2DReview" },
-};
 // 固定任务 ID 与业务名称对应，兼容旧快照的顺序及已保存任务状态。
 const embodiedTaskNameKeys: Record<string, string> = {
   "project-task-1": "graspAnnotation",

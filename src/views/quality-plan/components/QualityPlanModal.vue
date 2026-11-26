@@ -4,7 +4,8 @@ import { useI18n } from "vue-i18n";
 
 import { Modal } from "ant-design-vue";
 import { Modal as ModalView } from "ant-design-vue/es";
-import type { FormInstance, RuleObject } from "ant-design-vue";
+import type { FormInstance } from "ant-design-vue";
+import type { RuleObject } from "ant-design-vue/es/form";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons-vue";
 
 import {

@@ -37,7 +37,7 @@ async function requestMockFile(
   if (
     !payload ||
     typeof payload !== "object" ||
-    !Object.hasOwn(payload, "data")
+    !Object.prototype.hasOwnProperty.call(payload, "data")
   )
     throw new Error("Invalid mock file response");
   return payload.data;

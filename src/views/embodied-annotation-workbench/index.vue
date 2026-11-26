@@ -7,10 +7,12 @@ import {
   RightOutlined,
   RollbackOutlined,
   CheckCircleOutlined,
+  CloseCircleOutlined,
   CommentOutlined,
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
 import { formatWorkbenchElapsedTime } from "@/views/image-annotation-workbench/time";
+import { useThemeStore } from "@/stores/theme";
 import WorkbenchSidebar from "./components/WorkbenchSidebar.vue";
 import EpisodePlayer from "./components/EpisodePlayer.vue";
 import ActionTimeline from "./components/ActionTimeline.vue";
@@ -102,26 +104,26 @@ const modeText = computed(() =>
   t(prefix + (isReviewMode.value ? "review.mode" : "review.annotationMode")),
 );
 const reviewDialog = ref<"comment" | "reject" | null>(null);
+const theme = useThemeStore();
+const rejectModalClass = computed(() =>
+  theme.isDark ? "designer-modal" : "designer-modal designer-modal--light",
+);
 const reviewReason = ref("");
 const reviewType = ref<"must-fix" | "suggestion">("must-fix");
 const reviewComment = ref<{
   reason: string;
   type: "must-fix" | "suggestion";
 }>();
-const reviewTitle = computed(() =>
-  reviewDialog.value === "reject"
-    ? t(prefix + "review.rejectTitle")
-    : t("imageAnnotationWorkbench.sampleComment"),
-);
 let elapsedTimer: number | undefined;
 
 /** 本轮仅演示审核弹窗，样本切换后清理界面意见，不改原始标注。 */
 function handleReviewOpen(kind: "comment" | "reject"): void {
   reviewDialog.value = kind;
-  reviewReason.value =
-    kind === "comment" ? (reviewComment.value?.reason ?? "") : "";
-  reviewType.value =
-    kind === "comment" ? (reviewComment.value?.type ?? "must-fix") : "must-fix";
+  // 仅批注表单需要恢复当前样本已填的内容。
+  if (kind === "comment") {
+    reviewReason.value = reviewComment.value?.reason ?? "";
+    reviewType.value = reviewComment.value?.type ?? "must-fix";
+  }
 }
 /** 保持2D的弹窗确认反馈；批注在当前样本展示，结论不提交业务接口。 */
 function handleReviewConfirm(): void {
@@ -134,7 +136,10 @@ function handleReviewConfirm(): void {
       reason: reviewReason.value.trim(),
       type: reviewType.value,
     };
-  } else message.warning(t(prefix + "review.rejected"));
+  } else if (reviewDialog.value === "reject") {
+    // 驳回确认沿用现有反馈，与独立批注分开。
+    message.warning(t(prefix + "review.rejected"));
+  }
   reviewDialog.value = null;
 }
 /** 通过沿用2D直接反馈的交互，本轮不扩展审核保存流程。 */
@@ -545,43 +550,38 @@ onBeforeUnmount(() => {
     <a-spin v-else class="ew-loading" size="large" />
 
     <a-modal
-      :open="reviewDialog !== null"
-      :title="reviewTitle"
-      :ok-text="
-        reviewDialog === 'reject'
-          ? t('common.confirm')
-          : t('imageAnnotationWorkbench.saveComment')
-      "
+      :open="reviewDialog === 'reject'"
+      :title="t('imageAnnotationWorkbench.rejectTitle')"
+      :ok-text="t('imageAnnotationWorkbench.confirmReject')"
+      :cancel-text="t('common.cancel')"
+      :wrap-class-name="rejectModalClass"
+      :width="480"
+      centered
+      @ok="handleReviewConfirm"
+      @cancel="reviewDialog = null"
+    >
+      <template #closeIcon><CloseCircleOutlined /></template>
+      {{ t("imageAnnotationWorkbench.rejectMessage") }}
+    </a-modal>
+
+    <a-modal
+      :open="reviewDialog === 'comment'"
+      :title="t('imageAnnotationWorkbench.sampleComment')"
+      :ok-text="t('imageAnnotationWorkbench.saveComment')"
       :cancel-text="t('common.cancel')"
       centered
       @ok="handleReviewConfirm"
       @cancel="reviewDialog = null"
     >
       <a-form layout="vertical">
-        <a-form-item
-          :label="
-            reviewDialog === 'reject'
-              ? t(prefix + 'review.rejectTitle')
-              : t('imageAnnotationWorkbench.commentContent')
-          "
-        >
+        <a-form-item :label="t('imageAnnotationWorkbench.commentContent')">
           <a-textarea
             v-model:value="reviewReason"
             :rows="1"
-            :placeholder="
-              reviewDialog === 'reject'
-                ? t(prefix + 'review.rejectPlaceholder')
-                : t('imageAnnotationWorkbench.commentPlaceholder')
-            "
+            :placeholder="t('imageAnnotationWorkbench.commentPlaceholder')"
           />
         </a-form-item>
-        <a-form-item
-          :label="
-            reviewDialog === 'reject'
-              ? t(prefix + 'review.opinionType')
-              : t('imageAnnotationWorkbench.commentType')
-          "
-        >
+        <a-form-item :label="t('imageAnnotationWorkbench.commentType')">
           <a-radio-group v-model:value="reviewType">
             <a-radio value="must-fix">{{
               t("imageAnnotationWorkbench.mustFix")

@@ -3,34 +3,40 @@ import { i18n } from "@/locales";
 import type { Dataset } from "@/api/dataset";
 import type { DatasetDisplayRow } from "@/views/dataset-management/types";
 
+const families: Record<string, string> = {
+  DICOM: "medical",
+  MEDICAL: "medical",
+  医疗: "medical",
+  医学影像: "medical",
+  LIDAR: "autonomous",
+  POINT_CLOUD: "autonomous",
+  POINT_CLOUD_FUSION: "autonomous",
+  KITTI: "autonomous",
+  NUSCENES: "autonomous",
+  AUTONOMOUS: "autonomous",
+  自驾: "autonomous",
+  自动驾驶: "autonomous",
+  点云: "autonomous",
+  IMAGE: "image",
+  IMAGES: "image",
+  "2D图像": "image",
+  图像: "image",
+  图片: "image",
+  VIDEO: "video",
+  AUDIO_VIDEO: "video",
+  视频: "video",
+  音视频: "video",
+};
+
+/** 根据原始类型编码判断是否提供图像标注入口。 */
+export function isImageDatasetType(value: string): boolean {
+  return families[value.trim().toUpperCase()] === "image";
+}
+
 /** 按现有类型族生成中文显示，不改写接口编码；未知类型保持原值。 */
 export function formatDatasetType(value: string | null | undefined): string {
   if (!value?.trim()) return "--";
   // 展示层只映射已知原始编码，不依赖导入请求模块或改写业务数据。
-  const families: Record<string, string> = {
-    DICOM: "medical",
-    MEDICAL: "medical",
-    医疗: "medical",
-    医学影像: "medical",
-    LIDAR: "autonomous",
-    POINT_CLOUD: "autonomous",
-    POINT_CLOUD_FUSION: "autonomous",
-    KITTI: "autonomous",
-    NUSCENES: "autonomous",
-    AUTONOMOUS: "autonomous",
-    自驾: "autonomous",
-    自动驾驶: "autonomous",
-    点云: "autonomous",
-    IMAGE: "image",
-    IMAGES: "image",
-    "2D图像": "image",
-    图像: "image",
-    图片: "image",
-    VIDEO: "video",
-    AUDIO_VIDEO: "video",
-    视频: "video",
-    音视频: "video",
-  };
   const family = families[value.trim().toUpperCase()];
   return family ? i18n.global.t(`datasetImport.types.${family}`) : value;
 }

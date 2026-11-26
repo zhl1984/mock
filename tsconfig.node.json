@@ -4,6 +4,8 @@
     "vite.config.ts",
     "eslint.config.js",
     "scripts/mock-file-storage.ts",
+    "scripts/page-prd-build.ts",
+    "scripts/page-prd-integration.ts",
     "src/api/mock-storage-keys.ts"
   ],
   "compilerOptions": {

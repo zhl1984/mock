@@ -2,6 +2,12 @@
 export default {
   retryInitialization: "重试初始化任务",
   prompt: "提示词",
+  promptTemplate: "提示词模板",
+  promptTemplateRequired: "请选择提示词模板",
+  promptTemplatesUnavailable: "提示词模板加载失败，请重试",
+  previewRequired: "请为当前提示词模板生成结构预览后再提交",
+  previewConfigChanged:
+    "模型解析配置已更新，请重新打开新建项目页面后生成结构预览",
   generatePreview: "生成结构预览",
   previewTitle: "标注信息结构",
   previewOutputType: "输出格式",
@@ -22,7 +28,6 @@ export default {
   previewStale: "提示词或配置已修改，预览已失效，请重新生成",
   systemUnavailable:
     "图像标注服务或解析协议尚未配置或暂不可用，请联系系统管理员；配置完成后重试",
-  promptRequired: "请填写提示词",
   trial: "开启试标",
   trialCount: "试标数量",
   trialRequired: "试标数量必须是大于 0 的整数",

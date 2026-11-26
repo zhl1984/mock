@@ -1,6 +1,12 @@
 import { useMockFileStorage } from "@/test/mock-file-storage";
 useMockFileStorage();
 import { describe, it, expect } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { useUserStore } from "@/stores/user";
+import {
+  savePromptTemplate,
+  type PromptTemplate,
+} from "@/api/prompt-templates";
 import { createProjectDesign } from "@/api/project-design";
 import { embodiedProjectDesignSeed } from "@/api/project-design-seed";
 import {
@@ -15,8 +21,13 @@ import {
 import { getProjectTaskMockRows } from "@/views/task-management/project-task-mock";
 
 /** 项目配置保存到原项目记录，API首次读取自动生成真实试标成员。 */
-async function create() {
+async function create(template?: PromptTemplate) {
   const config = createDefaultLlmConfig();
+  // 无模板的样例覆盖历史项目的恢复；新模板项目保存自己的独立快照。
+  if (template) {
+    config.promptTemplate = { id: template.id, name: template.name };
+    config.prompt = template.prompt;
+  }
   config.modelId = "design";
   config.modelName = "设计服务";
   config.levelCount = 1;
@@ -61,7 +72,15 @@ describe("原项目与LLM任务适配", () => {
     });
   });
   it("2D审核上下文按任务确定模式，禁止过期编辑，最终通过才在数据集中出现", async () => {
-    const detail = await create(),
+    setActivePinia(createPinia());
+    useUserStore().setLocalDesignAdmin();
+    const template = await savePromptTemplate({
+      name: "道路标注",
+      types: ["objectDetection"],
+      prompt: "原模板正文",
+      description: "",
+    });
+    const detail = await create(template),
       p = (await getLlmProject(detail.projectCode))!;
     const task = p.tasks[0]!,
       reviewId = task.reviewTaskIds[0]!;
@@ -91,6 +110,10 @@ describe("原项目与LLM任务适配", () => {
     expect(await getLlmPublishedResults(detail.datasetId, "1")).toHaveLength(0);
     for (const sample of task.samples)
       await reviewLlmSample(detail.projectCode, reviewId, sample.id, "pass");
+    await savePromptTemplate(
+      { ...template, prompt: "已修改正文" },
+      template.id,
+    );
     await decideLlmTask(detail.projectCode, reviewId, "pass");
     expect(await getLlmPublishedResults(detail.datasetId, "1")).toHaveLength(1);
     const context = await getLlmWorkbenchContext(
@@ -101,6 +124,7 @@ describe("原项目与LLM任务适配", () => {
     expect(context.canEdit).toBe(false);
     expect(context.sample.result?.raw).not.toEqual(changed);
     expect(context.project.tasks[1]?.generation).toBe("ready");
+    expect(context.project.config.prompt).toBe(template.prompt);
     expect(
       await getLlmPublishedResults(detail.datasetId + 1, "1"),
     ).toHaveLength(0);

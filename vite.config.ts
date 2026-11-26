@@ -7,8 +7,8 @@ import vue from "@vitejs/plugin-vue";
 import Components from "unplugin-vue-components/vite";
 import { AntDesignVueResolver } from "unplugin-vue-components/resolvers";
 import { defineConfig, loadEnv } from "vite";
-import { pagePrdBuildPlugin } from "./scripts/page-prd-build";
-import { pagePrdIntegrationPlugin } from "./scripts/page-prd-integration";
+import { pagePrdBuildPlugin } from "./scripts/page-prd-build.js";
+import { pagePrdIntegrationPlugin } from "./scripts/page-prd-integration.js";
 import { mockFileStoragePlugin } from "./scripts/mock-file-storage.js";
 
 export default defineConfig(({ mode, command, isPreview }) => {

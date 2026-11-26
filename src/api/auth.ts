@@ -35,6 +35,7 @@ export type MenuTreeNode = {
 
 export type MemberInfo = {
   id: number;
+  merchantId?: number | null;
   loginName: string;
   userName: string;
   phone?: string | null;

@@ -285,6 +285,14 @@ watch(
   { immediate: true },
 );
 watch(
+  () => props.showAnnotations,
+  (visible) => {
+    // Keep file information open when the scene prompt is cleared with the detail still open.
+    if (!visible && informationPanel.value === "annotations")
+      informationPanel.value = "file";
+  },
+);
+watch(
   () => props.sampleId,
   async () => {
     scale.value = 1;
