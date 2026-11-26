@@ -1,12 +1,34 @@
-import { createApp, h, nextTick } from "vue";
+import { createApp, h, nextTick, type Component } from "vue";
 import Antd from "ant-design-vue";
+import { createPinia } from "pinia";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import QcHistory from "./QcHistory.vue";
+import PropertyPanel from "./PropertyPanel.vue";
 import type { QualityHistoryItem } from "../../templates/qualityComment";
 import type { QualityDataSource, QualitySession } from "./qualitySession";
 
-const route = vi.hoisted(() => ({ query: { taskMode: "QUALITY", itemMode: "1" }, params: {} }));
+const route = vi.hoisted(() => ({
+  query: {
+    mode: "quality",
+    taskMode: "QUALITY" as string | undefined,
+    itemMode: "1",
+  },
+  params: { scenarioType: "", taskId: "1", itemId: "2" },
+}));
+const getTaskInfo = vi.hoisted(() => vi.fn());
+const saveQualityIssue = vi.hoisted(() => vi.fn());
+vi.mock("@/views/scenario-iframe/api", async (original) => {
+  const api = await original<typeof import("@/views/scenario-iframe/api")>();
+  return {
+    ...api,
+    scenarioIframeApi: {
+      ...api.scenarioIframeApi,
+      getTaskInfo,
+      saveQualityIssue,
+    },
+  };
+});
 vi.mock("vue-router", async (original) => ({
   ...(await original<typeof import("vue-router")>()),
   useRoute: () => route,
@@ -16,6 +38,7 @@ vi.mock("../../templates", async () => ({
   SCENARIO_TEMPLATE_COMPONENTS: {
     "qc-history": (await import("../../templates/QcHistory.vue")).default,
     qc: (await import("../../templates/QcForm.vue")).default,
+    property: (await import("../../templates/PropertyForm.vue")).default,
   },
 }));
 const cleanups: Array<() => void> = [];
@@ -31,11 +54,14 @@ const session: QualitySession = {
 };
 
 /** 以真实组件和控件检查调用方可观察的事件与展示。 */
-function mount(props: Record<string, unknown>) {
+function mount(
+  props: Record<string, unknown>,
+  component: Component = QcHistory,
+) {
   const root = document.createElement("div");
   document.body.append(root);
-  const app = createApp({ render: () => h(QcHistory, props) });
-  app.use(Antd).use(i18n).mount(root);
+  const app = createApp({ render: () => h(component, props) });
+  app.use(Antd).use(createPinia()).use(i18n).mount(root);
   cleanups.push(() => {
     app.unmount();
     root.remove();
@@ -62,6 +88,8 @@ function namedButton(root: HTMLElement, label: string) {
 
 beforeEach(() => {
   route.query.taskMode = "QUALITY";
+  route.query.itemMode = "1";
+  route.params.scenarioType = "";
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addListener() {},
@@ -76,6 +104,8 @@ afterEach(() => {
 });
 
 it("旧 items 模式保留上游样本批注入口", async () => {
+  route.params.scenarioType = "2d";
+  route.query.taskMode = undefined;
   const sampleComment = vi.fn();
   const root = mount({
     showSampleComment: true,
@@ -85,6 +115,73 @@ it("旧 items 模式保留上游样本批注入口", async () => {
   namedButton(root, "样本批注")!.click();
   expect(sampleComment).toHaveBeenCalledOnce();
 });
+
+it.each([
+  { scenarioType: "2d", itemStatus: "UNREVIEWED", closesOnSave: false },
+  { scenarioType: "2d", itemStatus: "REWORK_REVIEW", closesOnSave: false },
+  { scenarioType: "2d", itemStatus: "REVIEWED", closesOnSave: false },
+  { scenarioType: "health", itemStatus: "UNREVIEWED", closesOnSave: true },
+])(
+  "$scenarioType 质检样本 $itemStatus 保存批注后遵循各自的面板行为",
+  async ({ scenarioType, itemStatus, closesOnSave }) => {
+    route.params.scenarioType = scenarioType;
+    route.query.itemMode = scenarioType === "2d" ? "0" : "1";
+    getTaskInfo.mockClear().mockResolvedValue({
+      samples: [{ itemId: 2, itemName: "样本", itemStatus, editable: false }],
+    });
+    saveQualityIssue.mockClear().mockResolvedValue(21);
+    const sampleComment = vi.fn();
+    const closePropertyPanel = vi.fn();
+    const history = mount({
+      showSampleComment: true,
+      onSampleComment: sampleComment,
+    });
+    const property = mount(
+      {
+        initialSnapshot: {
+          objectId: "car",
+          schema: [],
+          values: {},
+          qualityTarget: {
+            scope: "OBJECT",
+            objectId: "car",
+            objectName: "车",
+            annotationIds: [1],
+            annotationObjectId: 1,
+          },
+        },
+        onClose: closePropertyPanel,
+      },
+      PropertyPanel,
+    );
+    await settle();
+
+    const sampleButton = namedButton(history, "样本批注");
+    expect(sampleButton?.disabled).toBe(false);
+    sampleButton?.click();
+    expect(sampleComment).toHaveBeenCalledOnce();
+    const textarea = property.querySelector("textarea");
+    expect(textarea?.disabled).toBe(false);
+    expect(getTaskInfo).not.toHaveBeenCalled();
+    textarea!.value = "请核对对象";
+    textarea!.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const save = namedButton(property, "保存");
+    expect(save?.disabled).toBe(false);
+    save?.click();
+    await settle();
+    expect(saveQualityIssue).toHaveBeenCalledWith(
+      "1",
+      expect.objectContaining({
+        itemId: 2,
+        annotationObjectId: 1,
+        description: "请核对对象",
+      }),
+    );
+    expect(closePropertyPanel).toHaveBeenCalledTimes(closesOnSave ? 1 : 0);
+    if (!closesOnSave) expect(textarea?.value).toBe("");
+  },
+);
 
 const currentSampleIssue = {
   id: 6101,
@@ -122,7 +219,9 @@ it("正在审核的样本批注打开弹窗时带上已有正文", async () => {
   });
 });
 
-it("正在审核不可编辑时隐藏样本批注按钮，点击评论行也不打开弹窗", async () => {
+it("2D 正在审核不可编辑时仍保留入口并传递只读批注", async () => {
+  route.params.scenarioType = "2d";
+  route.query.itemMode = "0";
   const sampleComment = vi.fn();
   const root = mount({
     showSampleComment: true,
@@ -137,8 +236,13 @@ it("正在审核不可编辑时隐藏样本批注按钮，点击评论行也不�
   });
   await settle();
   namedButton(root, i18n.global.t("scenarioQuality.viewHistory"))!.click();
-  expect(namedButton(root, "样本批注")).toBeFalsy();
-  expect(sampleComment).not.toHaveBeenCalled();
+  expect(namedButton(root, "样本批注")).toBeDefined();
+  expect(sampleComment).toHaveBeenCalledWith({
+    id: 6101,
+    description: "请核对样本",
+    issueLevel: "MUST_FIX",
+    editable: false,
+  });
 });
 
 it("历史搜索按内容过滤并展示无命中空状态", async () => {

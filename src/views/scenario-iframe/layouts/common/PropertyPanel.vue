@@ -85,7 +85,6 @@ import { message as antMessage } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { getPanelPermissions } from "./permissions";
 import { useRoute } from "vue-router";
-import { useSampleCommentPermission } from "./composables/useSampleCommentPermission";
 
 import type { DynamicFormField, DynamicFormTheme } from "@/dynamic-form/types";
 import { useThemeStore } from "@/stores/theme";
@@ -161,7 +160,12 @@ function PropertyFields() {
     ...view,
     disabled: view.disabled || !permissions.value.annotation,
     onChange: (changes: Record<string, unknown>) => {
-      if (view !== props.controlledView || view.disabled || !permissions.value.annotation) return;
+      if (
+        view !== props.controlledView ||
+        view.disabled ||
+        !permissions.value.annotation
+      )
+        return;
       emit("change", changes);
     },
   });
@@ -205,23 +209,18 @@ const validationRequested = ref(false);
 const qualitySaving = ref(false);
 const currentIssueId = ref<number | null>(null);
 let refillSerial = 0;
-const usesQualityReview = computed(() => permissions.value.quality);
+/** 健康场景回填和编辑当前批注，2D 沿用直接保存并清空草稿的流程。 */
+const usesQualityReview = computed(
+  () => route.params.scenarioType === "health" && permissions.value.comment,
+);
 const currentItemName = ref("");
 const theme = computed<DynamicFormTheme>(() =>
   themeStore.isDark ? "dark" : "light",
 );
-/** 质检操作只属于质检入口，标注模式不保留按钮和分隔线空间。 */
-const { canComment } = useSampleCommentPermission(
-  route,
-  props.registerMessageHandler,
-);
-const canCreateComment = computed(
-  () => permissions.value.review && canComment.value,
-);
+/** 质检入口允许录入批注，保存时再校验目标和正文。 */
+const canCreateComment = computed(() => permissions.value.comment);
 /** 质检和查看只能读取属性；批注表单保留独立的编辑权限。 */
-const propertyDisabled = computed(
-  () => !permissions.value.annotation,
-);
+const propertyDisabled = computed(() => !permissions.value.annotation);
 
 // 接入模式在挂载时确定；受控入口不参与旧 2D 的消息与质检收集生命周期。
 const legacyMessaging: ScenarioLayoutMessageProps = props.controlledView

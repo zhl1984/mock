@@ -93,7 +93,11 @@
           <ScenarioQcHistory
             v-else-if="reviewEnabled"
             review-mode
-            :review-current="!permissions.review && reviewCurrent ? { ...reviewCurrent, editable: false } : reviewCurrent"
+            :review-current="
+              !permissions.review && reviewCurrent
+                ? { ...reviewCurrent, editable: false }
+                : reviewCurrent
+            "
             :review-groups="reviewGroups"
             @select-review="handleReviewSelect"
             @delete-review="handleReviewDelete"
@@ -132,7 +136,6 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { getPanelPermissions } from "./permissions";
 import { useRoute } from "vue-router";
-import { useSampleCommentPermission } from "./composables/useSampleCommentPermission";
 import { useI18n } from "vue-i18n";
 import {
   CloseCircleOutlined,
@@ -228,10 +231,6 @@ const emit = defineEmits<{
 const ScenarioQcHistory = SCENARIO_TEMPLATE_COMPONENTS["qc-history"];
 const route = useRoute();
 const permissions = computed(() => getPanelPermissions(route));
-const { canComment } = useSampleCommentPermission(
-  route,
-  props.registerMessageHandler,
-);
 const keyword = ref("");
 let reviewKeywordTimer = 0;
 const search = computed(() => keyword.value.trim().toLocaleLowerCase());
@@ -425,7 +424,12 @@ function handleReviewSelect(
 
 /** 删除正在审核的问题由接入方调用接口，公共面板不直接改列表。 */
 function handleReviewDelete(row: QualityReviewRow) {
-  if ((!permissions.value.review || !props.reviewCurrent?.editable || !props.reviewCurrent.issues.some(issue => issue.id === row.id))) return;
+  if (
+    !permissions.value.review ||
+    !props.reviewCurrent?.editable ||
+    !props.reviewCurrent.issues.some((issue) => issue.id === row.id)
+  )
+    return;
   emit("review-delete", row);
 }
 
@@ -472,9 +476,12 @@ onBeforeUnmount(() => {
   window.clearTimeout(reviewKeywordTimer);
 });
 
-/** 样本批注入口只在质检模式展示；iframe 内不渲染弹窗，点击仅通知宿主。 */
+/** 2D 保留批注入口及只读回填，其他受控历史沿用 v0.9 的限制。 */
 const canOpenSampleComment = computed(
-  () => permissions.value.review && canComment.value && props.reviewCurrent?.editable !== false,
+  () =>
+    permissions.value.comment &&
+    (route.params.scenarioType === "2d" ||
+      props.reviewCurrent?.editable !== false),
 );
 const sampleCommentVisible = computed(
   () => props.showSampleComment && canOpenSampleComment.value,
