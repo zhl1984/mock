@@ -72,6 +72,7 @@ import RoadIssueForm from "./RoadIssueForm.vue";
 import { readRoadTargetIndex } from "./roadReview";
 import type { QualityAnnotationTarget } from "../../templates/qualityReview";
 import CommonQualityPanel from "../common/QualityPanel.vue";
+import { getPanelPermissions } from "../common/permissions";
 import CommonQcHistory from "../common/QcHistory.vue";
 import type {
   QualitySession,
@@ -172,7 +173,7 @@ const unregister = props.registerMessageHandler?.((message) => {
   if (message.type === "QUALITY_SESSION_SYNC") {
     const incoming = parseQualitySession(
       message.payload,
-      history.value && route.query.mode === "view",
+      history.value && !getPanelPermissions(route).review,
     );
     if (
       !incoming ||
@@ -186,8 +187,7 @@ const unregister = props.registerMessageHandler?.((message) => {
       targets.value = null;
     }
     // 正式只读入口不能被旧窗口的能力回声提升为可写。
-    const canCreate =
-      incoming.canCreate && (mockEnabled || route.query.mode === "quality");
+    const canCreate = incoming.canCreate && getPanelPermissions(route).review;
     // 同一会话只更新能力，不能让选择回声悄悄迁移已冻结的目标。
     session.value =
       session.value?.sessionId === incoming.sessionId

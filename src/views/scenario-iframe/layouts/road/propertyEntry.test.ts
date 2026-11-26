@@ -13,7 +13,7 @@ vi.mock("@/views/scenario-iframe/api", () => ({ scenarioIframeApi: {} }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({
     params: { taskId: "task", itemId: "item" },
-    query: { mode: "annotation" },
+    query: { taskMode: "ANNOTATION", itemMode: "1" },
   }),
 }));
 vi.mock("@/stores/theme", () => ({ useThemeStore: () => ({ isDark: true }) }));

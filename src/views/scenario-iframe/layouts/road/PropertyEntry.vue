@@ -39,6 +39,7 @@ import { useThemeStore } from "@/stores/theme";
 import type { DynamicFormTheme } from "@/dynamic-form/types";
 import type { ScenarioLayoutMessageProps } from "../../type";
 import CommonPropertyPanel from "../common/PropertyPanel.vue";
+import { getPanelPermissions } from "../common/permissions";
 import RoadPropertyPanel from "./PropertyPanel.vue";
 import RoadIssueForm from "./RoadIssueForm.vue";
 import { parseQualitySession } from "./qualitySession";
@@ -80,7 +81,7 @@ const { state, disabled, change, acceptSnapshot, isCurrent } =
       taskId: String(route.params.taskId),
       itemId: String(route.params.itemId),
     }),
-    readOnly: () => route.query.mode !== "annotation",
+    readOnly: () => !getPanelPermissions(route).annotation,
     emitChange: (value) => emit("property-change", value),
   });
 // 对象或帧改变时重建输入草稿，同一对象的字段回声不重新挂载表单。
@@ -111,7 +112,7 @@ const objectSession = computed(() => {
   const session = parseQualitySession(snapshot?.qualitySession);
   if (
     !snapshot?.propertyPanel?.canQualityComment ||
-    route.query.mode !== "quality" ||
+    !getPanelPermissions(route).review ||
     session?.dataSource !== "real" ||
     session.target?.scope !== "OBJECT" ||
     session.taskId !== snapshot.context.taskId ||
@@ -216,7 +217,12 @@ watch(
 
 // 同一组件跨任务复用时清空旧快照，通知宿主补发当前会话状态。
 watch(
-  () => [route.params.taskId, route.params.itemId, route.query.mode],
+  () => [
+    route.params.taskId,
+    route.params.itemId,
+    route.query.taskMode,
+    route.query.itemMode,
+  ],
   () => {
     state.value = null;
     emit("property-ready");

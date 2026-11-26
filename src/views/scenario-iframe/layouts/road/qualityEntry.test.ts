@@ -19,7 +19,12 @@ vi.mock("@/stores/user", () => ({ useUserStore: () => ({ user: null }) }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({
     params: { taskId: "task", itemId: "item", layoutId: "pc-qc" },
-    query: { qualityMock: "1", layoutId: shared.layoutId },
+    query: {
+      qualityMock: "1",
+      layoutId: shared.layoutId,
+      taskMode: "QUALITY",
+      itemMode: "1",
+    },
   }),
 }));
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
