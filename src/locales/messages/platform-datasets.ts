@@ -1,5 +1,5 @@
 export default {
-  title: "数据集管理",
+  title: "数据集",
   detailTitle: "数据集详情",
   importTitle: "导入数据集",
   back: "返回目录",
@@ -21,6 +21,7 @@ export default {
   name: "数据集名称",
   modality: "数据模态",
   owner: "数据归属",
+  cardOwner: "数据所属",
   count: "样本数",
   time: "更新时间",
   source: "数据来源",

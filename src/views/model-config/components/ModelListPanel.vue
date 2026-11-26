@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import {
+  DeleteOutlined,
+  EditOutlined,
+  PlusOutlined,
+  SearchOutlined,
+} from "@ant-design/icons-vue";
 import { Modal } from "ant-design-vue";
+import type { SelectValue } from "ant-design-vue/es/select";
 import { useI18n } from "vue-i18n";
-import DmAppTable from "@/components/Table/index.vue";
-import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import type { ModelRecord } from "@/views/model-config/types";
 import { isSearchModelId } from "../search-models";
 const props = defineProps<{
@@ -13,7 +17,7 @@ const props = defineProps<{
   models: ModelRecord[];
   pageNo: number;
   pageSize: number;
-  pendingSearchModelKey?: string;
+  pendingModelKey?: ModelRecord["key"];
   selfIterationEnabled?: boolean;
   total: number;
 }>();
@@ -24,7 +28,7 @@ const emit = defineEmits<{
   (event: "iterationFilterChange", value: boolean | undefined): void;
   (event: "paginationChange", page: number, size: number): void;
   (event: "search", value: string): void;
-  (event: "toggleSearchModel", model: ModelRecord): void;
+  (event: "toggleModel", model: ModelRecord, enabled: boolean): void;
   (event: "view", model: ModelRecord): void;
 }>();
 const { t } = useI18n();
@@ -35,60 +39,16 @@ watch(
     searchKeyword.value = value ?? "";
   },
 );
-const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
-  {
-    title: t("modelConfig.connectModal.name"),
-    dataIndex: "name",
-    key: "name",
-    className: "table-bold-cell",
-    fixed: "left",
-    width: 240,
-  },
-  {
-    title: t("modelConfig.modelList.selfIterationStatus"),
-    dataIndex: "status",
-    key: "iteration",
-    width: 180,
-    dmFilter: {
-      type: "enum",
-      options: [
-        {
-          label: t("modelConfig.modelList.iterationOptions.enabled"),
-          value: "enabled",
-        },
-        {
-          label: t("modelConfig.modelList.iterationOptions.disabled"),
-          value: "disabled",
-        },
-      ],
-    },
-  },
-  {
-    title: t("modelConfig.modelList.accessTime"),
-    dataIndex: "updatedAt",
-    key: "updatedAt",
-    width: 200,
-  },
-  {
-    title: t("modelConfig.modelList.confidence"),
-    dataIndex: "confidence",
-    key: "confidence",
-    width: 160,
-  },
-  {
-    title: t("modelConfig.connectModal.pagePurpose"),
-    dataIndex: "description",
-    key: "description",
-    width: 220,
-  },
-  {
-    title: t("modelConfig.modelList.actions"),
-    key: "actions",
-    className: "table-actions-cell",
-    fixed: "right",
-    width: 180,
-  },
-]);
+const iterationOptions = computed(() =>
+  ["all", "enabled", "disabled"].map((value) => ({
+    label: t(`modelConfig.modelList.iterationOptions.${value}`),
+    value,
+  })),
+);
+const iterationFilter = computed(() => {
+  if (props.selfIterationEnabled === undefined) return "all";
+  return props.selfIterationEnabled ? "enabled" : "disabled";
+});
 /** 提交去除首尾空格的模型名称关键词。 */
 function handleSearch(): void {
   emit("search", searchKeyword.value.trim());
@@ -100,29 +60,31 @@ function handleSearchInputChange(event: Event): void {
   searchKeyword.value = "";
   emit("search", "");
 }
-/** 将开关筛选映射为布尔值；全选或清空表示不限制开启状态。 */
-function resolveIterationFilter(value: unknown): boolean | undefined {
-  const values = Array.isArray(value) ? value.flat() : [value];
-  if (values.length !== 1) return undefined;
-  if (values[0] === "enabled" || values[0] === true) return true;
-  if (values[0] === "disabled" || values[0] === false) return false;
-  return undefined;
+/** 「全部自迭代状态」沿用原接口的不限状态查询。 */
+function handleIterationFilter(value: SelectValue): void {
+  if (typeof value !== "string") return;
+  emit(
+    "iterationFilterChange",
+    value === "all" ? undefined : value === "enabled",
+  );
 }
 
-/** 表头筛选变化重置到第一页，普通分页只更新当前页。 */
-function handleTableFilter(query: DmTableQuery): void {
-  const hasIterationFilter = Object.prototype.hasOwnProperty.call(
-    query.filters,
-    "iteration",
-  );
-  const nextValue = hasIterationFilter
-    ? resolveIterationFilter(query.filters.iteration)
-    : props.selfIterationEnabled;
-  if (nextValue !== props.selfIterationEnabled) {
-    emit("iterationFilterChange", nextValue);
-    return;
-  }
-  emit("paginationChange", query.pagination.current, query.pagination.pageSize);
+/** 切换每页条数时回到第一页，与原模型列表一致。 */
+function handlePagination(page: number, size: number): void {
+  emit("paginationChange", size === props.pageSize ? page : 1, size);
+}
+
+/** 保留原列表分页统计的文案与口径。 */
+function showTotal(total: number, [start, end]: [number, number]): string {
+  return t("ruleCenter.pagination", { start, end, total });
+}
+
+/** 保留公共表格对空文本和旧占位值的显示规则。 */
+function displayText(value: unknown): string {
+  if (typeof value === "number") return String(value);
+  if (typeof value !== "string") return "-";
+  const trimmed = value.trim();
+  return !trimmed || trimmed === "--" ? "-" : value;
 }
 /** 打开删除确认并通知页面层执行删除。 */
 function handleDeleteModel(model: ModelRecord): void {
@@ -136,27 +98,22 @@ function handleDeleteModel(model: ModelRecord): void {
     onOk: () => emit("delete", model),
   });
 }
+
+/** 方向键可能重复发送同一状态，只在实际变化时保存。 */
+function handleModelStatusChange(
+  model: ModelRecord,
+  checked: string | number | boolean,
+): void {
+  if (typeof checked === "boolean" && checked !== Boolean(model.enabled)) {
+    emit("toggleModel", model, checked);
+  }
+}
 </script>
 <template>
-  <a-card :bordered="false" class="model-list-table-card management-list-card">
-    <DmAppTable
-      row-key="key"
-      :table-title="t('modelConfig.modelList.title')"
-      :columns="columns"
-      :data-source="props.models"
-      :loading="props.loading"
-      mode="service"
-      :pagination="{
-        current: props.pageNo,
-        pageSize: props.pageSize,
-        total: props.total,
-        showSizeChanger: true,
-        pageSizeOptions: ['5', '10', '20', '50', '100'],
-      }"
-      :scroll="{ x: 1280 }"
-      @filter="handleTableFilter"
-    >
-      <template #titleTool>
+  <section class="model-list-panel management-list-card">
+    <header class="mlp-header">
+      <h3 class="mlp-title font-xl">{{ t("modelConfig.modelList.title") }}</h3>
+      <div class="mlp-tools">
         <a-input
           v-model:value="searchKeyword"
           class="model-list-search management-list-search"
@@ -168,98 +125,283 @@ function handleDeleteModel(model: ModelRecord): void {
         >
           <template #prefix><SearchOutlined /></template>
         </a-input>
+        <a-select
+          class="mlp-iteration-filter"
+          :aria-label="t('modelConfig.modelList.selfIterationStatus')"
+          :value="iterationFilter"
+          :options="iterationOptions"
+          size="large"
+          @update:value="handleIterationFilter"
+        />
         <a-button type="primary" size="large" @click="emit('create')">
           <template #icon><PlusOutlined /></template>
           {{ t("modelConfig.connectModel") }}
         </a-button>
-      </template>
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'description'"
-          ><span class="model-purpose">{{
-            record.description || "-"
-          }}</span></template
-        >
-        <template v-else-if="column.key === 'iteration'"
-          ><span v-if="isSearchModelId(record.key)">-</span
-          ><a-tag v-else :class="['model-status', record.status]">{{
-            t(`modelConfig.modelList.status.${record.status}`)
-          }}</a-tag></template
-        >
-        <template v-else-if="column.key === 'actions'"
-          ><div class="table-actions">
-            <a-button
-              type="link"
-              size="small"
-              @click="emit('view', record as ModelRecord)"
-              >{{ t("modelConfig.modelList.view") }}</a-button
-            ><a-button
-              type="link"
-              size="small"
-              @click="emit('edit', record as ModelRecord)"
-              >{{ t("modelConfig.modelList.edit") }}</a-button
-            ><a-button
-              v-if="record.searchEnabled !== undefined"
-              type="link"
-              size="small"
-              :loading="record.key === props.pendingSearchModelKey"
-              :disabled="Boolean(props.pendingSearchModelKey)"
-              @click="emit('toggleSearchModel', record as ModelRecord)"
-              >{{
-                t(
-                  record.searchEnabled
-                    ? "modelConfig.modelList.iterationOptions.disabled"
-                    : "modelConfig.modelList.iterationOptions.enabled",
-                )
-              }}</a-button
-            ><a-button
-              v-else-if="!isSearchModelId(record.key)"
-              type="link"
-              size="small"
-              danger
-              @click="handleDeleteModel(record as ModelRecord)"
-              >{{ t("modelConfig.modelList.delete") }}</a-button
-            >
-          </div></template
-        >
-      </template>
-    </DmAppTable>
-  </a-card>
+      </div>
+    </header>
+    <div class="mlp-results" :aria-busy="!!props.loading">
+      <div class="mlp-scroll" :inert="props.loading">
+        <a-empty
+          v-if="!props.loading && !props.models.length"
+          :description="t('components.table.empty')"
+        />
+        <div v-else-if="props.models.length" class="mlp-grid">
+          <a-card
+            v-for="record in props.models"
+            :key="record.key"
+            class="mlp-card"
+            @click="emit('view', record)"
+          >
+            <button
+              type="button"
+              class="mlp-view"
+              :aria-label="
+                t('modelConfig.modelList.viewModel', {
+                  name: displayText(record.name),
+                })
+              "
+            ></button>
+            <header class="mlp-card-header">
+              <h4 class="mlp-name font-md" :title="displayText(record.name)">
+                {{ displayText(record.name) }}
+              </h4>
+              <div
+                class="mlp-actions"
+                role="group"
+                :aria-label="t('modelConfig.modelList.actions')"
+              >
+                <a-tooltip :title="t('modelConfig.modelList.edit')">
+                  <a-button
+                    type="text"
+                    size="small"
+                    :aria-label="t('modelConfig.modelList.edit')"
+                    @click.stop="emit('edit', record)"
+                  >
+                    <template #icon><EditOutlined /></template>
+                  </a-button>
+                </a-tooltip>
+                <a-tooltip :title="t('modelConfig.modelList.delete')">
+                  <a-button
+                    type="text"
+                    size="small"
+                    danger
+                    :aria-label="t('modelConfig.modelList.delete')"
+                    @click.stop="handleDeleteModel(record)"
+                  >
+                    <template #icon><DeleteOutlined /></template>
+                  </a-button>
+                </a-tooltip>
+              </div>
+            </header>
+            <dl class="mlp-details">
+              <dt>{{ t("modelConfig.modelList.selfIterationStatus") }}</dt>
+              <dd>
+                <span v-if="isSearchModelId(record.key)">-</span>
+                <a-tag v-else :class="['mlp-status', record.status]">
+                  {{ t(`modelConfig.modelList.status.${record.status}`) }}
+                </a-tag>
+              </dd>
+              <dt>{{ t("modelConfig.modelList.accessTime") }}</dt>
+              <dd :title="displayText(record.updatedAt)">
+                {{ displayText(record.updatedAt) }}
+              </dd>
+              <dt>{{ t("modelConfig.modelList.confidence") }}</dt>
+              <dd :title="displayText(record.confidence)">
+                {{ displayText(record.confidence) }}
+              </dd>
+              <dt>{{ t("modelConfig.connectModal.pagePurpose") }}</dt>
+              <dd :title="displayText(record.description)">
+                {{ displayText(record.description) }}
+              </dd>
+            </dl>
+            <div class="mlp-service-state" @click.stop>
+              <span>{{ t("modelConfig.modelList.serviceState") }}</span>
+              <a-switch
+                :checked="record.enabled ?? false"
+                :aria-label="t('modelConfig.modelList.serviceState')"
+                :loading="record.key === props.pendingModelKey"
+                :disabled="props.pendingModelKey !== undefined"
+                @change="handleModelStatusChange(record, $event)"
+              />
+            </div>
+          </a-card>
+        </div>
+      </div>
+      <div v-if="props.loading" class="mlp-loading">
+        <a-spin class="mlp-spinner" size="large" />
+      </div>
+    </div>
+    <a-pagination
+      v-if="props.total > 0"
+      class="mlp-pagination"
+      :current="props.pageNo"
+      :page-size="props.pageSize"
+      :total="props.total"
+      :show-total="showTotal"
+      :page-size-options="['5', '10', '20', '50', '100']"
+      show-size-changer
+      @change="handlePagination"
+    />
+  </section>
 </template>
 <style scoped lang="less">
-.model-list-table-card {
-  height: 100%;
+.model-list-panel {
+  display: grid;
+  flex: 1;
+  /* 两端按内容占高，给卡片区预留可独立滚动的空间。 */
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 0;
+  min-width: 0;
   border-radius: 12px;
   background: var(--dm-bg-container);
-}
-.model-list-table-card :deep(.ant-card-body) {
-  height: 100%;
-  min-height: 0;
   padding: 20px;
 }
-.model-purpose {
-  display: block;
+.mlp-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+.mlp-title {
+  margin: 0;
+  font-weight: 600;
+  line-height: 29px;
+}
+.mlp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-left: auto;
+  min-width: 0;
+}
+.mlp-tools .management-list-search {
+  flex: 0 1 240px;
+  width: 240px;
+  max-width: 100%;
+  min-width: 0;
+}
+.mlp-iteration-filter {
+  width: 164px;
+}
+.mlp-results {
+  position: relative;
+}
+.mlp-scroll {
+  container-type: inline-size;
+  height: 100%;
+  overflow: auto;
+}
+.mlp-loading {
+  /* 加载层以可视区域定位，避免随卡片内容高度或滚动位置移动。 */
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--dm-bg-container) 75%, transparent);
+  z-index: 1;
+}
+.mlp-loading .mlp-spinner {
+  display: flex;
+}
+.mlp-grid {
+  display: grid;
+  grid-auto-rows: 1fr;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, var(--dm-management-card-width)), 1fr)
+  );
+  gap: var(--dm-management-card-gap);
+}
+.mlp-card {
+  position: relative;
+  min-width: 0;
+  min-height: var(--dm-management-card-min-height);
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.mlp-card:hover {
+  border-color: var(--dm-primary-border);
+}
+.mlp-view {
+  /* 鼠标点击由卡片接收，原生按钮为整张卡片提供键盘入口。 */
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  pointer-events: none;
+}
+.mlp-view:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: -2px;
+}
+.mlp-card > :deep(.ant-card-body) {
+  padding: 16px;
+}
+.mlp-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.mlp-name,
+.mlp-details dd {
   overflow: hidden;
-  color: var(--dm-text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.model-status {
+.mlp-name {
+  margin: 0;
+  font-weight: 600;
+}
+.mlp-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+}
+.mlp-details dt {
+  color: var(--dm-text-3);
+}
+.mlp-details dd {
+  margin: 0;
+  color: var(--dm-text-2);
+}
+.mlp-status {
   margin: 0;
   border: 0;
-  padding-inline: 0;
 }
-.model-status.ready {
+.mlp-status.ready {
   background: var(--dm-success-bg);
   color: var(--dm-success);
 }
-.model-status.notReady {
+.mlp-status.notReady {
   background: var(--dm-warning-bg);
   color: var(--dm-warning);
 }
-.table-actions {
+.mlp-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.mlp-service-state {
   display: flex;
   align-items: center;
-  white-space: nowrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--dm-text-3);
+}
+.mlp-pagination {
+  margin-top: 16px;
+  text-align: right;
 }
 </style>

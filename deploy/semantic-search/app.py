@@ -259,7 +259,9 @@ def create_app(service):
         """Start only this user's selected original hits; no model inference blocks the request."""
         from starlette.concurrency import run_in_threadpool
         value=await body(request)
-        return ok(await run_in_threadpool(tasks.start,search_id,value.get('userId'),value.get('sampleIds'),value.get('threshold')))
+        return ok(await run_in_threadpool(tasks.start, search_id, value.get('userId'),
+                                         value.get('sampleIds'), value.get('threshold'),
+                                         value.get('annotationPrompt'), 'annotationPrompt' not in value))
     @app.get(PREFIX+'/rerank-tasks/{task_id}')
     def rerank_task(task_id:str,userId:str):
         """Poll durable, genuine per-image progress after ownership validation."""

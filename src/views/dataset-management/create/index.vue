@@ -12,6 +12,7 @@ import {
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import { useUnifiedImport } from "./useUnifiedImport";
+import DatasetPromptFields from "../components/DatasetPromptFields.vue";
 
 const route = useRoute();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
@@ -22,6 +23,9 @@ const {
   tr,
   formRef,
   form,
+  annotation,
+  processingAvailable,
+  storageDesignAvailable,
   rules,
   loading,
   loadFailed,
@@ -30,6 +34,7 @@ const {
   scanning,
   progress,
   importOutcomeUnknown,
+  importComplete,
   importStatus,
   importStatusType,
   file,
@@ -39,7 +44,6 @@ const {
   sceneOptions,
   realImageImport,
   isVideo,
-  vectorAvailable,
   storageAddressPrefix,
   merchantName,
   storageAvailable,
@@ -54,6 +58,11 @@ const {
   handleSubmit,
   handleBack,
 } = useUnifiedImport();
+/** 同步抽帧间隔输入值，将空值统一转为 null。 */
+function handleFrameIntervalChange(value: string | number | null): void {
+  form.frameInterval = typeof value === "number" ? value : null;
+}
+
 /** 完整设置二级面包屑，不依赖主布局已有的当前路由标题。 */
 onMounted(() => {
   setLayoutPath?.(() => [
@@ -101,6 +110,7 @@ onMounted(() => {
               v-model:value="form.dataType"
               :options="typeOptions"
               :placeholder="tr('typePlaceholder')"
+              :disabled="submitting || importComplete || importOutcomeUnknown"
             />
           </a-form-item>
           <a-form-item name="format" :label="tr('dataFormat')" required>
@@ -108,7 +118,11 @@ onMounted(() => {
               v-model:value="form.format"
               :options="formatOptions"
               :disabled="
-                !form.dataType || formatOptions.length === 1 || submitting
+                !form.dataType ||
+                formatOptions.length === 1 ||
+                submitting ||
+                importComplete ||
+                importOutcomeUnknown
               "
               :placeholder="tr('formatPlaceholder')"
             />
@@ -123,7 +137,10 @@ onMounted(() => {
             />
           </a-form-item>
           <a-form-item :label="t('semanticSearch.importSource')" required>
-            <a-radio-group v-model:value="form.source">
+            <a-radio-group
+              v-model:value="form.source"
+              :disabled="submitting || importComplete || importOutcomeUnknown"
+            >
               <a-radio-button value="browser">{{
                 t("semanticSearch.browserSource")
               }}</a-radio-button>
@@ -145,7 +162,7 @@ onMounted(() => {
               :show-upload-list="false"
               :max-count="1"
               :multiple="false"
-              :disabled="submitting || importOutcomeUnknown"
+              :disabled="submitting || importComplete || importOutcomeUnknown"
             >
               <div
                 class="dcp-upload-box"
@@ -247,7 +264,13 @@ onMounted(() => {
                 >{{ tr("foldersMore") }}</a-button
               >
               <p v-if="form.directory" class="m-t-12">
-                {{ tr("storageImportPending") }}
+                {{
+                  tr(
+                    storageDesignAvailable
+                      ? "storageImportDesign"
+                      : "storageImportPending",
+                  )
+                }}
               </p>
             </section>
           </template>
@@ -257,20 +280,45 @@ onMounted(() => {
             :extra="tr('intervalTip')"
           >
             <a-input-number
-              v-model:value="form.frameInterval"
+              :value="form.frameInterval ?? undefined"
               :min="0.01"
               :placeholder="tr('intervalPlaceholder')"
+              @update:value="handleFrameIntervalChange"
             />
           </a-form-item>
-          <a-form-item v-if="vectorAvailable">
+          <a-form-item v-if="processingAvailable">
             <div class="dcp-vector-row flex-between items-center gap-12">
-              <a-tooltip :title="tr('vectorTip')"
-                ><strong class="font-base">{{
-                  t("semanticSearch.autoVector")
-                }}</strong></a-tooltip
-              >
-              <a-switch v-model:checked="form.autoVector" />
+              <div class="flex-wrap items-center gap-8">
+                <a-tooltip :title="tr('vectorTip')">
+                  <strong class="font-base">{{
+                    t("semanticSearch.autoVector")
+                  }}</strong>
+                </a-tooltip>
+                <span
+                  v-if="form.dataType === 'autonomous' && form.autoVector"
+                  class="dcp-processing-hint font-sm"
+                  >{{ tr("mainViewOnly") }}</span
+                >
+              </div>
+              <a-switch
+                v-model:checked="form.autoVector"
+                :aria-label="t('semanticSearch.autoVector')"
+              />
             </div>
+          </a-form-item>
+          <a-form-item v-if="processingAvailable">
+            <DatasetPromptFields
+              v-model="annotation"
+              :disabled="submitting || importOutcomeUnknown"
+            >
+              <template #hint>
+                <span
+                  v-if="form.dataType === 'autonomous' && annotation.enabled"
+                  class="dcp-processing-hint font-sm"
+                  >{{ tr("mainViewOnly") }}</span
+                >
+              </template>
+            </DatasetPromptFields>
           </a-form-item>
           <a-form-item
             name="description"
@@ -418,5 +466,8 @@ onMounted(() => {
 .dcp-vector-row {
   width: 400px;
   max-width: 100%;
+}
+.dcp-processing-hint {
+  color: var(--dm-text-3);
 }
 </style>

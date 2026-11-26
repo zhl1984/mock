@@ -149,12 +149,13 @@ function handleAttributeTypeChange(
 /** 是否多选列切换枚举模式；回到单选时仅保留顺序最前的默认项。 */
 function handleEnumMultipleChange(
   attribute: LabelEditorAttribute,
-  enabled: boolean,
+  enabled: boolean | string | number,
 ): void {
   if (props.readonly) return;
-  attribute.optionsMultiple = enabled;
+  const isEnabled = Boolean(enabled);
+  attribute.optionsMultiple = isEnabled;
   // 多选可以保留多个默认项，单选必须恢复唯一默认值。
-  if (!enabled) {
+  if (!isEnabled) {
     const firstDefault = attribute.children.find((option) => option.isDefault);
     attribute.children.forEach((option) => {
       option.isDefault = option.id === firstDefault?.id;

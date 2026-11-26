@@ -123,6 +123,9 @@ export function getEffectiveMenuTree(member: MemberInfo): MenuTreeNode[] {
       .filter(
         (node) =>
           node.permissionKey !== "platform-datasets" &&
+          (node.permissionKey !== "prompt-templates" ||
+            import.meta.env.DEV ||
+            granted.has(node.permissionKey)) &&
           (node.permissionKey !== "search-settings" || searchSettingsGranted) &&
           (node.permissionKey !== "merchant-management" ||
             granted.has(node.permissionKey)) &&

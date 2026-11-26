@@ -18,6 +18,8 @@ export interface DatasetIdentity {
   createdBy: string | null;
   /** 与业务编号采样自同一时刻，保存ISO值供统一格式化。 */
   createdAt: string;
+  /** 既有自动驾驶上传接口不接收向量策略，本地保留配置。 */
+  autoVector?: boolean;
 }
 export interface DatasetReferenceCopy {
   dataset: Dataset;
@@ -58,7 +60,9 @@ function isCatalog(value: unknown): value is DatasetCatalog {
       (identity) =>
         identity &&
         /^\d{14}$/.test(identity.datasetCode) &&
-        typeof identity.createdAt === "string",
+        typeof identity.createdAt === "string" &&
+        (identity.autoVector === undefined ||
+          typeof identity.autoVector === "boolean"),
     ) &&
     state.copies.every(
       (copy) =>

@@ -9,6 +9,7 @@ import {
   type RerankTask,
   type SearchSnapshot,
 } from "@/api/semantic-search";
+import { resolveScenePrompt } from "@/api/prompt-templates";
 const active = new Set(["queued", "running", "pausing"]);
 /** 逐图任务仅轮询真实状态；控制请求、旧页面及新查询通过版本号隔离。 */
 export function useReranking(
@@ -145,10 +146,11 @@ export function useReranking(
       error.value = i18n.global.t("semanticSearch.rerankSelectionLimit");
       return;
     }
-    await control(
-      () => startRerank(snap.userId, snap.id, scope, threshold),
-      true,
-    );
+    await control(async () => {
+      // Resolve from the immutable search scene, not the current filter.
+      const prompt = await resolveScenePrompt(snap.query.sceneId);
+      return startRerank(snap.userId, snap.id, scope, threshold, prompt);
+    }, true);
   }
   /** 当前图完成后暂停，不能在模型算到一半时伪报停止。 */
   async function pause() {

@@ -1,5 +1,11 @@
 {
   "schema": 1,
-  "identities": {},
+  "identities": {
+    "920018": {
+      "datasetCode": "20261123134539",
+      "createdBy": "本地设计管理员",
+      "createdAt": "2026-11-23T05:45:39.429Z"
+    }
+  },
   "copies": []
 }

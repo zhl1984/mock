@@ -11,6 +11,8 @@ export default tseslint.config(
       "**/dist/**",
       "**/coverage/**",
       "**/node_modules/**",
+      ".archify/**",
+      ".temp/**",
       "backup/**",
       "point-cloud-designer/**",
       ".vscode/**",
@@ -34,10 +36,24 @@ export default tseslint.config(
     },
   },
   {
-    // PRD 文档前端直接在浏览器加载，和 src 一样使用浏览器全局对象。
-    files: ["designs/prd-review-v1/{app,attachments}.mjs"],
+    // PRD 文档与 VLA 原型前端脚本在浏览器加载，开放浏览器全局对象。
+    files: [
+      "designs/prd-review-v1/{app,attachments,comments,figures,state}.mjs",
+      "designs/vla-workbench-v1/**/*.mjs",
+      "designs/vla-workbench-v2/**/*.mjs",
+    ],
     languageOptions: {
       globals: globals.browser,
+    },
+  },
+  {
+    // 设计原型目录中的单测与本地服务脚本同时访问浏览器 DOM/URL 与 Node 全局对象。
+    files: ["designs/**/*.test.mjs", "designs/prd-review-v1/server*.mjs"],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
     },
   },
   {

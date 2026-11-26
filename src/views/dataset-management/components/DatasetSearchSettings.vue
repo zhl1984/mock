@@ -124,32 +124,14 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
     :class="{ 'dss-embedded': embedded }"
   >
     <template v-if="embedded">
-      <div class="dss-row items-center gap-16 m-b-12">
-        <label
-          class="dss-label font-base"
-          :for="`dataset-scenes-${datasetId}`"
-          >{{ tr("scenes") }}</label
-        >
-        <a-select
-          :id="`dataset-scenes-${datasetId}`"
-          class="dss-scene-select"
-          :value="item.sceneIds"
-          mode="multiple"
-          max-tag-count="responsive"
-          :options="scenes"
-          :disabled="busy"
-          :placeholder="tr('selectScene')"
-          @change="handleScenes"
-        />
-      </div>
       <div class="dss-row items-center gap-16">
         <span class="dss-label font-base">{{
           t("datasetImport.generateRetrieval")
         }}</span>
-        <div class="items-center gap-12">
+        <div class="items-center gap-12 dss-actions">
           <a-tooltip :title="t('datasetImport.retrievalCountTip')"
             ><span
-              class="font-base"
+              class="font-base dss-count"
               :aria-label="
                 t('datasetImport.retrievalCount', {
                   ready: item.vectorIds.length,
@@ -280,9 +262,12 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
   color: var(--dm-text-3);
   font-weight: 400;
 }
-.dss-scene-select {
-  width: 400px;
-  max-width: 100%;
+.dss-actions {
+  padding-left: 44px;
+}
+.dss-count {
+  order: 1;
+  white-space: nowrap;
 }
 .dss-errors {
   min-width: 0;

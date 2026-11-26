@@ -59,6 +59,10 @@ export default {
     "相似度和相关度须在 0 到 1 之间，历史保留期须为 1 到 3650 天的整数",
   scenePromptSaveFailed: "场景已保存，提示词保存失败，请重试",
   scenePromptLabel: "提示词",
+  scenePromptLink: "关联提示词",
+  scenePromptSelect: "请选择提示词模板",
+  scenePromptUpgradeRequired:
+    "重排任务未返回提示词快照，请确认服务版本并重新检索",
   rerankEmpty: "无符合门槛的结果",
   rerankClearThreshold: "清除门槛",
   rerankSelectionRemoved: "已移除 {count} 张不在当前结果中的勾选",
@@ -289,7 +293,7 @@ export default {
   notFound: "数据集不存在",
   forbidden: "仅管理员可维护检索配置",
   vector: "向量生成",
-  autoVector: "自动生成检索向量",
+  autoVector: "生成向量",
   autoHint:
     "默认关闭；开启仅影响后续导入，已有图片需手动补建，关闭不影响已有向量。",
   build: "补建向量",

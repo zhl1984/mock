@@ -120,7 +120,7 @@ export function getActiveMenuPath(
   const permissionKeys = getPermissionKeys(route);
   if (!permissionKeys.length) return path;
   let isFind = false;
-  deepEach2(groupTree, (item, index, parent, depth) => {
+  deepEach2(groupTree, (item, _index, _parent, depth) => {
     path = path.slice(0, depth).concat(item);
     // 代表已经找到对应权限
     if (permissionKeys.includes(item.permissionKey)) {

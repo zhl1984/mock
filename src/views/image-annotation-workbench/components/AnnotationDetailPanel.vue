@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import type { RadioChangeEvent } from "ant-design-vue/es/radio/interface";
+import type { SelectValue } from "ant-design-vue/es/select";
 
 import type { ImageAnnotationResult } from "../types";
 import {
@@ -166,8 +167,9 @@ watch(
 );
 
 /** 标签类型切换会同步更新当前标注对象的标签分组。 */
-function handleLabelChange(value: string): void {
-  if (props.isGlobalTag || value === label.value) return;
+function handleLabelChange(value: SelectValue): void {
+  if (typeof value !== "string" || props.isGlobalTag || value === label.value)
+    return;
   const defaults = createDefaultAnnotationAttributes(value);
   label.value = value;
   occlusion.value = defaults.occlusion;

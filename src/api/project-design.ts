@@ -6,6 +6,7 @@ import {
 } from "@/api/project-design-seed";
 import type { ProjectListItem } from "@/api/project";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
+import { saveProjectWithPromptTemplate } from "@/api/prompt-templates";
 
 const STORAGE_KEY = "project-design-v1";
 interface ProjectDesignSnapshot {
@@ -162,6 +163,23 @@ export async function createProjectDesign(
     "projectId" | "projectCode" | "projectStatus"
   >,
 ): Promise<ProjectDetailDisplay> {
+  const config = detail.llmImage;
+  if (!config?.promptTemplate) return persistProjectDesign(detail);
+  return saveProjectWithPromptTemplate(
+    config.promptTemplate.id,
+    config.prompt,
+    ({ id, name }) =>
+      persistProjectDesign({
+        ...detail,
+        llmImage: { ...config, promptTemplate: { id, name } },
+      }),
+  );
+}
+
+/** 写入项目编号、列表和详情，供传统创建与模板项目共同使用。 */
+async function persistProjectDesign(
+  detail: Parameters<typeof createProjectDesign>[0],
+): Promise<ProjectDetailDisplay> {
   const snapshot = await readSnapshot();
   const created: ProjectDetailDisplay = {
     ...detail,
@@ -174,6 +192,13 @@ export async function createProjectDesign(
   snapshot.createdDetails.push(created);
   await writeMockStorage(STORAGE_KEY, snapshot);
   return structuredClone(created);
+}
+
+/** 仅有效项目详情构成删除拦截，历史任务继续持有独立正文。 */
+export async function hasProjectPromptTemplate(id: string): Promise<boolean> {
+  return (await readSnapshot()).createdDetails.some(
+    (detail) => detail.llmImage?.promptTemplate?.id === id,
+  );
 }
 
 /**

@@ -13,6 +13,12 @@ import {
 } from "@/api/semantic-search";
 
 export type ImportDataType = "medical" | "autonomous" | "image" | "video";
+
+/** 自动驾驶、图像和视频共用处理设置，医学影像沿用原导入。 */
+export function supportsDatasetProcessing(type?: ImportDataType): boolean {
+  return type === "autonomous" || type === "image" || type === "video";
+}
+
 export interface ImportPlatformFormat {
   dataType: string;
   dataFormat: string;
@@ -300,10 +306,7 @@ export async function submitUnifiedDatasetImport(
       input.source === "browser"
         ? file!.name
         : state.storage.root + input.directory.trim(),
-    autoVector:
-      input.dataType === "image" || input.dataType === "video"
-        ? input.autoVector
-        : false,
+    autoVector: supportsDatasetProcessing(input.dataType) && input.autoVector,
     frameInterval:
       input.format === "mp4"
         ? (input.frameInterval ?? state.frameInterval ?? 1)

@@ -129,7 +129,7 @@ async function handleSubmit(): Promise<void> {
   if (saving.value || !form.format) return;
   submitted.value = true;
   error.value = "";
-  const files = uploadList.value.flatMap((item) =>
+  const files: File[] = uploadList.value.flatMap<File>((item) =>
     item.originFileObj
       ? [item.originFileObj]
       : item instanceof File

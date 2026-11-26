@@ -46,7 +46,10 @@ export async function paginateWithSearchModels<T>(
 
 /** 固定服务使用独立 ID，避免与模型管理的数字 ID 冲突。 */
 export function isSearchModelId(id: unknown): id is SearchModelId {
-  return typeof id === "string" && Object.hasOwn(searchModelLabels, id);
+  return (
+    typeof id === "string" &&
+    Object.prototype.hasOwnProperty.call(searchModelLabels, id)
+  );
 }
 
 /** 保持检索配置原有的旧版本默认行为，并隔离编辑草稿。 */

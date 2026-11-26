@@ -102,6 +102,7 @@ const temporaryAnnotations = useTemporaryAnnotations(() => ({
   sceneId: snapshot.value?.query.sceneId,
   searchId: snapshot.value?.id,
   taskId: rerankTask.value?.id,
+  annotationPromptVersion: rerankTask.value?.annotationPromptVersion,
   ids: acceptedIds.value,
   config: store.state?.settings.multimodal,
 }));
@@ -111,8 +112,9 @@ const detailAnnotation = computed(() =>
     ? temporaryAnnotations.states.value[detailId.value]
     : undefined,
 );
-const annotationEnabled = computed(
-  () => store.state?.settings.multimodal?.enabled === true,
+const annotationEnabled = temporaryAnnotations.enabled;
+const showAnnotations = computed(
+  () => !!rerankTask.value && annotationEnabled.value,
 );
 /** 当前图片失败时允许手动重试，成功结果继续复用。 */
 function handleRetryAnnotation() {
@@ -675,7 +677,14 @@ onMounted(load);
             </a-tooltip>
           </div>
         </div>
-        <a-skeleton v-if="busy" active :paragraph="{ rows: 8 }" />
+        <div
+          v-if="busy"
+          class="ssp-loading flex-1"
+          role="status"
+          :aria-label="t('components.loading.tip')"
+        >
+          <a-spin class="ssp-spinner" size="large" />
+        </div>
         <template v-else-if="snapshot && (ids.length || scanDisplayIds.length)">
           <div class="ssp-gallery flex-1">
             <SearchImageGrid
@@ -730,7 +739,7 @@ onMounted(load);
       :snapshot="snapshot"
       :annotation="detailAnnotation"
       :annotation-enabled="annotationEnabled"
-      :show-annotations="!!rerankTask"
+      :show-annotations="showAnnotations"
       :disabled="
         rerankLocked || (!!rerankTask && !acceptedIds.includes(detailId ?? ''))
       "
@@ -815,6 +824,14 @@ onMounted(load);
 .ssp-gallery {
   min-height: 0;
   overflow: auto;
+}
+.ssp-loading {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.ssp-loading .ssp-spinner {
+  display: flex;
 }
 .ssp-query :deep(.ant-card-body),
 .ssp-results :deep(.ant-card-body) {

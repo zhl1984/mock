@@ -57,6 +57,7 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   "scenario-config": "navigation.menus.scenarioConfig",
   "scene-search": "semanticSearch.title",
   "label-management": "navigation.menus.labelManagement",
+  "prompt-templates": "promptTemplates.title",
   "model-config": "navigation.menus.modelManagement",
   "rule-center": "navigation.menus.ruleManagement",
   "quality-plan": "navigation.menus.qualityPlan",
@@ -218,6 +219,11 @@ function handlePermissionCheck(
   );
 }
 
+/** 切换权限标签页，统一将 Ant Design Tabs 的 Key 收窄为字符串。 */
+function handleTabChange(key: string | number): void {
+  activeTab.value = String(key);
+}
+
 /** 返回角色列表页。 */
 function handleBack(): void {
   void router.push({ name: "role-management" });
@@ -348,7 +354,7 @@ watch(
                 :placeholder="t('roleManagement.createPage.remarkPlaceholder')"
               />
             </a-form-item>
-            <a-tabs :active-key="activeTab" @change="activeTab = $event">
+            <a-tabs :active-key="activeTab" @change="handleTabChange">
               <a-tab-pane
                 key="feature"
                 :tab="t('roleManagement.createPage.featureTab')"

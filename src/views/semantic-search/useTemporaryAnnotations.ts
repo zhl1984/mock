@@ -1,4 +1,4 @@
-import { onBeforeUnmount, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 import {
   annotateSearchImage,
   type TemporaryAnnotation,
@@ -12,6 +12,7 @@ interface AnnotationContext {
   sceneId?: number;
   searchId?: string;
   taskId?: string;
+  annotationPromptVersion?: string | null;
   ids: string[];
   config?: MultimodalSettings;
 }
@@ -19,6 +20,16 @@ interface AnnotationContext {
 /** 只保存当前页面内存；队列与真实重排进度独立，禁止落盘或写入业务Store。 */
 export function useTemporaryAnnotations(context: () => AnnotationContext) {
   const states = shallowRef<Record<string, TemporaryAnnotation>>({});
+  // Use the search snapshot's scene so changing the filter cannot enable annotation.
+  const scenePrompt = computed(() => {
+    const { config, sceneId, annotationPromptVersion } = context();
+    return annotationPromptVersion === undefined
+      ? config?.scenePrompts?.[String(sceneId)]?.trim()
+      : annotationPromptVersion;
+  });
+  const enabled = computed(
+    () => context().config?.enabled === true && !!scenePrompt.value,
+  );
   let queue: string[] = [];
   let working = 0;
   const concurrency = 4;
@@ -39,7 +50,7 @@ export function useTemporaryAnnotations(context: () => AnnotationContext) {
       const id = queue.shift()!;
       const current = context();
       if (
-        !current.config?.enabled ||
+        !enabled.value ||
         !current.userId ||
         !current.searchId ||
         !current.taskId ||
@@ -107,7 +118,7 @@ export function useTemporaryAnnotations(context: () => AnnotationContext) {
   function retry(id: string) {
     const current = context();
     if (
-      !current.config?.enabled ||
+      !enabled.value ||
       !current.ids.includes(id) ||
       (states.value[id]?.status !== "failed" &&
         !(
@@ -130,8 +141,7 @@ export function useTemporaryAnnotations(context: () => AnnotationContext) {
         current.config?.enabled,
         current.config?.endpoint,
         current.config?.model,
-        current.config?.scenePrompts?.[String(current.sceneId)],
-        "road-v1",
+        scenePrompt.value,
       ]);
       const nextScope = `${current.searchId}:${current.taskId}`;
       // 账号或模型配置变化清空全部；新查询仅复用本页面已经成功的同模型图片。
@@ -158,7 +168,7 @@ export function useTemporaryAnnotations(context: () => AnnotationContext) {
       );
       if (
         !current.userId ||
-        !current.config?.enabled ||
+        !enabled.value ||
         !current.searchId ||
         !current.taskId
       )
@@ -182,5 +192,5 @@ export function useTemporaryAnnotations(context: () => AnnotationContext) {
     states.value = {};
   }
   onBeforeUnmount(clear);
-  return { states, retry };
+  return { states, retry, enabled };
 }

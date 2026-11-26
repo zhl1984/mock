@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import type { SelectValue } from "ant-design-vue/es/select";
 import { useI18n } from "vue-i18n";
 import {
   getDatasetAnnotationResults,
@@ -109,13 +110,15 @@ const history = computed(
 );
 
 /** 来源切换回到该来源最新版本，不能沿用另一来源的版本ID。 */
-function handleProject(value: string): void {
+function handleProject(value: SelectValue): void {
+  if (typeof value !== "string") return;
   projectCode.value = value;
   resultId.value = undefined;
 }
 
 /** 保存发布记录ID，历史版本选择不受配置后续变更影响。 */
-function handleVersion(value: string): void {
+function handleVersion(value: SelectValue): void {
+  if (typeof value !== "string") return;
   resultId.value = value;
 }
 

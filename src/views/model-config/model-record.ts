@@ -25,6 +25,7 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
     confidence: model.accuracy === null ? "-" : String(model.accuracy),
     description: model.modelDesc ?? "-",
     endpoint: model.apiEndpoint,
+    enabled: model.status === "ENABLED",
     key: model.modelId,
     labels: model.labels.map((label) => ({
       outputLabelName: label.outputLabelName,

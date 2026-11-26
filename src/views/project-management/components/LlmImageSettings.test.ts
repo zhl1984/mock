@@ -6,10 +6,18 @@ import { createDefaultLlmConfig } from "@/api/llm-image-project/defaults";
 import type { LlmImageConfig } from "@/api/llm-image-project/types";
 import LlmImageSettings from "./LlmImageSettings.vue";
 
-const { getSystemConfig, getPromptPreview } = vi.hoisted(() => ({
+const { getSystemConfig, getPromptPreview, listTemplates } = vi.hoisted(() => ({
   getSystemConfig: vi.fn(),
   getPromptPreview: vi.fn(),
+  listTemplates: vi.fn(),
 }));
+vi.mock("@/api/prompt-templates", () => ({
+  listProjectPromptTemplates: listTemplates,
+}));
+const templates = [
+  { id: "one", name: "道路模板", prompt: "  道路提示词\n", description: "" },
+  { id: "two", name: "路口模板", prompt: "  道路提示词\n", description: "" },
+];
 vi.mock("@/api/llm-image-project", () => ({
   getLlmImageModelOptions: async () => [
     { id: "design-vision", name: "旧候选", designOnly: true },
@@ -19,6 +27,7 @@ vi.mock("@/api/llm-image-project", () => ({
 }));
 let dispose = () => {};
 beforeEach(() => {
+  listTemplates.mockReset().mockResolvedValue(templates);
   getPromptPreview.mockReset();
   getSystemConfig.mockReset().mockResolvedValue({
     version: 3,
@@ -74,6 +83,33 @@ async function mountSettings(
   return { config, settings, container };
 }
 
+/** 使用搜索下拉框的真实选项完成选择。 */
+async function selectTemplate(container: HTMLElement, name: string) {
+  await vi.waitFor(() => {
+    expect(container.querySelector('[aria-label="提示词模板"]')).not.toBeNull();
+  });
+  container
+    .querySelector(".ant-select-selector")!
+    .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+  await vi.waitFor(() => {
+    const option = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-content",
+      ),
+    ).find((item) => item.textContent === name);
+    expect(option).toBeDefined();
+    option!.click();
+  });
+  await nextTick();
+}
+
+/** 复用页面的结构预览入口。 */
+function previewButton(container: HTMLElement) {
+  return container.querySelector<HTMLButtonElement>(
+    '[aria-label="生成结构预览"]',
+  )!;
+}
+
 describe("大模型图像配置", () => {
   it("默认试标10张且允许取消后保留数量", async () => {
     const { config, container } = await mountSettings("trial");
@@ -114,7 +150,7 @@ describe("大模型图像配置", () => {
     expect(container.textContent).toContain("管理员");
   });
 
-  it("图标按钮生成右侧结构预览，提示词编辑后旧结果失效", async () => {
+  it("使用只读模板原文生成结构，正文更新后禁止提交旧预览", async () => {
     getPromptPreview.mockResolvedValue({
       source: "model",
       systemConfigVersion: 3,
@@ -130,25 +166,37 @@ describe("大模型图像配置", () => {
       modelId: "system-vision",
       systemConfigVersion: 3,
     };
-    const { container } = await mountSettings("prompt", value);
-    const generate = container.querySelector<HTMLButtonElement>(
-      '[aria-label="生成结构预览"]',
-    )!;
-    expect(generate).not.toBeNull();
-    generate.click();
+    const { container, settings } = await mountSettings("prompt", value);
+    await expect(settings.value!.validate()).rejects.toThrow(
+      "请选择提示词模板",
+    );
+    await selectTemplate(container, "道路模板");
+    const prompt = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    expect(prompt.readOnly).toBe(true);
+    expect(prompt.value).toBe(templates[0]!.prompt);
+    await expect(settings.value!.validate()).rejects.toThrow("生成结构预览");
+    previewButton(container).click();
     await vi.waitFor(() =>
       expect(container.textContent).toContain("自定义描述"),
     );
-    expect(getPromptPreview).toHaveBeenCalledWith(value.prompt);
-    const prompt = container.querySelector<HTMLTextAreaElement>("textarea")!;
-    prompt.value += "修改提示词";
-    prompt.dispatchEvent(new Event("input", { bubbles: true }));
-    await nextTick();
+    expect(getPromptPreview).toHaveBeenCalledWith(templates[0]!.prompt);
+    await expect(settings.value!.validate()).resolves.toBeUndefined();
+    listTemplates.mockResolvedValue([
+      { ...templates[0]!, prompt: "正文已更新" },
+      templates[1]!,
+    ]);
+    await expect(settings.value!.validate()).rejects.toThrow("生成结构预览");
     expect(container.textContent).toContain("预览已失效");
     expect(container.textContent).not.toContain("自定义描述");
+    previewButton(container).click();
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("自定义描述"),
+    );
+    expect(getPromptPreview).toHaveBeenLastCalledWith("正文已更新");
+    await expect(settings.value!.validate()).resolves.toBeUndefined();
   });
 
-  it("生成失败后可重试且空提示词禁用图标，预览不成为创建门槛", async () => {
+  it("预览失败时禁止创建，重试成功后可提交", async () => {
     getPromptPreview.mockRejectedValueOnce(new Error("结构生成服务未配置"));
     const value = {
       ...createDefaultLlmConfig(),
@@ -156,11 +204,9 @@ describe("大模型图像配置", () => {
       systemConfigVersion: 3,
     };
     const { container, settings } = await mountSettings("prompt", value);
-    const generate = container.querySelector<HTMLButtonElement>(
-      '[aria-label="生成结构预览"]',
-    )!;
-    await expect(settings.value!.validate()).resolves.toBeUndefined();
-    generate.click();
+    expect(previewButton(container).disabled).toBe(true);
+    await selectTemplate(container, "道路模板");
+    previewButton(container).click();
     await vi.waitFor(() =>
       expect(container.textContent).toContain("结构生成服务未配置"),
     );
@@ -172,23 +218,13 @@ describe("大模型图像配置", () => {
       rules: [],
       sections: [],
     });
-    await nextTick();
-    await vi.waitFor(() => expect(generate.disabled).toBe(false));
-    container
-      .querySelector<HTMLButtonElement>('[aria-label="生成结构预览"]')!
-      .click();
-    await vi.waitFor(() => expect(getPromptPreview).toHaveBeenCalledTimes(2));
-    const prompt = container.querySelector<HTMLTextAreaElement>("textarea")!;
-    prompt.value = " ";
-    prompt.dispatchEvent(new Event("input", { bubbles: true }));
-    await nextTick();
-    expect(
-      container.querySelector<HTMLButtonElement>('[aria-label="生成结构预览"]')!
-        .disabled,
-    ).toBe(true);
+    await expect(settings.value!.validate()).rejects.toThrow("生成结构预览");
+    previewButton(container).click();
+    await vi.waitFor(() => expect(container.textContent).toContain("输出格式"));
+    await expect(settings.value!.validate()).resolves.toBeUndefined();
   });
 
-  it("生成中修改提示词后迟到响应不能冒充当前结构", async () => {
+  it("生成中切换到正文相同的模板，迟到响应仍会失效", async () => {
     let resolveRequest!: (value: object) => void;
     getPromptPreview.mockReturnValue(
       new Promise((resolve) => {
@@ -200,15 +236,11 @@ describe("大模型图像配置", () => {
       modelId: "system-vision",
       systemConfigVersion: 3,
     };
-    const { container } = await mountSettings("prompt", value);
-    container
-      .querySelector<HTMLButtonElement>('[aria-label="生成结构预览"]')!
-      .click();
-    await nextTick();
-    const prompt = container.querySelector<HTMLTextAreaElement>("textarea")!;
-    prompt.value = "新的提示词";
-    prompt.dispatchEvent(new Event("input", { bubbles: true }));
-    await nextTick();
+    const { container, settings } = await mountSettings("prompt", value);
+    await selectTemplate(container, "道路模板");
+    previewButton(container).click();
+    await vi.waitFor(() => expect(getPromptPreview).toHaveBeenCalledTimes(1));
+    await selectTemplate(container, "路口模板");
     resolveRequest({
       source: "model",
       systemConfigVersion: 3,
@@ -221,12 +253,6 @@ describe("大模型图像配置", () => {
     await nextTick();
     expect(container.textContent).toContain("预览已失效");
     expect(container.textContent).not.toContain("旧请求结果");
-  });
-
-  it("管理员配置成功后仍校验提示词必填", async () => {
-    const value = createDefaultLlmConfig();
-    value.prompt = " ";
-    const { settings } = await mountSettings("model", value);
-    await expect(settings.value!.validate()).rejects.toThrow("提示词");
+    await expect(settings.value!.validate()).rejects.toThrow("生成结构预览");
   });
 });

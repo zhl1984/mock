@@ -103,7 +103,7 @@ export function readPointCloudQcMock(
 ): Promise<IQcComment[]> {
   return inDataset(dataset, async (key) => {
     const snapshot = (await readMockStorage(key, isSnapshot)) ?? { clips: {} };
-    if (!Object.hasOwn(snapshot.clips, clipId)) {
+    if (!Object.prototype.hasOwnProperty.call(snapshot.clips, clipId)) {
       snapshot.clips[clipId] = structuredClone(seed);
       await writeMockStorage(key, snapshot);
     }
@@ -137,7 +137,7 @@ export function clearPointCloudQcMock(
     const original = structuredClone(snapshot);
     clipIds.forEach((clipId) => {
       // 未打开的样本也保留固定历史；不依赖仍然存在标注对象。
-      if (!Object.hasOwn(snapshot.histories ?? {}, clipId)) {
+      if (!Object.prototype.hasOwnProperty.call(snapshot.histories ?? {}, clipId)) {
         snapshot.histories = {
           ...snapshot.histories,
           [clipId]: createPointCloudQcHistory(clipId),

@@ -34,7 +34,9 @@ const text = computed({
   },
 });
 const customized = computed(
-  () => key.value !== undefined && Object.hasOwn(prompts.value, key.value),
+  () =>
+    key.value !== undefined &&
+    Object.prototype.hasOwnProperty.call(prompts.value, key.value),
 );
 const invalid = computed(
   () =>

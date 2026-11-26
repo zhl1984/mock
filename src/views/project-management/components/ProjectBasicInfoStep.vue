@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import dayjs from "dayjs";
+import dayjs, { type Dayjs } from "dayjs";
 import {
   getScenarioDesignListApi,
   type ScenarioDesign,
@@ -169,6 +169,28 @@ function handleProjectTypeChange(option: ProjectTypeOption) {
   formRef.value?.clearValidate("projectType");
 }
 
+/** 将业务表单中的日期区间适配为 RangePicker 所需的二元组或 undefined。 */
+const pickerDateRange = computed<[string, string] | undefined>(() =>
+  form.dateRange.length === 2 && form.dateRange[0] && form.dateRange[1]
+    ? [form.dateRange[0], form.dateRange[1]]
+    : undefined,
+);
+
+/** 同步日期区间选择结果，清空时还原为空数组以触发必填校验。 */
+function handleDateRangeChange(
+  value: [string, string] | [Dayjs, Dayjs] | null,
+): void {
+  if (!value) {
+    form.dateRange = [];
+    return;
+  }
+  const [start, end] = value;
+  form.dateRange = [
+    typeof start === "string" ? start : start.format("YYYY-MM-DD"),
+    typeof end === "string" ? end : end.format("YYYY-MM-DD"),
+  ];
+}
+
 defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
 </script>
 
@@ -294,8 +316,9 @@ defineExpose<ProjectStepExpose<ProjectBasicInfoForm>>({ validate, getForm });
         required
       >
         <a-range-picker
-          v-model:value="form.dateRange"
+          :value="pickerDateRange"
           value-format="YYYY-MM-DD"
+          @update:value="handleDateRangeChange"
           format="YYYY-MM-DD"
           :show-time="false"
           class="basic-info-full"

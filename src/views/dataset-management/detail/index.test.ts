@@ -1,5 +1,5 @@
 import { createApp, nextTick, reactive } from "vue";
-import Antd from "ant-design-vue";
+import Antd, { message } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
@@ -25,6 +25,17 @@ const mocks = vi.hoisted(() => ({
   scenes: vi.fn(),
   breadcrumb: vi.fn(),
   routerPush: vi.fn(),
+  readAnnotationSettings: vi.fn(),
+  saveAnnotationSettings: vi.fn(),
+  startAnnotation: vi.fn(),
+}));
+vi.mock("@/api/prompt-templates", async (original) => ({
+  ...(await original<typeof import("@/api/prompt-templates")>()),
+  listDatasetPromptTemplates: async () => [{ id: "roads", name: "道路模板" }],
+  getDatasetAnnotationRun: async () => undefined,
+  getDatasetPromptSettings: mocks.readAnnotationSettings,
+  saveDatasetPromptSettings: mocks.saveAnnotationSettings,
+  submitDatasetAnnotation: mocks.startAnnotation,
 }));
 const route = reactive({
   params: { id: "920001" },
@@ -48,7 +59,8 @@ const searchState = reactive({
   state: { jobs: [] },
   refresh: mocks.refresh,
 });
-vi.mock("vue-router", () => ({
+vi.mock("vue-router", async (original) => ({
+  ...(await original<typeof import("vue-router")>()),
   useRoute: () => route,
   useRouter: () => ({ push: mocks.routerPush, hasRoute: () => true }),
 }));
@@ -96,6 +108,11 @@ async function mountPage() {
   return container;
 }
 beforeEach(() => {
+  mocks.readAnnotationSettings
+    .mockReset()
+    .mockResolvedValue({ enabled: false });
+  mocks.saveAnnotationSettings.mockReset().mockResolvedValue(undefined);
+  mocks.startAnnotation.mockReset().mockResolvedValue(undefined);
   mocks.published.mockReset().mockResolvedValue([]);
   route.params.id = "920001";
   route.meta.title = undefined;
@@ -162,6 +179,7 @@ beforeEach(() => {
     })),
   });
 });
+
 afterEach(() => {
   dispose();
   vi.clearAllMocks();
@@ -497,8 +515,9 @@ describe("数据集详情信息合并", () => {
     expect(page.textContent).not.toContain("数据集说明");
     expect(page.textContent).not.toContain("数据单元数");
     expect(page.textContent).toContain("1 / 11");
-    expect(page.textContent).toContain("生成检索");
+    expect(page.textContent).toContain("生成向量");
     expect(page.querySelector('[role="switch"]')).toBeNull();
+    expect(page.querySelector('[aria-label="设置多模态标注"]')).not.toBeNull();
   });
   it("一键启动缺失样本向量任务，不改自动策略并保留图片预览", async () => {
     const page = await mountPage();
@@ -567,6 +586,9 @@ describe("数据集详情信息合并", () => {
   });
   it("信息卡片合并后关联场景仍可修改并保存", async () => {
     const page = await mountPage();
+    expect(
+      page.querySelector('[aria-label="基本信息"] .ant-select'),
+    ).not.toBeNull();
     page
       .querySelector(".ant-select-selector")!
       .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -581,6 +603,79 @@ describe("数据集详情信息合并", () => {
     await vi.waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith(920001, { sceneIds: [1, 2] }),
     );
+  });
+  it("无需模板即可开始，失败可重试，完成后换模板可重新标注", async () => {
+    const page = await mountPage();
+    const start = page.querySelector<HTMLButtonElement>(
+      '[aria-label="开始多模态标注"]',
+    )!;
+    mocks.startAnnotation.mockResolvedValueOnce({
+      total: 11,
+      retry: false,
+      submittedAt: new Date().toISOString(),
+    });
+    start.click();
+    await vi.waitFor(() => expect(page.textContent).toContain("标注中"));
+    expect(mocks.startAnnotation).toHaveBeenCalledWith(920001, 11);
+    await vi.waitFor(() => expect(page.textContent).toContain("10 / 11失败"), {
+      timeout: 3000,
+    });
+    mocks.startAnnotation.mockResolvedValueOnce({
+      total: 11,
+      retry: true,
+      submittedAt: new Date(Date.now() - 3000).toISOString(),
+    });
+    page
+      .querySelector<HTMLButtonElement>('[aria-label="重试多模态标注"]')!
+      .click();
+    await vi.waitFor(() => expect(page.textContent).toContain("11 / 11已完成"));
+    expect(
+      page.querySelector<HTMLButtonElement>('[aria-label="开始多模态标注"]')!
+        .disabled,
+    ).toBe(true);
+    page
+      .querySelector<HTMLButtonElement>('[aria-label="设置多模态标注"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')).not.toBeNull(),
+    );
+    const dialog = document.querySelector('[role="dialog"]')!;
+    dialog
+      .querySelector(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('.ant-select-item-option[title="道路模板"]'),
+      ).not.toBeNull(),
+    );
+    document
+      .querySelector<HTMLElement>('.ant-select-item-option[title="道路模板"]')!
+      .click();
+    await nextTick();
+    [...dialog.querySelectorAll("button")]
+      .find((button) => button.textContent?.replace(/\s/g, "") === "确认")!
+      .click();
+    await vi.waitFor(() =>
+      expect(mocks.saveAnnotationSettings).toHaveBeenCalledWith(920001, {
+        enabled: true,
+        templateId: "roads",
+      }),
+    );
+    expect(mocks.startAnnotation).toHaveBeenCalledTimes(2);
+    const findStart = () =>
+      page.querySelector<HTMLButtonElement>('[aria-label="开始多模态标注"]')!;
+    await vi.waitFor(() => expect(findStart().disabled).toBe(false));
+    expect(page.textContent).toContain("11 / 11已完成");
+    mocks.startAnnotation.mockResolvedValueOnce({
+      total: 11,
+      retry: false,
+      submittedAt: new Date().toISOString(),
+      templateId: "roads",
+    });
+    findStart().click();
+    await vi.waitFor(() => expect(page.textContent).toContain("标注中"));
+    expect(mocks.startAnnotation).toHaveBeenCalledTimes(3);
+    message.destroy();
   });
   it("移除图库标题后仍按页替换样本并连续编号", async () => {
     mocks.samples.mockResolvedValueOnce({
@@ -630,7 +725,7 @@ describe("数据集详情信息合并", () => {
       container.remove();
     };
     await nextTick();
-    expect(container.textContent).toContain("自动生成检索向量");
+    expect(container.textContent).toContain("生成向量");
     expect(container.textContent).toContain("补建向量");
     container.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     await vi.waitFor(() =>
@@ -744,8 +839,9 @@ describe("数据集详情信息合并", () => {
     route.params.id = "101";
     datasetState.datasets[0]!.id = 101;
     const page = await mountPage();
+    expect(page.textContent).not.toContain("检索设置");
     expect(page.querySelector('[role="switch"]')).toBeNull();
-    expect(page.textContent).not.toContain("自动生成检索向量");
+    expect(page.textContent).not.toContain("生成向量");
     await vi.waitFor(() =>
       expect(mocks.samples).toHaveBeenCalledWith({
         datasetId: 101,

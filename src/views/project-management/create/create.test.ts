@@ -4,21 +4,39 @@ import {
 } from "@/test/mock-file-storage";
 import { createApp, h, nextTick, type SetupContext } from "vue";
 import Antd from "ant-design-vue";
+import { createPinia } from "pinia";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
-import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
+import {
+  MAIN_LAYOUT_BREADCRUMB,
+  type MainLayoutBreadcrumbSetter,
+} from "@/constants/inject";
+import { useUserStore } from "@/stores/user";
 import ProjectCreate from "./index.vue";
 import * as llmApi from "@/api/llm-image-project";
 import {
   getProjectDesignRows,
   getCreatedProjectDesignDetail,
+  deleteProjectDesign,
 } from "@/api/project-design";
+import {
+  deletePromptTemplate,
+  savePromptTemplate,
+  type PromptTemplate,
+} from "@/api/prompt-templates";
 
 const { push, validate, formMode } = vi.hoisted(() => ({
-  formMode: { llm: false, video: false, invalidReviewPercent: false },
+  formMode: {
+    llm: false,
+    video: false,
+    invalidReviewPercent: false,
+    template: undefined as PromptTemplate | undefined,
+  },
   push: vi.fn(),
   validate: vi.fn(),
 }));
+const breadcrumbs = vi.fn<MainLayoutBreadcrumbSetter>();
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>();
@@ -32,8 +50,8 @@ function exposeStep(expose: SetupContext["expose"], getForm: () => object) {
 
 vi.mock("../components/ProjectBasicInfoStep.vue", () => ({
   default: {
-    setup(_props: unknown, { expose }: SetupContext) {
-      return exposeStep(expose, () => ({
+    setup(_props: unknown, { expose, slots }: SetupContext) {
+      exposeStep(expose, () => ({
         projectName: "新项目",
         sceneType: "医学影像",
         projectDesc: "说明",
@@ -41,6 +59,7 @@ vi.mock("../components/ProjectBasicInfoStep.vue", () => ({
         projectTypeCategory: formMode.llm ? "large-model" : "image",
         projectType: formMode.llm ? "llm-image-annotation" : "image-2d",
       }));
+      return () => h("div", slots["llm-prompt"]?.());
     },
   },
 }));
@@ -87,11 +106,19 @@ vi.mock("../components/LlmImageSettings.vue", async () => {
   return {
     default: {
       setup(_props: unknown, { expose }: SetupContext) {
-        return exposeStep(expose, () => ({
-          ...createDefaultLlmConfig(),
-          modelId: "design-vision",
-          modelName: "视觉模型设计样例",
-        }));
+        expose({
+          validate,
+          getForm: () => ({
+            ...createDefaultLlmConfig(),
+            modelId: "design-vision",
+            modelName: "视觉模型设计样例",
+          }),
+          getPromptSnapshot: () => {
+            const { id, name, prompt } = formMode.template!;
+            return { prompt, promptTemplate: { id, name } };
+          },
+        });
+        return () => h("div");
       },
     },
   };
@@ -171,7 +198,13 @@ function mountPage(): HTMLElement {
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp(ProjectCreate);
-  app.use(i18n).use(Antd).provide(MAIN_LAYOUT_BREADCRUMB, vi.fn());
+  const pinia = createPinia();
+  app
+    .use(i18n)
+    .use(Antd)
+    .use(pinia)
+    .provide(MAIN_LAYOUT_BREADCRUMB, breadcrumbs);
+  useUserStore(pinia).setLocalDesignAdmin();
   app.mount(container);
   dispose = () => {
     app.unmount();
@@ -197,11 +230,12 @@ beforeEach(() => {
   formMode.invalidReviewPercent = false;
   validate.mockResolvedValue(undefined);
   Element.prototype.scrollIntoView = vi.fn();
+  formMode.template = undefined;
 });
 afterEach(() => dispose());
 
 describe("新建项目二级页面", () => {
-  it("按最新业务顺序展示六个区域", () => {
+  it("按最新业务顺序展示六个区域", async () => {
     const page = mountPage();
     const text = page.textContent ?? "";
     const headings = [
@@ -218,6 +252,21 @@ describe("新建项目二级页面", () => {
         index === 0 ? -1 : text.indexOf(headings[index - 1]);
       expect(text.indexOf(heading)).toBeGreaterThan(previousIndex);
     });
+    const path = "/project-management/create";
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path, component: ProjectCreate }],
+    });
+    await router.push(path);
+    expect(
+      breadcrumbs.mock.calls[0]?.[0](
+        [{ path, title: "新建项目" }],
+        router.currentRoute.value,
+      ),
+    ).toEqual([
+      { path: "/project-management", title: "项目管理" },
+      { path: "/project-management/create", title: "新建项目" },
+    ]);
   });
 
   it("校验失败保留页面并阻止完成", async () => {
@@ -257,6 +306,12 @@ describe("新建项目二级页面", () => {
   it("大模型保存实际数据集样本和质检配置且立即初始化试标", async () => {
     formMode.llm = true;
     const page = mountPage();
+    const template = (formMode.template = await savePromptTemplate({
+      name: "作业模板",
+      types: ["objectDetection"],
+      prompt: "  原正文\n",
+      description: "",
+    }));
     button(page, "确认").click();
     await vi.waitFor(() =>
       expect(push).toHaveBeenCalledWith({ name: "project-management" }),
@@ -266,6 +321,8 @@ describe("新建项目二级页面", () => {
     )!;
     const detail = await getCreatedProjectDesignDetail(created.projectCode);
     expect(detail?.llmImage).toMatchObject({
+      prompt: template.prompt,
+      promptTemplate: { id: template.id, name: template.name },
       levelCount: 2,
       reviewPercent: 30,
       reviewPercents: [30, 100],
@@ -285,12 +342,52 @@ describe("新建项目二级页面", () => {
     const execution = await getLlmProject(created.projectCode);
     expect(execution?.tasks[0]?.samples[0]?.id).toBe("42");
     expect(execution?.tasks[0]?.status).toBe("review");
+    await expect(deletePromptTemplate(template.id)).rejects.toThrow(
+      "被大模型图像标注项目关联",
+    );
+    await savePromptTemplate({ ...template, prompt: "新正文" }, template.id);
+    expect((await getLlmProject(created.projectCode))?.config.prompt).toBe(
+      template.prompt,
+    );
+    expect(
+      (await getCreatedProjectDesignDetail(created.projectCode))?.llmImage
+        ?.prompt,
+    ).toBe(template.prompt);
+    await deleteProjectDesign(created.projectCode);
+    await expect(deletePromptTemplate(template.id)).resolves.toBeUndefined();
+  });
+
+  it("模板正文在最后提交前已修改时不会创建项目", async () => {
+    formMode.llm = true;
+    const page = mountPage();
+    const template = (formMode.template = await savePromptTemplate({
+      name: "待复核模板",
+      types: ["objectDetection"],
+      prompt: "旧正文",
+      description: "",
+    }));
+    await savePromptTemplate({ ...template, prompt: "新正文" }, template.id);
+    button(page, "确认").click();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("预览已失效"),
+    );
+    expect(
+      (await getProjectDesignRows()).some(
+        (item) => item.projectName === "新项目",
+      ),
+    ).toBe(false);
   });
 
   it("视频输入由数据集决定，保留上传阶段生成的所有帧及时间戳", async () => {
     formMode.llm = true;
     formMode.video = true;
     const page = mountPage();
+    formMode.template = await savePromptTemplate({
+      name: "视频模板",
+      types: ["imageDescription"],
+      prompt: "视频标注",
+      description: "",
+    });
     button(page, "确认").click();
     await vi.waitFor(() =>
       expect(push).toHaveBeenCalledWith({ name: "project-management" }),
@@ -311,6 +408,12 @@ describe("新建项目二级页面", () => {
     formMode.llm = true;
     formMode.invalidReviewPercent = true;
     const page = mountPage();
+    formMode.template = await savePromptTemplate({
+      name: "质检模板",
+      types: ["objectDetection"],
+      prompt: "图像标注",
+      description: "",
+    });
     button(page, "确认").click();
     await flush();
     await flush();
@@ -328,6 +431,12 @@ describe("新建项目二级页面", () => {
       .spyOn(llmApi, "getLlmProject")
       .mockRejectedValueOnce(new Error("任务写入失败"));
     const page = mountPage();
+    formMode.template = await savePromptTemplate({
+      name: "试标模板",
+      types: ["objectDetection"],
+      prompt: "试标正文",
+      description: "",
+    });
     button(page, "确认").click();
     await vi.waitFor(() => expect(initialize).toHaveBeenCalledTimes(1));
     await flush();

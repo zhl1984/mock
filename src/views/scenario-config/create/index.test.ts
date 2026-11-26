@@ -3,6 +3,13 @@ import { createApp, nextTick } from "vue";
 import Antd, { message } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
+import { createPinia } from "pinia";
+import { useUserStore } from "@/stores/user";
+import {
+  deletePromptTemplate,
+  loadScenePromptLibrary,
+  saveScenePromptBinding,
+} from "@/api/prompt-templates";
 import FormPageShell from "@/components/Form/FormPageShell.vue";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import { getScenarioDesignListApi } from "@/api/scenario-design";
@@ -23,16 +30,6 @@ vi.mock("vue-router", async (importOriginal) => ({
   useRouter: () => ({ push }),
   useRoute: () => route,
 }));
-vi.mock("@/views/search-settings/useSearchSettingsAccess", async () => {
-  const { ref } = await import("vue");
-  return {
-    useSearchSettingsAccess: () => ({
-      admin: ref(true),
-      role: ref("R0"),
-      permissions: ref(["search-settings"]),
-    }),
-  };
-});
 let dispose = () => {};
 
 useMockFileStorage();
@@ -57,7 +54,7 @@ beforeEach(() => {
   });
 });
 
-it("编辑场景回填既有提示词，清空后只移除当前场景的覆盖", async () => {
+it("编辑场景只回填模板名称，迁移保留原文且可解绑", async () => {
   const { settings } = await loadSearchState();
   await saveSettings("R0", {
     ...settings,
@@ -65,7 +62,7 @@ it("编辑场景回填既有提示词，清空后只移除当前场景的覆盖"
       enabled: true,
       endpoint: "https://example.test/api",
       model: "visual",
-      scenePrompts: { "1": "原提示词", "2": "另一场景提示词" },
+      scenePrompts: { "1": "原提示词\n第二行", "2": "另一场景提示词" },
     },
   });
   Object.assign(route, {
@@ -77,16 +74,22 @@ it("编辑场景回填既有提示词，清空后只移除当前场景的覆盖"
     (scene) => scene.id === 1,
   );
   const page = mountPage();
-  await vi.waitFor(() =>
-    expect(page.querySelector("textarea")?.value).toBe("原提示词"),
-  );
+  await vi.waitFor(() => expect(page.querySelector("textarea")).not.toBeNull());
+  const first = await loadScenePromptLibrary();
+  const id = first.sceneBindings[1]!;
+  const template = first.templates.find((item) => item.id === id)!;
+  expect(template.prompt).toBe("原提示词\n第二行");
+  expect(first.templates).toHaveLength(2);
+  await vi.waitFor(() => expect(page.textContent).toContain(template.name));
+  expect(
+    Array.from(page.querySelectorAll("textarea"), (item) => item.value),
+  ).toEqual([original?.description]);
+  await expect(deletePromptTemplate(id)).rejects.toThrow("请解绑");
+  expect(await loadScenePromptLibrary()).toEqual(first);
   const input = page.querySelector<HTMLInputElement>("input")!;
-  const prompt = page.querySelector("textarea")!;
   expect(input.value).toBe(original?.name);
   input.value = "调整后的场景";
   input.dispatchEvent(new Event("input", { bubbles: true }));
-  prompt.value = "";
-  prompt.dispatchEvent(new Event("input", { bubbles: true }));
   await nextTick();
   page.querySelector<HTMLButtonElement>("button")!.click();
   await vi.waitFor(() =>
@@ -95,9 +98,12 @@ it("编辑场景回填既有提示词，清空后只移除当前场景的覆盖"
   expect(
     (await getScenarioDesignListApi()).find((scene) => scene.id === 1),
   ).toEqual({ ...original, name: "调整后的场景" });
-  expect((await loadSearchState()).settings.multimodal?.scenePrompts).toEqual({
-    "2": "另一场景提示词",
-  });
+  expect((await loadScenePromptLibrary()).sceneBindings[1]).toBe(id);
+  await saveScenePromptBinding(1);
+  await deletePromptTemplate(id);
+  const second = await loadScenePromptLibrary();
+  expect(second.sceneBindings).toEqual({ "2": first.sceneBindings[2] });
+  expect(second.templates).toHaveLength(1);
 });
 
 afterEach(() => {
@@ -110,7 +116,9 @@ function mountPage(): HTMLElement {
   const root = document.createElement("div");
   document.body.append(root);
   const app = createApp(ScenarioCreate);
-  app.use(Antd).use(i18n);
+  const pinia = createPinia();
+  app.use(Antd).use(i18n).use(pinia);
+  useUserStore(pinia).setLocalDesignAdmin();
   app.component("DmAppFormPageShell", FormPageShell);
   app.provide(MAIN_LAYOUT_BREADCRUMB, () => {});
   app.mount(root);
@@ -125,6 +133,7 @@ describe("新增场景", () => {
   it("空名称显示字段错误且不会创建场景", async () => {
     const before = await getScenarioDesignListApi();
     const page = mountPage();
+    await vi.waitFor(() => expect(page.querySelector("input")).not.toBeNull());
     page.querySelector<HTMLButtonElement>("button")!.click();
     await vi.waitFor(() =>
       expect(page.textContent).toContain("请输入场景名称"),
@@ -134,6 +143,7 @@ describe("新增场景", () => {
 
   it("只填写名称即可创建场景，不再要求旧配置", async () => {
     const page = mountPage();
+    await vi.waitFor(() => expect(page.querySelector("input")).not.toBeNull());
     const input = page.querySelector<HTMLInputElement>("input")!;
     input.value = "表单验收场景";
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -154,6 +164,7 @@ describe("新增场景", () => {
   it("取消已填写的草稿不会保存", async () => {
     const before = await getScenarioDesignListApi();
     const page = mountPage();
+    await vi.waitFor(() => expect(page.querySelector("input")).not.toBeNull());
     const input = page.querySelector<HTMLInputElement>("input")!;
     input.value = "未提交草稿";
     input.dispatchEvent(new Event("input", { bubbles: true }));

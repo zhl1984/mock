@@ -52,6 +52,14 @@ const canSave = computed(
     (vectorEnabled.value || rerankEnabled.value),
 );
 
+/** 同步数字输入项，将清空状态统一保存为 null。 */
+function handleNumberDraftChange(
+  field: "historyDays" | "threshold" | "rerankThreshold",
+  value: string | number | null,
+): void {
+  draft.value[field] = typeof value === "number" ? value : null;
+}
+
 /** Load saved values, including values retained while a model is disabled. */
 async function load() {
   loading.value = true;
@@ -119,7 +127,7 @@ onMounted(load);
           </h2>
           <a-form-item :label="tr('retention')" :required="vectorEnabled">
             <a-input-number
-              v-model:value="draft.historyDays"
+              :value="draft.historyDays ?? undefined"
               class="sset-number"
               size="large"
               :min="1"
@@ -127,6 +135,7 @@ onMounted(load);
               :precision="0"
               :disabled="vectorDisabled"
               :aria-label="tr('retention')"
+              @update:value="handleNumberDraftChange('historyDays', $event)"
             />
           </a-form-item>
         </div>
@@ -136,7 +145,7 @@ onMounted(load);
           </h2>
           <a-form-item :label="tr('vectorScore')" :required="vectorEnabled">
             <a-input-number
-              v-model:value="draft.threshold"
+              :value="draft.threshold ?? undefined"
               class="sset-number"
               size="large"
               :min="0"
@@ -145,6 +154,7 @@ onMounted(load);
               :precision="2"
               :disabled="vectorDisabled"
               :aria-label="tr('vectorScore')"
+              @update:value="handleNumberDraftChange('threshold', $event)"
             />
           </a-form-item>
           <a-form-item class="sset-switch" :label="tr('suppress')">
@@ -161,7 +171,7 @@ onMounted(load);
           </h2>
           <a-form-item :label="tr('rerankThreshold')" :required="rerankEnabled">
             <a-input-number
-              v-model:value="draft.rerankThreshold"
+              :value="draft.rerankThreshold ?? undefined"
               class="sset-number"
               size="large"
               :min="0"
@@ -170,6 +180,9 @@ onMounted(load);
               :precision="2"
               :disabled="rerankDisabled"
               :aria-label="tr('rerankThreshold')"
+              @update:value="
+                handleNumberDraftChange('rerankThreshold', $event)
+              "
             />
           </a-form-item>
           <a-form-item :label="tr('rerankLimit')" :required="rerankEnabled">

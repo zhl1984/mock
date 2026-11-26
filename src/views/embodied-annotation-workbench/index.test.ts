@@ -208,14 +208,26 @@ describe("具身智能完整工作台", () => {
     await nextTick();
     await vi.waitFor(() =>
       expect(document.body.querySelector(".ant-modal-title")?.textContent).toBe(
-        "驳回原因",
+        "确认",
       ),
     );
-    const cancel = [
-      ...document.body.querySelectorAll<HTMLButtonElement>(".ant-modal button"),
-    ].find((button) => button.textContent?.replace(/\s/g, "") === "取消")!;
-    cancel.click();
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain("确定驳回当前样本吗？");
+    expect(dialog.querySelector("textarea, input[type=radio]")).toBeNull();
+    const action = (label: string) =>
+      [...dialog.querySelectorAll("button")].find(
+        (button) => button.textContent?.replace(/\s/g, "") === label,
+      )!;
+    action("取消").click();
     await nextTick();
+    expect(document.body.textContent).not.toContain("样本已驳回");
+    click(container, "驳回");
+    await nextTick();
+    action("确认").click();
+    await nextTick();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("样本已驳回"),
+    );
     await inspectorTab(container, "审核批注");
     click(container, "样本批注");
     await nextTick();

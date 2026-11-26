@@ -222,7 +222,12 @@ describe("getGroupedMenus", () => {
       groups
         .find((group) => group.permissionKey === "configuration-management")
         ?.children.map((item) => item.permissionKey),
-    ).toEqual(["label-management", "rule-center", "quality-plan"]);
+    ).toEqual([
+      "label-management",
+      "prompt-templates",
+      "rule-center",
+      "quality-plan",
+    ]);
     for (const name of ["label-management-detail", "label-management-edit"]) {
       expect(
         permitted.find((route) => route.name === name)?.meta,

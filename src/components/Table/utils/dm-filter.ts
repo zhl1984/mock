@@ -18,6 +18,11 @@ export function matchesDmFilter(
   const currentInput = input[0];
   if (isEmptyFilterInput(currentInput, filter.type)) return true;
   if (filter.type === "enum") {
+    // Multi-valued cells match any selected option, without changing scalar filtering.
+    if (Array.isArray(value) && Array.isArray(currentInput))
+      return value.some((item: unknown) =>
+        currentInput.some((option) => option === item),
+      );
     return (filter.multiple ?? true)
       ? Array.isArray(currentInput) && currentInput.includes(value as never)
       : !Array.isArray(currentInput) && value === currentInput;

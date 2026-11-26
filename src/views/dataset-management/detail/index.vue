@@ -15,8 +15,12 @@ import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 
 import { getDatasetSamplesApi, type DatasetSample } from "@/api/dataset";
-import { updateLlmDemoScenes } from "@/api/dataset-catalog";
-import { getSearchScenes } from "@/api/semantic-search";
+import {
+  updateLlmDemoScenes,
+  updateReferenceSettings,
+} from "@/api/dataset-catalog";
+import { updateUnifiedImportSettings } from "@/api/dataset-import-design";
+import { getSearchScenes, updateDataset } from "@/api/semantic-search";
 import {
   LLM_DEMO_DATASET_ID,
   LLM_VIDEO_DEMO_DATASET_ID,
@@ -25,7 +29,10 @@ import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
 import { useDatasetStore } from "@/stores/dataset";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { formatDateTime } from "@/utils/format";
-import { formatDatasetType } from "@/views/dataset-management/utils";
+import {
+  formatDatasetType,
+  isImageDatasetType,
+} from "@/views/dataset-management/utils";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -36,6 +43,7 @@ import DatasetAnnotationResults from "./components/DatasetAnnotationResults.vue"
 import DatasetResultOverlay from "./components/DatasetResultOverlay.vue";
 import DatasetImageInformation from "./components/DatasetImageInformation.vue";
 import DatasetSampleCard from "./components/DatasetSampleCard.vue";
+import DatasetAnnotationActions from "./components/DatasetAnnotationActions.vue";
 import { resolveSampleImageUrl } from "./utils";
 
 const { t } = useI18n();
@@ -68,32 +76,6 @@ const detail = computed(() => {
     datasetStore.datasets.find((item) => item.id === datasetId.value) ?? null
   );
 });
-const canEditDemoScenes = computed(
-  () => detail.value?.id === LLM_DEMO_DATASET_ID,
-);
-
-/** 多选提交后刷新已保存的目录，失败时仍回显原场景。 */
-async function handleDemoScenesChange(value: unknown): Promise<void> {
-  if (savingScenes.value || !scenesReady.value || !canEditDemoScenes.value)
-    return;
-  if (
-    !Array.isArray(value) ||
-    !value.every(
-      (id): id is number =>
-        typeof id === "number" && Number.isSafeInteger(id) && id > 0,
-    )
-  )
-    return;
-  savingScenes.value = true;
-  try {
-    await updateLlmDemoScenes(value);
-    await datasetStore.refreshCatalog();
-  } catch {
-    message.error(t("semanticSearch.failed"));
-  } finally {
-    savingScenes.value = false;
-  }
-}
 
 // 设计来源只回显其元数据，不向生产样本接口请求本地设计ID。
 const importDesign = computed(() =>
@@ -117,6 +99,72 @@ const hasSearchSettings = computed(() =>
         (importDesign.value || (datasetId.value && datasetId.value >= 910001))),
   ),
 );
+const annotationAvailable = computed(
+  () => detail.value != null && isImageDatasetType(detail.value.dataType),
+);
+const hasProcessing = computed(
+  () => hasSearchSettings.value || annotationAvailable.value,
+);
+const sceneSource = computed(() => {
+  if (detail.value?.id === LLM_DEMO_DATASET_ID)
+    return { kind: "demo", sceneIds: detail.value.sceneIds ?? [] } as const;
+  const copy = referenceCopy.value?.search ?? referenceCopy.value?.importDesign;
+  if (copy) return { kind: "copy", sceneIds: copy.sceneIds } as const;
+  if (importDesign.value)
+    return { kind: "import", sceneIds: importDesign.value.sceneIds } as const;
+  if (!hasSearchSettings.value) return undefined;
+  const search = searchStore.datasets.find(
+    (item) => item.id === datasetId.value,
+  );
+  return search && ({ kind: "search", sceneIds: search.sceneIds } as const);
+});
+const sceneSelectId = computed(() =>
+  sceneSource.value?.kind === "demo"
+    ? "demo-dataset-scenes"
+    : `dataset-scenes-${datasetId.value}`,
+);
+
+/** 关联场景随原有记录保存，引用副本不修改原数据集。 */
+async function handleScenesChange(value: unknown): Promise<void> {
+  const id = datasetId.value;
+  const source = sceneSource.value;
+  if (
+    !id ||
+    !source ||
+    savingScenes.value ||
+    !scenesReady.value ||
+    !Array.isArray(value) ||
+    !value.every(
+      (item): item is number =>
+        typeof item === "number" && Number.isSafeInteger(item) && item > 0,
+    )
+  )
+    return;
+  savingScenes.value = true;
+  try {
+    switch (source.kind) {
+      case "demo":
+        await updateLlmDemoScenes(value);
+        await datasetStore.refreshCatalog();
+        break;
+      case "copy":
+        await updateReferenceSettings(id, { sceneIds: value });
+        await datasetStore.refreshCatalog();
+        break;
+      case "import":
+        await updateUnifiedImportSettings(id, { sceneIds: value });
+        await datasetStore.refreshImportDesignRecords();
+        break;
+      case "search":
+        await updateDataset(id, { sceneIds: value });
+        await searchStore.refresh();
+    }
+  } catch {
+    message.error(t("semanticSearch.failed"));
+  } finally {
+    savingScenes.value = false;
+  }
+}
 const samples = ref<DatasetSample[]>([]);
 const samplePage = ref(0);
 const samplePageSize = ref(TABLE_PAGE_SIZE);
@@ -189,6 +237,14 @@ const basicItems = computed(() => {
   const dataset = detail.value;
   const extra = importDesign.value;
   return [
+    {
+      key: "dataType",
+      label: t("datasetManagement.detail.dataType"),
+      value: formatDatasetType(dataset?.dataType),
+    },
+    ...(sceneSource.value
+      ? [{ key: "scenes", label: t("semanticSearch.scenes"), value: "" }]
+      : []),
     ...(extra
       ? [
           {
@@ -217,11 +273,6 @@ const basicItems = computed(() => {
           },
         ]
       : []),
-    {
-      key: "dataType",
-      label: t("datasetManagement.detail.dataType"),
-      value: formatDatasetType(dataset?.dataType),
-    },
     {
       key: "description",
       label: t("datasetManagement.detail.description"),
@@ -271,7 +322,7 @@ async function loadBasicInfo(): Promise<void> {
     route.meta.title = t("navigation.pages.datasetDetail");
   }
   // 即使用户已清空关联，仍加载场景列表，保留重新选择的入口。
-  if (canEditDemoScenes.value) {
+  if (hasSearchSettings.value || sceneSource.value) {
     scenesReady.value = false;
     try {
       associatedScenes.value = await getSearchScenes();
@@ -451,48 +502,53 @@ watch(datasetId, () => {
         <div
           class="dd-information-groups"
           :class="{
-            'dd-information-groups--with-settings': hasSearchSettings,
+            'dd-information-groups--with-settings': hasProcessing,
           }"
         >
           <section :aria-label="t('datasetManagement.detail.basicInfo')">
-            <h2 class="font-md font-bold m-0 m-b-16">
+            <h2
+              class="font-md font-bold m-0"
+              :class="sceneSource ? 'm-b-8' : 'm-b-16'"
+            >
               {{ t("datasetManagement.detail.basicInfo") }}
             </h2>
-            <div class="dd-basic-grid">
-              <div
-                v-if="canEditDemoScenes"
-                class="dd-basic-item dd-demo-scenes"
-              >
-                <label
-                  for="demo-dataset-scenes"
-                  class="dd-basic-label font-base"
-                  >{{ t("semanticSearch.scenes") }}</label
-                >
-                <a-select
-                  id="demo-dataset-scenes"
-                  class="dd-demo-scene-select"
-                  :value="detail?.sceneIds ?? []"
-                  mode="multiple"
-                  allow-clear
-                  max-tag-count="responsive"
-                  :options="sceneOptions"
-                  :disabled="!scenesReady || savingScenes"
-                  :placeholder="t('semanticSearch.selectScene')"
-                  @change="handleDemoScenesChange"
-                />
-              </div>
+            <div
+              class="dd-basic-grid"
+              :class="{ 'dd-basic-grid--with-scenes': sceneSource }"
+            >
               <div
                 v-for="item in basicItems"
                 :key="item.key"
                 class="dd-basic-item"
               >
-                <span class="dd-basic-label font-base">{{ item.label }}</span>
-                <span class="dd-basic-value font-base">{{ item.value }}</span>
+                <template v-if="item.key === 'scenes' && sceneSource">
+                  <label
+                    :for="sceneSelectId"
+                    class="dd-basic-label font-base"
+                    >{{ item.label }}</label
+                  >
+                  <a-select
+                    :id="sceneSelectId"
+                    class="dd-scene-select"
+                    :value="sceneSource.sceneIds"
+                    mode="multiple"
+                    allow-clear
+                    max-tag-count="responsive"
+                    :options="sceneOptions"
+                    :disabled="!scenesReady || savingScenes"
+                    :placeholder="t('semanticSearch.selectScene')"
+                    @change="handleScenesChange"
+                  />
+                </template>
+                <template v-else>
+                  <span class="dd-basic-label font-base">{{ item.label }}</span>
+                  <span class="dd-basic-value font-base">{{ item.value }}</span>
+                </template>
               </div>
             </div>
           </section>
           <section
-            v-if="hasSearchSettings"
+            v-if="hasProcessing"
             :aria-label="t('datasetImport.retrievalSettings')"
           >
             <h2 class="font-md font-bold m-0 m-b-16">
@@ -516,9 +572,16 @@ watch(datasetId, () => {
               embedded
             />
             <DatasetSearchSettings
-              v-else-if="datasetId"
+              v-else-if="hasSearchSettings && datasetId"
               :dataset-id="datasetId"
               embedded
+            />
+            <DatasetAnnotationActions
+              v-if="annotationAvailable && datasetId"
+              :key="datasetId"
+              :dataset-id="datasetId"
+              :total="detail?.itemCount ?? 0"
+              :class="{ 'm-t-12': hasSearchSettings }"
             />
           </section>
         </div>
@@ -732,13 +795,17 @@ watch(datasetId, () => {
   color: var(--dm-text-3);
 }
 
-.dd-demo-scenes {
-  grid-column: 1 / -1;
+.dd-basic-grid--with-scenes {
+  grid-auto-rows: minmax(32px, auto);
+  row-gap: 0;
+}
+
+.dd-basic-grid--with-scenes .dd-basic-item {
   align-items: center;
 }
 
-.dd-demo-scene-select {
-  width: 400px;
+.dd-scene-select {
+  width: 200px;
   min-width: 0;
 }
 

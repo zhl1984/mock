@@ -29,6 +29,16 @@
 }
 
 // 管理列表按分组页统一尺寸，仅影响显式启用的列表卡片。
+.management-list-card {
+  // 以完整列表内容区为基准，目录有分类栏时可以少排一列。
+  --dm-management-card-gap: 16px;
+  --dm-management-card-width: max(
+    220px,
+    calc((100cqw - 3 * var(--dm-management-card-gap)) / 4)
+  );
+  --dm-management-card-min-height: 214px;
+}
+
 .management-list-card.ant-card > .ant-card-body {
   padding: 20px;
 }

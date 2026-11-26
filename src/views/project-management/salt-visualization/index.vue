@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowLeftOutlined } from "@ant-design/icons-vue";
-import { getProjectDetailApi } from "@/api/project";
 import {
   getSaltVisualizationApi,
   type SaltVisualization,

@@ -208,4 +208,5 @@ export interface RerankTask {
   revision: string;
   threshold: number | null;
   error?: string;
+  annotationPromptVersion?: string | null;
 }

@@ -131,6 +131,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         children: [],
       },
       {
+        menuName: "提示词模板",
+        menuType: 2,
+        permissionKey: "prompt-templates",
+        children: [],
+      },
+      {
         menuName: "规则管理",
         menuType: 2,
         permissionKey: "rule-center",
@@ -181,7 +187,7 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         children: [],
       },
       {
-        menuName: "数据集管理",
+        menuName: "数据集",
         menuType: 2,
         permissionKey: "platform-datasets",
         children: [],
@@ -190,6 +196,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         menuName: "模型管理",
         menuType: 2,
         permissionKey: "model-config",
+        children: [],
+      },
+      {
+        menuName: "工作流",
+        menuType: 2,
+        permissionKey: "ops-workflows",
         children: [],
       },
     ],

@@ -141,7 +141,11 @@ function handleTagInput(event: Event): void {
   )
     return;
   const key = target.dataset.tag;
-  if (key === undefined || !Object.hasOwn(result.value.tags, key)) return;
+  if (
+    key === undefined ||
+    !Object.prototype.hasOwnProperty.call(result.value.tags, key)
+  )
+    return;
   tagDrafts.value[key] = target.value;
   changed.add(`tag:${key}`);
   emit("dirty");

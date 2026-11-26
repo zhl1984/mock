@@ -45,6 +45,7 @@ const { t } = useI18n({
   messages: { "zh-CN": { llmImageForm } },
 });
 const llmSettingsRef = ref<InstanceType<typeof LlmImageSettings>>();
+const llmPromptRef = ref<InstanceType<typeof LlmImageSettings>>();
 // 已有项目回显提示词快照；新建项目留空，避免把范例当成用户输入。
 const llmConfig = ref<LlmImageConfig>(
   props.snapshot?.llmImage
@@ -110,7 +111,10 @@ if (props.snapshot && isLlmImage.value)
 
 /** 分页冻结所选数据集的实际成员与尺寸，禁止借用其他设计素材补足数量。 */
 async function collectLlmConfig(): Promise<LlmImageConfig> {
-  const config = llmSettingsRef.value!.getForm();
+  const config = {
+    ...llmSettingsRef.value!.getForm(),
+    ...llmPromptRef.value!.getPromptSnapshot(),
+  };
   const samples: LlmInputSample[] = [];
   const ids = new Set<string>();
   // 数据集类型决定输入方式，忽略旧项目表单中的手动选择。
@@ -285,6 +289,7 @@ async function handleCreate(): Promise<void> {
         qualityPlanRef.value,
         membersRef.value,
         isLlmImage.value ? llmSettingsRef.value : iterationRef.value,
+        ...(isLlmImage.value ? [llmPromptRef.value] : []),
       ];
   try {
     for (let index = 0; index < sections.length; index += 1) {
@@ -414,6 +419,7 @@ async function handleCreate(): Promise<void> {
         >
           <template v-if="isLlmImage" #llm-prompt>
             <LlmImageSettings
+              ref="llmPromptRef"
               v-model="llmConfig"
               :mode="mode"
               section="prompt"

@@ -44,7 +44,7 @@ export function dicomPixels(buffer: ArrayBuffer): ImageData {
     if (group === 2 && tag === 0x10) {
       const syntax = decode
         .decode(bytes.subarray(start, start + size))
-        .replaceAll("\0", "")
+        .replace(/\0/g, "")
         .trim();
       if (syntax !== "1.2.840.10008.1.2" && syntax !== "1.2.840.10008.1.2.1")
         throw new Error("DICOM transfer syntax");
