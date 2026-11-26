@@ -1,4 +1,5 @@
 ﻿<script setup lang="ts">
+import { generateId } from "@/utils/id";
 import {
   computed,
   onBeforeUnmount,
@@ -296,7 +297,7 @@ function handleSaveEdit() {
     return;
   }
   const item: Annotation = {
-    annotationId: editId.value || crypto.randomUUID(),
+    annotationId: editId.value || generateId(),
     name: name.value.trim(),
     label: label.value,
     note: note.value,

@@ -7,7 +7,6 @@ interface SdkBuildDefinition {
   entry: string;
   globalName: string;
   filePrefix: string;
-  useVue: boolean;
 }
 
 /** 各 SDK 仅维护入口和发布差异，通用构建逻辑由下方统一处理。 */

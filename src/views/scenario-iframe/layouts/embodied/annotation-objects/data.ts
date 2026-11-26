@@ -1,3 +1,4 @@
+import { generateId } from "@/utils/id";
 import type { ScenarioIframeLabel } from "@/views/scenario-iframe/api";
 import utils from "@/utils";
 import type {
@@ -318,7 +319,7 @@ export class AnnotationObjects {
       this.relationIndex = null;
       this.objects = this.objects.map((item) =>
         item.key === key
-          ? { ...item, trackId: crypto.randomUUID(), relationRootId: null }
+          ? { ...item, trackId: generateId(), relationRootId: null }
           : item,
       );
       return true;
@@ -329,7 +330,7 @@ export class AnnotationObjects {
     // 重复选择已有根不再次覆盖当前对象的独立属性编辑。
     if (relations.rootKey(key) === target.key) return true;
     const moving = new Set(relations.movingKeys(key));
-    const trackId = target.trackId ?? crypto.randomUUID();
+    const trackId = target.trackId ?? generateId();
     this.objects = this.objects.map((item) =>
       moving.has(item.key) || relations.rootKey(item.key) === target.key
         ? {
