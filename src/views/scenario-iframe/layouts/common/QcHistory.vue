@@ -622,7 +622,7 @@ function handleSampleComment() {
 /* 搜索框吃掉剩余宽度，筛选按钮靠右，其右边框距工具栏右边 12px。 */
 .qch-search {
   width: auto;
-  height: 36px;
+  height: 32px;
   flex: 1 1 auto;
   min-width: 0;
   border-radius: 3px;
@@ -634,9 +634,9 @@ function handleSampleComment() {
 }
 
 .qch-filter-button {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   padding: 0;
   font-size: 0.16rem;
   border-radius: 3px;

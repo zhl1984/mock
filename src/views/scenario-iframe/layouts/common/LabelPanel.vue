@@ -496,7 +496,7 @@ function handleFilter() {
 :where(.scenario-label-panel:not(.scenario-label-panel--compact)) .slp-search {
   /* 搜索框吸收剩余宽度，避免固定宽度在 308px 面板内撑出横向滚动。 */
   min-width: 0;
-  height: 36px;
+  height: 32px;
   width: auto;
   flex: 1 1 auto;
   border-radius: 3px;
@@ -508,9 +508,9 @@ function handleFilter() {
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
   .slp-filter-button {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   padding: 0;
   font-size: 0.16rem;
   border-radius: 3px;
