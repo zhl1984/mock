@@ -4,7 +4,7 @@
 
 | 选项                | 默认值   | 用途                                                       |
 | ------------------- | -------- | ---------------------------------------------------------- |
-| params              | 当前 URL | taskId、itemId、mode、taskMode、itemMode；显式配置覆盖 URL |
+| params              | 当前 URL | taskId、itemId、taskMode、itemMode；显式配置覆盖 URL |
 | log                 | true     | 日志，不控制请求发送                                       |
 | context.theme       | light    | light / dark                                               |
 | context.locale      | zh-CN    | 平台支持的语言标识                                         |
@@ -18,9 +18,8 @@ const client = new ScenarioMessageClient({
   params: {
     taskId,
     itemId,
-    mode: "annotate",
     taskMode: "ANNOTATION",
-    itemMode: 1,
+    itemMode: "1",
   },
   context: { theme: "light", locale: "zh-CN" },
   onMessage(message) {

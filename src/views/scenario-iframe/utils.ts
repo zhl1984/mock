@@ -2,7 +2,6 @@
 export interface ScenarioTaskParams {
   taskId?: string;
   itemId?: string;
-  mode?: string;
   taskMode?: "ANNOTATION" | "QUALITY" | "REWORK" | "READONLY";
   itemMode?: "0" | "1";
   [key: string]: unknown;
@@ -23,7 +22,7 @@ export function parseScenarioParams(
     params.taskId = decodeURIComponent(path[1]!);
     params.itemId = decodeURIComponent(path[2]!);
   }
-  for (const key of ["taskId", "itemId", "mode"] as const) {
+  for (const key of ["taskId", "itemId"] as const) {
     if (parsed.searchParams.has(key))
       params[key] = parsed.searchParams.get(key)!;
   }

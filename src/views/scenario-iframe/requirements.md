@@ -201,7 +201,7 @@ ScenarioDemo 平台工具栏提供“对象支持多标注”选择，初始值�
 | saveQualityIssue(overrides?)    | 收集一次 quality-submit，先检查全部 status；每项 data 为一条问题                                                   | 依次 await api.saveQualityIssue(qualityTaskId, data)                       | true，不汇总问题 ID          |
 | reviewSample(input, overrides?) | 不收集、不自动保存质检问题                                                                                         | api.reviewSample(taskId, itemId, input)                                    | true，不依赖未定义的业务响应 |
 
-标注接口接收 `{ GLOBAL?, SEGMENT?, FRAME? }`，不能直接传回执数组或 `{ taskId, itemId, mode, data }`。合并只展开各项 `data.GLOBAL / data.SEGMENT / data.FRAME`，不去重、不改写帧和对象内容；布局负责提供符合请求契约的业务数据。质检保存接口每次只接收一条问题，不将整份收集数组作为单条问题提交。
+标注接口接收 `{ GLOBAL?, SEGMENT?, FRAME? }`，不能直接传回执数组或 `{ taskId, itemId, taskMode, itemMode, data }`。合并只展开各项 `data.GLOBAL / data.SEGMENT / data.FRAME`，不去重、不改写帧和对象内容；布局负责提供符合请求契约的业务数据。质检保存接口每次只接收一条问题，不将整份收集数组作为单条问题提交。
 
 四个便捷方法均使用 `try/catch` 包裹完整流程，包含收集结果结构异常、校验和请求失败；按 log 开关记录错误后原样抛出，不吞错或伪造成功。提交标注时保存返回 false 也会抛错，不执行样本提交。质检逐条保存失败即停止，之前已保存的问题不会回滚，调用方应考虑部分成功后重试的业务策略。
 
@@ -211,11 +211,11 @@ ScenarioDemo 平台工具栏提供“对象支持多标注”选择，初始值�
 
 审核通过传 `{ reviewResult: "APPROVED" }`；驳回传 `{ reviewResult: "REJECTED" }`。审核参数不再携带驳回原因或意见类型，不自动收集意见，不将意见保存等同于最终审核。
 
-便捷方法默认读取 `client.params.taskId`、`itemId`，单次 overrides 只覆盖对应任务/样本 ID，不修改默认上下文，不透传 mode、data 或自定义字段。质检场景的 params.taskId 表示质检任务 ID，`saveQualityIssue` 将其作为 qualityTaskId。审核 input 与 overrides 分开传入。
+便捷方法默认读取 `client.params.taskId`、`itemId`，单次 overrides 只覆盖对应任务/样本 ID，不修改默认上下文，不透传 taskMode、itemMode、data 或自定义字段。质检场景的 params.taskId 表示质检任务 ID，`saveQualityIssue` 将其作为 qualityTaskId。审核 input 与 overrides 分开传入。
 
-`parseScenarioParams(url, overrides)` 只解析 taskId、itemId、mode、taskMode、itemMode：平台固定路由可读路径参数，query 优先，构造 options.params 最后覆盖；不猜测任意外部路径，忽略其他 query。场景与平台客户端共用此逻辑。切换任务时由调用方更新 params，不自动监听路由或加载数据。
+`parseScenarioParams(url, overrides)` 只解析 taskId、itemId、taskMode、itemMode：平台固定路由可读路径参数，query 优先，构造 options.params 最后覆盖；不猜测任意外部路径，忽略其他 query。场景与平台客户端共用此逻辑。切换任务时由调用方更新 params，不自动监听路由或加载数据。
 
-`taskMode` 取 `ANNOTATION`、`QUALITY`、`REWORK` 或 `READONLY`。`itemMode` 在 SDK 中为数字，`0` 表示样本不可编辑，`1` 表示可编辑。创建面板和弹窗时，显式 iframe query 优先，缺失项从场景 params 补齐。旧宿主可省略这两个参数，当前面板继续使用原有编辑规则。
+`taskMode` 取 `ANNOTATION`、`QUALITY`、`REWORK` 或 `READONLY`。`itemMode` 在任务上下文中为字符串，`"0"` 表示样本不可编辑，`"1"` 表示可编辑。创建面板和弹窗时，显式 iframe query 优先，缺失项从场景 params 补齐。公共面板缺少有效权限参数时只读。
 
 ## 按需收集协议
 
@@ -237,7 +237,7 @@ collectData 返回数组，每项为 `{ iframeId, platformType, status, message,
 
 - 通过 Vite 的 `/src/views/scenario-iframe/ScenarioDemo.html` 访问，不增加生产业务路由；原生 HTML 控件作为调试入口，平台 iframe 保留应用鉴权，不绕过登录。
 - 页面占满视口，主体分栏；左侧场景操作、标注表格及代码区，右侧属性 iframe、标签 iframe 和开发说明区。各区域内容独立滚动，窄屏不遮挡操作。
-- 顶部提供全局 scenarioType、taskId、itemId、mode，任务/样本默认 1；输入防抖 300ms 自动刷新、下拉立即刷新。无效参数清理旧面板和弹框，不继续使用过期任务上下文。标签主面板固定 label-panel，属性使用 property-panel。
+- 顶部提供全局 scenarioType、taskId、itemId、taskMode、itemMode，任务/样本默认 1；输入防抖 300ms 自动刷新、下拉立即刷新。无效参数清理旧面板和弹框，不继续使用过期任务上下文。标签主面板固定 label-panel，属性使用 property-panel。
 - sessionStorage 仅缓存主题和连接参数，不缓存标注、对象属性或业务快照。刷新后恢复有效连接参数，初始化四条稳定 mock 标注；缓存损坏时回退默认值，存储不可用时仍支持内存调试。
 - 标注列表显示 ID、类型、名称，支持创建、编辑、删除和单选；ID 必填且唯一，编辑时 ID 不变。点击当前项可取消选择；活动变化广播 active，删除同步 delete，避免回发平台造成循环。
 - 标签配置为两个标签、每标签两个独立对象，属性默认值在时间/尺寸和备注间区分。标签持有属性状态，属性 iframe 编辑即时回传；提交校验定位首个错误对象。
@@ -296,7 +296,7 @@ LabelPanel 的标注同步业务直接集中在 `syncAnnotationState` 方法中�
 路由为：
 
 ```text
-/scenario-iframe/:scenarioType/:taskId/:itemId?layoutId=<layoutId>&mode=annotation|quality|view
+/scenario-iframe/:scenarioType/:taskId/:itemId?layoutId=<layoutId>&taskMode=ANNOTATION&itemMode=1
 ```
 
 - `scenarioType`：大场景类型，例如 `road`、`health`。
