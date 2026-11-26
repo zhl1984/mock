@@ -547,7 +547,7 @@ function handleSampleComment() {
 /* 普通面板自带完整边界；嵌入式 compact 仍由宿主提供外壳。 */
 .qc-history-layout:not(.qch-compact) {
   border: 1px solid var(--dm-border-2);
-  border-radius: 8px;
+  border-radius: 8px 0 0 8px;
 }
 
 .qch-panel {
@@ -615,7 +615,7 @@ function handleSampleComment() {
 .qch-toolbar {
   display: flex;
   flex: 0 0 auto;
-  padding: 14px 12px 8px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 

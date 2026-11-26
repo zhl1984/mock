@@ -63,7 +63,9 @@
           :expanded-keys="searchExpandedKeys"
           object-actions
           :multiple="searching || !controlledView"
-          :delete-enabled="deleteEnabled && !!controlledView && groupDeleteEnabled"
+          :delete-enabled="
+            deleteEnabled && !!controlledView && groupDeleteEnabled
+          "
           :disabled="disabled"
           v-on="labelEvents"
         >
@@ -85,7 +87,9 @@
               v-bind="getObjectProps(label.id)"
               visibility-enabled
               :delete-enabled="deleteEnabled"
-              :rename-enabled="deleteEnabled && !!controlledView && objectRenameEnabled"
+              :rename-enabled="
+                deleteEnabled && !!controlledView && objectRenameEnabled
+              "
               :disabled="disabled"
               v-on="objectEvents"
               @property-edit="handlePropertyEdit"
@@ -380,9 +384,7 @@ function handleAnnotationDelete(value: {
 const ScenarioLabelForm = SCENARIO_TEMPLATE_COMPONENTS.label;
 const ScenarioObjectForm = SCENARIO_TEMPLATE_COMPONENTS.object;
 /** 删除属于标注编辑能力，质检和查看模式均不显示危险操作。 */
-const deleteEnabled = computed(
-  () => permissions.value.annotation,
-);
+const deleteEnabled = computed(() => permissions.value.annotation);
 /** 对象下框的删除与对象删除同一规则，质检模式只保留选中。 */
 const annotationDeleteDisabled = computed(
   () => props.disabled || !deleteEnabled.value,
@@ -427,7 +429,7 @@ function handleFilter() {
   overflow: hidden;
   color: var(--dm-text);
   background: var(--dm-bg-layout);
-  border-radius: 8px;
+  border-radius: 8px 0 0 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
 }
 
@@ -487,7 +489,7 @@ function handleFilter() {
 :where(.scenario-label-panel:not(.scenario-label-panel--compact)) .slp-toolbar {
   display: flex;
   flex: 0 0 auto;
-  padding: 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 
@@ -495,7 +497,13 @@ function handleFilter() {
   /* 搜索框吸收剩余宽度，避免固定宽度在 308px 面板内撑出横向滚动。 */
   min-width: 0;
   height: 36px;
-  flex: 1 1 0;
+  width: auto;
+  flex: 1 1 auto;
+  border-radius: 3px;
+}
+
+.slp-search :deep(.ant-input-prefix) {
+  color: var(--dm-text-2);
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact))
@@ -505,6 +513,8 @@ function handleFilter() {
   flex: 0 0 36px;
   padding: 0;
   font-size: 0.16rem;
+  border-radius: 3px;
+  color: var(--dm-text-2);
 }
 
 :where(.scenario-label-panel:not(.scenario-label-panel--compact)) .slp-content {
