@@ -1,4 +1,4 @@
-import reference from "@/api/medical-reference.json";
+import reference from "@/mock/annotation/medical-reference.json";
 import type { MedicalIntensityFrame } from "@/api/medical-measurement";
 import type { ImageAnnotationPoint as Point } from "@/views/image-annotation-workbench/types";
 import type { MedicalMeasurement } from "./types";

@@ -1,5 +1,20 @@
-import http from "./http";
-import type { AxiosResponse } from "axios";
+import {
+  addGroup,
+  addMember,
+  changeGroup,
+  changeMember,
+  listGroups,
+  listMembers,
+  listRoles,
+  readGroup,
+  readRolePermissions,
+  removeGroup,
+  removeMember,
+  resetMemberPassword,
+  addRole,
+  changeRole,
+  removeRole,
+} from "@/mock/organization/team";
 
 /** OpenAPI 统一响应包装，业务数据位于 data 字段。 */
 export interface MemberApiResponse<T> {
@@ -119,103 +134,86 @@ export interface UpdateWorkGroupInput extends CreateWorkGroupInput {
   memberIds?: number[];
 }
 
-const MEMBER_API = {
-  list: "/members",
-  roles: "/roles",
-  workGroups: "/work-groups",
-} as const;
-
-/** 从统一响应中提取业务数据，避免页面依赖后端包装结构。 */
-function unwrap<T>(response: MemberApiResponse<T>): T {
-  return response.data;
-}
-
-/** 校验成员管理写接口的业务状态，400 时透传后端 message。 */
-function unwrapMutation<T>(response: AxiosResponse<MemberApiResponse<T>>): T {
-  const payload = response.data;
-  if (response.status === 400 || String(payload.code) === "400") {
-    throw new Error(payload.message || "请求处理失败");
-  }
-  return unwrap(payload);
-}
-
-/** 分页查询成员，支持关键字、角色和分页条件。 */
+/** 分页查询本地成员，支持关键字、角色、分组和排序条件。 */
 export async function getMemberListApi(
   params: MemberListParams = {},
 ): Promise<MemberListData> {
-  const response = await http.get<MemberApiResponse<MemberListData>>(
-    MEMBER_API.list,
-    { params },
-  );
-  return unwrap(response.data);
+  return listMembers(params);
 }
 
 /** 创建成员；可选工作分组通过 workGroupId 传递所属分组。 */
 export async function createMemberApi(
   data: CreateMemberInput,
 ): Promise<MemberRecordDto> {
-  const response = await http.post<MemberApiResponse<MemberRecordDto>>(
-    MEMBER_API.list,
-    data,
-  );
-  return unwrapMutation(response);
+  return addMember(data);
 }
 
-/** 查询全部角色，为角色卡片和成员表单提供后端角色 ID。 */
+/** 更新成员基本资料、角色和工作分组，返回新快照。 */
+export async function updateMemberApi(
+  id: number,
+  data: CreateMemberInput,
+): Promise<MemberRecordDto> {
+  return changeMember(id, data);
+}
+
+/** 重置当前会话中的演示成员密码。 */
+export async function resetMemberPasswordApi(id: number): Promise<void> {
+  resetMemberPassword(id);
+}
+
+/** 删除指定成员，同步角色和分组统计。 */
+export async function deleteMemberApi(id: number): Promise<void> {
+  removeMember(id);
+}
+
+/** 查询全部角色，为列表和成员表单提供角色 ID。 */
 export async function getRoleListApi(): Promise<RoleDto[]> {
-  const response = await http.get<MemberApiResponse<RoleDto[]>>(
-    MEMBER_API.roles,
-  );
-  return unwrap(response.data);
+  return listRoles();
 }
 
 /** 查询指定角色的菜单权限树。 */
 export async function getRolePermissionsApi(
   roleId: number,
 ): Promise<RolePermissionsDto> {
-  const response = await http.get<MemberApiResponse<RolePermissionsDto>>(
-    `${MEMBER_API.roles}/${roleId}/permissions`,
-  );
-  return unwrap(response.data);
+  return readRolePermissions(roleId);
+}
+
+/** 保存角色名称、说明和授权菜单，返回角色详情。 */
+export async function saveRoleApi(
+  id: number | null,
+  name: string,
+  description: string,
+  permissionKeys: string[],
+): Promise<RolePermissionsDto> {
+  return id === null
+    ? addRole(name, description, permissionKeys)
+    : changeRole(id, name, description, permissionKeys);
+}
+
+/** 删除未分配给成员的角色。 */
+export async function deleteRoleApi(id: number): Promise<void> {
+  removeRole(id);
 }
 
 /** 按名称关键字和用途查询工作分组列表。 */
 export async function getWorkGroupListApi(
   params: WorkGroupListParams = {},
 ): Promise<WorkGroupDto[]> {
-  const response = await http.get<MemberApiResponse<WorkGroupDto[]>>(
-    MEMBER_API.workGroups,
-    { params },
-  );
-  const payload = unwrap(response.data);
-  // 后端部分环境将列表包装为 { list }，统一转换为数组供页面使用。
-  if (Array.isArray(payload)) return payload;
-  if (payload && typeof payload === "object" && "list" in payload) {
-    const list = (payload as { list?: unknown }).list;
-    return Array.isArray(list) ? (list as WorkGroupDto[]) : [];
-  }
-  return [];
+  return listGroups(params);
 }
 
 /** 创建工作分组。 */
 export async function createWorkGroupApi(
   data: CreateWorkGroupInput,
 ): Promise<WorkGroupDto> {
-  const response = await http.post<MemberApiResponse<WorkGroupDto>>(
-    MEMBER_API.workGroups,
-    data,
-  );
-  return unwrapMutation(response);
+  return addGroup(data);
 }
 
 /** 查询指定工作分组详情。 */
 export async function getWorkGroupDetailApi(
   groupId: number,
 ): Promise<WorkGroupDto> {
-  const response = await http.get<MemberApiResponse<WorkGroupDto>>(
-    `${MEMBER_API.workGroups}/${groupId}`,
-  );
-  return unwrap(response.data);
+  return readGroup(groupId);
 }
 
 /** 编辑工作分组基础信息及完整成员集合。 */
@@ -223,17 +221,10 @@ export async function updateWorkGroupApi(
   groupId: number,
   data: UpdateWorkGroupInput,
 ): Promise<WorkGroupDto> {
-  const response = await http.put<MemberApiResponse<WorkGroupDto>>(
-    `${MEMBER_API.workGroups}/${groupId}`,
-    data,
-  );
-  return unwrapMutation(response);
+  return changeGroup(groupId, data);
 }
 
-/** 删除工作分组；存在有效成员时由后端拒绝删除。 */
+/** 删除空工作分组，存在成员时提示先解除分配。 */
 export async function deleteWorkGroupApi(groupId: number): Promise<void> {
-  const response = await http.delete<MemberApiResponse<null>>(
-    `${MEMBER_API.workGroups}/${groupId}`,
-  );
-  unwrapMutation(response);
+  removeGroup(groupId);
 }

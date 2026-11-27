@@ -7,7 +7,6 @@ import {
   type MemberRecordDto,
   type WorkGroupDto,
 } from "@/api/member-management";
-import { LOCAL_DESIGN_ADMIN_SESSION } from "@/constants/storage";
 import { deepFilter } from "@/utils/tree";
 
 type LoadStatus = "uninitialized" | "loading" | "initialized";
@@ -36,31 +35,6 @@ const PAGE_SIZE = 10000;
 const ANNOTATOR_ROLE_ID = 3;
 /** 质检员角色 ID，与成员管理角色映射保持一致。 */
 const QUALITY_ROLE_ID = 4;
-
-const LOCAL_DESIGN_MEMBERS: MemberRecordDto[] = [
-  {
-    id: 1001,
-    email: "operator@example.com",
-    loginName: "operator",
-    phone: "13800000000",
-    roleCode: "R3",
-    roleId: ANNOTATOR_ROLE_ID,
-    roleName: "标注员",
-    userName: "林玥",
-    workGroupId: 1001,
-    workGroupName: "本地设计工作组",
-  },
-];
-
-const LOCAL_DESIGN_GROUPS: WorkGroupDto[] = [
-  {
-    id: 1001,
-    groupName: "本地设计工作组",
-    groupType: "ANNOTATION",
-    memberCount: LOCAL_DESIGN_MEMBERS.length,
-    members: [],
-  },
-];
 
 /**
  * 按成员记录中的分组 ID 组合分组与成员树。
@@ -141,29 +115,6 @@ export const useMemberStore = defineStore("member", () => {
   function initialize(): Promise<void> {
     if (status.value === "initialized") return Promise.resolve();
     if (loadingPromise) return loadingPromise;
-
-    if (
-      // import.meta.env.DEV &&
-      window.sessionStorage.getItem(LOCAL_DESIGN_ADMIN_SESSION) === "1"
-    ) {
-      const nextTree = buildMemberTree(
-        LOCAL_DESIGN_MEMBERS,
-        LOCAL_DESIGN_GROUPS,
-      );
-      members.value = LOCAL_DESIGN_MEMBERS;
-      groups.value = LOCAL_DESIGN_GROUPS;
-      tree.value = nextTree;
-      annotatorTree.value = filterMemberTree(
-        nextTree,
-        (node) => node.member.roleId === ANNOTATOR_ROLE_ID,
-      );
-      qualityTree.value = filterMemberTree(
-        nextTree,
-        (node) => node.member.roleId === QUALITY_ROLE_ID,
-      );
-      status.value = "initialized";
-      return Promise.resolve();
-    }
 
     status.value = "loading";
     loadingPromise = Promise.all([

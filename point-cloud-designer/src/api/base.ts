@@ -1,93 +1,23 @@
-import axios, { AxiosRequestHeaders, AxiosRequestConfig } from 'axios';
-import { BSError } from 'pc-editor';
-import Code from '../config/code';
+import type { AxiosRequestConfig } from 'axios';
 
-// token
-export const requestConfig = {
-    token: '',
-};
-
+/** 仅保留历史认证元信息，不创建网络客户端。 */
+export const requestConfig = { token: '' };
+/** 兼容已有流程入口；本地设计不使用该值发起请求。 */
 export function setToken(token: string) {
     requestConfig.token = token;
 }
 
-type ResourceAxiosRequestConfig = AxiosRequestConfig & {
-    isResource?: boolean;
-};
-
-function isResource(config: ResourceAxiosRequestConfig = {}) {
-    return !!config.isResource;
-}
-
-// Service
-const BaseURL = '';
-export const Service = axios.create({
-    timeout: 1000 * 60 * 20,
-    baseURL: BaseURL,
-    headers: {
-        'Content-Type': 'application/json',
-    },
-});
-
-Service.interceptors.request.use((config) => {
-    config.headers = config.headers || {};
-    if (!isResource(config)) {
-        config.headers['Authorization'] = requestConfig.token;
-    }
-
-    return config;
-});
-
-Service.interceptors.response.use(
-    (response) => {
-        if (response.status === 200) {
-            let data = response.data;
-            if (!isResource(response.config as ResourceAxiosRequestConfig) && data.message) {
-                return Promise.reject(new BSError('', data.message || 'Network Error'));
-            }
-            return data;
-        } else {
-            if (response.status === 401) {
-                return Promise.reject(new BSError(Code.LOGIN_INVALID, 'Login Invalid'));
-            } else {
-                return Promise.reject(new BSError(Code.NETWORK_ERROR, 'Network Error'));
-            }
-        }
-    },
-    (error) => {
-        return Promise.reject(new BSError(Code.NETWORK_ERROR, 'Network Error'));
-    },
-);
-
+/** 历史真实接口入口已退役；工作台使用 demo 模块的本地业务数据。 */
 export function get<T = any>(url: string, data?: any, config?: AxiosRequestConfig) {
-    return Service.request<any, T>({
-        url,
-        method: 'get',
-        params: data,
-        ...config,
-    });
+    throw new Error('UI branch uses only the local demo workflow');
 }
 
+/** 历史真实接口入口已退役；工作台使用 demo 模块的本地业务数据。 */
 export function post<T = any>(url: string, data?: any, config?: AxiosRequestConfig) {
-    let headers = {} as AxiosRequestHeaders;
-
-    return Service.request<any, T>({
-        url,
-        data,
-        method: 'post',
-        headers,
-        ...config,
-    });
+    throw new Error('UI branch uses only the local demo workflow');
 }
 
+/** 历史真实接口入口已退役；工作台使用 demo 模块的本地业务数据。 */
 export function put<T = any>(url: string, data?: any, config?: AxiosRequestConfig) {
-    let headers = {} as AxiosRequestHeaders;
-
-    return Service.request<any, T>({
-        url,
-        data,
-        method: 'put',
-        headers,
-        ...config,
-    });
+    throw new Error('UI branch uses only the local demo workflow');
 }

@@ -106,7 +106,9 @@ describe("静态部署内置 mock", () => {
       "@/views/label-management/mock-data"
     );
     const { readUploadTaskMock } = await import("./upload-task-mock");
-    expect((await getScenarioDesignListApi())[0]?.name).toBe("自动驾驶");
+    expect(
+      (await getScenarioDesignListApi()).some((item) => item.id === 1),
+    ).toBe(true);
     expect((await getWorkbenchApi(1)).assets.length).toBeGreaterThan(0);
     expect((await getLabelTemplateMocks()).length).toBeGreaterThan(0);
     expect(await readUploadTaskMock()).toBeNull();

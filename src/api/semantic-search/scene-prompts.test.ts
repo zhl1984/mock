@@ -1,6 +1,4 @@
-import { expect, it, vi } from "vitest";
-const api = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("./remote", () => ({ remoteRequest: api.request }));
+import { expect, it } from "vitest";
 import {
   getMultimodalPromptTemplate,
   validateScenePrompts,
@@ -24,19 +22,8 @@ it("validates all independent scene values including empty and excessive prompts
   ])
     expect(validateScenePrompts(value)).toBe(false);
 });
-it("reads the deployed template through the API boundary and rejects malformed responses", async () => {
-  api.request.mockResolvedValue({
-    prompt: "默认内容 {image_width}",
-    maxLength: 3800,
-  });
-  await expect(getMultimodalPromptTemplate()).resolves.toEqual({
-    prompt: "默认内容 {image_width}",
-    maxLength: 3800,
-  });
-  expect(api.request).toHaveBeenCalledWith(
-    "GET",
-    "/multimodal/prompt-template",
-  );
-  api.request.mockResolvedValue({ prompt: "", maxLength: 3800 });
-  await expect(getMultimodalPromptTemplate()).rejects.toThrow();
+it("直接读取随源码发布的本地模板", async () => {
+  const template = await getMultimodalPromptTemplate();
+  expect(template.prompt.length).toBeGreaterThan(0);
+  expect(template.maxLength).toBe(3800);
 });

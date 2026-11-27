@@ -1,4 +1,4 @@
-import seed from "../../../mock/data/platform-dataset-catalog-seed.json";
+import seed from "@/mock/fixtures/platform-dataset-catalog-seed.json";
 import { compareAndSwapMockStorage, readMockStorage } from "@/api/mock-storage";
 import { useUserStore } from "@/stores/user";
 import { i18n } from "@/locales";

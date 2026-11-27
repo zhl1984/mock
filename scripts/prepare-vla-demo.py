@@ -194,7 +194,7 @@ for number, scene_name in enumerate(["scene-0103", "scene-0796"], 1):
                     "goal": "观察完整场景，关联关键对象、证据及感知/预测/规划问答。"},
         "media": {"frames": frames}, "segments": segments, "objects": list(objects.values())})
 for task in ["project-task-1", "project-task-3", "project-task-5"]:
-    target = ROOT / "mock/data" / f"vla-annotation%3APJLOCAL9009%3A{task}.json"
+    target = ROOT / "src/mock/fixtures" / f"vla-annotation%3APJLOCAL9009%3A{task}.json"
     target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
 # Remove only the five obsolete media directories owned by the previous generator.
 for index in range(1, 6):

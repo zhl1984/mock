@@ -1,66 +1,40 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import {
+  createLabelTreeNodeApi,
+  deleteLabelTreeNodeApi,
+  getLabelTreeNodeListApi,
+  updateLabelTreeNodeApi,
+} from "./label";
 
-const httpMocks = vi.hoisted(() => ({
-  get: vi.fn(),
-}));
-
-vi.mock("@/api/http", () => ({
-  default: httpMocks,
-}));
-
-import { getLabelTreeNodeListApi } from "@/api/label";
-
-const backendTree = [
-  {
-    id: 1,
-    parentId: 0,
-    nodeType: "GROUP" as const,
-    nodeName: "肺部 CT 标签组",
-    nodeDescription: null,
-    sortOrder: 1,
-    children: [
-      {
-        id: 101,
-        parentId: 1,
-        nodeType: "LABEL" as const,
-        nodeName: "肺结节",
-        nodeDescription: "通用肺结节",
-        sortOrder: 1,
-        children: [],
-      },
-    ],
-  },
-];
-
-beforeEach(() => {
-  httpMocks.get.mockReset();
-});
-
-describe("getLabelTreeNodeListApi", () => {
-  it("requests and unwraps the backend label tree without renaming fields", async () => {
-    httpMocks.get.mockResolvedValue({
-      data: { code: "0", message: "success", data: backendTree },
+describe("本地标签树", () => {
+  it("查询独立树，阻止循环父子关系", async () => {
+    const parent = await createLabelTreeNodeApi({
+      parentId: 0,
+      nodeName: "父级",
+      nodeType: "GROUP",
     });
-
-    const result = await getLabelTreeNodeListApi();
-
-    expect(httpMocks.get).toHaveBeenCalledWith("/label-nodes/tree");
-    expect(result).toEqual(backendTree);
-  });
-
-  it("uses an empty list when a successful tree response has no data", async () => {
-    httpMocks.get.mockResolvedValue({
-      data: { code: "0", message: "success", data: null },
+    const child = await createLabelTreeNodeApi({
+      parentId: parent.id,
+      nodeName: "子级",
+      nodeType: "GROUP",
     });
-
-    await expect(getLabelTreeNodeListApi()).resolves.toEqual([]);
-  });
-
-  it("throws the backend message when the business code fails", async () => {
-    httpMocks.get.mockResolvedValue({
-      data: { code: "400", message: "请求参数错误", data: null },
-    });
-
-    await expect(getLabelTreeNodeListApi()).rejects.toThrow("请求参数错误");
+    const snapshot = await getLabelTreeNodeListApi();
+    snapshot.find((node) => node.id === parent.id)!.children[0]!.nodeName =
+      "未保存";
+    expect(
+      (await getLabelTreeNodeListApi()).find((node) => node.id === parent.id)
+        ?.children,
+    ).toMatchObject([{ id: child.id, nodeName: "子级" }]);
+    await expect(
+      updateLabelTreeNodeApi(parent.id, {
+        parentId: child.id,
+        nodeName: "循环",
+        nodeType: "GROUP",
+      }),
+    ).rejects.toThrow();
+    await deleteLabelTreeNodeApi(parent.id);
+    expect(
+      (await getLabelTreeNodeListApi()).some((node) => node.id === parent.id),
+    ).toBe(false);
   });
 });

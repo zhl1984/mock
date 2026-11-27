@@ -251,3 +251,7 @@ PRD现在直接挂载在原业务页面，继续访问 `/login`、`/admin/login`
 当前共绑定60页，新增场景列表功能10页（场景列表、新增场景、场景总览、六个资源标签及标准工作流编辑器），该组按 v0.9 归档；其他页面包括登录、数据总览、项目管理（含具身智能标注工作台）、任务管理、标签模板、质检方案、模型管理、规则管理，以及数据集、成员、分组、角色、商户页面。动态参数地址只在文档绑定层匹配，不注册或更改Vue业务路由。旧PRD第五章第2–6节与现页的业务差异见 `docs/requirements/page-prd-legacy-alignment.md`；v0.8任务管理来源与差异见 `docs/requirements/task-management-page-prd.md`；标签模板、质检方案及模型管理见 `docs/requirements/configuration-model-page-prd.md`。
 
 旧 `prototypes/数清标注平台/index.html` 保留为历史说明入口；4311独立预览只用于调试。当前按正式功能PRD维护，按各轮要求记录修订；场景列表本轮新增 v0.9 归档记录，已有历史保留。评论共享后端尚未接入，界面中的评论明确为演示。
+
+## UI 分支数据模式
+
+UI 分支固定为纯本地模拟模式：页面 → src/api → src/mock。业务接口、认证、导入和推理均不依赖后端或独立 mock 服务。样例源码随 Vite 构建发布，操作在当前页面会话内生效，刷新恢复初始数据；业务数据不写浏览器持久化。登录演示账号见 docs/requirements/ui-local-organization.md。新增功能必须提供超过默认一页的样例及完整交互，运行 yarn check:local-api 防止重新引入网络入口。规范见 docs/requirements/local-mock-persistence.md。

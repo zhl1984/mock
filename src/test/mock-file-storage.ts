@@ -1,77 +1,76 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, vi } from "vitest";
-import { createMockFileApi } from "../../scripts/mock-file-storage";
-
-let directory: string;
-let api: ReturnType<typeof createMockFileApi>;
+﻿import { afterEach, beforeEach, vi } from "vitest";
+import utils from "@/utils";
+import * as initialStorage from "@/mock/shared/storage";
+const records = new Map<string, unknown>();
 let rejectWrites = false;
+const originalRead = Object.getOwnPropertyDescriptor(
+  initialStorage,
+  "readBundledMockRecord",
+)!;
+const originalWrite = Object.getOwnPropertyDescriptor(
+  initialStorage,
+  "writeBundledMockRecord",
+)!;
 
-/** 每个测试使用真实临时文件，仅替代网络传输层；不以浏览器存储伪造落盘。 */
-export function useMockFileStorage() {
-  beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), "mock-api-test-"));
-    api = createMockFileApi(directory);
+/** 测试会话保持副本隔离，生产 API 继续执行真实结构校验。 */
+function readRecord(key: string): unknown {
+  return utils.cloneDeep(records.get(key));
+}
+/** 保存失败不提前修改状态，测试业务调用方的真实错误处理。 */
+function writeRecord(key: string, value: unknown): void {
+  if (rejectWrites) throw new Error("file storage unavailable");
+  records.set(key, utils.cloneDeep(value));
+}
+/** 同时覆盖已静态导入和模块重建的存储，独立于各用例 restoreAllMocks。 */
+export function useMockFileStorage(): void {
+  beforeEach(() => {
+    records.clear();
     rejectWrites = false;
     localStorage.clear();
     sessionStorage.clear();
-    vi.stubGlobal(
-      "fetch",
-      async (input: string | URL | Request, init?: RequestInit) => {
-        const url = new URL(
-          typeof input === "string"
-            ? input
-            : input instanceof URL
-              ? input.href
-              : input.url,
-          "http://localhost",
-        );
-        const method = init?.method ?? "GET";
-        if (rejectWrites && method !== "GET")
-          throw new Error("file storage unavailable");
-        const body = init?.body
-          ? (JSON.parse(String(init.body)) as Record<string, unknown>)
-          : {};
-        const key = url.pathname.startsWith("/__mock-data/records/")
-          ? decodeURIComponent(
-              url.pathname.slice("/__mock-data/records/".length),
-            )
-          : undefined;
-        const result = await api({
-          method,
-          key,
-          data: body.data,
-          expectedData: body.expectedData,
-          records: body.records,
-        });
-        return new Response(JSON.stringify(result.body), {
-          status: result.status,
-        });
-      },
+    // 替换测试依赖边界而非 spy；业务用例恢复其他 mock 时不能恢复真实样例来源。
+    Object.defineProperty(initialStorage, "readBundledMockRecord", {
+      configurable: true,
+      value: readRecord,
+    });
+    Object.defineProperty(initialStorage, "writeBundledMockRecord", {
+      configurable: true,
+      value: writeRecord,
+    });
+    vi.doMock("@/mock/shared/storage", () => ({
+      readBundledMockRecord: readRecord,
+      writeBundledMockRecord: writeRecord,
+    }));
+  });
+  afterEach(() => {
+    records.clear();
+    rejectWrites = false;
+    Object.defineProperty(
+      initialStorage,
+      "readBundledMockRecord",
+      originalRead,
     );
-  });
-  afterEach(async () => {
+    Object.defineProperty(
+      initialStorage,
+      "writeBundledMockRecord",
+      originalWrite,
+    );
+    vi.doUnmock("@/mock/shared/storage");
     vi.unstubAllGlobals();
-    await rm(directory, { recursive: true, force: true });
   });
 }
-
-/** 检查服务实际写入的文件内容，用于保存和模块重建断言。 */
-export async function readTestMockRecord(key: string): Promise<unknown> {
-  return (await api({ method: "GET", key })).body.data;
+/** 兼容旧名称，返回当前测试会话的独立快照。 */
+export async function readTestMockRecord<T = unknown>(key: string): Promise<T> {
+  return readRecord(key) as T;
 }
-
-/** 直接构造文件端已有业务记录，支持结构损坏及迁移冲突测试。 */
+/** 构造已有记录，覆盖损坏结构、空集合及关联边界。 */
 export async function writeTestMockRecord(
   key: string,
   value: unknown,
 ): Promise<void> {
-  const result = await api({ method: "PUT", key, data: value });
-  if (result.status !== 200) throw new Error(result.body.message);
+  records.set(key, utils.cloneDeep(value));
 }
-
-/** 模拟磁盘接口拒绝写入，仍允许读取上次成功保存的文件。 */
+/** 只拒绝后续保存，保留上次成功快照供失败分支验证。 */
 export function failMockFileWrites(): void {
   rejectWrites = true;
 }

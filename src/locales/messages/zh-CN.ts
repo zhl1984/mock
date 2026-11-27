@@ -1130,6 +1130,9 @@ export default {
     unassignedGroup: "未分配",
     feedback: {
       memberCreated: "成员创建成功",
+      memberSaved: "成员保存成功",
+      memberDeleted: "成员删除成功",
+      passwordReset: "密码已重置",
       actionUnavailable: "该功能接口暂未接入",
       groupSaved: "工作分组保存成功",
       groupDeleted: "工作分组删除成功",
@@ -1302,6 +1305,8 @@ export default {
     },
     feedback: {
       actionUnavailable: "该功能接口暂未接入",
+      saved: "角色保存成功",
+      deleted: "角色删除成功",
     },
     empty: {
       default: "暂无角色",

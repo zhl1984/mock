@@ -26,7 +26,7 @@ import {
   resolvePlatformFormat,
   submitUnifiedDatasetImport,
 } from "./dataset-import-design";
-import seed from "../../mock/data/dataset-unified-import-v09.json";
+import seed from "@/mock/fixtures/dataset-unified-import-v09.json";
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.read.mockResolvedValue({ ...structuredClone(seed), records: [] });

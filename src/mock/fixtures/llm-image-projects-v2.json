@@ -168,9 +168,7 @@
           "coordinateFormat": "xyxy",
           "coordinateSpace": "pixels"
         },
-        "reviewPercents": [
-          100
-        ]
+        "reviewPercents": [100]
       },
       "configVersion": 1,
       "batchSize": 100,
@@ -179,9 +177,7 @@
         {
           "id": "llm-task-1-1",
           "annotationTaskId": "llm-annotation-1-1",
-          "reviewTaskIds": [
-            "llm-review-1-1-1"
-          ],
+          "reviewTaskIds": ["llm-review-1-1-1"],
           "name": "试标任务",
           "isTrial": true,
           "samples": [
@@ -197,12 +193,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        30,
-                        180,
-                        365,
-                        485
-                      ],
+                      "bbox": [30, 180, 365, 485],
                       "score": 0.9
                     }
                   ],
@@ -232,12 +223,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        30,
-                        180,
-                        365,
-                        485
-                      ],
+                      "bbox": [30, 180, 365, 485],
                       "score": 0.9
                     }
                   ],
@@ -267,12 +253,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      30,
-                      180,
-                      365,
-                      485
-                    ],
+                    "bbox": [30, 180, 365, 485],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -316,12 +297,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -351,12 +327,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -386,12 +357,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      512,
-                      432,
-                      1152,
-                      864
-                    ],
+                    "bbox": [512, 432, 1152, 864],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -435,12 +401,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -470,12 +431,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -505,12 +461,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      512,
-                      432,
-                      1152,
-                      864
-                    ],
+                    "bbox": [512, 432, 1152, 864],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -554,12 +505,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -589,12 +535,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -624,12 +565,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      512,
-                      432,
-                      1152,
-                      864
-                    ],
+                    "bbox": [512, 432, 1152, 864],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -673,12 +609,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -708,12 +639,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -743,12 +669,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      512,
-                      432,
-                      1152,
-                      864
-                    ],
+                    "bbox": [512, 432, 1152, 864],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -792,12 +713,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -827,12 +743,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -862,12 +773,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      512,
-                      432,
-                      1152,
-                      864
-                    ],
+                    "bbox": [512, 432, 1152, 864],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -911,12 +817,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -946,12 +847,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -981,12 +877,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      512,
-                      432,
-                      1152,
-                      864
-                    ],
+                    "bbox": [512, 432, 1152, 864],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -1030,12 +921,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -1065,12 +951,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -1100,12 +981,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      512,
-                      432,
-                      1152,
-                      864
-                    ],
+                    "bbox": [512, 432, 1152, 864],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -1149,12 +1025,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -1184,12 +1055,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -1219,12 +1085,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      512,
-                      432,
-                      1152,
-                      864
-                    ],
+                    "bbox": [512, 432, 1152, 864],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -1268,12 +1129,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -1303,12 +1159,7 @@
                   "objects": [
                     {
                       "label": "car",
-                      "bbox": [
-                        512,
-                        432,
-                        1152,
-                        864
-                      ],
+                      "bbox": [512, 432, 1152, 864],
                       "score": 0.9
                     }
                   ],
@@ -1338,12 +1189,7 @@
                   {
                     "id": "object-1",
                     "label": "car",
-                    "bbox": [
-                      512,
-                      432,
-                      1152,
-                      864
-                    ],
+                    "bbox": [512, 432, 1152, 864],
                     "geometry": "rectangle",
                     "score": 0.9,
                     "attributes": {
@@ -1387,9 +1233,7 @@
         {
           "id": "llm-task-1-2",
           "annotationTaskId": "llm-annotation-1-2",
-          "reviewTaskIds": [
-            "llm-review-1-2-1"
-          ],
+          "reviewTaskIds": ["llm-review-1-2-1"],
           "name": "标注任务 2",
           "isTrial": false,
           "samples": [

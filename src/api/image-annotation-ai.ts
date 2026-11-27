@@ -1,4 +1,4 @@
-import seed from "../../mock/data/image-annotation-ai-v1.json";
+import seed from "@/mock/fixtures/image-annotation-ai-v1.json";
 import { readMockStorage } from "./mock-storage";
 import type { ImageAnnotationResult } from "@/views/image-annotation-workbench/types";
 import { IMAGE_ANNOTATION_LABELS } from "@/views/image-annotation-workbench/labelColors";

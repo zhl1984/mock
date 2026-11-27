@@ -1,4 +1,4 @@
-import reference from "./medical-reference.json";
+import reference from "@/mock/annotation/medical-reference.json";
 
 /** 已有公开参考序列的DICOM标定，按InstanceNumber顺序与JPEG逐层对应。 */
 export const MEDICAL_CALIBRATION = reference;

@@ -1,3 +1,4 @@
+import { readLocalAsset } from "@/mock/shared/static-assets";
 import type { CatalogStore } from ".";
 import { assetUrl } from "./assets";
 import type { SampleFile } from "./catalog";
@@ -17,7 +18,7 @@ export async function readAsset(
 ): Promise<ArrayBuffer> {
   const url = assetUrl(store, file);
   if (!url) throw new Error(file.path);
-  const response = await fetch(url);
+  const response = await readLocalAsset(url);
   if (!response.ok) throw new Error(file.path);
   return response.arrayBuffer();
 }

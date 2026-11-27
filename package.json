@@ -13,8 +13,8 @@
     "start-preview": "node scripts/start-preview.mjs",
     "build": "yarn build:app && yarn build:verify",
     "build:app": "node scripts/build-vla-workbench.mjs && vite build",
-    "build:verify": "node scripts/verify-build.mjs",
-    "check": "yarn format:check && yarn lint && yarn type-check",
+    "build:verify": "node scripts/verify-build.mjs && yarn check:local-api --built",
+    "check": "yarn check:local-api && yarn format:check && yarn lint && yarn type-check",
     "preview": "vite preview",
     "test": "vitest run",
     "type-check": "vue-tsc -b --noEmit",
@@ -23,7 +23,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "dev:multimodal-design": "node scripts/start-multimodal-preview.mjs"
+    "dev:multimodal-design": "node scripts/start-multimodal-preview.mjs",
+    "check:local-api": "node scripts/verify-local-api.mjs"
   },
   "dependencies": {
     "@uppy/core": "5.2.0",

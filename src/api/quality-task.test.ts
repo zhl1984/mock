@@ -1,63 +1,33 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const httpMock = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock("@/api/http", () => ({ default: httpMock }));
-
-import { getQualityTaskSampleStatisticsApi } from "./quality-task";
-
-beforeEach(() => vi.clearAllMocks());
-
-describe("quality task sample statistics", () => {
-  it("aggregates sample counts from every task page", async () => {
-    const response = (pageNo: number, list: unknown[]) => ({
-      data: {
-        code: "0",
-        data: {
-          summary: { total: 3, qualityChecking: 1, reworking: 1, completed: 1 },
-          pageNo,
-          pageSize: 100,
-          total: 3,
-          list,
-        },
-      },
-    });
-    httpMock.get
-      .mockResolvedValueOnce(
-        response(1, [
-          {
-            qualityTaskId: 1,
-            annotationTaskId: 11,
-            taskName: "质检 1",
-            status: "QUALITY_CHECKING",
-            inspectorId: 1,
-            sampleCount: 10,
-          },
-          {
-            qualityTaskId: 2,
-            annotationTaskId: 12,
-            taskName: "质检 2",
-            status: "REWORKING",
-            inspectorId: 1,
-            sampleCount: 20,
-          },
-        ]),
-      )
-      .mockResolvedValueOnce(
-        response(2, [
-          {
-            qualityTaskId: 3,
-            annotationTaskId: 13,
-            taskName: "质检 3",
-            status: "COMPLETED",
-            inspectorId: 1,
-            sampleCount: 5,
-          },
-        ]),
-      );
-
-    await expect(getQualityTaskSampleStatisticsApi()).resolves.toEqual({
-      total: 35,
-      byStatus: { qualityChecking: 10, reworking: 20, completed: 5 },
-    });
+﻿import { expect, it } from "vitest";
+import {
+  getQualityTaskListApi,
+  getQualityTaskDetailApi,
+  getQualityTaskSampleStatisticsApi,
+  submitQualityTaskStatusApi,
+} from "./quality-task";
+/** 本地列表、详情与样本统计共用同一会话，覆盖第二页。 */
+it("质检任务分页与状态筛选有效，返回独立副本", async () => {
+  const list = await getQualityTaskListApi({ page: 2, pageSize: 10 });
+  expect(list.total).toBeGreaterThan(10);
+  expect(list.list.length).toBeGreaterThan(0);
+  const detail = await getQualityTaskDetailApi(list.list[0]!.id);
+  const title = detail.displayName;
+  detail.displayName = "未保存";
+  expect((await getQualityTaskDetailApi(detail.id)).displayName).toBe(title);
+  expect((await getQualityTaskSampleStatisticsApi()).total).toBeGreaterThan(0);
+});
+/** 审核结论驱动当前会话任务状态，不再断言已退役的 HTTP 协议。 */
+it("审核通过后详情和列表同步为完成", async () => {
+  const list = await getQualityTaskListApi({
+    status: "qualityChecking",
+    pageSize: 100,
   });
+  const task = list.list[0]!;
+  await submitQualityTaskStatusApi(task.id, "pass");
+  expect((await getQualityTaskDetailApi(task.id)).status).toBe("completed");
+  expect(
+    (
+      await getQualityTaskListApi({ status: "completed", pageSize: 100 })
+    ).list.some((row) => row.id === task.id),
+  ).toBe(true);
 });

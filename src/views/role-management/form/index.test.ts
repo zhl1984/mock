@@ -1,5 +1,6 @@
 import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
+import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
@@ -22,8 +23,11 @@ vi.mock("vue-router", async (importOriginal) => {
 });
 
 vi.mock("@/api/member-management", () => ({
+  getMemberListApi: vi.fn().mockResolvedValue({ list: [] }),
+  getWorkGroupListApi: vi.fn().mockResolvedValue([]),
   getRoleListApi: vi.fn(),
   getRolePermissionsApi: vi.fn(),
+  saveRoleApi: vi.fn(),
 }));
 
 import RoleFormPage from "./index.vue";
@@ -36,6 +40,7 @@ function mountRoleForm(): HTMLElement {
   document.body.append(container);
   const app = createApp(RoleFormPage);
   app
+    .use(createPinia())
     .use(i18n)
     .use(Antd)
     .component("DmAppFormPageShell", DmAppFormPageShell)

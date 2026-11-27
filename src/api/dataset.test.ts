@@ -1,125 +1,43 @@
+﻿import { expect, it } from "vitest";
 import {
-  useMockFileStorage,
-  writeTestMockRecord,
-} from "@/test/mock-file-storage";
-useMockFileStorage();
-import axios, { AxiosError, type AxiosAdapter } from "axios";
-import { afterEach, describe, expect, it, vi } from "vitest";
-
-import http from "@/api/http";
-import { getDatasetSamplesApi } from "@/api/dataset";
-
-vi.mock("@/router", () => ({ toLogin: vi.fn() }));
-
-const originalAdapter = http.defaults.adapter;
-
-/** 模拟传输层按 validateStatus 分流响应，保留真实 HTTP 拦截器以验证不会整页跳转。 */
-function respondWith(status: number, data: unknown): void {
-  const adapter: AxiosAdapter = async (config) => {
-    const response = { status, data, statusText: "", headers: {}, config };
-    if (!config.validateStatus || config.validateStatus(status)) {
-      return response;
-    }
-    // 与 Axios 传输层一致，未被接管的错误进入全局 rejected 拦截器。
-    throw new AxiosError(
-      "Request failed",
-      "ERR_BAD_REQUEST",
-      config,
-      undefined,
-      response,
-    );
-  };
-  http.defaults.adapter = adapter;
-}
-
-afterEach(() => {
-  http.defaults.adapter = originalAdapter;
-  vi.unstubAllGlobals();
+  createDatasetImportApi,
+  getDatasetListApi,
+  getDatasetSamplesApi,
+  getDatasetTypesApi,
+  startDatasetImportApi,
+  uploadDatasetSource,
+} from "./dataset";
+/** 数据集列表和样本分页使用同一份当前会话数据。 */
+it("数据集样例超过一页，样本第二页可访问且原始字段保留", async () => {
+  const list = (await getDatasetListApi()).data!.list;
+  expect(list.length).toBeGreaterThan(20);
+  const dataset = list.find((item) => item.dataType === "IMAGE")!;
+  const page = await getDatasetSamplesApi({ datasetId: dataset.id, page: 2 });
+  expect(page.page).toBe(2);
+  expect(page.list.length).toBeGreaterThan(0);
+  expect(page.total).toBe(dataset.itemCount);
+  expect((await getDatasetTypesApi()).data!.length).toBeGreaterThan(0);
 });
-
-describe("dataset sample request failures", () => {
-  it("keeps production samples unchanged when the DTO has no detail metadata", async () => {
-    respondWith(200, {
-      code: "0",
-      data: {
-        list: [
-          {
-            itemId: 132,
-            name: "original.png",
-            imagePath: "https://images.example.test/render/132",
-          },
-        ],
-        total: 1,
-        pageNo: 1,
-        pageSize: 10,
-      },
-    });
-
-    await expect(getDatasetSamplesApi({ datasetId: 101 })).resolves.toEqual({
-      list: [
-        {
-          id: 132,
-          name: "original.png",
-          imagePath: "https://images.example.test/render/132",
-        },
-      ],
-      total: 1,
-      page: 1,
-      pageSize: 10,
-    });
+/** 文件只在本地确认，上传前启动失败；重复启动不重复添加。 */
+it("导入闭环与元数据校验无需请求真实上传服务", async () => {
+  const file = new File(["demo"], "sample.zip");
+  const created = await createDatasetImportApi({
+    datasetName: "会话导入",
+    dataType: "IMAGE",
+    dataFormat: "IMAGES",
+    source: { fileName: file.name, sizeBytes: file.size },
   });
-
-  it("keeps HTTP 404 local and allows a successful retry", async () => {
-    const assign = vi.fn();
-    vi.stubGlobal("window", {
-      performance: window.performance,
-      location: { pathname: "/dataset-management/101", assign },
-    });
-    respondWith(404, { message: "样本接口不存在" });
-
-    await expect(getDatasetSamplesApi({ datasetId: 101 })).rejects.toThrow(
-      "样本接口不存在",
-    );
-    expect(assign).not.toHaveBeenCalled();
-
-    respondWith(200, {
-      code: "0",
-      data: { list: [{ itemId: 132 }], total: 1, pageNo: 1, pageSize: 30 },
-    });
-    await expect(getDatasetSamplesApi({ datasetId: 101 })).resolves.toEqual({
-      list: [{ id: 132, name: null, imagePath: null }],
-      total: 1,
-      page: 1,
-      pageSize: 30,
-    });
-    // 接管规则只属于样本请求，不能改变其他接口的全局状态判断。
-    expect(http.defaults.validateStatus).toBe(axios.defaults.validateStatus);
-  });
-
-  it("rejects HTTP 404 even with a success business code", async () => {
-    respondWith(404, { code: "0", data: { list: [] } });
-    await expect(getDatasetSamplesApi({ datasetId: 101 })).rejects.toThrow(
-      "暂时无法获取数据集样本，请稍后重试。",
-    );
-  });
-});
-
-describe("引用副本样本分页", () => {
-  it("读取冻结的原URL且不请求不存在的服务端副本", async () => {
-    const samples = [
-      { id: 1, name: "a.png", imagePath: "https://images.test/a?original=1" },
-      { id: 2, name: "b.png", imagePath: "https://images.test/b?original=1" },
-    ];
-    await writeTestMockRecord("dataset-catalog-v1", {
-      schema: 1,
-      identities: {},
-      copies: [{ dataset: { id: 20261106123456 }, samples }],
-    });
-    http.defaults.adapter = async () => {
-      throw new Error("副本不得请求生产样本接口");
-    };
-    await expect(
-      getDatasetSamplesApi({ datasetId: 20261106123456, page: 2, pageSize: 1 }),
-    ).resolves.toEqual({ list: [samples[1]], total: 2, page: 2, pageSize: 1 });
-  });
+  const record = created.data!;
+  expect((await startDatasetImportApi(record.importId)).code).not.toBe("0");
+  await expect(
+    uploadDatasetSource(record.uploadTarget, new File(["x"], "other.zip")),
+  ).rejects.toThrow();
+  await uploadDatasetSource(record.uploadTarget, file);
+  await startDatasetImportApi(record.importId);
+  await startDatasetImportApi(record.importId);
+  expect(
+    (await getDatasetListApi()).data!.list.filter(
+      (item) => item.id === record.datasetId,
+    ),
+  ).toHaveLength(1);
 });

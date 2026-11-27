@@ -1,6 +1,6 @@
-import { beforeEach, expect, it, vi } from "vitest";
-const transport = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("./remote", () => ({ remoteRequest: transport.request }));
+﻿import { expect, it } from "vitest";
+import { useMockFileStorage } from "@/test/mock-file-storage";
+import { runSearch } from "./index";
 import {
   startRerank,
   getRerankTask,
@@ -8,65 +8,27 @@ import {
   resumeRerank,
   updateRerankThreshold,
 } from "./rerank";
-const task = {
-  id: "job",
-  searchId: "search",
-  userId: "u",
-  status: "running",
-  sampleIds: ["a", "b"],
-  results: [{ sampleId: "a", rerankScore: 0.8 }],
-  failures: [],
-  activeSampleId: "b",
-  completed: 1,
-  total: 2,
-  model: "Qwen3-VL-Reranker-2B",
-  revision: "rev",
-  threshold: null,
-};
-beforeEach(() =>
-  transport.request.mockReset().mockResolvedValue(structuredClone(task)),
-);
-it("creates a snapshot-bound task and polls true progress", async () => {
-  expect(await startRerank("u", "search", ["a", "b"], null)).toEqual(task);
-  expect(transport.request).toHaveBeenLastCalledWith(
-    "POST",
-    "/searches/search/rerank",
-    { userId: "u", sampleIds: ["a", "b"], threshold: null },
-  );
-  await getRerankTask("u", "job");
-  expect(transport.request).toHaveBeenLastCalledWith(
-    "GET",
-    "/rerank-tasks/job?userId=u",
-  );
-});
-it("pause, resume, retry and threshold use distinct operations", async () => {
-  await pauseRerank("u", "job");
-  expect(transport.request).toHaveBeenLastCalledWith(
-    "POST",
-    "/rerank-tasks/job/pause",
-    { userId: "u" },
-  );
-  await resumeRerank("u", "job", true);
-  expect(transport.request).toHaveBeenLastCalledWith(
-    "POST",
-    "/rerank-tasks/job/resume",
-    { userId: "u", retryFailed: true },
-  );
-  await updateRerankThreshold("u", "job", 0.5);
-  expect(transport.request).toHaveBeenLastCalledWith(
-    "PUT",
-    "/rerank-tasks/job/threshold",
-    { userId: "u", threshold: 0.5 },
-  );
-});
-it.each([
-  null,
-  { ...task, completed: 3 },
-  { ...task, results: [{ sampleId: "a", rerankScore: NaN }] },
-  { ...task, activeSampleId: "other" },
-  { ...task, userId: "someone" },
-  { ...task, results: [{ sampleId: "outside", rerankScore: 0.5 }] },
-])("rejects invalid progress and cross-user responses", async (result) => {
-  transport.request.mockResolvedValue(result);
-  await expect(getRerankTask("u", "job")).rejects.toThrow();
+useMockFileStorage();
+/** 重排保留任务隔离、暂停继续、阈值修改和逐批进度。 */
+it("本地重排任务闭环且禁止跨账号访问", async () => {
+  const snapshot = await runSearch("1", {
+    sceneId: 1,
+    datasetIds: [910001, 910002],
+    text: "道路",
+    threshold: 0.3,
+    suppress: false,
+    candidate: "all",
+  });
+  const ids = snapshot.hits.slice(0, 20).map((hit) => hit.sampleId);
+  const task = await startRerank("1", snapshot.id, ids, 0.6);
+  expect((await pauseRerank("1", task.id)).status).toBe("paused");
+  expect((await getRerankTask("1", task.id)).completed).toBe(0);
+  await resumeRerank("1", task.id);
+  await getRerankTask("1", task.id);
+  const done = await getRerankTask("1", task.id);
+  expect(done.status).toBe("done");
+  expect(done.results).toHaveLength(ids.length);
+  expect((await updateRerankThreshold("1", task.id, 0.8)).threshold).toBe(0.8);
+  await expect(getRerankTask("2", task.id)).rejects.toThrow();
+  await expect(updateRerankThreshold("1", task.id, 2)).rejects.toThrow();
 });

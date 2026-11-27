@@ -6,16 +6,14 @@ import legacy from "@vitejs/plugin-legacy";
 import vue from "@vitejs/plugin-vue";
 import Components from "unplugin-vue-components/vite";
 import { AntDesignVueResolver } from "unplugin-vue-components/resolvers";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vite";
 import { pagePrdBuildPlugin } from "./scripts/page-prd-build.js";
 import { pagePrdIntegrationPlugin } from "./scripts/page-prd-integration.js";
-import { mockFileStoragePlugin } from "./scripts/mock-file-storage.js";
 
-export default defineConfig(({ mode, command, isPreview }) => {
+export default defineConfig(({ command, isPreview }) => {
   // 根据当前工作目录中的 `mode` 加载 .env 文件
   // 设置第三个参数为 '' 来加载所有环境变量，而不管是否有
   // `VITE_` 前缀。
-  const env = loadEnv(mode, process.cwd(), "");
   const assetVersion = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const developmentServer = command === "serve" && !isPreview;
   return {
@@ -36,7 +34,6 @@ export default defineConfig(({ mode, command, isPreview }) => {
       __ASSET_VERSION__: JSON.stringify(assetVersion),
     },
     plugins: [
-      mockFileStoragePlugin(),
       pagePrdBuildPlugin(),
       pagePrdIntegrationPlugin(),
       vue(),
@@ -88,24 +85,6 @@ export default defineConfig(({ mode, command, isPreview }) => {
       host: true,
       port: 3000,
       strictPort: true,
-      // Static preview has no backend target; avoid installing an invalid proxy.
-      proxy:
-        env.VITE_API_BASE_URL && env.VITE_PROXY_URL
-          ? {
-              // "/rock/mock/": {
-              //   target: "http://192.168.16.38:40001",
-              //   changeOrigin: true,
-              //   rewrite: (path) => path.replace(/^\/rock\/mock/, "/mock/594"),
-              //   ws: true,
-              // },
-              [env.VITE_API_BASE_URL]: {
-                target: env.VITE_PROXY_URL,
-                changeOrigin: true,
-                rewrite: (path) => path.replace(/^\/api\//, ""),
-                ws: true,
-              },
-            }
-          : undefined,
     },
     test: {
       environment: "jsdom",

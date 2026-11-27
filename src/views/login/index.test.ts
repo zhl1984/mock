@@ -33,6 +33,7 @@ let dispose = () => {};
 beforeEach(() => {
   dispose = () => {};
   sessionStorage.clear();
+  localStorage.clear();
   loginApi.mockReset();
   routerReplace.mockReset();
   vi.spyOn(message, "success").mockImplementation(() => undefined as never);
@@ -69,7 +70,8 @@ async function mountLoginPage() {
 
 async function mountAndSubmit(account: string, password = "valid-password") {
   const { container, pinia } = await mountLoginPage();
-
+  container.querySelectorAll<HTMLButtonElement>(".login-mode-tab")[0]!.click();
+  await nextTick();
   const inputs = container.querySelectorAll<HTMLInputElement>("input");
   inputs[0]!.value = account;
   inputs[0]!.dispatchEvent(new Event("input", { bubbles: true }));
@@ -85,55 +87,55 @@ async function mountAndSubmit(account: string, password = "valid-password") {
 }
 
 describe("login local design session", () => {
-  it("默认展示验证码登录且可以切换为密码登录", async () => {
-    const { container } = await mountLoginPage();
-
-    const modeButtons = Array.from(
-      container.querySelectorAll<HTMLButtonElement>(".login-mode-tab"),
+  it("默认填入可登录账号并直接建立满权限会话", async () => {
+    loginApi.mockImplementation(async (input) => {
+      const { startDemoSession } = await import("@/mock/auth/session");
+      if (input.loginName !== "admin" || input.loginPassword !== "demo123456")
+        throw new Error("错误的默认账号");
+      return { user: startDemoSession(input.platform) };
+    });
+    const { container, pinia } = await mountLoginPage();
+    const inputs = container.querySelectorAll<HTMLInputElement>("input");
+    expect(inputs[0]!.value).toBe("admin");
+    expect(inputs[1]!.value).toBe("demo123456");
+    container
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(routerReplace).toHaveBeenCalledWith("/label-management"),
     );
-    expect(modeButtons.map((button) => button.textContent?.trim())).toEqual([
-      "验证码登录",
-      "密码登录",
-    ]);
-    expect(modeButtons[0]?.getAttribute("aria-selected")).toBe("true");
-    expect(
-      Array.from(container.querySelectorAll<HTMLInputElement>("input")).map(
-        (input) => input.placeholder,
-      ),
-    ).toEqual(["请输入手机号", "请输入验证码"]);
-
-    modeButtons[1]?.click();
-    await nextTick();
-
-    expect(modeButtons[1]?.getAttribute("aria-selected")).toBe("true");
-    expect(
-      Array.from(container.querySelectorAll<HTMLInputElement>("input")).map(
-        (input) => input.placeholder,
-      ),
-    ).toEqual(["请输入账号", "请输入密码"]);
+    const store = useUserStore(pinia);
+    expect(store.user?.roleCode).toBe("R0");
+    const { MENU_TREE } = await import("@/router/menuTree");
+    expect(store.menus).toEqual(MENU_TREE);
   });
 
   it("手机号填写完整后可以获取验证码并进入倒计时", async () => {
     const { container } = await mountLoginPage();
+    container
+      .querySelectorAll<HTMLButtonElement>(".login-mode-tab")[0]!
+      .click();
+    await nextTick();
     const phoneInput = container.querySelector<HTMLInputElement>("input");
     const codeButton = container.querySelector<HTMLButtonElement>(
       ".verification-code-button",
     );
 
-    expect(codeButton?.disabled).toBe(true);
+    expect(codeButton?.disabled).toBe(false);
     phoneInput!.value = "13800138000";
     phoneInput!.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
     expect(codeButton?.disabled).toBe(false);
 
     codeButton?.click();
-    await nextTick();
-    expect(codeButton?.textContent?.trim()).toBe("60秒后重试");
+    await vi.waitFor(() => {
+      expect(codeButton?.textContent?.trim()).toBe("60秒后重试");
+    });
     expect(codeButton?.disabled).toBe(true);
   });
 
-  it("开发环境任意非空验证码凭据直接进入本地设计会话且不请求登录接口", async () => {
-    const { container, pinia } = await mountAndSubmit("13800138000", "123456");
+  it("使用内置验证码进入本地会话", async () => {
+    const { container, pinia } = await mountAndSubmit("13800138000", "999999");
 
     expect(loginApi).not.toHaveBeenCalled();
     const store = useUserStore(pinia);
@@ -141,13 +143,11 @@ describe("login local design session", () => {
       expect(store.user?.loginName).toBe("admin");
       expect(routerReplace).toHaveBeenCalledWith("/label-management");
     });
-    expect(Object.fromEntries(Object.entries(sessionStorage))).toEqual({
-      "local-design-admin-session": "1",
-    });
+    expect(localStorage.getItem("ui-demo-auth-platform")).toBe("1");
     expect(container.textContent).not.toContain("Role not found");
   });
 
-  it("生产环境继续调用登录接口且不启用本地设计会话", async () => {
+  it("部署模式也展示无效密码错误且不建立会话", async () => {
     vi.stubEnv("DEV", false);
     loginApi.mockRejectedValue(new AuthApiError("110004", "Role not found"));
     const { container, pinia } = await mountLoginPage();
@@ -175,5 +175,24 @@ describe("login local design session", () => {
     expect(useUserStore(pinia).user).toBeNull();
     expect(routerReplace).not.toHaveBeenCalled();
     expect(sessionStorage.getItem("local-design-admin-session")).toBeNull();
+  });
+  it("布局加载失败不会清除已登录用户", async () => {
+    loginApi.mockImplementation(async () => {
+      const { startDemoSession } = await import("@/mock/auth/session");
+      return { user: startDemoSession(1) };
+    });
+    routerReplace.mockRejectedValueOnce(
+      new Error("Failed to fetch dynamically imported module"),
+    );
+    const { container, pinia } = await mountLoginPage();
+    container
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain(
+        "Failed to fetch dynamically imported module",
+      ),
+    );
+    expect(useUserStore(pinia).user?.roleCode).toBe("R0");
   });
 });

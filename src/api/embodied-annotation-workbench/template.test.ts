@@ -6,7 +6,7 @@ import {
 useMockFileStorage();
 import { beforeEach, describe, expect, it } from "vitest";
 import { createProjectDesign } from "@/api/project-design";
-import embodiedTemplateFixture from "../../../mock/data/label-template-editor%3A0008.json";
+import embodiedTemplateFixture from "@/mock/fixtures/label-template-editor-0008-6e5eb3a2.json";
 import { normalizeEpisodeTemplate } from "./template";
 import { validateEpisodeTemplate } from "./template-values";
 import { embodiedProjectDesignSeed } from "@/api/project-design-seed";

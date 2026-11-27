@@ -7,12 +7,14 @@ import {
 import type { ProjectListItem } from "@/api/project";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
 import { saveProjectWithPromptTemplate } from "@/api/prompt-templates";
+import { additionalProjectDetails } from "@/mock/projects/additional-projects";
 
 const STORAGE_KEY = "project-design-v1";
 interface ProjectDesignSnapshot {
   rows: ProjectListItem[];
   createdDetails: ProjectDetailDisplay[];
   nextId: number;
+  supplementalSamplesAdded?: true;
 }
 
 /** 只接收项目列表契约，空列表有效，避免损坏记录静默恢复为样例。 */
@@ -135,6 +137,16 @@ async function readSnapshot(): Promise<ProjectDesignSnapshot> {
     }
   }
   if (renamed) await writeMockStorage(STORAGE_KEY, snapshot);
+  // 只扩充初始样例一次；已删除的项目不会在后续读取中重新出现。
+  if (!snapshot.supplementalSamplesAdded) {
+    const existingCodes = new Set(snapshot.rows.map((row) => row.projectCode));
+    const supplemental = additionalProjectDetails.filter(
+      (detail) => !existingCodes.has(detail.projectCode),
+    );
+    snapshot.rows.push(...supplemental);
+    snapshot.createdDetails.push(...supplemental);
+    snapshot.supplementalSamplesAdded = true;
+  }
   return snapshot;
 }
 

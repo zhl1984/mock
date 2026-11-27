@@ -1014,7 +1014,7 @@ describe("具身智能工作台新标签页入口", () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     if (routeState.params.projectId === "PJLOCAL9009") {
       const { default: seed } = await import(
-        "../../../../mock/data/vla-annotation%3APJLOCAL9009%3Aproject-task-1.json"
+        "@/mock/fixtures/vla-annotation-PJLOCAL9009-project-task-1-8332b849.json"
       );
       await writeTestMockRecord(
         "vla-annotation:PJLOCAL9009:project-task-1",

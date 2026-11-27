@@ -1,103 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  preparePromptTrialImage,
-  runPromptTemplateTrial,
-} from "./prompt-template-trial";
-import {
-  liveSearchRoot,
-  loadRemoteState,
-  remoteRequest,
-} from "@/api/semantic-search/remote";
-
-vi.mock("@/api/semantic-search/remote", () => ({
-  liveSearchRoot: "https://example.test/api/platform",
-  loadRemoteState: vi.fn(),
-  remoteRequest: vi.fn(),
-}));
-
-const image = "data:image/jpeg;base64,AA==";
-
-it("将宽幅测试图缩放到标注服务接收的像素网格，避免模型二次缩放", async () => {
-  vi.stubGlobal(
-    "createImageBitmap",
-    vi.fn().mockResolvedValue({
-      width: 1920,
-      height: 640,
-      close: vi.fn(),
-    }),
+﻿import { expect, it } from "vitest";
+import { runPromptTemplateTrial } from "./prompt-template-trial";
+/** 本地试运行输出完整业务结构且身份明确，不依赖外部推理。 */
+it("返回模拟视觉结果并拒绝空提示词及非法图片", async () => {
+  const result = await runPromptTemplateTrial(
+    "标注车辆",
+    "data:image/jpeg;base64,YQ==",
   );
-  const drawImage = vi.fn();
-  const getContext = vi
-    .spyOn(HTMLCanvasElement.prototype, "getContext")
-    .mockReturnValue({
-      fillRect: vi.fn(),
-      drawImage,
-    } as unknown as CanvasRenderingContext2D);
-  const toDataURL = vi
-    .spyOn(HTMLCanvasElement.prototype, "toDataURL")
-    .mockReturnValue(image);
-  try {
-    await expect(
-      preparePromptTrialImage(new File([], "sample.jpg")),
-    ).resolves.toBe(image);
-    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 756, 252);
-  } finally {
-    getContext.mockRestore();
-    toDataURL.mockRestore();
-    vi.unstubAllGlobals();
-  }
-});
-
-describe("提示词试跑", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(loadRemoteState).mockResolvedValue({
-      settings: {
-        multimodal: {
-          enabled: true,
-          endpoint: liveSearchRoot + "/multimodal",
-          model: "preview-model",
-        },
-      },
-    } as Awaited<ReturnType<typeof loadRemoteState>>);
-  });
-
-  it("将未保存的正文原样与单张图片送入当前模型，保留真实输出", async () => {
-    vi.mocked(remoteRequest).mockResolvedValue({
-      model: "preview-model",
-      choices: [{ message: { content: "  原始输出\n" } }],
-    });
-    const draft = "  当前草稿\n描述图片";
-    await expect(runPromptTemplateTrial(draft, image)).resolves.toMatchObject({
-      output: "  原始输出\n",
-      model: "preview-model",
-    });
-    expect(remoteRequest).toHaveBeenCalledWith(
-      "POST",
-      "/multimodal/v1/chat/completions",
-      expect.objectContaining({
-        model: "preview-model",
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: draft },
-              { type: "image_url", image_url: { url: image } },
-            ],
-          },
-        ],
-      }),
-      expect.any(Object),
-    );
-  });
-
-  it("上游截断的内容不显示为成功", async () => {
-    vi.mocked(remoteRequest).mockResolvedValue({
-      model: "preview-model",
-      choices: [{ finish_reason: "length", message: { content: "部分输出" } }],
-    });
-    await expect(runPromptTemplateTrial("描述图片", image)).rejects.toThrow(
-      "未返回完整结果",
-    );
-  });
+  expect(result.model).toContain("mock");
+  expect(JSON.parse(result.output).objects).toHaveLength(1);
+  await expect(
+    runPromptTemplateTrial("", "data:image/jpeg;base64,YQ=="),
+  ).rejects.toThrow();
+  await expect(
+    runPromptTemplateTrial("描述", "https://remote/image.jpg"),
+  ).rejects.toThrow();
 });

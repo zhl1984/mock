@@ -10,7 +10,7 @@ const bundledSampleUrls = new Map(
 /** 将数据集和任务快照中的图片路径解析为浏览器可加载的地址。 */
 export function resolveSampleImageUrl(
   imagePath: string | null | undefined,
-  baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? "",
+  baseUrl = "",
 ): string {
   const path = imagePath?.trim() ?? "";
   if (!path) return "";

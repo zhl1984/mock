@@ -76,16 +76,7 @@ export default function UseFlow() {
     };
 }
 
-function getMode(query: Record<string, any>): IHandlerType {
-    // Default to demo workbench for car-demo cold start
-    if (!query.type || query.type === 'demo') {
-        return 'demo';
-    }
-    if (query.type === 'readOnly') {
-        return 'view';
-    }
-    if (query.type === 'execute') {
-        return 'execute';
-    }
+/** UI 分支固定进入本地设计流程，历史 URL 参数不能启用真实接口。 */
+function getMode(_query: Record<string, unknown>): IHandlerType {
     return 'demo';
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DmAppFormPageShell from "@/components/Form/FormPageShell.vue";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import { i18n } from "@/locales";
-import seed from "../../../../mock/data/dataset-unified-import-v09.json";
+import seed from "@/mock/fixtures/dataset-unified-import-v09.json";
 const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   identity: vi.fn(),

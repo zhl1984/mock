@@ -4,10 +4,10 @@ import {
   readTestMockRecord,
 } from "@/test/mock-file-storage";
 useMockFileStorage();
-import embodiedTemplateFixture from "../../../mock/data/label-template-editor%3A0008.json";
+import embodiedTemplateFixture from "@/mock/fixtures/label-template-editor-0008-6e5eb3a2.json";
 import { loadEmbodiedEpisode } from "@/api/embodied-annotation-workbench";
 import type { EpisodeSnapshot } from "@/api/embodied-annotation-workbench/types";
-import templateFixture from "../../../mock/data/label-template-editor%3A0001.json";
+import templateFixture from "@/mock/fixtures/label-template-editor-0001-45eb698d.json";
 import { createPinia } from "pinia";
 import { createApp, h, nextTick } from "vue";
 import Antd, { Modal } from "ant-design-vue";

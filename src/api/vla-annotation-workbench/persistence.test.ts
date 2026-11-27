@@ -4,7 +4,7 @@ import {
   writeTestMockRecord,
   failMockFileWrites,
 } from "@/test/mock-file-storage";
-import seed from "../../../mock/data/vla-annotation%3APJLOCAL9009%3Aproject-task-1.json";
+import seed from "@/mock/fixtures/vla-annotation-PJLOCAL9009-project-task-1-8332b849.json";
 import { loadVlaTask, saveVlaSample } from "./index";
 
 useMockFileStorage();

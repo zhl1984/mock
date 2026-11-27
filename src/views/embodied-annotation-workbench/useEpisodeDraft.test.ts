@@ -4,7 +4,7 @@ import {
   failMockFileWrites,
 } from "@/test/mock-file-storage";
 useMockFileStorage();
-import templateFixture from "../../../mock/data/label-template-editor%3A0001.json";
+import templateFixture from "@/mock/fixtures/label-template-editor-0001-45eb698d.json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProjectDesign } from "@/api/project-design";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";

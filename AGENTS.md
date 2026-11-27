@@ -22,8 +22,8 @@
 - UI 设计开发以项目现有样式规则为主，遵循本文件及对应组件、页面的样式规范，优先复用已有组件、设计令牌和工具类。
 - 新功能的数据需要提供 mock，保证用户能够访问并体验本轮设计的全部功能；mock 应覆盖设计所需的展示数据和交互结果，避免因接口尚未就绪或缺少数据而阻断体验。
 - 新增菜单必须在 `src/stores/user.ts` 的 `menus.value` 中添加对应菜单并放行，同时保留已有菜单，确保新功能入口可见且可以访问。
-- 不得为新 UI 设计轻易破坏已有可用功能及其接口，尤其是登录、鉴权等基础流程；已有正常工作的接口应继续使用真实请求，不得整体替换为 mock 或绕过登录。
-- mock 优先放在 `src/api/` 下对应的业务 API 位置，以影响范围小、易于撤回的方式，仅对新设计所需的数据或接口做局部模拟；保持 API 对外函数、参数、返回类型及已有调用方式兼容，避免修改通用请求封装或影响无关接口。
+- UI 分支所有业务 API（包括登录、鉴权、上传、下载、检索和模型推理）必须直接调用 `src/mock/` 本地模块，不得发起真实 HTTP、WebSocket 或其他业务网络请求；保留登录页面及本地权限交互，不提供真实请求开关。
+- mock 样例及模拟操作统一放在 `src/mock/`，按业务模块组织；`src/api/` 保留公开 API 参数与返回类型并直接调用本地模拟函数。页面、组件、store 和 composable 不直接依赖 mock。
 - 设计用 mock 应在对应需求文档中说明用途和范围，并与真实接口逻辑清晰区分；这是 UI 设计分支为完整体验提供的模拟数据，不属于以硬编码模拟数据掩盖问题，但不得借此掩盖已有功能故障或跳过类型检查、错误处理。
 
 ## 编码规则
@@ -60,13 +60,13 @@
 
 ## 数据与状态
 
-- UI 设计业务 mock 统一经 `src/api/mock-storage.ts` 异步读写。本地开发保存在项目 `mock/data/`；远端构建直接打包这些 JSON 样例，不请求 mock 文件接口，操作仅在当前页面会话内临时生效，刷新恢复内置样例。新增 mock 不得使用 localStorage、sessionStorage、IndexedDB 持久化业务数据；登录会话、界面偏好及真实上传断点数据保持既有机制。业务键在 `src/api/mock-storage-keys.ts` 登记，保存操作等待对应模式完成，详见 `docs/requirements/local-mock-persistence.md`。
+- UI 设计业务 mock 统一由 `src/mock/` 管理，源码导入样例，开发和部署均只在当前页面会话内异步读写；路由切换保留，刷新恢复样例，不同标签页隔离。禁止业务 HTTP 文件接口、localStorage、sessionStorage 或 IndexedDB 持久化（包括历史标注例外）；登录会话标识及界面偏好独立保留。分页列表初始数据必须超过默认一页，覆盖主要枚举及关联交互；详见 `docs/requirements/local-mock-persistence.md`。
 - 优先使用项目已经注册的全局能力，例如 `$utils` 和 `$t`，不得重复封装 Lodash 方法或实现功能相同的工具函数。
 - 在可以访问 Vue 组件实例的上下文中使用 `$utils`；在 `<script setup>`、composable 和普通 TypeScript 模块中从 `@/utils` 导入同一能力，不要通过 `getCurrentInstance` 强行访问全局属性。
 - 使用 `$utils` 或 `@/utils` 前先确认已有方法；确实缺少且具有通用价值时再补充，并保持函数级 Lodash 导入，避免引入完整 Lodash 包。
 - Lodash 按需引入统一维护在 `src/utils/lodash.ts`，常规格式化方法统一维护在 `src/utils/format.ts`，并由 `src/utils/index.ts` 聚合导出和生成 `AppUtils` 类型；不要在业务文件中建立重复入口。
-- 所有请求必须托管在 `src/api/` 下并按业务模块组织，页面、组件、store 和 composable 不得直接使用 Axios、`http` 请求实例或全局 `$http`。
-- `src/api/http.ts` 仅供 API 层内部使用；页面只能调用 API 模块对外暴露的业务请求函数。
+- 所有业务访问必须托管在 `src/api/` 下并按业务模块组织，页面、组件、store 和 composable 不得直接使用 Axios、`http` 请求实例或全局 `$http`。
+- UI 分支不得导入或调用通用 HTTP 客户端；页面只能调用 API 模块对外暴露的本地异步业务函数。静态图片/视频等随现有构建发布，禁止借静态资源加载远端业务接口。
 - 每个业务请求函数必须添加注释，说明接口用途、请求参数和返回数据结构；请求参数、响应数据和分页结构必须定义明确的 TypeScript 类型。
 - Axios 实例、Cookie、鉴权、错误处理和响应转换在 API 层统一处理，不得在页面中重复实现。
 - 业务 API 返回统一响应包装时，HTTP 状态不能单独代表请求成功：当前 Axios 封装会将 `200`、`400` 等响应交给业务层，因此业务层必须读取 Axios 响应体中的业务包装并先判断 `code`。响应通常为 `{ message, data: { code, data, message } }`，应优先读取内层 `response.data.message`（业务响应 message），再读取外层 `response.message`，最后使用当前模块的通用错误提示；当 `code !== "0"`（或后端约定的数值 `0`）时必须按此顺序提示错误，即使 HTTP 状态为 `200` 或 `400` 也不能直接视为成功或直接读取业务 `data`。对于 `500` 等 Axios rejected 场景，响应可能不存在或结构不完整，应安全读取 `response?.data?.message || response?.message` 后再回退通用提示。即使业务码成功，也不得无条件信任后端 `data` 一定存在或符合预期：读取前必须根据接口契约做 `null`/`undefined` 兜底和必要的结构校验（优先使用 `??`、可选链或明确的空状态分支），列表、分页数据和嵌套对象尤其要防止空值导致页面运行时异常。

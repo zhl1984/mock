@@ -14,7 +14,7 @@ import {
   type LabelTemplateEditorData,
 } from "../editor-model";
 import LabelTemplateEditor from "./LabelTemplateEditor.vue";
-import temporalExample from "../../../../mock/data/label-template-editor%3A0008.json";
+import temporalExample from "@/mock/fixtures/label-template-editor-0008-6e5eb3a2.json";
 
 useMockFileStorage();
 

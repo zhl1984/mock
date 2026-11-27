@@ -6,6 +6,7 @@ import type { FormInstance } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import {
   createMemberApi,
+  updateMemberApi,
   getRoleListApi,
   getWorkGroupListApi,
   type RoleDto,
@@ -160,31 +161,36 @@ async function load(): Promise<void> {
   }
 }
 
-/** 校验并提交；新增调用创建接口，编辑暂因缺少更新接口给出明确提示。 */
+/** 校验并写入会话数据，刷新共享成员集合后返回列表。 */
 async function handleSubmit(): Promise<void> {
+  if (submitting.value) return;
   try {
     await formRef.value?.validate();
   } catch {
     // 校验失败时由表单项展示字段级错误信息。
     return;
   }
-  if (mode.value === "edit") {
-    // TODO: 后端暂未提供成员更新接口，接口就绪后在此提交表单数据。
-    message.warning(t("memberManagement.feedback.actionUnavailable"));
-    return;
-  }
+  const roleId = form.roleId;
+  if (roleId === undefined) return;
   submitting.value = true;
   try {
-    await createMemberApi({
+    const input = {
       loginName: form.account.trim(),
-      roleId: form.roleId as number,
+      roleId,
       userName: form.name.trim(),
       phone: form.phone.trim(),
       // 备注映射至既有职责说明字段；分组、邮箱与密码留空时省略请求字段。
       jobDescription: form.remark.trim() || undefined,
       ...(form.groupId !== undefined ? { workGroupId: form.groupId } : {}),
-    });
-    message.success(t("memberManagement.feedback.memberCreated"));
+    };
+    if (mode.value === "edit" && memberId.value !== null) {
+      await updateMemberApi(memberId.value, input);
+      message.success(t("memberManagement.feedback.memberSaved"));
+    } else {
+      await createMemberApi(input);
+      message.success(t("memberManagement.feedback.memberCreated"));
+    }
+    await store.refresh();
     handleBack();
   } catch (error: unknown) {
     message.error(

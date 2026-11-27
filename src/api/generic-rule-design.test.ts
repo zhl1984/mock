@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   useMockFileStorage,
   readTestMockRecord,
@@ -6,13 +6,6 @@ import {
   failMockFileWrites,
 } from "@/test/mock-file-storage";
 useMockFileStorage();
-const http = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
-}));
-vi.mock("@/api/http", () => ({ default: http }));
 import {
   createRuleApi,
   updateRuleApi,
@@ -48,33 +41,7 @@ const input = (): RuleInput => ({
     },
   },
 });
-beforeEach(() => {
-  vi.clearAllMocks();
-  http.get.mockResolvedValue({
-    data: {
-      code: "0",
-      message: "",
-      data: {
-        list: [
-          {
-            id: 7,
-            ruleName: "旧规则",
-            ruleType: "THEN",
-            labelId: 2,
-            labelName: "汽车",
-            ruleDescription: "",
-            conditionSummary: "",
-          },
-        ],
-        total: 1,
-        pageNo: 1,
-        pageSize: 10000,
-      },
-    },
-  });
-});
-
-describe("通用规则与真实规则兼容", () => {
+describe("通用规则与本地标签规则", () => {
   it("复制完整通用规则到独立记录，名称追加-副本且后续编辑不影响原规则", async () => {
     const original = (await createRuleApi(input())).data;
     const copied = (await copyRuleApi(original.id)).data;
@@ -90,40 +57,22 @@ describe("通用规则与真实规则兼容", () => {
       (await getRuleDetailApi(original.id)).data.genericProperties?.[0]
         ?.attributeName,
     ).toBe("速度");
-    expect((await getRuleListApi()).data.list).toHaveLength(3);
+    expect((await getRuleListApi()).data.list).toHaveLength(26);
   });
-  it("复制失败不插入记录，旧规则复制保留旧新建接口契约", async () => {
+  it("复制失败保留原列表，标签规则可复制为独立记录", async () => {
+    const legacy = (await getRuleDetailApi(100)).data;
+    const copy = (await copyRuleApi(legacy.id)).data;
+    expect(copy).toMatchObject({
+      labelId: legacy.labelId,
+      ruleName: legacy.ruleName + "-副本",
+      ruleContent: legacy.ruleContent,
+    });
+    expect(copy.id).not.toBe(legacy.id);
+    await deleteRuleApi(copy.id);
     const original = (await createRuleApi(input())).data;
     failMockFileWrites();
     await expect(copyRuleApi(original.id)).rejects.toThrow();
-    expect((await getRuleListApi()).data.list).toHaveLength(2);
-    const legacy = {
-      id: 7,
-      ...input(),
-      genericProperties: undefined,
-      labelId: 2,
-      labelName: "汽车",
-      conditionSummary: "",
-    };
-    http.get.mockResolvedValueOnce({
-      data: { code: "0", message: "", data: legacy },
-    });
-    http.post.mockResolvedValueOnce({
-      data: {
-        code: "0",
-        message: "",
-        data: { ...legacy, id: 8, ruleName: `${legacy.ruleName}-副本` },
-      },
-    });
-    await copyRuleApi(7);
-    expect(http.post).toHaveBeenCalledWith(
-      "/trusted-rules",
-      expect.objectContaining({
-        labelId: 2,
-        ruleName: `${legacy.ruleName}-副本`,
-        ruleContent: legacy.ruleContent,
-      }),
-    );
+    expect((await getRuleListApi({ keyword: "速度约束" })).data.total).toBe(1);
   });
   it("并发新增不覆盖其他规则且不复用删除ID", async () => {
     const records = await Promise.all([
@@ -131,7 +80,9 @@ describe("通用规则与真实规则兼容", () => {
       createRuleApi({ ...input(), ruleName: "规则二" }),
     ]);
     expect(new Set(records.map((record) => record.data.id)).size).toBe(2);
-    expect((await getRuleListApi()).data.list).toHaveLength(3);
+    expect((await getRuleListApi()).data.list).toEqual(
+      expect.arrayContaining(records.map((record) => record.data)),
+    );
     await deleteRuleApi(records[0]!.data.id);
     expect((await createRuleApi(input())).data.id).not.toBe(
       records[0]!.data.id,
@@ -142,26 +93,23 @@ describe("通用规则与真实规则兼容", () => {
     expect(created.id).toBeLessThan(0);
     expect(created).not.toHaveProperty("labelId");
     expect((await getRuleDetailApi(created.id)).data).toEqual(created);
-    expect(
-      (await getRuleListApi()).data.list.map((row) => row.ruleName),
-    ).toEqual(["速度约束", "旧规则"]);
+    expect((await getRuleListApi({ keyword: "速度约束" })).data.list).toEqual([
+      created,
+    ]);
     expect(
       (await getRuleListApi({ pageNo: 2, pageSize: 1 })).data.list[0]?.id,
-    ).toBe(7);
-    expect(http.post).not.toHaveBeenCalled();
+    ).toBe(100);
     expect(await readTestMockRecord("generic-rule-design-v1")).toMatchObject({
       rules: [created],
     });
   });
   it("旧ID通用化覆盖、改名和删除不会重新出现旧记录", async () => {
-    await updateRuleApi(7, input());
-    expect((await getRuleListApi()).data.list).toHaveLength(1);
-    expect((await getRuleDetailApi(7)).data.ruleName).toBe("速度约束");
-    await deleteRuleApi(7);
-    expect((await getRuleListApi()).data.list).toHaveLength(0);
-    await expect(getRuleDetailApi(7)).rejects.toThrow();
-    expect(http.put).not.toHaveBeenCalled();
-    expect(http.delete).not.toHaveBeenCalled();
+    await updateRuleApi(101, input());
+    expect((await getRuleListApi()).data.list).toHaveLength(24);
+    expect((await getRuleDetailApi(101)).data.ruleName).toBe("速度约束");
+    await deleteRuleApi(101);
+    expect((await getRuleListApi()).data.list).toHaveLength(23);
+    await expect(getRuleDetailApi(101)).rejects.toThrow();
   });
   it("损坏文件、非法属性、失效条件和写入失败均不伪造保存成功", async () => {
     const invalid = input();
@@ -177,10 +125,5 @@ describe("通用规则与真实规则兼容", () => {
     await writeTestMockRecord("generic-rule-design-v1", {});
     await expect(getRuleListApi()).rejects.toThrow();
     expect(await readTestMockRecord("generic-rule-design-v1")).toEqual({});
-  });
-  it("后端列表失败不能被本地Mock掩盖", async () => {
-    await createRuleApi(input());
-    http.get.mockRejectedValueOnce(new Error("真实接口失败"));
-    await expect(getRuleListApi()).rejects.toThrow("真实接口失败");
   });
 });

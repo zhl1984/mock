@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 
 import {
   getMemberInfoApi,
+  logoutApi,
   type MemberInfo,
   type MenuTreeNode,
 } from "@/api/auth";
@@ -162,10 +163,12 @@ export const useUserStore = defineStore("user", () => {
         window.sessionStorage.removeItem(LOCAL_DESIGN_ADMIN_SESSION);
         user.value = normalizeMemberInfo(member);
         menus.value = getEffectiveMenuTree(member);
-        window.sessionStorage.setItem(
-          LOGIN_PLATFORM,
-          member.roleCode === "R0" ? "2" : "1",
-        );
+        if (!window.sessionStorage.getItem(LOGIN_PLATFORM)) {
+          window.sessionStorage.setItem(
+            LOGIN_PLATFORM,
+            member.roleCode === "R0" ? "2" : "1",
+          );
+        }
       })
       .catch(() => {
         user.value = null;
@@ -193,10 +196,12 @@ export const useUserStore = defineStore("user", () => {
     return true;
   }
 
+  /** 清除当前用户及会话标记，避免刷新后恢复已经清除的登录。 */
   function clearSession() {
     user.value = null;
     menus.value = [];
     window.sessionStorage.removeItem(LOCAL_DESIGN_ADMIN_SESSION);
+    void logoutApi();
   }
 
   return {

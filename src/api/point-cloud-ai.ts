@@ -1,4 +1,4 @@
-import seed from "../../mock/data/point-cloud-ai-v1.json";
+import seed from "@/mock/fixtures/point-cloud-ai-v1.json";
 import { readMockStorage } from "./mock-storage";
 
 export interface PointCloudAiRequest {

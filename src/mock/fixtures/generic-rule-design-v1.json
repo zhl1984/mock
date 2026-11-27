@@ -235,10 +235,7 @@
             {
               "labelAttributeId": 1793234868094007,
               "operator": "EQUALS",
-              "value": [
-                "1",
-                "2"
-              ]
+              "value": ["1", "2"]
             }
           ]
         },
@@ -372,10 +369,7 @@
             {
               "labelAttributeId": 1793234868094007,
               "operator": "NOT_EQUALS",
-              "value": [
-                "1",
-                "2"
-              ]
+              "value": ["1", "2"]
             }
           ]
         },
@@ -514,9 +508,7 @@
             {
               "labelAttributeId": 1793234868094007,
               "operator": "IN",
-              "value": [
-                "4"
-              ]
+              "value": ["4"]
             }
           ]
         },
@@ -655,9 +647,7 @@
             {
               "labelAttributeId": 1793234868094007,
               "operator": "EQUALS",
-              "value": [
-                "5"
-              ]
+              "value": ["5"]
             }
           ]
         },
@@ -791,10 +781,7 @@
             {
               "labelAttributeId": 1793234868094007,
               "operator": "IN",
-              "value": [
-                "2",
-                "3"
-              ]
+              "value": ["2", "3"]
             }
           ]
         },
@@ -817,7 +804,5 @@
       "conditionSummary": ""
     }
   ],
-  "deletedIds": [
-    -6
-  ]
+  "deletedIds": [-6]
 }

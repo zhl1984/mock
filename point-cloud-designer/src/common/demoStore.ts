@@ -3,6 +3,8 @@ import type { DemoDatasetKey } from './datasetSelect';
 const STORAGE_PREFIX = 'car-demo-annotations-v1';
 const STACK_KEY = 'car-demo-stack-mode';
 const ROI_KEY = 'car-demo-roi-v1';
+// 标注只保存当前 iframe 会话，显示偏好仍保持原有独立规则。
+const annotationRecords = new Map<string, string>();
 
 /** Only point-cloud display preferences are reset; application login keys are unrelated. */
 export const DEMO_DISPLAY_STORAGE_KEYS = [STACK_KEY, ROI_KEY] as const;
@@ -69,7 +71,7 @@ function storageKey(dataset = activeDatasetKey, clipId = activeClipId) {
 
 export function loadLocalAnnotations(): any | null {
     try {
-        const raw = localStorage.getItem(storageKey());
+        const raw = annotationRecords.get(storageKey());
         if (!raw) return null;
         return JSON.parse(raw);
     } catch {
@@ -78,11 +80,11 @@ export function loadLocalAnnotations(): any | null {
 }
 
 export function saveLocalAnnotations(payload: any) {
-    localStorage.setItem(storageKey(), JSON.stringify(payload));
+    annotationRecords.set(storageKey(), JSON.stringify(payload));
 }
 
 export function clearLocalAnnotations() {
-    localStorage.removeItem(storageKey());
+    annotationRecords.delete(storageKey());
 }
 
 export function getStackMode(): boolean {

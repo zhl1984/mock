@@ -38,6 +38,12 @@ beforeEach(() => {
   apiMocks.getQualityPlanListApi.mockResolvedValue({
     list: [{ id: 23, name: "平台二审方案", levelCount: 2 }],
   });
+  apiMocks.getMemberListApi.mockResolvedValue({
+    list: [{ id: 1001, userName: "林玥", roleId: 3, workGroupId: 1 }],
+  });
+  apiMocks.getWorkGroupListApi.mockResolvedValue([
+    { id: 1, groupName: "本地设计工作组" },
+  ]);
   setActivePinia(createPinia());
 });
 
@@ -47,7 +53,7 @@ afterEach(() => {
 });
 
 describe("project create local design data", () => {
-  it("平台列表为空时不补造本地数据集和默认质检方案", async () => {
+  it("平台列表为空时只展示既有独立数据集样例，不补造默认质检方案", async () => {
     apiMocks.getDatasetListApi.mockResolvedValue({
       code: "0",
       data: { list: [], hasRunningImport: false },
@@ -56,7 +62,7 @@ describe("project create local design data", () => {
     const dataset = useDatasetStore();
     const plans = useQualityPlanStore();
     await Promise.all([dataset.initialize(), plans.initialize()]);
-    expect(dataset.datasets).toEqual([]);
+    expect(dataset.datasets.every(({ id }) => id >= 910001)).toBe(true);
     expect(plans.qualityPlans).toEqual([]);
   });
 
@@ -69,7 +75,7 @@ describe("project create local design data", () => {
     const plans = useQualityPlanStore();
     await expect(dataset.initialize()).rejects.toThrow("数据集查询失败");
     await expect(plans.initialize()).rejects.toThrow("质检方案查询失败");
-    expect(dataset.datasets).toEqual([]);
+    expect(dataset.datasets.every(({ id }) => id >= 910001)).toBe(true);
     expect(plans.qualityPlans).toEqual([]);
     expect(dataset.status).toBe("uninitialized");
     expect(plans.status).toBe("uninitialized");
@@ -85,17 +91,22 @@ describe("project create local design data", () => {
       qualityPlanStore.initialize(),
     ]);
 
-    expect(apiMocks.getMemberListApi).not.toHaveBeenCalled();
-    expect(apiMocks.getWorkGroupListApi).not.toHaveBeenCalled();
+    expect(apiMocks.getMemberListApi).toHaveBeenCalledWith({
+      pageNo: 1,
+      pageSize: 10000,
+    });
+    expect(apiMocks.getWorkGroupListApi).toHaveBeenCalledOnce();
     expect(apiMocks.getDatasetListApi).toHaveBeenCalledTimes(1);
     expect(apiMocks.getQualityPlanListApi).toHaveBeenCalledWith({
       page: 1,
       pageSize: 10000,
     });
     expect(memberStore.tree.length).toBeGreaterThan(0);
-    expect(datasetStore.datasets).toEqual([
-      { id: 17, name: "平台数据集", status: "SUCCESS" },
-    ]);
+    expect(datasetStore.datasets).toContainEqual({
+      id: 17,
+      name: "平台数据集",
+      status: "SUCCESS",
+    });
     expect(qualityPlanStore.qualityPlans).toEqual([
       { id: 23, name: "平台二审方案", levelCount: 2 },
     ]);

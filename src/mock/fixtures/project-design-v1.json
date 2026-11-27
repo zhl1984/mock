@@ -26,9 +26,7 @@
       "dataType": "IMAGE",
       "batchSize": 100,
       "dataCount": 20,
-      "annotatorUserIds": [
-        1001
-      ],
+      "annotatorUserIds": [1001],
       "qualityUserIds": {
         "first": []
       },
@@ -199,9 +197,7 @@
           "coordinateFormat": "xyxy",
           "coordinateSpace": "pixels"
         },
-        "reviewPercents": [
-          100
-        ]
+        "reviewPercents": [100]
       },
       "preAnnotationEnabled": true,
       "iterationEnabled": false,
@@ -229,13 +225,9 @@
       "dataType": "nuScenes",
       "batchSize": 100,
       "dataCount": 2,
-      "annotatorUserIds": [
-        205
-      ],
+      "annotatorUserIds": [205],
       "qualityUserIds": {
-        "first": [
-          205
-        ]
+        "first": [205]
       },
       "memberNames": {
         "205": "zhl",
@@ -277,13 +269,9 @@
       "dataType": "IMAGE",
       "batchSize": 100,
       "dataCount": 1200,
-      "annotatorUserIds": [
-        1001
-      ],
+      "annotatorUserIds": [1001],
       "qualityUserIds": {
-        "first": [
-          1001
-        ]
+        "first": [1001]
       },
       "memberNames": {
         "1001": "林玥"
@@ -459,13 +447,9 @@
       "dataType": "IMAGE",
       "batchSize": 100,
       "dataCount": 1200,
-      "annotatorUserIds": [
-        1001
-      ],
+      "annotatorUserIds": [1001],
       "qualityUserIds": {
-        "first": [
-          1001
-        ]
+        "first": [1001]
       },
       "memberNames": {
         "1001": "林玥"
@@ -501,13 +485,9 @@
       "dataType": "nuScenes",
       "batchSize": 100,
       "dataCount": 2,
-      "annotatorUserIds": [
-        205
-      ],
+      "annotatorUserIds": [205],
       "qualityUserIds": {
-        "first": [
-          205
-        ]
+        "first": [205]
       },
       "memberNames": {
         "205": "zhl",
@@ -549,9 +529,7 @@
       "dataType": "IMAGE",
       "batchSize": 100,
       "dataCount": 20,
-      "annotatorUserIds": [
-        1001
-      ],
+      "annotatorUserIds": [1001],
       "qualityUserIds": {
         "first": []
       },
@@ -722,9 +700,7 @@
           "coordinateFormat": "xyxy",
           "coordinateSpace": "pixels"
         },
-        "reviewPercents": [
-          100
-        ]
+        "reviewPercents": [100]
       },
       "preAnnotationEnabled": true,
       "iterationEnabled": false,

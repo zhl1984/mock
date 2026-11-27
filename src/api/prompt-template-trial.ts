@@ -1,9 +1,4 @@
-import { i18n } from "@/locales";
-import {
-  liveSearchRoot,
-  loadRemoteState,
-  remoteRequest,
-} from "@/api/semantic-search/remote";
+import { runLocalPromptTrial } from "@/mock/semantic-search/inference";
 
 export interface PromptTemplateTrial {
   output: string;
@@ -39,64 +34,5 @@ export async function runPromptTemplateTrial(
   prompt: string,
   image: string,
 ): Promise<PromptTemplateTrial> {
-  const t = (key: string) => i18n.global.t(`promptTemplates.trial.${key}`);
-  if (!prompt.trim())
-    throw new Error(i18n.global.t("promptTemplates.requiredPrompt"));
-  if (Array.from(prompt).length > 4000) throw new Error(t("promptTooLong"));
-  if (!image.startsWith("data:image/jpeg;base64,") || image.length > 4_000_000)
-    throw new Error(t("invalidImage"));
-  const transport = import.meta.env.VITE_LLM_PREVIEW_API_BASE
-    ? { baseURL: import.meta.env.VITE_LLM_PREVIEW_API_BASE }
-    : undefined;
-  const { settings } = await loadRemoteState(transport);
-  const config = settings.multimodal;
-  if (config?.enabled !== true)
-    throw new Error(i18n.global.t("llmImageForm.previewModelDisabled"));
-  const endpoint = config.endpoint?.replace(/\/$/, "");
-  const expected = new URL(`${liveSearchRoot}/multimodal`);
-  const alternate = new URL(expected);
-  alternate.port = "8443";
-  if (
-    !config.model?.trim() ||
-    (endpoint !== expected.href && endpoint !== alternate.href)
-  )
-    throw new Error(i18n.global.t("llmImageForm.previewModelConfigInvalid"));
-
-  const start = performance.now();
-  const response = await remoteRequest<{
-    model?: unknown;
-    choices?: { finish_reason?: string; message?: { content?: unknown } }[];
-  }>(
-    "POST",
-    "/multimodal/v1/chat/completions",
-    {
-      model: config.model,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            { type: "image_url", image_url: { url: image } },
-          ],
-        },
-      ],
-      max_tokens: 4096,
-    },
-    { ...transport, timeout: 660000 },
-  );
-  const choice = response?.choices?.[0];
-  const output = choice?.message?.content;
-  if (choice?.finish_reason === "length") throw new Error(t("incomplete"));
-  if (
-    typeof response?.model !== "string" ||
-    !response.model.trim() ||
-    typeof output !== "string" ||
-    !output.trim()
-  )
-    throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
-  return {
-    output,
-    model: response.model,
-    elapsedMs: Math.round(performance.now() - start),
-  };
+  return runLocalPromptTrial(prompt, image);
 }

@@ -7,7 +7,7 @@ import {
   getLlmVideoDesignSamples,
 } from "@/api/llm-image-project/demo-dataset";
 import type { LlmPublishedResult } from "@/api/llm-image-project/types";
-import seed from "../../mock/data/dataset-annotation-results-v1.json";
+import seed from "@/mock/fixtures/dataset-annotation-results-v1.json";
 
 /** 标注来源独立于对象类别、模板映射和导出格式。 */
 export type DatasetAnnotationSource = "template" | "coco" | "llm" | "other";

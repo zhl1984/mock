@@ -125,7 +125,7 @@ describe("local design admin session", () => {
     expect(store.user?.loginName).toBe("admin");
   });
 
-  it("生产环境拒绝创建或恢复本地 admin 会话", async () => {
+  it("部署环境同样恢复已有设计会话", async () => {
     vi.stubEnv("DEV", false);
     sessionStorage.setItem(LOCAL_SESSION_KEY, "1");
     getMemberInfoApi.mockResolvedValue({
@@ -144,12 +144,11 @@ describe("local design admin session", () => {
     });
     const store = useUserStore();
 
-    expect(store.setLocalDesignAdmin()).toBe(false);
     await store.initialize();
 
-    expect(getMemberInfoApi).toHaveBeenCalledOnce();
-    expect(store.user?.loginName).toBe("server-user");
-    expect(sessionStorage.getItem(LOCAL_SESSION_KEY)).toBeNull();
+    expect(getMemberInfoApi).not.toHaveBeenCalled();
+    expect(store.user?.loginName).toBe("admin");
+    expect(sessionStorage.getItem(LOCAL_SESSION_KEY)).toBe("1");
   });
 
   it("清理会话时移除本地 admin 会话标记", () => {

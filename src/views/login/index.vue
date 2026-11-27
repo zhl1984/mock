@@ -149,7 +149,11 @@ import {
   SafetyCertificateOutlined,
 } from "@ant-design/icons-vue";
 
-import { loginApi } from "@/api/auth";
+import {
+  loginApi,
+  loginWithVerificationCodeApi,
+  requestVerificationCodeApi,
+} from "@/api/auth";
 import { useUserStore } from "@/stores/user";
 import { getPublicImageUrl } from "@/utils/common";
 import LoginParticleBackground from "./LoginParticleBackground.vue";
@@ -163,12 +167,13 @@ const { t } = useI18n();
 const userStore = useUserStore();
 const isAdmin = route.name === "admin-login";
 
-const loginMode = ref<LoginMode>("verification");
+// UI 设计入口默认提供可用账号，无需手动输入。
+const loginMode = ref<LoginMode>("password");
 const loginForm = reactive({
-  account: "",
-  password: "",
-  phone: "",
-  verificationCode: "",
+  account: "admin",
+  password: "demo123456",
+  phone: "13800138000",
+  verificationCode: "999999",
 });
 const error = ref("");
 const submitting = ref(false);
@@ -211,9 +216,17 @@ function switchLoginMode(mode: LoginMode) {
   error.value = "";
 }
 
-function requestVerificationCode() {
+/** 模拟获取验证码，只有演示账号对应的手机号进入倒计时。 */
+async function requestVerificationCode() {
   if (!canRequestVerificationCode.value) return;
 
+  try {
+    await requestVerificationCodeApi(loginForm.phone);
+    error.value = "";
+  } catch (cause) {
+    error.value = getLoginErrorMessage(cause);
+    return;
+  }
   verificationCodeCountdown.value = 60;
   message.success(t("login.feedback.verificationCodeSent"));
   countdownTimer = setInterval(() => {
@@ -227,14 +240,10 @@ function requestVerificationCode() {
 
 /** 提交登录表单，保存用户会话并进入目标业务页面。 */
 async function submit() {
+  if (submitting.value) return;
   if (loginMode.value === "verification") {
     if (!loginForm.phone.trim() || !loginForm.verificationCode.trim()) {
       error.value = t("login.validation.verificationRequired");
-      return;
-    }
-
-    if (!import.meta.env.DEV) {
-      error.value = t("login.errors.verificationUnavailable");
       return;
     }
   } else if (!loginForm.account.trim() || !loginForm.password.trim()) {
@@ -246,15 +255,28 @@ async function submit() {
   submitting.value = true;
 
   try {
-    await loginApi({
-      loginName: loginForm.account.trim(),
-      loginPassword: loginForm.password,
-      platform: isAdmin ? 2 : 1,
-    });
+    const platform = isAdmin ? 2 : 1;
+    const result =
+      loginMode.value === "verification"
+        ? await loginWithVerificationCodeApi(
+            loginForm.phone,
+            loginForm.verificationCode,
+            platform,
+          )
+        : await loginApi({
+            loginName: loginForm.account.trim(),
+            loginPassword: loginForm.password,
+            platform,
+          });
 
     message.success(t("login.feedback.success"));
-    userStore.setLocalDesignAdmin();
-    await router.replace(getRedirectPath(route.query.redirect));
+    if (result.user) userStore.setUser(result.user);
+    // 路由模块加载失败不能撤销已成功建立的登录会话。
+    try {
+      await router.replace(getRedirectPath(route.query.redirect));
+    } catch (navigationError) {
+      error.value = getLoginErrorMessage(navigationError);
+    }
   } catch (err) {
     userStore.clearSession();
     error.value = getLoginErrorMessage(err);

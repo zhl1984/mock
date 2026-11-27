@@ -5,7 +5,12 @@ import { message } from "ant-design-vue";
 import type { FormInstance } from "ant-design-vue";
 import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
 import { useI18n } from "vue-i18n";
-import { getRoleListApi, getRolePermissionsApi } from "@/api/member-management";
+import {
+  getRoleListApi,
+  getRolePermissionsApi,
+  saveRoleApi,
+} from "@/api/member-management";
+import { useMemberStore } from "@/stores/member";
 import { MENU_TREE } from "@/router/menuTree";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -69,7 +74,7 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   "group-management": "navigation.menus.groupManagement",
   "permission-management": "navigation.menus.roleManagement",
   "merchant-management": "navigation.menus.merchantManagement",
-  "search-settings": "semanticSearch.searchConfiguration",
+  "search-settings": "semanticSearch.settings",
 };
 
 /** 将菜单树展开为权限项；仅收录页面级菜单（menuType 2），按钮级权限不进入功能权限分配。 */
@@ -85,7 +90,7 @@ function collectItems(nodes: MenuTreeNode[]): PermissionItem[] {
   return items;
 }
 
-/** 权限组排除按项目类型绑定的设计器；工作台仍位于生产中心首位。 */
+/** 将工作台和检索配置投影到设计稿指定的权限分组。 */
 const permissionGroups: PermissionGroup[] = (
   MENU_TREE as readonly MenuTreeNode[]
 )
@@ -100,6 +105,12 @@ const permissionGroups: PermissionGroup[] = (
         titleKey: MENU_TITLE_KEYS[WORKBENCH_PERMISSION_KEY],
       });
     }
+    if (group.permissionKey === "system-management") {
+      items.push({
+        key: "search-settings",
+        titleKey: MENU_TITLE_KEYS["search-settings"],
+      });
+    }
     return {
       key: group.permissionKey,
       titleKey: GROUP_TITLE_KEYS[group.permissionKey] ?? "",
@@ -111,7 +122,9 @@ const permissionGroups: PermissionGroup[] = (
 function collectMenuKeys(nodes: MenuTreeNode[]): string[] {
   const keys: string[] = [];
   nodes.forEach((node) => {
-    if (node.menuType === 2) keys.push(node.permissionKey);
+    if (node.menuType === 2 || node.permissionKey === "search-settings") {
+      keys.push(node.permissionKey);
+    }
     keys.push(...collectMenuKeys(node.children));
   });
   return keys;
@@ -139,6 +152,8 @@ const roleId = computed<number | null>(() => {
 const loading = ref(false);
 const loadFailed = ref(false);
 const formRef = ref<FormInstance>();
+const submitting = ref(false);
+const memberStore = useMemberStore();
 const activeTab = ref("feature");
 
 /** 角色表单；功能权限以 permissionKey 集合承载。 */
@@ -262,19 +277,30 @@ async function load(): Promise<void> {
   }
 }
 
-/**
- * 提交新增或编辑角色。
- * TODO: 后端暂未提供角色创建与更新接口，接口就绪后在此提交 name/remark 与 selectedKeys。
- */
-function handleSubmit(): void {
-  void formRef.value
-    ?.validate()
-    .then(() => {
-      message.warning(t("roleManagement.createPage.submitUnavailable"));
-    })
-    .catch(() => {
-      // 校验失败时由表单项展示字段级错误信息。
-    });
+/** 保存角色和当前所选权限，刷新成员视图的角色名称。 */
+async function handleSubmit(): Promise<void> {
+  if (submitting.value) return;
+  try {
+    await formRef.value?.validate();
+  } catch {
+    // 校验失败由表单项提示。
+    return;
+  }
+  submitting.value = true;
+  try {
+    await saveRoleApi(roleId.value, form.name, form.remark, selectedKeys.value);
+    await memberStore.refresh();
+    message.success(t("roleManagement.feedback.saved"));
+    handleBack();
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("roleManagement.feedback.actionUnavailable"),
+    );
+  } finally {
+    submitting.value = false;
+  }
 }
 
 /** 定制主布局面包屑：角色权限 > 当前页面标题。 */
@@ -427,9 +453,12 @@ watch(
           </a-form>
         </a-spin>
         <template #actions>
-          <a-button type="primary" @click="handleSubmit">{{
-            t("common.confirmAction")
-          }}</a-button>
+          <a-button
+            type="primary"
+            :loading="submitting"
+            @click="handleSubmit"
+            >{{ t("common.confirmAction") }}</a-button
+          >
           <a-button @click="handleBack">{{
             t("roleManagement.createPage.cancel")
           }}</a-button>

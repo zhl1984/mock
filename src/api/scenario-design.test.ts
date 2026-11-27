@@ -36,56 +36,26 @@ describe("场景设计 mock", () => {
     expect(list.slice(2).every((item) => item.dataAssetCount === 0)).toBe(true);
   });
 
-  it("关闭会话并重新加载模块后保留创建及删除结果", async () => {
-    const created = await createScenarioDesignApi({
-      name: "持久场景",
+  it("重新加载后恢复内置场景并清除当前会话的增删改", async () => {
+    vi.doUnmock("@/mock/shared/storage");
+    vi.restoreAllMocks();
+    vi.resetModules();
+    const current = await import("./scenario-design");
+    const original = await current.getScenarioDesignDetailApi(2);
+    const created = await current.createScenarioDesignApi({
+      name: "会话场景",
       description: "保存描述",
     });
-    await deleteScenarioDesignApi(2);
-    sessionStorage.clear();
-    vi.resetModules();
-    const reloaded = await import("./scenario-design");
-    expect(await reloaded.getScenarioDesignDetailApi(created.id)).toMatchObject(
-      { name: "持久场景", description: "保存描述" },
-    );
-    await expect(reloaded.getScenarioDesignDetailApi(2)).rejects.toThrow();
-  });
-
-  it("迁移旧会话数据后，关闭会话仍可恢复且不会被旧会话覆盖", async () => {
-    const legacy = {
-      id: 8,
-      name: "旧会话场景",
-      description: "",
-      dataAssetCount: 0,
-      projectCount: 0,
-      generationTaskCount: 0,
-      generationModelCount: 0,
-    };
-    sessionStorage.setItem("scenario-design-v1", JSON.stringify([legacy]));
-    expect(await getScenarioDesignListApi()).toEqual([legacy]);
-    sessionStorage.clear();
-    vi.resetModules();
-    const reloaded = await import("./scenario-design");
-    expect(await reloaded.getScenarioDesignDetailApi(8)).toEqual(legacy);
-    await reloaded.deleteScenarioDesignApi(8);
-    sessionStorage.setItem("scenario-design-v1", JSON.stringify([legacy]));
-    expect(await reloaded.getScenarioDesignListApi()).toEqual([]);
-  });
-
-  it("删除最高 ID 并重开页面后，新建不会复用旧场景资源编号", async () => {
-    const first = await createScenarioDesignApi({
-      name: "待删除",
-      description: "",
+    await current.deleteScenarioDesignApi(2);
+    expect(await current.getScenarioDesignDetailApi(created.id)).toMatchObject({
+      name: "会话场景",
     });
-    await deleteScenarioDesignApi(first.id);
-    sessionStorage.clear();
     vi.resetModules();
     const reloaded = await import("./scenario-design");
-    const next = await reloaded.createScenarioDesignApi({
-      name: "重建",
-      description: "",
-    });
-    expect(next.id).toBeGreaterThan(first.id);
+    await expect(
+      reloaded.getScenarioDesignDetailApi(created.id),
+    ).rejects.toThrow();
+    expect(await reloaded.getScenarioDesignDetailApi(2)).toEqual(original);
   });
 
   it("创建仅含基础信息的场景，去除首尾空白并初始化四项统计", async () => {
@@ -137,22 +107,6 @@ describe("场景设计 mock", () => {
       description: "",
     });
     expect(next.id).toBeGreaterThan(first.id);
-  });
-
-  it("刷新恢复的场景被删除后，重建也不会复用已加载的 ID", async () => {
-    const saved = await createScenarioDesignApi({
-      name: "刷新前场景",
-      description: "",
-    });
-    vi.resetModules();
-    const freshApi = await import("./scenario-design");
-    await freshApi.getScenarioDesignDetailApi(saved.id);
-    await freshApi.deleteScenarioDesignApi(saved.id);
-    const next = await freshApi.createScenarioDesignApi({
-      name: "刷新后场景",
-      description: "",
-    });
-    expect(next.id).toBeGreaterThan(saved.id);
   });
 
   it("列表调用返回隔离快照，修改返回值不会污染存储", async () => {

@@ -12,7 +12,7 @@ import { getLocalProjectDetail } from "@/views/project-management/project-detail
 import ProjectDetailPage from "./index.vue";
 import { saveProjectDetailDesignChanges } from "@/api/project-detail-design";
 import { getProjectDesignRows } from "@/api/project-design";
-import projectDesignFixture from "../../../mock/data/project-design-v1.json";
+import projectDesignFixture from "@/mock/fixtures/project-design-v1.json";
 vi.mock("@/api/project-detail-design", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/project-detail-design")>()),
   saveProjectDetailDesignChanges: vi.fn().mockResolvedValue(undefined),

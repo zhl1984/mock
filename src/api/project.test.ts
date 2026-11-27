@@ -1,60 +1,35 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const httpMock = vi.hoisted(() => ({
-  delete: vi.fn(),
-  get: vi.fn(),
-  post: vi.fn(),
-}));
-
-vi.mock("@/api/http", () => ({ default: httpMock }));
-
-import { getProjectSampleStatisticsApi } from "./project";
-
-/** 生成符合项目列表接口包装格式的成功响应。 */
-function projectListResponse(
-  pageNo: number,
-  total: number,
-  list: Array<{ dataCount: number; projectStatus: string }>,
-) {
-  return {
-    data: {
-      code: "0",
-      data: { pageNo, pageSize: 100, total, list },
-    },
-  };
-}
-
-beforeEach(() => {
-  vi.clearAllMocks();
+﻿import { expect, it } from "vitest";
+import {
+  getProjectListApi,
+  getProjectStatisticsApi,
+  getProjectSampleStatisticsApi,
+  getProjectDetailApi,
+  deleteProjectApi,
+} from "./project";
+import {
+  getAnnotationTaskListApi,
+  getAnnotationTaskDetailApi,
+} from "./annotation-task";
+/** 项目分页和统计按原业务字段工作，不能只统计当前页。 */
+it("本地项目分页、详情与统计同源", async () => {
+  const page = await getProjectListApi({ pageNo: 2, pageSize: 20 });
+  expect(page.total).toBeGreaterThan(20);
+  expect(page.list.length).toBeGreaterThan(0);
+  expect((await getProjectStatisticsApi()).total).toBe(page.total);
+  expect((await getProjectSampleStatisticsApi()).total).toBeGreaterThan(0);
+  expect(
+    (await getProjectDetailApi(page.list[0]!.projectCode)).projectCode,
+  ).toBe(page.list[0]!.projectCode);
 });
-
-describe("project sample statistics API", () => {
-  it("aggregates every project page by status and sample count", async () => {
-    httpMock.get
-      .mockResolvedValueOnce(
-        projectListResponse(1, 3, [
-          { dataCount: 120, projectStatus: "RUNNING" },
-          { dataCount: 45, projectStatus: "COMPLETED" },
-        ]),
-      )
-      .mockResolvedValueOnce(
-        projectListResponse(2, 3, [{ dataCount: 35, projectStatus: "FAILED" }]),
-      );
-
-    await expect(getProjectSampleStatisticsApi()).resolves.toEqual({
-      total: 200,
-      byStatus: {
-        PROCESSING: 0,
-        RUNNING: 120,
-        COMPLETED: 45,
-        FAILED: 35,
-      },
-    });
-    expect(httpMock.get).toHaveBeenNthCalledWith(1, "/projects", {
-      params: { pageNo: 1, pageSize: 100 },
-    });
-    expect(httpMock.get).toHaveBeenNthCalledWith(2, "/projects", {
-      params: { pageNo: 2, pageSize: 100 },
-    });
-  });
+/** 删除项目成功后，关联标注和质检不能再作为有效任务读取。 */
+it("删除项目清理关联任务，已删除详情明确失败", async () => {
+  const tasks = await getAnnotationTaskListApi({ pageSize: 1 });
+  const task = tasks.list[0]!;
+  const detail = await getAnnotationTaskDetailApi(task.id);
+  expect(await deleteProjectApi(detail.projectCode)).toBe(true);
+  expect(
+    (await getAnnotationTaskListApi({ projectCode: detail.projectCode })).total,
+  ).toBe(0);
+  await expect(getAnnotationTaskDetailApi(task.id)).rejects.toThrow();
+  await expect(getProjectDetailApi(detail.projectCode)).rejects.toThrow();
 });

@@ -1,4 +1,4 @@
-import http from "./http";
+import * as mock from "@/mock/configuration/scenarios";
 
 /** 统一业务响应包装，业务成功由 code=0 判定。 */
 export interface ScenarioApiResponse<T> {
@@ -62,71 +62,36 @@ export interface ScenarioPage {
   list: Scenario[];
 }
 
-function assertSuccess<T>(response: ScenarioApiResponse<T>): T {
-  if (String(response?.code) !== "0")
-    throw new Error(response?.message || "Scenario request failed");
-  return response.data;
-}
-/** 查询场景分页列表。 */
+/** 分页查询本地场景。 */
 export async function getScenarioListApi(
   query: ScenarioListQuery = {},
 ): Promise<ScenarioPage> {
-  const response = await http.get<ScenarioApiResponse<ScenarioPage>>(
-    "/scenes",
-    { params: query },
-  );
-  const data = assertSuccess(response.data);
-  return {
-    pageNo: data?.pageNo ?? 1,
-    pageSize: data?.pageSize ?? 10,
-    total: data?.total ?? 0,
-    list: data?.list ?? [],
-  };
+  return mock.listScenarios(query);
 }
-/** 查询指定场景详情。 */
-export async function getScenarioDetailApi(sceneId: string): Promise<Scenario> {
-  const response = await http.get<ScenarioApiResponse<Scenario>>(
-    `/scenes/${sceneId}`,
-  );
-  return assertSuccess(response.data);
+/** 查询指定场景及关联配置。 */
+export async function getScenarioDetailApi(id: string): Promise<Scenario> {
+  return mock.getScenario(id);
 }
 /** 新建场景。 */
 export async function createScenarioApi(
   input: ScenarioInput,
 ): Promise<boolean> {
-  const response = await http.post<ScenarioApiResponse<boolean>>(
-    "/scenes",
-    input,
-  );
-  return assertSuccess(response.data);
+  return mock.saveScenario(input);
 }
 /** 更新指定场景。 */
 export async function updateScenarioApi(
-  sceneId: string,
+  id: string,
   input: ScenarioInput,
 ): Promise<boolean> {
-  const response = await http.put<ScenarioApiResponse<boolean>>(
-    `/scenes/${sceneId}`,
-    input,
-  );
-  return assertSuccess(response.data);
+  return mock.saveScenario(input, id);
 }
 /** 删除指定场景。 */
-export async function deleteScenarioApi(sceneId: string): Promise<boolean> {
-  const response = await http.delete<ScenarioApiResponse<boolean>>(
-    `/scenes/${sceneId}`,
-  );
-  return assertSuccess(response.data);
+export async function deleteScenarioApi(id: string): Promise<boolean> {
+  return mock.deleteScenario(id);
 }
-/** 查询标签对应的模型映射列表。 */
+/** 根据标签查询可用于预标注的模型。 */
 export async function getScenarioLabelModelsApi(
-  labelIds: number[],
+  ids: number[],
 ): Promise<ScenarioLabelModelMapping[]> {
-  const response = await http.get<
-    ScenarioApiResponse<ScenarioLabelModelMapping[]>
-  >("/scenes/label-models", {
-    params: { labelIds: labelIds.join(",") },
-    autoCancel: "scenario-label-models",
-  });
-  return assertSuccess(response.data) ?? [];
+  return mock.listLabelModels(ids);
 }

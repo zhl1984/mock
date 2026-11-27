@@ -1,5 +1,4 @@
-import http from "./http";
-import { i18n } from "@/locales";
+import * as mock from "@/mock/configuration/labels";
 
 export type LabelTreeNodeType = "GROUP" | "LABEL";
 
@@ -111,150 +110,64 @@ export type LabelApiResponse<T> = {
   data?: T | null;
 };
 
-/** 校验统一业务响应码，失败时将后端消息交给业务层展示。 */
-function assertSuccess<T>(response: LabelApiResponse<T>): void {
-  if (String(response.code) !== "0") {
-    throw new Error(
-      response.message || i18n.global.t("labelManagement.api.requestFailed"),
-    );
-  }
-}
-
-/** 解包必须存在 data 的成功响应，阻止异常空值进入页面。 */
-function unwrapRequired<T>(
-  response: LabelApiResponse<T>,
-  emptyMessage: string,
-): T {
-  assertSuccess(response);
-
-  if (response.data === null || response.data === undefined) {
-    throw new Error(emptyMessage);
-  }
-
-  return response.data;
-}
-
-/** 查询标签树；成功但 data 为空时按空树处理。 */
+/** 查询完整标签树。 */
 export async function getLabelTreeNodeListApi(): Promise<LabelTreeNode[]> {
-  const response =
-    await http.get<LabelApiResponse<LabelTreeNode[]>>("/label-nodes/tree");
-  assertSuccess(response.data);
-  return response.data.data ?? [];
+  return mock.listNodes();
 }
-
-/** 创建标签或分组节点，返回服务端生成字段后的完整节点。 */
+/** 新建标签或分组。 */
 export async function createLabelTreeNodeApi(
   input: LabelTreeNodeInput,
 ): Promise<LabelTreeNode> {
-  const response = await http.post<LabelApiResponse<LabelTreeNode>>(
-    "/label-nodes",
-    input,
-  );
-  return unwrapRequired(
-    response.data,
-    i18n.global.t("labelManagement.api.nodeDataEmpty"),
-  );
+  return mock.saveNode(input);
 }
-
-/** 完整更新标签或分组节点，nodeType 必须与原节点保持一致。 */
+/** 更新标签或分组，并保持节点类型。 */
 export async function updateLabelTreeNodeApi(
-  labelNodeId: number,
+  id: number,
   input: LabelTreeNodeUpdate,
 ): Promise<LabelTreeNode> {
-  const response = await http.put<LabelApiResponse<LabelTreeNode>>(
-    `/label-nodes/${labelNodeId}`,
-    input,
-  );
-  return unwrapRequired(
-    response.data,
-    i18n.global.t("labelManagement.api.nodeDataEmpty"),
-  );
+  return mock.saveNode(input, id);
 }
-
-/** 删除标签节点，级联和冲突规则由后端处理。 */
-export async function deleteLabelTreeNodeApi(
-  labelNodeId: number,
-): Promise<void> {
-  const response = await http.delete<LabelApiResponse<null>>(
-    `/label-nodes/${labelNodeId}`,
-  );
-  assertSuccess(response.data);
+/** 删除标签节点及子节点。 */
+export async function deleteLabelTreeNodeApi(id: number): Promise<void> {
+  mock.deleteNode(id);
 }
-
-/** 查询标签详情，返回名称、说明和完整属性列表。 */
-export async function getLabelDetailApi(labelId: number): Promise<LabelDetail> {
-  const response = await http.get<LabelApiResponse<LabelDetail>>(
-    `/labels/${labelId}`,
-  );
-  return unwrapRequired(
-    response.data,
-    i18n.global.t("labelManagement.api.detailDataEmpty"),
-  );
+/** 查询标签详情及属性。 */
+export async function getLabelDetailApi(id: number): Promise<LabelDetail> {
+  return mock.getLabel(id);
 }
-
-/** 按标签 ID 查询属性列表，直接复用详情响应中的 attributes。 */
+/** 查询某标签的属性集合。 */
 export async function getLabelPropertyListApi(
-  labelId: number,
+  id: number,
 ): Promise<LabelAttribute[]> {
-  const detail = await getLabelDetailApi(labelId);
-  return detail.attributes ?? [];
+  return mock.getLabel(id).attributes;
 }
-
-/** 创建标签属性，请求和响应均使用接口文档原始字段。 */
+/** 创建标签属性并返回完整详情。 */
 export async function createLabelPropertyApi(
-  labelId: number,
+  id: number,
   input: LabelAttributeInput,
 ): Promise<LabelDetail> {
-  const response = await http.post<LabelApiResponse<LabelDetail>>(
-    `/labels/${labelId}/attributes`,
-    input,
-  );
-  return unwrapRequired(
-    response.data,
-    i18n.global.t("labelManagement.api.detailDataEmpty"),
-  );
+  return mock.saveAttribute(id, input);
 }
-
-/** 完整更新指定标签属性，返回更新后的标签详情。 */
+/** 修改已有属性并返回完整详情。 */
 export async function updateLabelPropertyApi(
-  labelId: number,
+  id: number,
   attributeId: number,
   input: LabelAttributeInput,
 ): Promise<LabelDetail> {
-  const response = await http.put<LabelApiResponse<LabelDetail>>(
-    `/labels/${labelId}/attributes/${attributeId}`,
-    input,
-  );
-  return unwrapRequired(
-    response.data,
-    i18n.global.t("labelManagement.api.detailDataEmpty"),
-  );
+  return mock.saveAttribute(id, input, attributeId);
 }
-
-/** 删除指定标签下的属性，成功响应的 data 为 null。 */
+/** 删除指定属性。 */
 export async function deleteLabelPropertyApi(
-  labelId: number,
+  id: number,
   attributeId: number,
 ): Promise<void> {
-  const response = await http.delete<LabelApiResponse<null>>(
-    `/labels/${labelId}/attributes/${attributeId}`,
-  );
-  assertSuccess(response.data);
+  mock.deleteAttribute(id, attributeId);
 }
-
-/** 整体覆盖保存标签属性的工具绑定列表。 */
+/** 保存指定标签属性的全部工具绑定。 */
 export async function saveLabelPropertyToolBindingsApi(
-  labelId: number,
+  id: number,
   attributeId: number,
   bindings: LabelPropertyToolBinding[],
 ): Promise<LabelDetail> {
-  const input: LabelPropertyToolBindingsInput = { bindings };
-  const response = await http.put<LabelApiResponse<LabelDetail>>(
-    `/labels/${labelId}/attributes/${attributeId}/tool-bindings`,
-    input,
-  );
-  return unwrapRequired(
-    response.data,
-    i18n.global.t("labelManagement.api.detailDataEmpty"),
-  );
+  return mock.saveBindings(id, attributeId, bindings);
 }

@@ -1,72 +1,71 @@
-import { describe, expect, it } from "vitest";
-import { readMockStorage, writeMockStorage } from "./mock-storage";
-import {
-  failMockFileWrites,
-  readTestMockRecord,
-  useMockFileStorage,
-  writeTestMockRecord,
-} from "@/test/mock-file-storage";
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-useMockFileStorage();
-const key = "project-design-v1";
-/** 示例业务校验保持 API 读取未知文件时的类型边界。 */
-function isNames(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) && value.every((item) => typeof item === "string")
-  );
-}
+/** 两种发布模式共享同一会话存储，不允许文件接口或浏览器业务持久化。 */
+describe.each([true, false])("本地 mock 存储 DEV=%s", (development) => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv("DEV", development);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => {
+        throw new Error("Network forbidden");
+      }),
+    );
+    for (const method of ["getItem", "setItem", "removeItem"] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new Error("Persistence forbidden");
+      });
+    }
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
 
-describe("mock 项目文件存储", () => {
-  it("文件保存空集合，不写浏览器并能读取其他客户端的新值", async () => {
-    await writeMockStorage(key, []);
-    expect(await readTestMockRecord(key)).toEqual([]);
-    expect(localStorage.length).toBe(0);
-    await writeTestMockRecord(key, ["另一个客户端"]);
-    expect(await readMockStorage(key, isNames)).toEqual(["另一个客户端"]);
+  it("读取既有样例并隔离保存和读取副本", async () => {
+    const storage = await import("./mock-storage");
+    const names = (value: unknown): value is string[] =>
+      Array.isArray(value) && value.every((item) => typeof item === "string");
+    const source = ["保存值"];
+    await storage.writeMockStorage("upload-task-mock", source);
+    source.push("外部编辑");
+    const saved = await storage.readMockStorage("upload-task-mock", names);
+    expect(saved).toEqual(["保存值"]);
+    saved!.push("未保存");
+    expect(await storage.readMockStorage("upload-task-mock", names)).toEqual([
+      "保存值",
+    ]);
+    expect(
+      await storage.compareAndSwapMockStorage(
+        "upload-task-mock",
+        ["保存值"],
+        [],
+      ),
+    ).toBe(true);
+    expect(
+      await storage.compareAndSwapMockStorage(
+        "upload-task-mock",
+        ["保存值"],
+        source,
+      ),
+    ).toBe(false);
+    expect(await storage.readMockStorage("upload-task-mock", names)).toEqual(
+      [],
+    );
+    expect(fetch).not.toHaveBeenCalled();
   });
-  it("一次迁移所有已知 mock 键，确认后清理旧值且保留界面偏好", async () => {
-    localStorage.setItem(key, '["本地"]');
-    sessionStorage.setItem(key, '["旧会话"]');
-    localStorage.setItem("scenario-design-v1", "[]");
-    localStorage.setItem("theme", "dark");
-    expect(await readMockStorage(key, isNames)).toEqual(["本地"]);
-    expect(await readTestMockRecord("scenario-design-v1")).toEqual([]);
-    expect(localStorage.getItem(key)).toBeNull();
-    expect(sessionStorage.getItem(key)).toBeNull();
-    expect(localStorage.getItem("theme")).toBe("dark");
-  });
-  it("文件优先于旧浏览器值，迁移失败保留浏览器原值", async () => {
-    await writeTestMockRecord(key, ["文件"]);
-    localStorage.setItem(key, '["浏览器"]');
-    expect(await readMockStorage(key, isNames)).toEqual(["文件"]);
-    localStorage.setItem(key, '["未迁移"]');
-    failMockFileWrites();
-    await expect(readMockStorage(key, isNames)).rejects.toThrow();
-    expect(localStorage.getItem(key)).toBe('["未迁移"]');
-  });
-  it("无文件返回空值，结构错误反馈且不覆盖，写入失败保持原文件", async () => {
-    expect(await readMockStorage(key, isNames)).toBeNull();
-    await writeTestMockRecord(key, {});
-    await expect(readMockStorage(key, isNames)).rejects.toThrow();
-    expect(await readTestMockRecord(key)).toEqual({});
-    await writeTestMockRecord(key, ["原值"]);
-    failMockFileWrites();
-    await expect(writeMockStorage(key, ["新值"])).rejects.toThrow();
-    expect(await readMockStorage(key, isNames)).toEqual(["原值"]);
-  });
-  it("单条损坏的旧记录不阻断其他模块，原文迁入文件且业务读取明确失败", async () => {
-    localStorage.setItem("label-template-editor:broken", "{");
-    await writeTestMockRecord(key, ["有效项目"]);
-    expect(await readMockStorage(key, isNames)).toEqual(["有效项目"]);
-    expect(await readTestMockRecord("label-template-editor:broken")).toBe("{");
-    expect(localStorage.getItem("label-template-editor:broken")).toBeNull();
+
+  it("无记录使用空值，未知键和错误结构拒绝读取", async () => {
+    const storage = await import("./mock-storage");
     await expect(
-      readMockStorage("label-template-editor:broken", isNames),
-    ).rejects.toThrow();
-  });
-  it("磁盘 null 不是缺失文件，必须交给业务校验而不能恢复种子", async () => {
-    await writeTestMockRecord(key, null);
-    await expect(readMockStorage(key, isNames)).rejects.toThrow();
-    expect(await readTestMockRecord(key)).toBeNull();
+      storage.readMockStorage("unknown-business-key", Array.isArray),
+    ).rejects.toThrow("Unknown mock data");
+    await storage.writeMockStorage("upload-task-mock", 42);
+    await expect(
+      storage.readMockStorage("upload-task-mock", Array.isArray),
+    ).rejects.toThrow("Invalid mock data");
+    await storage.migrateLegacyMockStorage();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

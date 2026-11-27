@@ -9,7 +9,11 @@ import type { DmTableColumn } from "@/components/Table/types";
 import type { RoleRow } from "./data";
 import { formatDateTime } from "@/utils/format";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
-import { getRoleListApi, type RoleDto } from "@/api/member-management";
+import {
+  deleteRoleApi,
+  getRoleListApi,
+  type RoleDto,
+} from "@/api/member-management";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -97,7 +101,7 @@ function goEdit(role: RoleRow): void {
   void router.push({ name: "role-management-edit", params: { id: role.id } });
 }
 
-/** 删除角色；后端暂未提供删除接口，二次确认后明确提示。 */
+/** 确认后删除未被分配的角色，并更新角色列表。 */
 function handleDelete(role: RoleRow): void {
   Modal.confirm({
     title: t("roleManagement.deleteConfirm.title"),
@@ -106,7 +110,18 @@ function handleDelete(role: RoleRow): void {
     cancelText: t("roleManagement.createPage.cancel"),
     okButtonProps: { danger: true },
     onOk: async () => {
-      message.warning(t("roleManagement.feedback.actionUnavailable"));
+      try {
+        await deleteRoleApi(role.id);
+        await loadRoles();
+        message.success(t("roleManagement.feedback.deleted"));
+      } catch (error) {
+        message.error(
+          error instanceof Error
+            ? error.message
+            : t("roleManagement.feedback.actionUnavailable"),
+        );
+        throw error;
+      }
     },
   });
 }

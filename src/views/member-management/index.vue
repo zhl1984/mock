@@ -8,7 +8,11 @@ import DmAppTable from "@/components/Table/index.vue";
 import type { DmFilterOption, DmTableColumn } from "@/components/Table/types";
 import { formatDateTime } from "@/utils/format";
 import { DATE_TIME_MINUTE_FORMAT } from "@/constants/date";
-import type { MemberRecordDto } from "@/api/member-management";
+import {
+  deleteMemberApi,
+  resetMemberPasswordApi,
+  type MemberRecordDto,
+} from "@/api/member-management";
 import { useMemberStore } from "@/stores/member";
 
 const { t } = useI18n();
@@ -16,7 +20,13 @@ const router = useRouter();
 const store = useMemberStore();
 const loading = computed(() => store.status === "loading");
 const keyword = ref("");
-const data = computed(() => store.members);
+/** 在本地列表基于姓名及账号搜索，分页由表格完成。 */
+const data = computed(() => {
+  const value = keyword.value.trim().toLowerCase();
+  return store.members.filter(({ userName, loginName }) =>
+    [userName, loginName].some((field) => field.toLowerCase().includes(value)),
+  );
+});
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 
 /** 「角色」列筛选选项：值为后端 roleId，标签取角色中英文。 */
@@ -127,7 +137,7 @@ function goEdit(record: MemberRecordDto): void {
   });
 }
 
-/** 重置成员密码；后端暂未提供对应接口，二次确认后明确提示。 */
+/** 二次确认后重置本次会话中的演示密码。 */
 function handleResetPassword(record: MemberRecordDto): void {
   Modal.confirm({
     title: t("memberManagement.reset.title"),
@@ -135,12 +145,13 @@ function handleResetPassword(record: MemberRecordDto): void {
     okText: t("memberManagement.reset.okText"),
     cancelText: t("memberManagement.createPage.cancel"),
     onOk: async () => {
-      message.warning(t("memberManagement.feedback.actionUnavailable"));
+      await resetMemberPasswordApi(record.id);
+      message.success(t("memberManagement.feedback.passwordReset"));
     },
   });
 }
 
-/** 删除成员；后端暂未提供删除接口，二次确认后明确提示。 */
+/** 确认删除成员后刷新列表和分组关联。 */
 function handleDelete(record: MemberRecordDto): void {
   Modal.confirm({
     title: t("memberManagement.deleteConfirm.title"),
@@ -151,7 +162,9 @@ function handleDelete(record: MemberRecordDto): void {
     cancelText: t("memberManagement.createPage.cancel"),
     okButtonProps: { danger: true },
     onOk: async () => {
-      message.warning(t("memberManagement.feedback.actionUnavailable"));
+      await deleteMemberApi(record.id);
+      await store.refresh();
+      message.success(t("memberManagement.feedback.memberDeleted"));
     },
   });
 }
