@@ -13,7 +13,7 @@ vi.mock("../../templates", async () => ({
 import type { ScenarioRegisterMessageHandler } from "../../type";
 
 const route = vi.hoisted(() => ({
-  params: { scenarioType: "health", taskId: "2001", itemId: "301" },
+  params: { scenarioType: "road", taskId: "2001", itemId: "301" },
   query: { taskMode: "QUALITY", itemMode: "1", mode: "annotation", layoutId: "sample-comment" },
 }));
 const api = vi.hoisted(() => ({

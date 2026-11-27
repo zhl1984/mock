@@ -2865,6 +2865,11 @@ export default {
         completed: "已完成",
         cancelled: "已取消",
       },
+      statusLabels: {
+        PENDING: "待开始",
+        PROCESSING: "处理中",
+        FAILED: "异常",
+      },
     },
     riskOverview: {
       title: "风险与待办",

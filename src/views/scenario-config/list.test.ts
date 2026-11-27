@@ -15,8 +15,20 @@ vi.mock("@/stores/scenario", () => ({
     initialize: mocks.initialize,
     refresh: mocks.refresh,
     scenarios: [
-      { id: 1, sceneName: "Medical", description: "CT imaging", createdAt: "" },
-      { id: 2, sceneName: "驾驶", description: "道路数据", createdAt: "" },
+      {
+        id: 1,
+        sceneName: "Medical",
+        description: "CT imaging",
+        createdAt: "",
+        defaultScene: true,
+      },
+      {
+        id: 2,
+        sceneName: "驾驶",
+        description: "道路数据",
+        createdAt: "",
+        defaultScene: false,
+      },
     ],
   }),
 }));
@@ -82,6 +94,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe("场景列表前端搜索", () => {
+  it("默认场景禁用删除，普通场景仍可删除", async () => {
+    const host = mount();
+    await nextTick();
+    const deleteButtons = Array.from(host.querySelectorAll("button")).filter(
+      (button) => button.textContent?.replace(/\s/g, "") === "删除",
+    );
+    expect(deleteButtons).toHaveLength(2);
+    expect(deleteButtons[0]!.disabled).toBe(true);
+    expect(deleteButtons[1]!.disabled).toBe(false);
+  });
+
   it("查看可点击且携带当前行 ID 跳转场景详情", async () => {
     const host = mount();
     await nextTick();

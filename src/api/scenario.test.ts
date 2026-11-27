@@ -33,6 +33,7 @@ const sceneDto = {
   datasetCount: 2,
   projectCount: 3,
   taskCount: 16,
+  defaultScene: true,
 };
 
 /** 模拟 Axios 外壳和后端业务包装，不省略业务码。 */
@@ -64,6 +65,7 @@ describe("业务场景接口", () => {
     expect(result.list[0]?.datasetCount).toBeUndefined();
     expect(result.list[0]?.projectCount).toBeUndefined();
     expect(result.list[0]?.taskCount).toBeUndefined();
+    expect(result.list[0]?.defaultScene).toBe(false);
   });
 
   it("将新列表协议转换为稳定业务模型，保留后端真实统计字段", async () => {
@@ -86,6 +88,7 @@ describe("业务场景接口", () => {
           datasetCount: 2,
           projectCount: 3,
           taskCount: 16,
+          defaultScene: true,
         },
       ],
     });
@@ -153,6 +156,7 @@ describe("业务场景接口", () => {
     { list: {} },
     { list: [null] },
     { list: [{ ...sceneDto, id: "7" }] },
+    { list: [{ ...sceneDto, defaultScene: "true" }] },
   ])("拒绝非法列表结构，不能作为成功空列表缓存", async (data) => {
     requests.get.mockResolvedValueOnce(success(data));
     await expect(getScenarioListApi()).rejects.toThrow();

@@ -257,9 +257,9 @@ onScopeDispose(() => {
 <style scoped lang="less">
 .executive-dashboard {
   width: 100%;
-  max-width: 1520px;
-  margin: 0 auto;
   min-height: 100%;
+  // 滚动发生在本容器。用左右内边距保住 1520px 内容列，滚动条贴在视口右缘。
+  padding-inline: ~"max(0px, calc((100% - 1520px) / 2))";
   :deep(.ant-select) {
     width: 120px;
   }

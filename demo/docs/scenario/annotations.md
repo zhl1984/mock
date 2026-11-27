@@ -87,7 +87,7 @@ function addAnnotation(annotation) {
 
 renderer 和 currentAnnotations 由接入业务维护；SDK 不替场景实现画布，也不会自动持久化。
 
-健康场景新增样本和对象批注统一调用 `scenarioIframeApi.saveQualityIssue`；已有问题继续调用 `updateQualityIssue`，保留原问题 ID。
+样本批注弹窗不区分场景类型：`SAMPLE_COMMENT_REFRESH` 携带有效 `{ id, description, issueLevel }` 时回填并调用 `updateQualityIssue`；没有现有批注时调用 `saveQualityIssue`。对象批注同样在已有问题时调用 `updateQualityIssue`，保留原问题 ID。
 
 健康场景对象批注保存成功后发送 `QUALITY_COMMENT_SAVED` 刷新历史，再发送 `PROPERTY_PANEL_CLOSE` 关闭属性面板；保存失败不关闭。
 

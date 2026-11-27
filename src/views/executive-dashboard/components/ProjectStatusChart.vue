@@ -19,15 +19,32 @@ const statusColors: Record<string, string> = {
   FAILED: "#ef6b62",
 };
 
+/** 仅覆盖本模块约定的三项文案，未知状态继续用接口 label。 */
+const statusLabelKeys: Record<string, string> = {
+  PENDING: "executiveDashboard.projectOverview.statusLabels.PENDING",
+  PROCESSING: "executiveDashboard.projectOverview.statusLabels.PROCESSING",
+  FAILED: "executiveDashboard.projectOverview.statusLabels.FAILED",
+};
+
+/** 待开始、处理中、异常使用页面文案；其他状态保留接口原文。 */
+function statusLabel(item: DashboardDistribution): string {
+  const labelKey = statusLabelKeys[item.key];
+  if (!labelKey) return item.label;
+  const translated = t(labelKey);
+  // 文案缺失时 t 会返回 key 路径，此时退回接口 label，避免图例出现整段路径。
+  return translated === labelKey ? item.label : translated;
+}
+
 /** 环形中心使用接口各状态的项目数合计，不混用其他统计范围。 */
 const total = computed(() =>
   props.items.reduce((sum, item) => sum + item.count, 0),
 );
 
-/** 图例保留零值状态，标签和百分比直接展示接口内容。 */
+/** 图例保留零值状态；约定状态用页面文案，其余名称和百分比仍来自接口。 */
 const displayedStatuses = computed(() =>
   props.items.map((item) => ({
     ...item,
+    labelDisplay: statusLabel(item),
     color: statusColors[item.key] ?? "#8c8c8c",
     countDisplay: formatThousands(item.count, 0),
     percentDisplay: item.percentage ?? DEFAULT_EMPTY_TEXT,
@@ -54,7 +71,7 @@ const chartOption = computed<EChartsOption>(() => {
         const item = Array.isArray(params) ? params[0] : params;
         const status = chartItems[item.dataIndex];
         return status
-          ? `${item.marker ?? ""}${status.label}: ${status.countDisplay} (${status.percentDisplay})`
+          ? `${item.marker ?? ""}${status.labelDisplay}: ${status.countDisplay} (${status.percentDisplay})`
           : DEFAULT_EMPTY_TEXT;
       },
     },
@@ -67,7 +84,7 @@ const chartOption = computed<EChartsOption>(() => {
         },
         // 零值不绘制扇区，避免占位角；图例仍用 displayedStatuses 展示全部状态。
         data: chartItems.map((item) => ({
-          name: item.label,
+          name: item.labelDisplay,
           value: item.count,
           itemStyle: { color: item.color },
         })),
@@ -96,7 +113,7 @@ const chartOption = computed<EChartsOption>(() => {
           class="psc-status-row"
         >
           <i :style="{ background: item.color }" />
-          <span>{{ item.label }}</span>
+          <span>{{ item.labelDisplay }}</span>
           <b>{{ item.countDisplay }}</b>
           <em>{{ item.percentDisplay }}</em>
         </div>

@@ -25,7 +25,7 @@
 
 ## 交互规则
 
-- `animateOnFirstVisible` 默认开启，可通过 `:animate-on-first-visible="false"` 关闭。开启时，首次绘制等待画布进入视口、尺寸有效且 `showEmpty` 为假，使用最新配置播放 800ms 原生入场动画。实例创建前 `getInstance()` 返回 `undefined`。启用减少动态效果或浏览器缺少可见性观察支持时直接绘制最终图形。滚回、筛选、刷新和恢复缓存页面均不重播。
+- `animateOnFirstVisible` 默认开启，可通过 `:animate-on-first-visible="false"` 关闭。开启时，首次绘制等待画布进入视口、尺寸有效且 `showEmpty` 为假，使用最新配置播放 1000ms 原生入场动画。实例创建前 `getInstance()` 返回 `undefined`。启用减少动态效果或浏览器缺少可见性观察支持时直接绘制最终图形。滚回、筛选、刷新和恢复缓存页面均不重播。
 
 - 同一 DOM 节点只创建一次 ECharts 实例：初始化前通过 `getInstanceByDom` 复用未销毁实例。
 - 使用 `ResizeObserver` 观察容器尺寸变化并调用 `resize`；尺寸为 0 时跳过，避免隐藏态把画布压成空白。

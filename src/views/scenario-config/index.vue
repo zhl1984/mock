@@ -107,14 +107,20 @@ function handleView(scenario: Scenario): void {
   void router.push({ name: "scenario-detail", params: { id: scenario.id } });
 }
 
+/** 默认场景不可删；加载或删除进行中锁定全部删除入口。 */
+function isDeleteDisabled(scenario: Scenario): boolean {
+  return scenario.defaultScene || deletingId.value !== null || loading.value;
+}
+
 /**
  * 二次确认删除，变更成功与缓存刷新失败分别处理。
- * 后端决定是否允许删除，不根据项目统计推断权限。
+ * 默认场景不进入确认；其余限制仍由后端判断，不根据项目统计推断权限。
  * 失败重新抛给确认弹窗，保留用户重试当前删除的机会。
  * 成功后仅重新加载列表，刷新失败不能重新执行删除。
  */
 function handleDelete(scenario: Scenario): void {
-  if (deletingId.value !== null) return;
+  // 禁用态仍可能收到点击，默认场景不进入确认。
+  if (isDeleteDisabled(scenario)) return;
   Modal.confirm({
     class: "app-delete-confirm",
     okButtonProps: { danger: true },
@@ -192,7 +198,7 @@ onMounted(handleLoad);
               <a-button
                 type="link"
                 danger
-                :disabled="deletingId !== null || loading"
+                :disabled="isDeleteDisabled(record)"
                 @click="handleDelete(record)"
                 >{{ t("scenarioConfig.actions.delete") }}</a-button
               >
