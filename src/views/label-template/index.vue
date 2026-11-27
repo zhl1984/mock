@@ -25,7 +25,7 @@ const {
   errorMessage,
   pagination,
   loadList,
-  handleSearch,
+  handleKeywordInput,
   handleTableFilter,
 } = useTemplateList();
 const groups = shallowRef<LabelTemplateTypeGroup[]>([]);
@@ -226,7 +226,7 @@ watch(isChildPage, (editing, previous) => {
       <DmAppTable
         v-if="!typesLoading"
         row-key="id"
-        :table-title="t('labelTemplate.title')"
+        :table-title="t('labelTemplate.listTitle')"
         :columns="columns"
         :data-source="tableData"
         mode="service"
@@ -247,8 +247,8 @@ watch(isChildPage, (editing, previous) => {
             :placeholder="t('labelTemplate.searchPlaceholder')"
             size="large"
             allow-clear
-            @clear="handleSearch"
-            @press-enter="handleSearch"
+            @input="handleKeywordInput"
+            @clear="handleKeywordInput"
             ><template #prefix><SearchOutlined /></template
           ></DmInput>
           <a-button type="primary" size="large" @click="handleCreate"

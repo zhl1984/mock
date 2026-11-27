@@ -6,6 +6,10 @@ import {
 } from "@/api/label-template";
 import type { DmTableQuery } from "@/components/Table/types";
 import { i18n } from "@/locales";
+import utils from "@/utils";
+
+/** 输入停顿后再查，避免每个字符都打列表接口。 */
+const SEARCH_DEBOUNCE_MS = 400;
 
 /** 管理列表服务查询，保护快速筛选和翻页时的响应顺序。 */
 export function useTemplateList() {
@@ -58,12 +62,18 @@ export function useTemplateList() {
       if (currentRequest === requestId) loading.value = false;
     }
   }
-  /** 回车或清空才提交搜索，输入框的未提交文本不影响翻页。 */
+  /** 提交当前关键词；与上次相同则不重置页码、不发请求。 */
   function handleSearch() {
-    submittedKeyword.value = keyword.value.trim();
+    const nextKeyword = keyword.value.trim();
+    if (nextKeyword === submittedKeyword.value) return;
+    submittedKeyword.value = nextKeyword;
     pagination.current = 1;
     void loadList();
   }
+  /** 输入或清空后等待停顿再搜索，连续输入只提交最后一次。 */
+  const handleKeywordInput = utils.debounce(() => {
+    handleSearch();
+  }, SEARCH_DEBOUNCE_MS);
   /** 筛选及页大小变化均回到第一页，页大小变化本身必须触发加载。 */
   function handleTableFilter(payload: DmTableQuery) {
     const category = Array.isArray(payload.filters.categoryId)
@@ -98,8 +108,9 @@ export function useTemplateList() {
     pagination.pageSize = payload.pagination.pageSize;
     if (changed) void loadList();
   }
-  /** 离开列表使未完成的请求失效，避免回写已销毁页面。 */
+  /** 离开列表时取消尚未触发的搜索，并使未完成请求失效。 */
   onUnmounted(() => {
+    handleKeywordInput.cancel();
     requestId += 1;
   });
   return {
@@ -110,6 +121,7 @@ export function useTemplateList() {
     pagination,
     loadList,
     handleSearch,
+    handleKeywordInput,
     handleTableFilter,
   };
 }
