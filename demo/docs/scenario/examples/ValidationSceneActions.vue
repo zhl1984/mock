@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { generateId } from "@/utils/id";
 import { computed, h, onBeforeUnmount, ref } from "vue";
 import { Modal } from "ant-design-vue";
 import { ExclamationCircleFilled } from "@ant-design/icons-vue";
@@ -94,7 +95,7 @@ function handleSave() {
     return;
   }
   const item: Annotation = {
-    annotationId: existing?.annotationId ?? crypto.randomUUID(),
+    annotationId: existing?.annotationId ?? generateId(),
     name: name.value.trim(),
     label: label.value.trim(),
     note: note.value,

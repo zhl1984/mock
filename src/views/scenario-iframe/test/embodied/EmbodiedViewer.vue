@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { generateId } from "@/utils/id";
 import { computed, onBeforeUnmount, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
@@ -119,7 +120,7 @@ function handleSaveSegment(add: boolean) {
     return;
   }
   if (!add && segmentId.value === null) return;
-  const id = add ? crypto.randomUUID() : segmentId.value;
+  const id = add ? generateId() : segmentId.value;
   const item: ActionSegment = {
     ...value,
     id,

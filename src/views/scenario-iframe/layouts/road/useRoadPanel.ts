@@ -6,6 +6,7 @@ import { i18n } from "@/locales";
 import utils from "@/utils";
 import type { ScenarioLayoutMessageProps } from "../../type";
 import { useControlledLabelPanel } from "../common/composables/useControlledLabelPanel";
+import { getPanelPermissions } from "../common/permissions";
 import type {
   RoadAction,
   RoadContext,
@@ -191,7 +192,8 @@ export function useRoadPanel(
   );
   // URL 权限与宿主权限取更严格者，不能通过快照解除只读页面限制。
   const readOnly = computed(
-    () => route.query.mode !== "annotation" || state.value?.readOnly === true,
+    () =>
+      !getPanelPermissions(route).annotation || state.value?.readOnly === true,
   );
   const disabled = computed(() => readOnly.value || busy.value);
 
@@ -290,7 +292,8 @@ export function useRoadPanel(
     () => [
       route.params.taskId,
       route.params.itemId,
-      route.query.mode,
+      route.query.taskMode,
+      route.query.itemMode,
       mockEnabled.value,
     ],
     async () => {

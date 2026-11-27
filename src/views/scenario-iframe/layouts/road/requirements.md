@@ -6,7 +6,8 @@
 
 点云工作台首次打开样本批注时创建 iframe。同一任务和样本从标题图标或当前审核记录重开时，沿用 iframe 并以新的 `QUALITY_SESSION_SYNC.sessionId` 回填当前问题。关闭时禁用提交，任务或样本切换清理旧窗口。样本弹窗使用 600px 上限，随窄屏收缩。样本及对象批注的「批注内容」和「批注类型」均为 16px。正文默认一行，随输入增高至三行，超过三行后内部滚动。样本弹窗右对齐取消、保存，按钮尺寸为 72 × 34px。对象批注的保存按钮通栏，高 34px。
 
-- PC 质检请求优先取入口独立的 `qualityTaskId`，统一入口在 `taskType=review` 时使用 `taskId`。标注与返修入口只提供标注任务 ID 时，使用只读 `pc-qc-history`，以标注任务 ID 调用 `GET /quality-tasks/{taskId}/quality-records`，携带当前 `itemId` 和历史分页参数。由服务端解析关联的质检任务。会话中的 `qualityTaskId` 保持空字符串，禁止创建、修改或删除问题。
+- PC 通过 `GET /api/task-items/{taskId}` 返回的 `taskType=QUALITY` 识别质检任务并使用该任务 ID。标注与返修任务用标注任务 ID 查询当前样本的质检历史，服务端解析关联任务。会话中的 `qualityTaskId` 为空，仅支持查看。
+- 道路标签、属性、质检面板接收宿主按接口生成的 `taskMode`、`itemMode`。标注或返修且 `itemMode=1` 时允许标注写入，质检且 `itemMode=1` 时继续检查当前审核记录的操作权限。样本提交或审核状态取任务内对应样本的 `itemStatus`。
 - 标注对象页复用公共名称搜索与标签分组，按当前帧渲染。结果来源入口已删除，全局标签仍在对象页底部。
 
 右栏在当前样本范围查询当前审核和全部归档分组，可搜索批注正文。宿主提供完整的跨帧标注对象索引后才标出已删除目标，点击当前或归档对象问题均按真实标注对象主键定位并打开对象详情。历史问题只读。
@@ -164,7 +165,7 @@ common QualityPanel 负责单条保存、草稿和反馈，common QcHistory 负�
 
 首版背景见[pc-tool 公共 road 面板试用记录](../../../../../docs/requirements/scenario-iframe/pc-tool-public-road-integration-plan.md)。当时的范围是在正式点云接口未完成对齐时，验证 `road/pc` 组合公共标签、对象、属性组件的交互，保留原 pc-tool 保存链路作为过渡；后续不能据此缩减完整数据层迁移目标。
 
-- 开发入口为 `/scenario-iframe/road/1/1?layoutId=pc&mode=annotation&roadMock=1`，须同时满足 `import.meta.env.DEV` 和 `roadMock=1`。保留真实登录；生产环境和普通 road 地址不加载 Mock 数据。
+- 开发入口为 `/scenario-iframe/road/1/1?layoutId=pc&taskMode=ANNOTATION&itemMode=1&roadMock=1`，须同时满足 `import.meta.env.DEV` 和 `roadMock=1`。保留真实登录；生产环境和普通 road 地址不加载 Mock 数据。
 - `src/api/scenario-iframe/roadMock.ts` 提供独立 Mock 样例与模拟保存/回读；布局只接收明确类型的快照、发出操作意图，公共模板不负责模拟接口。
 - 展示内容包括多帧、标签及对象数量、对象名称和关联标注、对象属性。标签、对象、帧选择互相同步；取消选择或删除当前对象清空属性区，不沿用之前对象的值。
 - 支持标签/对象临时显隐、对象改名/删除、属性编辑、模拟保存及回读、失败重试和提交校验。所有 Mock 写入只作用于开发模拟状态，不请求真实保存或提交接口；失败保留编辑数据，保存失败不能继续提交。

@@ -26,7 +26,7 @@ const shared = await vi.hoisted(async () => {
   return {
     route: reactive({
       params: { taskId: "task-1", itemId: "item-1" },
-      query: { mode: "annotation", roadMock: "", panel: "" },
+      query: { taskMode: "ANNOTATION", itemMode: "1", roadMock: "", panel: "" },
     }),
     objectAttrs: {} as Record<string, unknown>,
     propertyAttrs: {} as Record<string, unknown>,
@@ -169,7 +169,12 @@ function mountPanel() {
 
 beforeEach(() => {
   shared.route.params = { taskId: "task-1", itemId: "item-1" };
-  shared.route.query = { mode: "annotation", roadMock: "", panel: "" };
+  shared.route.query = {
+    taskMode: "ANNOTATION",
+    itemMode: "1",
+    roadMock: "",
+    panel: "",
+  };
   shared.objectAttrs = {};
   shared.propertyAttrs = {};
   vi.clearAllMocks();
@@ -182,7 +187,7 @@ afterEach(() => {
 describe("road 面板会话与事件隔离", () => {
   it("全局标签直接打开属性，浏览权限和过期消息隔离均生效", async () => {
     shared.route.query.panel = "labels";
-    shared.route.query.mode = "readonly";
+    shared.route.query.itemMode = "0";
     const registration = registrations();
     const intent = vi.fn();
     mountHarness({

@@ -1,3 +1,4 @@
+import { generateId } from "@/utils/id";
 /** 场景与平台共享的任务上下文，不自动透传无关 URL 字段。 */
 export interface ScenarioTaskParams {
   taskId?: string;
@@ -96,17 +97,12 @@ export class MessageReceiptManager {
 
 /** 生成带消息类型前缀的并发安全回执 ID。 */
 export function createMessageReceiptId(type: string): string {
-  const random =
-    globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
-  return `${type}-${random}`;
+  return `${type}-${generateId()}`;
 }
 
 /** 生成场景对象的稳定唯一 ID，优先使用浏览器原生 UUID。 */
 export function createObjectUuid(): string {
-  return (
-    globalThis.crypto?.randomUUID?.() ??
-    `object-${Math.random().toString(36).slice(2)}`
-  );
+  return generateId();
 }
 
 /**

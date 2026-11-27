@@ -1,3 +1,4 @@
+import { generateId } from "@/utils/id";
 import type {
   QualityCommentHistoryItem,
   QualityCommentLocateRequest,
@@ -62,13 +63,7 @@ export type QualityCommentLocateResultPayload = QualityCommentLocateResult;
 
 /** 生成跨窗口消息的唯一请求编号，便于宿主和 iframe 对齐异步结果。 */
 export function createQualityCommentRequestId() {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
-    return crypto.randomUUID();
-  }
-  return `quality-comment-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return generateId();
 }
 
 /** 统一构造评论协议 envelope，消息体保持纯 JSON 结构。 */

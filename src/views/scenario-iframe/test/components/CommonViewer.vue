@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { generateId } from "@/utils/id";
 import { computed, createVNode, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { Modal, message } from "ant-design-vue";
@@ -48,7 +49,7 @@ function handleSave() {
   }
   emit("upsert", {
     ...draft,
-    id: draft.id || crypto.randomUUID(),
+    id: draft.id || generateId(),
     name: draft.name.trim(),
   });
   Object.assign(draft, {

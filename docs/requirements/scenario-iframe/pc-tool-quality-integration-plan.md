@@ -1,6 +1,35 @@
 # pc-tool 质检与质检历史接入计划
 
-日期：2026-10-27。状态：Mock 接入已实现并完成首轮浏览器验证，正式 API 待确认。承接 [common 面板接入批次](./pc-tool-public-road-integration-plan.md) 与 [阶段三完整计划](./phase-three-development-plan.md)，不将 Mock 可用等同于正式接入完成。下文保留设计依据与阶段要求，当前落地范围以本节记录为准。
+承接 [common 面板接入批次](./pc-tool-public-road-integration-plan.md) 与 [阶段三完整计划](./phase-three-development-plan.md)。v0.9 工作台状态与权限以 2026-11-26 的接口约定为准。后续章节保留各批次的 Mock 设计和验证记录。
+
+## 2026-11-26 v0.9 工作台状态与权限接入
+
+工作台初始化和状态刷新使用 `GET /api/task-items/{taskId}`。业务成功后读取 `data`，按当前 `clipId` 匹配 `samples[].itemId`。接口按任务内固定顺序返回全部可见样本，无样本时返回空数组。[接口文档（taskItems）](http://sc.dev.whdei.com:8190/api/doc.html#/04-%E9%A1%B9%E7%9B%AE%E7%94%9F%E4%BA%A7/%E9%A1%B9%E7%9B%AE%E7%94%9F%E4%BA%A7%20--%20%E6%A0%87%E6%B3%A8%E4%B8%8E%E8%B4%A8%E6%A3%80%E5%B7%A5%E4%BD%9C%E5%8F%B0/taskItems)
+
+### 字段与展示
+
+| 接口字段               | 接入用途                                                                                                                                                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data.taskType`        | `ANNOTATION` 为标注任务，`QUALITY` 为审核任务。用于识别任务身份和选择对应的质检历史查询路径。`READONLY` 模式下仍按任务类型选择查询路径。                                                                                         |
+| `data.taskMode`        | 当前用户的工作台模式，必返。`ANNOTATION` 标注、`QUALITY` 质检及复审、`REWORK` 标注返修、`READONLY` 只读。原值传入 iframe 的 `taskMode`。                                                                                         |
+| `data.status`          | 工作台任务状态，用于任务级展示。接口值为 `PENDING` 待领取、`ANNOTATING` 标注中、`QUALITY_CHECKING` 质检中、`REWORKING` 待返修、`COMPLETED` 已完成。                                                                              |
+| `samples[].itemStatus` | 当前任务内样本状态，用于样本提交或审核状态展示。标注任务为 `UNSUBMITTED` 未提交、`SUBMITTED` 已提交、`REWORKING` 待返修。质检任务为 `UNREVIEWED` 未审核、`REWORK_REVIEW` 返修审核、`REVIEWED` 已审核。缺失或未知值按空状态处理。 |
+| `samples[].editable`   | 当前用户能否操作本轮样本，必返且非空。布尔值 `true` 对应 iframe 的 `itemMode=1`，`false` 对应 `itemMode=0`。权限字段缺失或未能读取时关闭写入。                                                                                   |
+
+已读的真实任务 `1338` 返回 `taskType=ANNOTATION`、`taskMode=REWORK`、`status=REWORKING`。样本 `8375` 和 `8376` 均为 `REWORKING`，前者 `editable=true`，后者 `editable=false`。样本状态展示和写权限分别使用各自的接口字段。
+
+### 实施位置与刷新时机
+
+1. 在 `pc-tool/src/scenario/sdk.ts` 补齐 PC 侧任务和样本类型。在 `pc-tool/src/hook/useTool.ts` 复用 `session.loadTask(taskId)` 初始化样本列表，沿用 `itemStatus → clipStatus` 链路。每次切换按目标样本同步 `clipStatus` 和 `editable`，样本加载失败时保留原样本上下文。工作模式从 `taskMode` 获取，替换 `useTool.ts`、`useFlow.ts` 与 `Editor.ts` 中基于旧 URL `mode` 的业务判断。
+2. `Editor.ts` 和顶栏统一判断写权限。`ANNOTATION`、`REWORK` 模式下还须 `editable=true`，才开放标注保存、`Ctrl+S`、提交、画布编辑和标签写入。`QUALITY` 模式下，审核提交和驳回同时验证样本 `editable` 与当前审核记录的 `canReview`。样本和对象批注沿用当前记录的 `editable`，并校验当前任务、样本及审核轮次。归档记录始终只读。样本导航、对象详情和历史查看保持可用。
+3. 在 `pc-tool/src/scenario/context.ts`、`components/RoadPanel/host.ts` 和 `components/RoadQuality/host.ts` 为标签、属性及质检 iframe 传入同一份 `taskMode` 与 `itemMode`。样本或权限变化时同步已挂载面板的路由上下文，同样本同权限下关闭和重开继续复用 iframe。改动优先落在 `pc-tool`，道路布局专属适配按需在 `layouts/road` 处理，沿用 common 权限规则。
+4. 标注提交、审核通过或驳回成功后，通过 SDK 的 `getTaskInfo(taskId)` 获取新回包。同任务的 `session.loadTask()` 复用缓存，而 `session.submit()` 返回保存结果，任务状态及 `clipStatus` 应以刷新回包为准。更新样本列表及当前权限后再执行原有导航，末样本留在当前页并显示最新状态。仅接受与发起时任务和样本匹配的刷新结果。流转成功但刷新失败时，仅重试读取并暂时关闭写入，避免把已成功的流转重复提交。
+
+### 验收
+
+- 用 `1338` 的 `8375 → 8376 → 8375` 验证两样本均显示待返修，保存、快捷键、画布和已打开面板的写权限随样本同步切换。
+- 用可提交的标注任务核对 `UNSUBMITTED → SUBMITTED` 的状态变化，覆盖中间样本自动前进、末样本停留及切回原样本。保存草稿、提交失败和接口刷新失败分别验证。
+- 用真实 `QUALITY` 任务核对未审核、返修审核、已审核的展示，以及当前审核权限、历史详情只读和审核后状态刷新。任务 `1338` 的只读核查仅覆盖返修标注回包，实际提交和质检流转留待实施验收。
 
 ## 2026-10-28 恢复暂存与布局职责修订
 

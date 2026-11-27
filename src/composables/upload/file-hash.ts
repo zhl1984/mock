@@ -1,3 +1,4 @@
+import { generateId } from "@/utils/id";
 import type {
   FileHashProgress,
   FileHashRequest,
@@ -20,10 +21,7 @@ let worker: Worker | null = null;
 
 /** 生成只用于当前页面消息关联的随机标识。 */
 function createRequestId(): string {
-  return (
-    globalThis.crypto?.randomUUID?.() ??
-    `${Date.now()}-${Math.random().toString(16).slice(2)}`
-  );
+  return generateId();
 }
 
 /** 延迟创建模块 Worker，避免未使用上传功能时增加运行时开销。 */

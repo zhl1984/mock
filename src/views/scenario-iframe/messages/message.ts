@@ -1,3 +1,4 @@
+import { generateId } from "@/utils/id";
 import { openMessage } from "../../../../ui/message";
 import type {
   MessageConfig,
@@ -44,7 +45,8 @@ export class MessageRequests {
   /** 每个平台仅保留一个浮层，并返回可主动清理的句柄。 */
   open(options: MessageOptions): MessageHandle {
     this.destroy();
-    const id = crypto.randomUUID();
+    // 复用公共 ID 降级逻辑，兼容原生 UUID 不可用或被宿主限制的环境。
+    const id = generateId();
     const { on = {}, ...config } = options;
     const timer = setTimeout(() => {
       this.report(on, new Error("Message host timeout"));
