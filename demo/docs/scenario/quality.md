@@ -13,6 +13,47 @@ const qualityFrame = client.createIframe(qualityUrl, {
 client.removeIframe(qualityFrame);
 ```
 
+### 具身智能审核面板
+
+使用 `/scenario-iframe/embodied/:taskId/:itemId`，分别设置 `layoutId=qc`、`qc-history`、`sample-comment`，并登记对应身份 `qc`、`qc-history`、`modal`。样本批注复用公共弹窗。需要编辑审核意见时传 `taskMode=QUALITY&itemMode=1`；历史可只读展示。三个面板使用真实审核接口，不参与 `quality-submit` 收集。
+
+```js
+const base = `/scenario-iframe/embodied/${encodeURIComponent(taskId)}/${encodeURIComponent(itemId)}`;
+const query = "taskMode=QUALITY&itemMode=1";
+const qc = client.createIframe(`${base}?layoutId=qc&${query}`, {
+  type: "qc",
+  container: panelContainer,
+});
+const history = client.createIframe(`${base}?layoutId=qc-history&${query}`, {
+  type: "qc-history",
+  container: historyContainer,
+});
+let modal;
+let draft;
+// 将此处理合并到创建 ScenarioMessageClient 时的 onMessage 回调。
+function handleReviewMessage(message) {
+  if (message.type === "SAMPLE_COMMENT_OPEN") {
+    draft = message.payload;
+    if (modal) client.removeIframe(modal);
+    modal = client.createModalIframe(
+      `${base}?layoutId=sample-comment&${query}`,
+    );
+  } else if (message.type === "MODAL_READY") {
+    client.post("SAMPLE_COMMENT_REFRESH", draft ?? {}, { target: "modal" });
+  } else if (message.type === "SAMPLE_COMMENT_SAVED") {
+    client.post("QUALITY_HISTORY_REFRESH", {}, { target: "qc" });
+    client.post("QUALITY_HISTORY_REFRESH", {}, { target: "qc-history" });
+    if (modal) client.removeIframe(modal);
+    modal = undefined;
+  } else if (message.type === "SAMPLE_COMMENT_CLOSE") {
+    if (modal) client.removeIframe(modal);
+    modal = undefined;
+  }
+}
+```
+
+`qc` 与 `qc-history` 向宿主发送 `QUALITY_TARGETS_REQUEST`；宿主向对应身份回复 `QUALITY_TARGET_INDEX { targets: [{ annotationObjectId: number | null, trackId: string | null }] }`。`qc` 的 `ANNOTATION_ACTIVATE` 载荷为 `{ locate: "quality", annotationObjectId, trackId, openProperty }`，由宿主定位；删除发出 `QUALITY_ISSUE_REMOVED { issueId }`。列表发出 `SAMPLE_COMMENT_OPEN`（已有问题时包含 `{ id, description, issueLevel, editable }`）和 `LABEL_PANEL_CLOSE`；历史布局不转发定位。弹窗发出 `MODAL_READY`、`SAMPLE_COMMENT_SAVED`、`SAMPLE_COMMENT_CLOSE`，接收 `SAMPLE_COMMENT_REFRESH` 和 `QUALITY_ISSUE_REMOVED`。宿主负责转发草稿、关闭弹窗及刷新列表。
+
 ## 保存意见，再确认审核
 
 联调 2D 对象批注时，用带后端 `annotationObjectId` 的已保存框新增一条意见，再次打开同一个框应回填已有正文和级别。修改保存应更新同一条问题；审核归档后可在历史中查看。

@@ -84,9 +84,11 @@ const severity = ref<SampleCommentSeverity>("MUST_FIX");
 const submitting = ref(false);
 const errorMessage = ref("");
 const currentIssueId = ref<number | null>(null);
-/** 分组回填先给健康场景。打开时再读路由，避免setup时参数未就绪被当成新增。 */
+/** 分组审核场景按当前路由回填，避免已有问题误当成新增。 */
 const usesQualityReview = computed(
-  () => route.params.scenarioType === "health",
+  () =>
+    route.params.scenarioType === "health" ||
+    route.params.scenarioType === "embodied",
 );
 let readyFrame: number | undefined;
 
