@@ -51,7 +51,10 @@ watch(() => route.params.id, resetScenario, { immediate: true });
 </script>
 
 <template>
-  <main class="scenario-detail-page">
+  <main
+    class="scenario-detail-page"
+    :class="{ 'scenario-detail-page--datasets': activeTab === 'datasets' }"
+  >
     <a-tabs
       v-model:active-key="activeTab"
       class="sdp-tabs"
@@ -77,6 +80,37 @@ watch(() => route.params.id, resetScenario, { immediate: true });
 .scenario-detail-page {
   min-width: 0;
   color: var(--dm-text);
+}
+
+/* 仅数据资产需要把列表钉在视口剩余高度内，其他标签继续整页滚动。 */
+.scenario-detail-page--datasets {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.scenario-detail-page--datasets .sdp-tabs {
+  flex: 1;
+  min-height: 0;
+}
+
+/* 页签导航保持自身高度，内容区承接剩余空间供列表内部滚动。 */
+.scenario-detail-page--datasets .sdp-tabs :deep(.ant-tabs-nav) {
+  flex-shrink: 0;
+}
+
+.scenario-detail-page--datasets .sdp-tabs :deep(.ant-tabs-content-holder) {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.scenario-detail-page--datasets .sdp-tabs :deep(.ant-tabs-content),
+.scenario-detail-page--datasets .sdp-tabs :deep(.ant-tabs-tabpane-active) {
+  height: 100%;
+  min-height: 0;
 }
 
 /* 标签与卡片之间保留设计稿留白，不显示整行底边。 */

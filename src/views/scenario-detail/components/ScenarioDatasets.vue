@@ -210,49 +210,59 @@ function handleCloseDataset(): void {
             <template #prefix><SearchOutlined /></template>
           </a-input>
         </div>
-        <div v-if="datasets.length" class="sd-grid">
-          <a-card
-            v-for="dataset in datasets"
-            :key="dataset.id"
-            class="sd-dataset-card"
-            :style="{ boxShadow: token.boxShadowTertiary }"
-          >
-            <span class="sd-dataset-icon flex-center font-xl" aria-hidden="true"
-              ><DatabaseOutlined
-            /></span>
-            <h3 class="sd-dataset-name font-md font-bold">
-              {{ dataset.name }}
-            </h3>
-            <p class="sd-description font-xs">
-              {{ dataset.description ?? DEFAULT_EMPTY_TEXT }}
-            </p>
-            <div class="sd-dataset-stats">
-              <div>
-                <strong class="font-md">{{
-                  formatStorage(dataset.storageBytes)
-                }}</strong
-                ><span class="font-xs">{{
-                  t("scenarioDetail.datasetsPage.size")
-                }}</span>
-              </div>
-              <div>
-                <strong class="font-md">{{
-                  dataset.itemCount ?? DEFAULT_EMPTY_TEXT
-                }}</strong
-                ><span class="font-xs">{{
-                  t("scenarioDetail.datasetsPage.samples")
-                }}</span>
-              </div>
-            </div>
-            <a-button
-              type="link"
-              class="sd-view"
-              @click="handleViewDataset(dataset)"
-              >{{ t("scenarioDetail.datasetsPage.view") }}</a-button
+        <div
+          class="sd-list-body"
+          :class="{ 'flex-center': datasets.length === 0 }"
+        >
+          <div v-if="datasets.length" class="sd-grid">
+            <a-card
+              v-for="dataset in datasets"
+              :key="dataset.id"
+              class="sd-dataset-card"
+              :style="{ boxShadow: token.boxShadowTertiary }"
             >
-          </a-card>
+              <span
+                class="sd-dataset-icon flex-center font-xl"
+                aria-hidden="true"
+                ><DatabaseOutlined
+              /></span>
+              <h3 class="sd-dataset-name font-md font-bold">
+                {{ dataset.name }}
+              </h3>
+              <p class="sd-description font-xs">
+                {{ dataset.description ?? DEFAULT_EMPTY_TEXT }}
+              </p>
+              <div class="sd-dataset-stats">
+                <div>
+                  <strong class="font-md">{{
+                    formatStorage(dataset.storageBytes)
+                  }}</strong
+                  ><span class="font-xs">{{
+                    t("scenarioDetail.datasetsPage.size")
+                  }}</span>
+                </div>
+                <div>
+                  <strong class="font-md">{{
+                    dataset.itemCount ?? DEFAULT_EMPTY_TEXT
+                  }}</strong
+                  ><span class="font-xs">{{
+                    t("scenarioDetail.datasetsPage.samples")
+                  }}</span>
+                </div>
+              </div>
+              <a-button
+                type="link"
+                class="sd-view"
+                @click="handleViewDataset(dataset)"
+                >{{ t("scenarioDetail.datasetsPage.view") }}</a-button
+              >
+            </a-card>
+          </div>
+          <a-empty
+            v-else
+            :description="t('scenarioDetail.datasetsPage.empty')"
+          />
         </div>
-        <a-empty v-else :description="t('scenarioDetail.datasetsPage.empty')" />
         <div class="sd-pagination justify-end">
           <a-pagination
             :current="page"
@@ -322,13 +332,28 @@ function handleCloseDataset(): void {
 
 <style scoped lang="less">
 .sd-pagination {
+  flex-shrink: 0;
   margin-top: 8px;
 }
 
+/* 撑满页签剩余高度，把纵向滚动限制在列表区，分页留在模块底部。 */
 .scenario-datasets {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
+}
+
+.scenario-datasets :deep(.ant-spin-nested-loading),
+.scenario-datasets :deep(.ant-spin-container) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 .sd-section-title {
+  flex-shrink: 0;
   margin: 0 0 24px;
 }
 .sd-overview,
@@ -379,13 +404,36 @@ function handleCloseDataset(): void {
   line-height: 1;
   font-weight: 600;
 }
+.sd-overview {
+  flex-shrink: 0;
+}
+
 .sd-list-section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   margin-top: 24px;
   padding: 20px;
   border-radius: 8px;
 }
+
+/* 卡片超出时只滚动列表；内边距留给卡片阴影，避免被滚动容器裁切。 */
+.sd-list-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 4px 8px 8px;
+  overflow-y: auto;
+}
+
+/* 去掉 Empty 默认上下外边距，空状态才能对齐列表区的垂直中线。 */
+.sd-list-body.flex-center :deep(.ant-empty) {
+  margin: 0;
+}
 .sd-list-header {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
