@@ -5,19 +5,15 @@ import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import {
+  PROJECT_STATUS_FALLBACK_COLOR,
+  projectStatusColors,
+} from "@/constants/project-status";
 import { formatThousands } from "@/utils/format";
 import type { DashboardDistribution } from "@/views/executive-dashboard/types";
 
 const props = defineProps<{ items: DashboardDistribution[] }>();
 const { t } = useI18n();
-
-/** 已知状态保持稳定颜色，新增后端状态以中性色展示。 */
-const statusColors: Record<string, string> = {
-  PROCESSING: "#6ea1ff",
-  RUNNING: "#1677ff",
-  COMPLETED: "#22b983",
-  FAILED: "#ef6b62",
-};
 
 /** 仅覆盖本模块约定的三项文案，未知状态继续用接口 label。 */
 const statusLabelKeys: Record<string, string> = {
@@ -45,7 +41,7 @@ const displayedStatuses = computed(() =>
   props.items.map((item) => ({
     ...item,
     labelDisplay: statusLabel(item),
-    color: statusColors[item.key] ?? "#8c8c8c",
+    color: projectStatusColors[item.key] ?? PROJECT_STATUS_FALLBACK_COLOR,
     countDisplay: formatThousands(item.count, 0),
     percentDisplay: item.percentage ?? DEFAULT_EMPTY_TEXT,
   })),
