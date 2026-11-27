@@ -20,6 +20,7 @@ const initialPage: ScenarioPage = {
       datasetCount: 0,
       projectCount: 0,
       taskCount: 0,
+      defaultScene: false,
     },
   ],
 };

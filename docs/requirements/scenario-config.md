@@ -14,7 +14,7 @@
 
 ## 交互规则
 
-固定请求第一页 1000 条，以 shallowRef 整体缓存；前端按名称、描述搜索及分页，翻页不请求后端。复用 DmAppTable 字段管理，查看跳转到 scenario-detail（/scenario-config/:id），携带当前场景 ID。删除二次确认，由后端判断限制，成功后刷新全局缓存。新增使用 /scenario-config/create，名称 trim 后非空，底部固定确认、取消，提交期间锁定操作防止重复提交。
+固定请求第一页 1000 条，以 shallowRef 整体缓存；前端按名称、描述搜索及分页，翻页不请求后端。复用 DmAppTable 字段管理，查看跳转到 scenario-detail（/scenario-config/:id），携带当前场景 ID。删除二次确认，由后端判断限制，成功后刷新全局缓存。列表项 `defaultScene` 为 `true` 时禁用删除且不打开确认框；缺省或 `false` 仍可删除。新增使用 /scenario-config/create，名称 trim 后非空，底部固定确认、取消，提交期间锁定操作防止重复提交。
 
 ## 状态处理
 
@@ -22,7 +22,7 @@
 
 ## 接口依赖
 
-协议以新版《场景列表\_API.md》为准。API 定义 GET、POST /business-scenes，PUT、DELETE /business-scenes/{id} 和 GET /business-scenes/options。列表和提交使用 sceneName，分页使用 pageNo，查询支持 keyword；列表保留 updatedAt、datasetCount、projectCount、taskCount，空描述在 API 层转为空字符串。新增、编辑、删除成功均返回 data: null；下拉选项包含 id、sceneName。页面继续使用本地搜索分页，不新增编辑入口。检查业务码零，错误优先业务 message，再外层 message，最后模块默认提示。空列表兜底，非法结构拒绝缓存。联调期 redirectOnNotFound: false，稳定后移除，不修改通用请求层。
+协议以新版《场景列表\_API.md》为准。API 定义 GET、POST /business-scenes，PUT、DELETE /business-scenes/{id} 和 GET /business-scenes/options。列表和提交使用 sceneName，分页使用 pageNo，查询支持 keyword；列表保留 updatedAt、datasetCount、projectCount、taskCount、defaultScene，空描述在 API 层转为空字符串；`defaultScene` 缺省转为 `false`，非布尔值拒绝缓存。新增、编辑、删除成功均返回 data: null；下拉选项包含 id、sceneName。页面继续使用本地搜索分页，不新增编辑入口。检查业务码零，错误优先业务 message，再外层 message，最后模块默认提示。空列表兜底，非法结构拒绝缓存。联调期 redirectOnNotFound: false，稳定后移除，不修改通用请求层。
 
 ## 验收标准
 
