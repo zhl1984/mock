@@ -18,6 +18,9 @@ import type {
   ChartEventName,
 } from "./types";
 
+/** 首次入场动画时长；后续配置替换不再重播这段动画。 */
+const ENTRANCE_ANIMATION_MS = 1000;
+
 /**
  * 将 ECharts 实例的创建、配置替换、事件绑定、Observer 自适应和销毁集中处理，
  * 避免各业务页重复编写生命周期逻辑。
@@ -89,7 +92,7 @@ export function useEcharts(
       !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     chart?.setOption(
       readyForEntrance
-        ? { ...option, animation, animationDuration: 800 }
+        ? { ...option, animation, animationDuration: ENTRANCE_ANIMATION_MS }
         : option,
       { notMerge: true },
     );

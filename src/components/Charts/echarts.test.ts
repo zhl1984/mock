@@ -188,7 +188,7 @@ describe("useEcharts", () => {
       await frame();
       const chart = vm.getInstance();
       expect(chart?.setOption).toHaveBeenCalledWith(
-        { ...option.value, animation: true, animationDuration: 800 },
+        { ...option.value, animation: true, animationDuration: 1000 },
         { notMerge: true },
       );
       intersect(false);
