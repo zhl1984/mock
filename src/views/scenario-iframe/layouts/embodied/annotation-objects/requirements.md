@@ -30,7 +30,7 @@ SCENARIO_STATE_CHANGE 使用现有 `{ segmentId, segmentList: [{ id, start, end,
 - 选择关联时只为当前对象深拷贝一次目标根的属性表单值，不复制名称、标签、帧号、时间、关联字段和几何。根重定向时后续对象只变更关联方向和实体分组，不重新复制它们的属性；后续属性编辑互不传播。取消关联不清空已经复制的属性。
 - 用户修改名称或标签时，对对象所有 annotations 发送 `{ annotationId, name, labelName }`；不发送属性、track 或绘图数据。收集再组装这些本地属性。
 - 删除使用原生 Message 二次确认，确认发送 `{ annotationIds }`，对象包含多标注时全部删除。场景全量同步确认移除后清理对象；取消不改数据。删除期间不重复发起，切样本或对象失效时销毁确认框。
-- annotation/re 可编辑；qc/readonly 禁用绘图、改名、标签、关联、属性及删除，不新增质检区域。
+- 传入 `taskMode` 和 `itemMode` 时，审核模式或样本不可编辑时禁用绘图、改名、标签、关联、属性及删除；其他有效模式且样本可编辑时允许编辑。缺少新参数的旧接入方保留原 `mode` 规则。帧定位始终可用，不新增质检区域。
 
 ## 通信与接口
 
@@ -57,9 +57,6 @@ annotation-draft 允许不完整草稿；annotation-submit 校验所有帧对象
 
 标注对象面板按实际帧号升序展示，同帧保持原顺序，未知帧排最后。候选只允许同标签且严格早于当前对象帧号的根对象。将实际存在的根对象排序，以游标逐步加入 labelId 候选池，只为当前片段可见对象生成下拉选项；不遍历空白帧，不按片段顺序推断先后。新增、删除、关联、标签、帧号或时间变化后更新缓存，普通属性、名称及坐标变化不重算候选。已有历史方向保留，不因候选过滤而改写数据；新选择由同一规则校验并保留同帧实体冲突检查。
 
-
 Frame display and ordering use classAttributes.frontObject.frameIndex. frameId remains the database grouping identity. Tool payload: { labelId, tool, color, labelName, config: labelConfig } (complete label configuration). Saved color belongs to frontObject.color.
-
-
 
 PLATFORM_ANNOTATION_SYNC sends exactly one update for the edited annotation: { annotationId, action: "update", annotation }. annotation contains the current annotation data, preserving identity and geometry. No sibling or related-object broadcasts.

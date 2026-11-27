@@ -2,15 +2,15 @@
 
 构造时立即注册监听，无需 init()。一个工作台维护一个实例，卸载时销毁。
 
-| 选项                | 默认值   | 用途                                                       |
-| ------------------- | -------- | ---------------------------------------------------------- |
+| 选项                | 默认值   | 用途                                                 |
+| ------------------- | -------- | ---------------------------------------------------- |
 | params              | 当前 URL | taskId、itemId、taskMode、itemMode；显式配置覆盖 URL |
-| log                 | true     | 日志，不控制请求发送                                       |
-| context.theme       | light    | light / dark                                               |
-| context.locale      | zh-CN    | 平台支持的语言标识                                         |
-| onAnnotationsRemove | 未设置   | annotationIds 数组，更新本地数据与绘制                     |
-| onAnnotationActive  | 未设置   | annotationId，定位、高亮或清空                             |
-| onMessage           | 未设置   | 完整业务消息                                               |
+| log                 | true     | 日志，不控制请求发送                                 |
+| context.theme       | light    | light / dark                                         |
+| context.locale      | zh-CN    | 平台支持的语言标识                                   |
+| onAnnotationsRemove | 未设置   | annotationIds 数组，更新本地数据与绘制               |
+| onAnnotationActive  | 未设置   | annotationId，定位、高亮或清空                       |
+| onMessage           | 未设置   | 完整业务消息                                         |
 
 ```js
 // 一个工作台维护一个实例，参数由接入项目提供。
@@ -33,6 +33,8 @@ client.setLocale("zh-CN");
 ```
 
 创建 iframe 时，SDK 将宿主提供的 `taskMode`、`itemMode` 补入 URL，显式 query 优先。例如 `?layoutId=label-panel&taskMode=QUALITY&itemMode=0` 表示质检任务中的不可编辑样本。任务模式支持 `ANNOTATION | QUALITY | REWORK | READONLY`，样本可编辑时传 `1`。主题与语言也通过 URL 初始化，后续变化通过消息广播。
+
+具身标注表单在 `taskMode=QUALITY` 或 `itemMode` 不为 `1` 时只读；其他有效任务模式且 `itemMode=1` 时可编辑。只读时仍可浏览和定位画面对象。未传新权限参数的旧接入方继续使用原有 `mode` 规则。
 
 ## 平台面板深色外观
 

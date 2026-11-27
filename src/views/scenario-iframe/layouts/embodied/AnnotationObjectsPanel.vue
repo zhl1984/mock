@@ -22,6 +22,7 @@ import type {
   SegmentRange,
 } from "./annotation-objects/types";
 import { validMeta, validateObjects } from "./annotation-objects/validation";
+import { isAnnotationPanelReadonly } from "./annotationPermission";
 
 const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{
@@ -88,8 +89,7 @@ const disabled = computed(
   () =>
     !loaded.value ||
     !initialized.value ||
-    ((route.query.mode ?? "annotation") !== "annotation" &&
-      route.query.mode !== "re"),
+    isAnnotationPanelReadonly(route.query),
 );
 const touched = ref(new Set<string>());
 const submitted = ref(false),
