@@ -4,6 +4,8 @@
 
 annotation-draft、annotation-submit、quality-submit 是收集 purpose，不是独立消息 type。草稿允许未完成，提交需业务校验；配置未就绪仍应返回失败。按数据归属注册 collector，避免 object 与 property 重复收集同一份表单。
 
+具身审核的 `qc`、`qc-history` 和 `sample-comment` 不注册收集器；样本弹窗直接保存问题，流程见[具身审核接入](../quality.md#具身智能审核面板)。
+
 ```ts
 const stopDraft = props.registerCollector?.("annotation-draft", () => ({
   status: true,
