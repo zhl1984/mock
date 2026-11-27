@@ -1510,12 +1510,12 @@ export default {
       description: "逐级约定检查范围、人员分配、返修和放行责任。",
     },
     form: {
-      name: "质量方案名称",
-      namePlaceholder: "请输入质量方案名称",
-      description: "质量方案描述",
+      name: "质检方案名称",
+      namePlaceholder: "请输入质检方案名称",
+      description: "质检方案描述",
       createDescription: "描述",
       qualityConfig: "质检配置",
-      descriptionPlaceholder: "请输入质量方案描述",
+      descriptionPlaceholder: "请输入质检方案描述",
       levelsTitle: "质检层级与顺序",
       levelsDescription:
         "每一级独立配置检查范围与人员分配；交叉质检员共享同一份抽样，全部通过才进入下一层。",
@@ -1536,7 +1536,7 @@ export default {
       reviewName: "第{level}审",
     },
     validation: {
-      name: "请输入质量方案名称",
+      name: "请输入质检方案名称",
       levelName: "请输入层级名称",
       sampleRate: "抽样比例需为 1～100 的整数",
     },
@@ -1547,10 +1547,10 @@ export default {
       removeLevelContent: "确认删除第{level}级吗？",
     },
     feedback: {
-      createSuccess: "质量方案新建成功",
+      createSuccess: "质检方案新建成功",
       updateSuccess: "质量方案保存成功",
       deleteSuccess: "质量方案删除成功",
-      submitFailed: "质量方案保存失败，请检查后重试。",
+      submitFailed: "质检方案保存失败，请检查后重试。",
       deleteFailed: "质量方案删除失败，请稍后重试。",
       detailFailed: "质量方案详情加载失败，请稍后重试。",
     },
