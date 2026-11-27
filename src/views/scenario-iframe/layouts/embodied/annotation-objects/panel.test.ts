@@ -13,7 +13,11 @@ import { RelationIndex } from "./relations";
 const shared = vi.hoisted(() => ({
   route: {
     params: { taskId: "1", itemId: "2" },
-    query: { mode: "annotation" },
+    query: {
+      mode: "annotation",
+      taskMode: undefined as string | undefined,
+      itemMode: undefined as string | undefined,
+    },
   },
   load: vi.fn(),
   query: vi.fn(),
@@ -34,7 +38,11 @@ let app: App | undefined;
 beforeEach(() => {
   shared.route = reactive({
     params: { taskId: "1", itemId: "2" },
-    query: { mode: "annotation" },
+    query: {
+      mode: "annotation",
+      taskMode: undefined as string | undefined,
+      itemMode: undefined as string | undefined,
+    },
   });
   shared.query.mockResolvedValue(init);
   shared.load.mockResolvedValue({
@@ -389,6 +397,29 @@ it.each(["qc", "readonly"])(
     });
   },
 );
+it.each([
+  ["QUALITY", "1"],
+  ["ANNOTATION", "0"],
+])("%s 样本权限禁止编辑对象但保留帧定位", async (taskMode, itemMode) => {
+  shared.route.query.taskMode = taskMode;
+  shared.route.query.itemMode = itemMode;
+  const panel = await mountPanel();
+  panel.send("SCENARIO_STATE_CHANGE", state);
+  await nextTick();
+  expect(panel.host.querySelector<HTMLInputElement>("input")?.disabled).toBe(
+    true,
+  );
+  const locate = panel.host.querySelector<HTMLButtonElement>(".aoc-frame");
+  expect(locate?.disabled).toBe(false);
+  locate?.click();
+  expect(panel.frameLocate).toHaveBeenCalledWith({ frameId: 1 });
+  const remove = panel.host.querySelector<HTMLButtonElement>(
+    '[aria-label="删除对象"]',
+  );
+  expect(remove?.disabled).toBe(true);
+  remove?.click();
+  expect(panel.confirm).not.toHaveBeenCalled();
+});
 it("reinitializes on sample change and allows re mode editing without retaining old forms", async () => {
   shared.route.query.mode = "re";
   const panel = await mountPanel();

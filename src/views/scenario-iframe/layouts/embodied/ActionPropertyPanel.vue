@@ -14,6 +14,7 @@ import type { ScenarioLayoutMessageProps } from "@/views/scenario-iframe/type";
 import type { MessageHandle } from "@/views/scenario-iframe/messages/message";
 import PropertyForm from "@/views/scenario-iframe/templates/PropertyForm.vue";
 import { toDynamicFormSchema } from "@/views/scenario-iframe/layouts/2d/data";
+import { isAnnotationPanelReadonly } from "./annotationPermission";
 import {
   emptyAction,
   readAction,
@@ -128,17 +129,12 @@ const propertyForm = ref<InstanceType<typeof PropertyForm>>();
 let revision = 0;
 let readySent = false;
 let confirmation: MessageHandle | undefined;
-const disabled = computed(
-  () =>
-    ![undefined, "annotation", "re"].includes(
-      route.query.mode as string | undefined,
-    ),
-);
+const disabled = computed(() => isAnnotationPanelReadonly(route.query));
 // 标签与确认依赖配置；时间输入仅受模式权限控制。
 const configDisabled = computed(() => disabled.value || !loaded.value);
 // 权限变化也使正在等待的场景时间失效，不能切回编辑后套用旧回执。
 watch(
-  () => route.query.mode,
+  () => [route.query.mode, route.query.taskMode, route.query.itemMode],
   () => {
     revision++;
   },
@@ -310,7 +306,7 @@ function handleConfirm() {
  * 用户取消时不发消息；确认后立即恢复初始空态等待新初始化。
  */
 function handleRemove() {
-  if (!hasActiveSegment.value) return;
+  if (disabled.value || !hasActiveSegment.value) return;
   const current = revision;
   confirmation = props.openMessage?.({
     kind: "confirm",
@@ -323,7 +319,8 @@ function handleRemove() {
     },
     on: {
       confirm() {
-        if (!hasActiveSegment.value || current !== revision) return;
+        if (disabled.value || !hasActiveSegment.value || current !== revision)
+          return;
         emit("remove");
         reset();
       },
@@ -484,6 +481,7 @@ onBeforeUnmount(() => {
         type="text"
         danger
         class="app-remove icon-btn"
+        :disabled="disabled"
         :aria-label="t('actionProperty.remove')"
         @click="handleRemove"
         ><DeleteOutlined
