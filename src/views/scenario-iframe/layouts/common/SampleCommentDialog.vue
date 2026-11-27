@@ -48,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { CloseCircleOutlined } from "@ant-design/icons-vue";
@@ -84,10 +84,6 @@ const severity = ref<SampleCommentSeverity>("MUST_FIX");
 const submitting = ref(false);
 const errorMessage = ref("");
 const currentIssueId = ref<number | null>(null);
-/** 分组回填先给健康场景。打开时再读路由，避免setup时参数未就绪被当成新增。 */
-const usesQualityReview = computed(
-  () => route.params.scenarioType === "health",
-);
 let readyFrame: number | undefined;
 
 /** 清空可编辑草稿，避免已删除的样本问题留在下次保存里。 */
@@ -132,7 +128,7 @@ function applySampleDraft(payload: unknown): boolean {
 /** 每次打开由宿主传入当前批注；没有批注时清空上次弹窗留下的草稿。 */
 function syncSampleIssue(payload?: unknown) {
   if (submitting.value) return;
-  if (!usesQualityReview.value || !applySampleDraft(payload)) resetSampleForm();
+  if (!applySampleDraft(payload)) resetSampleForm();
 }
 
 // 质检列表删掉这条样本批注后，弹窗里的回填一并清掉。
@@ -196,7 +192,7 @@ async function handleSubmit() {
   errorMessage.value = "";
   try {
     // 已有问题直接按原 ID 更新，无需查询新增所需的样本名称。
-    if (usesQualityReview.value && currentIssueId.value != null) {
+    if (currentIssueId.value != null) {
       await scenarioIframeApi.updateQualityIssue(taskId, currentIssueId.value, {
         issueLevel: severity.value,
         description,
