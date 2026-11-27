@@ -9,11 +9,11 @@
       <section v-if="props.schema.length > 0" class="form-panel">
         <div v-for="field in visibleFields" :key="field.id" class="form-field">
           <div class="field-label">
+            <span v-if="field.required" class="required-mark">*</span>
             <span>{{ field.label || field.name }}</span>
             <span v-if="field.unit" class="field-unit"
               >（{{ field.unit }}）</span
             >
-            <span v-if="field.required" class="required-mark">*</span>
             <a-tooltip v-if="field.description" :title="field.description">
               <QuestionCircleOutlined class="description-icon" />
             </a-tooltip>
@@ -347,7 +347,7 @@ defineExpose({ validate });
 }
 
 .required-mark {
-  margin-left: 3px;
+  margin-right: 3px;
 }
 
 .description-icon {

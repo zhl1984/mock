@@ -281,6 +281,7 @@ const fullPropertyPanel = computed(
 const panelClasses = computed(() => ({
   "rpc-panel--embedded": embedded.value,
   "rpc-panel--dark": embedded.value && themeStore.isDark,
+  "rpc-panel--labels": labelsEmbedded.value,
   "rpc-panel--property": fullPropertyPanel.value,
 }));
 // 展示数据由宿主确认的快照推导，组件内不建立第二份对象集合。
@@ -461,6 +462,9 @@ function handleSubmit() {
   padding: 0 8px 0 12px;
   border-color: var(--dm-border);
 }
+.rpc-panel--dark .rpc-labels :deep(.slp-icon-button) {
+  color: #8798b1;
+}
 .rpc-panel--embedded .rpc-labels :deep(.slp-toolbar) {
   padding: 8px 12px;
   border-color: var(--dm-border);
@@ -544,8 +548,9 @@ function handleSubmit() {
   overflow: hidden;
 }
 .rpc-panel--embedded .rpc-label-column {
-  border: 0;
   height: 100%;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 8px 0 0 8px;
 }
 .rpc-classifications {
   border-bottom: 1px solid var(--dm-border);
@@ -571,13 +576,15 @@ function handleSubmit() {
 /* 工作台配色只作用于 road 嵌入区，公共模板仍通过主题变量渲染。 */
 .rpc-panel--dark {
   --road-input-bg: #111c2d;
-  --dm-bg-container: #111827;
   --dm-border: #26344b;
   --dm-text: #d7e0ee;
   --dm-text-2: #a6b3c7;
   --dm-text-3: #7f8ea6;
   --dm-primary-bg: #1c3456;
   --dm-primary: #5b9cf5;
+}
+.rpc-panel--dark:not(.rpc-panel--labels) {
+  --dm-bg-container: #111827;
 }
 .rpc-panel--property,
 .rpc-panel--property .rpc-body,
