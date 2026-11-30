@@ -12,7 +12,11 @@ type ResultPanelExpose = {
   toggleObjectDetail: () => void;
   focusResult: (
     result: ImageAnnotationResult,
-    options?: { preserveTab?: boolean; openDetail?: boolean },
+    options?: {
+      preserveTab?: boolean;
+      openDetail?: boolean;
+      preserveFocus?: boolean;
+    },
   ) => Promise<void>;
 };
 
@@ -630,6 +634,17 @@ describe("AnnotationResultPanel", () => {
       true,
     );
     expect(document.activeElement).toBe(focusedResult);
+
+    vi.mocked(HTMLElement.prototype.scrollIntoView).mockClear();
+    commentsTab?.focus();
+    await panel.value?.focusResult(result, {
+      preserveTab: true,
+      preserveFocus: true,
+    });
+    expect(document.activeElement).toBe(commentsTab);
+    expect(focusedResult?.scrollIntoView).toHaveBeenLastCalledWith({
+      block: "nearest",
+    });
 
     container
       .querySelector<HTMLElement>('[role="tab"][aria-label="审核批注"]')

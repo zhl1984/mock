@@ -8,7 +8,7 @@ import {
 } from "./annotation";
 const result = {
   sampleId: "a",
-  model: "Qwen2.5-VL-7B-Instruct-AWQ",
+  model: "deployment-selected-vision-model",
   revision: "v",
   schemaVersion: "road-v1",
   width: 100,
@@ -22,7 +22,9 @@ it("checks all 18 fields, coordinates, identity and uncalibrated score shape", a
   for (const invalid of [
     null,
     { ...result, tags: {} },
-    { ...result, model: "other" },
+    { ...result, model: "" },
+    { ...result, model: "   " },
+    { ...result, model: undefined },
     { ...result, objects: [{ ...result.objects[0], bbox: [-1, 0, 30, 30] }] },
     { ...result, objects: [{ ...result.objects[0], score: 2 }] },
   ])
@@ -34,6 +36,7 @@ it("checks all 18 fields, coordinates, identity and uncalibrated score shape", a
     "POST",
     "/multimodal/annotate",
     request,
+    { timeout: 660000 },
   );
   api.request.mockResolvedValue({ ...result, sampleId: "other" });
   await expect(annotateSearchImage(request)).rejects.toThrow();

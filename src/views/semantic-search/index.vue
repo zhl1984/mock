@@ -37,9 +37,11 @@ import { useRerankScan } from "./useRerankScan";
 import { useRecommendations } from "./useRecommendations";
 import SearchImageGrid from "./components/SearchImageGrid.vue";
 import SearchImageDetail from "./components/SearchImageDetail.vue";
+import { useSearchSettingsAccess } from "@/views/search-settings/useSearchSettingsAccess";
 const { tr } = useSearchText();
 const router = useRouter();
 const store = useSemanticSearchStore();
+const { admin: canConfigureSearch } = useSearchSettingsAccess();
 const user = useUserStore();
 const userId = computed(() => String(user.user?.id ?? ""));
 const query = reactive<SearchQuery>({
@@ -100,6 +102,7 @@ const temporaryAnnotations = useTemporaryAnnotations(() => ({
   sceneId: snapshot.value?.query.sceneId,
   searchId: snapshot.value?.id,
   taskId: rerankTask.value?.id,
+  annotationPromptVersion: rerankTask.value?.annotationPromptVersion,
   ids: acceptedIds.value,
   config: store.state?.settings.multimodal,
 }));
@@ -109,22 +112,20 @@ const detailAnnotation = computed(() =>
     ? temporaryAnnotations.states.value[detailId.value]
     : undefined,
 );
-const annotationEnabled = computed(
-  () => store.state?.settings.multimodal?.enabled === true,
+const annotationEnabled = temporaryAnnotations.enabled;
+const showAnnotations = computed(
+  () => !!rerankTask.value && annotationEnabled.value,
 );
 /** 当前图片失败时允许手动重试，成功结果继续复用。 */
 function handleRetryAnnotation() {
   if (detailId.value) temporaryAnnotations.retry(detailId.value);
 }
-const rerankThreshold = ref<number | null>(null);
-const rerankLimit = ref<20 | 50 | 100>(50);
-const limitOptions = [20, 50, 100].map((value) => ({
-  value,
-  label: String(value),
-}));
 const ids = reranking.ids;
 const rerankEnabled = computed(
   () => store.state?.settings.reranker?.enabled === true,
+);
+const vectorEnabled = computed(
+  () => store.state?.settings.vectorEnabled !== false,
 );
 const rerankStateText = computed(() => {
   const status = rerankTask.value?.status;
@@ -190,15 +191,15 @@ async function handleRerank(): Promise<void> {
   if (rerankTask.value?.status === "paused") await reranking.resume();
   else if (rerankTask.value?.status === "failed") await reranking.resume(true);
   else if (!rerankTask.value)
-    await reranking.start(rerankThreshold.value, rerankLimit.value);
+    await reranking.start(
+      store.state?.settings.reranker?.threshold ?? 0.5,
+      store.state?.settings.rerankLimit ?? 50,
+    );
 }
-/** 门槛只调整已评分结果；处理中冻结，清空恢复不过滤。 */
-async function handleRerankThreshold(value: number | null): Promise<void> {
+/** 清除本次结果的门槛，保留系统默认值和已评分结果。 */
+async function handleClearRerankThreshold(): Promise<void> {
   if (rerankLocked.value) return;
-  if (rerankTask.value) {
-    await reranking.threshold(value);
-    rerankThreshold.value = rerankTask.value.threshold;
-  }
+  await reranking.threshold(null);
   page.value = 1;
 }
 /** 完成后一次提示失去的勾选，避免每张图片弹一次消息。 */
@@ -265,13 +266,17 @@ async function load() {
   try {
     await store.refresh();
     loadError.value = false;
-    query.threshold = store.state?.settings.threshold ?? 0.6;
-    rerankThreshold.value = store.state?.settings.reranker?.threshold ?? 0.5;
+    applySavedSearchOptions();
     query.sceneId = store.scenes[0]?.id ?? 1;
     handleScene();
   } catch {
     loadError.value = true;
   }
+}
+/** 新查询使用当前保存值，历史快照保留当时的参数。 */
+function applySavedSearchOptions() {
+  query.threshold = store.state?.settings.threshold ?? 0.6;
+  query.suppress = store.state?.settings.suppress ?? false;
 }
 /** 场景切换只列出其关联的可检索数据集，不把其他场景选项带入查询。 */
 function handleScene() {
@@ -281,6 +286,10 @@ function handleScene() {
 }
 /** 每次查询建立新快照并清空旧选择，较早返回的响应不能覆盖最新查询。 */
 async function handleSearch() {
+  if (!vectorEnabled.value) {
+    message.warning(tr("vectorDisabled"));
+    return;
+  }
   reranking.reset();
   const current = ++request;
   busy.value = true;
@@ -288,6 +297,7 @@ async function handleSearch() {
   selected.value = [];
   page.value = 1;
   detailId.value = undefined;
+  applySavedSearchOptions();
   try {
     const next = await runSearch(userId.value, {
       ...query,
@@ -372,7 +382,6 @@ function restoreHistory(item: SearchSnapshot) {
   delete query.limit;
   snapshot.value = structuredClone(item);
   reranking.restore(item.rerank);
-  rerankThreshold.value = item.rerank?.threshold ?? null;
   selected.value = [];
   page.value = 1;
   historyOpen.value = false;
@@ -429,60 +438,6 @@ onMounted(load);
                 :options="datasetOptions"
                 :placeholder="tr('selectDatasets')"
             /></label>
-            <a-popover
-              trigger="click"
-              placement="bottomRight"
-              :title="tr('searchOptions')"
-            >
-              <template #content
-                ><div class="ssp-options flex-column gap-16">
-                  <label class="ssp-field ssp-field--threshold"
-                    ><span class="font-sm">{{ tr("vectorScore") }}</span
-                    ><a-input-number
-                      v-model:value="query.threshold"
-                      :min="0"
-                      :max="1"
-                      :step="0.05"
-                      :precision="2"
-                      :disabled="rerankLocked"
-                      :aria-label="tr('vectorScore')"
-                  /></label>
-                  <div class="ssp-field ssp-field--switch">
-                    <span class="font-sm">{{ tr("suppress") }}</span
-                    ><a-switch
-                      v-model:checked="query.suppress"
-                      :disabled="rerankLocked"
-                    />
-                  </div>
-                  <label class="ssp-field ssp-field--threshold"
-                    ><span class="font-sm">{{ tr("rerankThreshold") }}</span
-                    ><a-input-number
-                      v-model:value="rerankThreshold"
-                      :min="0"
-                      :max="1"
-                      :step="0.05"
-                      :precision="2"
-                      :disabled="rerankLocked"
-                      :placeholder="tr('rerankThresholdPlaceholder')"
-                      :aria-label="tr('rerankThreshold')"
-                      @change="handleRerankThreshold"
-                  /></label>
-                  <label class="ssp-field ssp-field--threshold"
-                    ><span class="font-sm">{{ tr("rerankLimit") }}</span
-                    ><a-select
-                      v-model:value="rerankLimit"
-                      :options="limitOptions"
-                      :disabled="rerankLocked"
-                      :aria-label="tr('rerankLimit')"
-                  /></label></div
-              ></template>
-              <a-button
-                class="ssp-icon-button"
-                :aria-label="tr('searchOptions')"
-                :title="tr('searchOptions')"
-                ><template #icon><SettingOutlined /></template
-              ></a-button>
-            </a-popover>
             <a-tooltip :title="tr('history')"
               ><a-button
                 class="ssp-icon-button"
@@ -497,6 +452,18 @@ onMounted(load);
                 @click="router.push('/semantic-candidates')"
                 ><InboxOutlined /></a-button
             ></a-tooltip>
+            <a-tooltip
+              v-if="canConfigureSearch"
+              :title="tr('searchConfiguration')"
+            >
+              <a-button
+                class="ssp-icon-button"
+                :aria-label="tr('searchConfiguration')"
+                @click="router.push({ name: 'search-settings' })"
+              >
+                <template #icon><SettingOutlined /></template>
+              </a-button>
+            </a-tooltip>
           </div>
         </div>
         <div class="ssp-search items-center gap-12">
@@ -509,11 +476,12 @@ onMounted(load);
             :aria-label="tr('query')"
             @press-enter="handleSearch"
           />
-          <a-tooltip :title="tr('search')"
+          <a-tooltip :title="tr(vectorEnabled ? 'search' : 'vectorDisabled')"
             ><a-button
               class="ssp-icon-button"
               :aria-label="tr('search')"
               :loading="busy"
+              :disabled="!vectorEnabled"
               @click="handleSearch"
               ><template #icon><EnterOutlined /></template></a-button
           ></a-tooltip>
@@ -709,7 +677,14 @@ onMounted(load);
             </a-tooltip>
           </div>
         </div>
-        <a-skeleton v-if="busy" active :paragraph="{ rows: 8 }" />
+        <div
+          v-if="busy"
+          class="ssp-loading flex-1"
+          role="status"
+          :aria-label="t('components.loading.tip')"
+        >
+          <a-spin class="ssp-spinner" size="large" />
+        </div>
         <template v-else-if="snapshot && (ids.length || scanDisplayIds.length)">
           <div class="ssp-gallery flex-1">
             <SearchImageGrid
@@ -747,11 +722,8 @@ onMounted(load);
           class="ssp-empty"
           :description="rerankTask ? tr('rerankEmpty') : tr('noResults')"
           ><a-button
-            v-if="rerankTask && rerankThreshold !== null && !rerankLocked"
-            @click="
-              rerankThreshold = null;
-              handleRerankThreshold(null);
-            "
+            v-if="rerankTask && rerankTask.threshold !== null && !rerankLocked"
+            @click="handleClearRerankThreshold"
             >{{ tr("rerankClearThreshold") }}</a-button
           ></a-empty
         >
@@ -767,7 +739,7 @@ onMounted(load);
       :snapshot="snapshot"
       :annotation="detailAnnotation"
       :annotation-enabled="annotationEnabled"
-      :show-annotations="!!rerankTask"
+      :show-annotations="showAnnotations"
       :disabled="
         rerankLocked || (!!rerankTask && !acceptedIds.includes(detailId ?? ''))
       "
@@ -853,6 +825,14 @@ onMounted(load);
   min-height: 0;
   overflow: auto;
 }
+.ssp-loading {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.ssp-loading .ssp-spinner {
+  display: flex;
+}
 .ssp-query :deep(.ant-card-body),
 .ssp-results :deep(.ant-card-body) {
   padding: 20px;
@@ -910,12 +890,6 @@ onMounted(load);
 .ssp-field--compact :deep(.ant-select) {
   width: 140px;
 }
-.ssp-options {
-  min-width: 220px;
-}
-.ssp-options .ssp-field {
-  width: 100%;
-}
 .ssp-field--datasets :deep(.ant-select) {
   width: 240px;
 }
@@ -927,17 +901,6 @@ onMounted(load);
   flex-direction: column;
   gap: 8px;
   width: 180px;
-}
-.ssp-field--threshold {
-  width: 125px;
-}
-.ssp-field--switch {
-  width: 140px;
-  align-items: flex-start;
-  padding-bottom: 5px;
-}
-.ssp-field :deep(.ant-input-number) {
-  width: 100%;
 }
 .ssp-selection {
   white-space: nowrap;

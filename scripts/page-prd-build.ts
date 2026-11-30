@@ -6,7 +6,10 @@ import type { Plugin } from "vite";
 export function pagePrdBuildPlugin(): Plugin {
   let root = "";
   let base = "/";
-  const workbench = "designs/vla-workbench-v2/workbench.html";
+  const workbenches = [
+    "designs/vla-workbench-v2/workbench.html",
+    "designs/occ-workbench/workbench.html",
+  ];
   return {
     name: "page-prd-build",
     configResolved(config) {
@@ -16,9 +19,11 @@ export function pagePrdBuildPlugin(): Plugin {
     configureServer(server) {
       // 独立交付页已包含全部脚本，开发时也原样发送，避免内嵌第二个Vite客户端。
       server.middlewares.use((req, res, next) => {
-        if ((req.url ?? "").split("?")[0] !== `${base}${workbench}`) {
-          return next();
-        }
+        const urlPath = (req.url ?? "").split("?")[0];
+        const workbench = workbenches.find(
+          (path) => urlPath === `${base}${path}`,
+        );
+        if (!workbench) return next();
         readFile(join(root, workbench))
           .then((html) => {
             res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -47,12 +52,14 @@ export function pagePrdBuildPlugin(): Plugin {
         }
       };
       await collect(directory);
-      // VLA交付页已内嵌全部图像、点云与脚本，单独发布可避免落入SPA首页兜底。
-      this.emitFile({
-        type: "asset",
-        fileName: workbench,
-        source: await readFile(join(root, workbench)),
-      });
+      // 原样发布独立 HTML，避免入口落入 SPA 首页兜底。
+      for (const workbench of workbenches) {
+        this.emitFile({
+          type: "asset",
+          fileName: workbench,
+          source: await readFile(join(root, workbench)),
+        });
+      }
     },
   };
 }

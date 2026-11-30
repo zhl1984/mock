@@ -1,23 +1,49 @@
 <script setup lang="ts">
 import DatasetSearchSettings from "../components/DatasetSearchSettings.vue";
 import UnifiedDatasetSettings from "../components/UnifiedDatasetSettings.vue";
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { message } from "ant-design-vue";
 
 import { getDatasetSamplesApi, type DatasetSample } from "@/api/dataset";
+import {
+  updateLlmDemoScenes,
+  updateReferenceSettings,
+} from "@/api/dataset-catalog";
+import { updateUnifiedImportSettings } from "@/api/dataset-import-design";
+import { getSearchScenes, updateDataset } from "@/api/semantic-search";
+import {
+  LLM_DEMO_DATASET_ID,
+  LLM_VIDEO_DEMO_DATASET_ID,
+} from "@/api/llm-image-project/demo-dataset";
 import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
 import { useDatasetStore } from "@/stores/dataset";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { formatDateTime } from "@/utils/format";
-import { formatDatasetType } from "@/views/dataset-management/utils";
+import {
+  formatDatasetType,
+  isImageDatasetType,
+} from "@/views/dataset-management/utils";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import SearchImageDetail from "@/views/semantic-search/components/SearchImageDetail.vue";
+import type { LlmPublishedResult } from "@/api/llm-image-project/types";
+import DatasetAnnotationResults from "./components/DatasetAnnotationResults.vue";
+import DatasetResultOverlay from "./components/DatasetResultOverlay.vue";
 import DatasetImageInformation from "./components/DatasetImageInformation.vue";
 import DatasetSampleCard from "./components/DatasetSampleCard.vue";
+import DatasetAnnotationActions from "./components/DatasetAnnotationActions.vue";
 import { resolveSampleImageUrl } from "./utils";
 
 const { t } = useI18n();
@@ -28,6 +54,14 @@ const searchStore = useSemanticSearchStore();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
+const associatedScenes = shallowRef<
+  Awaited<ReturnType<typeof getSearchScenes>>
+>([]);
+const sceneOptions = computed(() =>
+  associatedScenes.value.map(({ id, name }) => ({ value: id, label: name })),
+);
+const savingScenes = ref(false);
+const scenesReady = ref(false);
 
 /** 路由参数中的数据集 ID；非法时返回 null，由页面展示失败态。 */
 const datasetId = computed<number | null>(() => {
@@ -60,9 +94,77 @@ const hasSearchSettings = computed(() =>
     referenceCopy.value?.search ||
       referenceCopy.value?.importDesign ||
       (!detail.value?.sourceDatasetId &&
+        datasetId.value !== LLM_DEMO_DATASET_ID &&
+        datasetId.value !== LLM_VIDEO_DEMO_DATASET_ID &&
         (importDesign.value || (datasetId.value && datasetId.value >= 910001))),
   ),
 );
+const annotationAvailable = computed(
+  () => detail.value != null && isImageDatasetType(detail.value.dataType),
+);
+const hasProcessing = computed(
+  () => hasSearchSettings.value || annotationAvailable.value,
+);
+const sceneSource = computed(() => {
+  if (detail.value?.id === LLM_DEMO_DATASET_ID)
+    return { kind: "demo", sceneIds: detail.value.sceneIds ?? [] } as const;
+  const copy = referenceCopy.value?.search ?? referenceCopy.value?.importDesign;
+  if (copy) return { kind: "copy", sceneIds: copy.sceneIds } as const;
+  if (importDesign.value)
+    return { kind: "import", sceneIds: importDesign.value.sceneIds } as const;
+  if (!hasSearchSettings.value) return undefined;
+  const search = searchStore.datasets.find(
+    (item) => item.id === datasetId.value,
+  );
+  return search && ({ kind: "search", sceneIds: search.sceneIds } as const);
+});
+const sceneSelectId = computed(() =>
+  sceneSource.value?.kind === "demo"
+    ? "demo-dataset-scenes"
+    : `dataset-scenes-${datasetId.value}`,
+);
+
+/** 关联场景随原有记录保存，引用副本不修改原数据集。 */
+async function handleScenesChange(value: unknown): Promise<void> {
+  const id = datasetId.value;
+  const source = sceneSource.value;
+  if (
+    !id ||
+    !source ||
+    savingScenes.value ||
+    !scenesReady.value ||
+    !Array.isArray(value) ||
+    !value.every(
+      (item): item is number =>
+        typeof item === "number" && Number.isSafeInteger(item) && item > 0,
+    )
+  )
+    return;
+  savingScenes.value = true;
+  try {
+    switch (source.kind) {
+      case "demo":
+        await updateLlmDemoScenes(value);
+        await datasetStore.refreshCatalog();
+        break;
+      case "copy":
+        await updateReferenceSettings(id, { sceneIds: value });
+        await datasetStore.refreshCatalog();
+        break;
+      case "import":
+        await updateUnifiedImportSettings(id, { sceneIds: value });
+        await datasetStore.refreshImportDesignRecords();
+        break;
+      case "search":
+        await updateDataset(id, { sceneIds: value });
+        await searchStore.refresh();
+    }
+  } catch {
+    message.error(t("semanticSearch.failed"));
+  } finally {
+    savingScenes.value = false;
+  }
+}
 const samples = ref<DatasetSample[]>([]);
 const samplePage = ref(0);
 const samplePageSize = ref(TABLE_PAGE_SIZE);
@@ -95,6 +197,19 @@ const previewImages = computed(() =>
 const previewSample = computed(() =>
   samples.value.find((sample) => String(sample.id) === previewSampleId.value),
 );
+const selectedResult = shallowRef<LlmPublishedResult | null>(null);
+/** 画布仅接受当前数据集、当前样本的单一正式版本，切换时立即屏蔽旧值。 */
+const previewResult = computed(() => {
+  const result = selectedResult.value;
+  return result?.datasetId === datasetId.value &&
+    result?.sampleId === previewSampleId.value
+    ? result
+    : null;
+});
+/** 结果侧栏明确发出当前选择；空分组和加载期间同步清除叠加。 */
+function handleResultSelect(result: LlmPublishedResult | null): void {
+  selectedResult.value = result;
+}
 const previewIds = computed(() => previewImages.value.map((image) => image.id));
 
 /** 递增的请求标识，用于丢弃快速翻页时后到的过期响应。 */
@@ -122,6 +237,14 @@ const basicItems = computed(() => {
   const dataset = detail.value;
   const extra = importDesign.value;
   return [
+    {
+      key: "dataType",
+      label: t("datasetManagement.detail.dataType"),
+      value: formatDatasetType(dataset?.dataType),
+    },
+    ...(sceneSource.value
+      ? [{ key: "scenes", label: t("semanticSearch.scenes"), value: "" }]
+      : []),
     ...(extra
       ? [
           {
@@ -150,11 +273,6 @@ const basicItems = computed(() => {
           },
         ]
       : []),
-    {
-      key: "dataType",
-      label: t("datasetManagement.detail.dataType"),
-      value: formatDatasetType(dataset?.dataType),
-    },
     {
       key: "description",
       label: t("datasetManagement.detail.description"),
@@ -202,6 +320,16 @@ async function loadBasicInfo(): Promise<void> {
   } catch {
     // 基本信息失败不影响样本图库，保持占位展示即可。
     route.meta.title = t("navigation.pages.datasetDetail");
+  }
+  // 即使用户已清空关联，仍加载场景列表，保留重新选择的入口。
+  if (hasSearchSettings.value || sceneSource.value) {
+    scenesReady.value = false;
+    try {
+      associatedScenes.value = await getSearchScenes();
+      scenesReady.value = true;
+    } catch {
+      message.error(t("semanticSearch.loadFailed"));
+    }
   }
 }
 
@@ -307,6 +435,7 @@ function handleSampleClick(sample: DatasetSample): void {
 /** 关闭只清理当前预览身份，保留分页和样本列表。 */
 function handlePreviewClose(): void {
   previewSampleId.value = undefined;
+  selectedResult.value = null;
 }
 /** 缩略图及前后导航只选择当前页真实存在的图片。 */
 function handlePreviewMove(id: string): void {
@@ -373,26 +502,53 @@ watch(datasetId, () => {
         <div
           class="dd-information-groups"
           :class="{
-            'dd-information-groups--with-settings': hasSearchSettings,
+            'dd-information-groups--with-settings': hasProcessing,
           }"
         >
           <section :aria-label="t('datasetManagement.detail.basicInfo')">
-            <h2 class="font-md font-bold m-0 m-b-16">
+            <h2
+              class="font-md font-bold m-0"
+              :class="sceneSource ? 'm-b-8' : 'm-b-16'"
+            >
               {{ t("datasetManagement.detail.basicInfo") }}
             </h2>
-            <div class="dd-basic-grid">
+            <div
+              class="dd-basic-grid"
+              :class="{ 'dd-basic-grid--with-scenes': sceneSource }"
+            >
               <div
                 v-for="item in basicItems"
                 :key="item.key"
                 class="dd-basic-item"
               >
-                <span class="dd-basic-label font-base">{{ item.label }}</span>
-                <span class="dd-basic-value font-base">{{ item.value }}</span>
+                <template v-if="item.key === 'scenes' && sceneSource">
+                  <label
+                    :for="sceneSelectId"
+                    class="dd-basic-label font-base"
+                    >{{ item.label }}</label
+                  >
+                  <a-select
+                    :id="sceneSelectId"
+                    class="dd-scene-select"
+                    :value="sceneSource.sceneIds"
+                    mode="multiple"
+                    allow-clear
+                    max-tag-count="responsive"
+                    :options="sceneOptions"
+                    :disabled="!scenesReady || savingScenes"
+                    :placeholder="t('semanticSearch.selectScene')"
+                    @change="handleScenesChange"
+                  />
+                </template>
+                <template v-else>
+                  <span class="dd-basic-label font-base">{{ item.label }}</span>
+                  <span class="dd-basic-value font-base">{{ item.value }}</span>
+                </template>
               </div>
             </div>
           </section>
           <section
-            v-if="hasSearchSettings"
+            v-if="hasProcessing"
             :aria-label="t('datasetImport.retrievalSettings')"
           >
             <h2 class="font-md font-bold m-0 m-b-16">
@@ -416,9 +572,16 @@ watch(datasetId, () => {
               embedded
             />
             <DatasetSearchSettings
-              v-else-if="datasetId"
+              v-else-if="hasSearchSettings && datasetId"
               :dataset-id="datasetId"
               embedded
+            />
+            <DatasetAnnotationActions
+              v-if="annotationAvailable && datasetId"
+              :key="datasetId"
+              :dataset-id="datasetId"
+              :total="detail?.itemCount ?? 0"
+              :class="{ 'm-t-12': hasSearchSettings }"
             />
           </section>
         </div>
@@ -464,17 +627,42 @@ watch(datasetId, () => {
         :sample-id="previewSampleId"
         :ids="previewIds"
         :images="previewImages"
+        :external-overlay-key="previewResult?.id"
+        :external-overlay-available="
+          Boolean(previewResult?.result.objects.length)
+        "
         @close="handlePreviewClose"
         @move="handlePreviewMove"
       >
-        <template #information="{ width, height }">
-          <DatasetImageInformation
-            v-if="previewSample"
-            :sample="previewSample"
-            :width="width"
-            :height="height"
-            :dataset-name="detail?.name"
+        <template #overlay="{ visible, selectedObject, selectObject }">
+          <DatasetResultOverlay
+            v-if="visible && previewResult"
+            :result="previewResult"
+            :selected-object="selectedObject"
+            @select="selectObject"
           />
+        </template>
+        <template
+          #information="{ width, height, selectedObject, selectObject }"
+        >
+          <DatasetAnnotationResults
+            v-if="previewSample && datasetId"
+            :key="datasetId + ':' + previewSample.id"
+            :dataset-id="datasetId"
+            :sample-id="String(previewSample.id)"
+            :selected-object="selectedObject"
+            @select="handleResultSelect"
+            @select-object="selectObject"
+          >
+            <template #file-information>
+              <DatasetImageInformation
+                :sample="previewSample"
+                :width="width"
+                :height="height"
+                :dataset-name="detail?.name"
+              />
+            </template>
+          </DatasetAnnotationResults>
         </template>
       </SearchImageDetail>
     </div>
@@ -605,6 +793,20 @@ watch(datasetId, () => {
   flex: 0 0 auto;
   min-width: 88px;
   color: var(--dm-text-3);
+}
+
+.dd-basic-grid--with-scenes {
+  grid-auto-rows: minmax(32px, auto);
+  row-gap: 0;
+}
+
+.dd-basic-grid--with-scenes .dd-basic-item {
+  align-items: center;
+}
+
+.dd-scene-select {
+  width: 200px;
+  min-width: 0;
 }
 
 .dd-basic-value {

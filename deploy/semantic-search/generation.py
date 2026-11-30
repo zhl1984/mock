@@ -21,6 +21,8 @@ def validate_generation(config):
         raise ValueError('生成模型配置无效')
     if not all(isinstance(config.get(key, ''), str) for key in ('endpoint', 'model')):
         raise ValueError('生成服务地址和模型必须为文字')
+    if config['enabled'] and not config.get('model'):
+        config = {**config, 'model': MODEL}
     if config['enabled'] and (config.get('endpoint', '').rstrip('/') != GENERATION_ENDPOINT
                               or config.get('model') != MODEL):
         raise ValueError('请输入本项目已部署的生成服务地址和模型')
@@ -31,7 +33,7 @@ class GenerationClient:
     """Use the existing local Python worker rather than adding an SDK dependency."""
     def complete(self, config, content, tokens=384):
         """Bound response size/time and surface real inference errors without model fallback."""
-        validate_generation({**config, 'enabled': True})
+        config = validate_generation({**config, 'enabled': True})
         payload = {'model': config['model'], 'messages': [{'role': 'user', 'content': content}],
                    'max_tokens': tokens, 'temperature': 0.7}
         request = urllib.request.Request(LOCAL_COMPLETIONS, json.dumps(payload).encode(),

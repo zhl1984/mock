@@ -7,6 +7,10 @@ import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
+import {
+  OCC_DEMO_PROJECT_CODE,
+  OCC_WORKBENCH_URL,
+} from "@/constants/occ-workbench";
 import ProjectConfigurationForm from "@/views/project-management/components/ProjectConfigurationForm.vue";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
@@ -87,7 +91,16 @@ watch(
         mode="view"
         :snapshot="detail"
         @saved="loadDetail"
-      />
+      >
+        <template
+          v-if="detail.projectCode === OCC_DEMO_PROJECT_CODE"
+          #basic-actions
+        >
+          <a-button :href="OCC_WORKBENCH_URL" target="_blank" rel="noopener">
+            {{ t("annotationTask.actions.workbench") }}
+          </a-button>
+        </template>
+      </ProjectConfigurationForm>
     </a-spin>
   </main>
 </template>

@@ -35,10 +35,15 @@ function fingerprint(text) {
     : text.trim().startsWith("|")
       ? text
           .replace(/\*\*/g, "")
+          .replace(/~~/g, "")
           .split(/(?<!\\)\|/)
           .map((cell) => cell.trim().replace(/[ \t]+/g, " "))
           .join("|")
-      : text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+      : text
+          .replace(/\*\*/g, "")
+          .replace(/~~/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
   let a = 2166136261,
     b = 5381;
   for (const char of normalized) {
@@ -214,6 +219,24 @@ export function paintIterations(root, content, selected) {
       data.owners[units[index]?.key] === selected ? "selected" : "other";
   });
   return units.some((unit) => data.owners[unit.key] === selected);
+}
+
+/** 将明确选中的需求单位归入指定迭代；目标不存在时拒绝修改。 */
+export function assignIteration(content, keys, selected) {
+  const data = readIterations(content);
+  if (!selected || selected.includes("-->"))
+    throw new Error("请先指定需求迭代");
+  const versions = data.iterations.includes(selected)
+    ? data.iterations
+    : [...data.iterations, selected];
+  const owners = { ...data.owners };
+  for (const key of keys) {
+    // 只允许迁移当前正文实际存在的需求单位，避免静默忽略无效目标。
+    if (!Object.prototype.hasOwnProperty.call(owners, key))
+      throw new Error("无效的需求单位");
+    owners[key] = selected;
+  }
+  return pack(data.body, versions, owners);
 }
 
 /** Markdown不能可靠表达浅色，完整导出时只用粗体突出选中正文。 */

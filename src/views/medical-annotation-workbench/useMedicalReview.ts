@@ -20,7 +20,8 @@ export function useMedicalReview(
   const qualityMode = ref(false);
   const reviewer = computed(() => t("medicalWorkbench.review.reviewer"));
   const currentReview = ref<ImageAnnotationReview>();
-  const activeReviewId = computed(() => currentReview.value?.id);
+  const reviewEditable = computed(() => qualityMode.value && !state.reviewDecision.value);
+  const activeReviewId = computed(() => reviewEditable.value ? currentReview.value?.id : undefined);
   const qualityDraft = ref<{ reason: string; type: "must-fix" | "suggestion" }>(
     { reason: "", type: "must-fix" },
   );
@@ -40,7 +41,7 @@ export function useMedicalReview(
   function setMode(enabled: boolean): void {
     if (busy()) return;
     qualityMode.value = enabled;
-    if (enabled && !currentReview.value) beginReview();
+    if (enabled && !currentReview.value && reviewEditable.value) beginReview();
     if (enabled) panel.value?.openComments();
   }
   const targetName = computed(
@@ -65,7 +66,7 @@ export function useMedicalReview(
     currentReview.value = undefined;
     sampleCommentOpen.value = false;
     rejectOpen.value = false;
-    if (qualityMode.value) beginReview();
+    if (reviewEditable.value) beginReview();
   });
   /** 属性内批注表单保持受控，关闭属性不清除选中对象。 */
   function updateDraft(patch: Partial<typeof qualityDraft.value>): void {
@@ -77,7 +78,7 @@ export function useMedicalReview(
     reason: string,
     type: ImageAnnotationComment["type"],
   ): Promise<boolean> {
-    if (!qualityMode.value || busy() || !reason.trim()) return false;
+    if (!reviewEditable.value || busy() || !reason.trim()) return false;
     if (!currentReview.value) beginReview();
     const previous = state.comments.value.find(
       (item) =>
@@ -116,6 +117,7 @@ export function useMedicalReview(
   }
   /** 再次打开回显本轮样本意见，历史审核始终只读。 */
   function openSampleComment(): void {
+    if (!reviewEditable.value || busy()) return;
     const saved = state.comments.value.find(
       (item) =>
         item.review?.id === activeReviewId.value &&
@@ -141,7 +143,7 @@ export function useMedicalReview(
   /** 仅允许删除当前审核内批注；历史卡片始终只读。 */
   async function deleteComment(id: string): Promise<void> {
     if (
-      !qualityMode.value ||
+      !reviewEditable.value ||
       busy() ||
       !state.comments.value.some(
         (item) => item.id === id && item.review?.id === activeReviewId.value,
@@ -166,19 +168,21 @@ export function useMedicalReview(
     }
   }
   /** 驳回只需确认，完成后当前审核成为历史；失败保留所有意见。 */
-  async function finishReview(): Promise<void> {
-    if (busy()) return;
+  async function finishReview(decision: "pass" | "reject"): Promise<boolean> {
+    if (busy() || !reviewEditable.value) return false;
     try {
-      await state.save();
+      await state.save(undefined, decision);
       rejectOpen.value = false;
       currentReview.value = undefined;
-      qualityMode.value = false;
+      return true;
     } catch {
       message.error(t("medicalWorkbench.saveFailed"));
+      return false;
     }
   }
   return {
     qualityMode,
+    reviewEditable,
     qualityDraft,
     activeReviewId,
     reviewer,
@@ -193,7 +197,7 @@ export function useMedicalReview(
     openSampleComment,
     deleteComment,
     selectComment,
-    pass: finishReview,
-    reject: finishReview,
+    pass: () => finishReview("pass"),
+    reject: () => finishReview("reject"),
   };
 }

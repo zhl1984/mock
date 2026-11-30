@@ -28,6 +28,7 @@ const props = defineProps<{
   displaySettings?: AnnotationDisplaySettings;
   showLabels?: boolean;
   showMeasurement?: boolean;
+  modeLocked?: boolean;
 }>();
 const emit = defineEmits<{
   qualityModeChange: [enabled: boolean];
@@ -194,6 +195,8 @@ function handleLabelSettingsConfirm(
 
 /** 开关只发出目标模式，由工作台负责路由及权限状态。 */
 function handleQualityChange(value: boolean | string | number): void {
+  // 真实任务的角色由业务上下文决定，设置开关不能提升编辑权限。
+  if (props.modeLocked) return;
   emit("qualityModeChange", Boolean(value));
 }
 

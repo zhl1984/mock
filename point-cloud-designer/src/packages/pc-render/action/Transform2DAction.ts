@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clampAnnotationZoom } from '@/constants/annotation-zoom';
 import Image2DRenderView from '../renderView/Image2DRenderView';
 import { Event } from '../config';
 import { isLeft, isRight } from '../utils';
@@ -62,12 +63,13 @@ export default class Transform2DAction extends Action {
     }
 
     onZoom(e: WheelEvent) {
+        if (!e.deltaY) return;
         let containerScale = this.renderView.containerMatrix.elements[0] as number;
         let { containerMatrix } = this.renderView;
-        const zoom = e.deltaY > 0 ? 0.95 : 1.05;
-
-        let newScale = containerScale * zoom;
-        if (newScale < 0.1 || newScale > 10) return;
+        // 使用钳制后的实际步长，让最后一次滚轮操作能准确到达边界。
+        const factor = e.deltaY > 0 ? 0.95 : 1.05;
+        const zoom = clampAnnotationZoom(containerScale * factor) / containerScale;
+        if (zoom === 1) return;
 
         let bbox = this.container.getBoundingClientRect();
         let offsetX = e.clientX - bbox.x;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clampAnnotationZoom } from '@/constants/annotation-zoom';
 import SideRenderView, { axisUpInfo } from '../renderView/SideRenderView';
 import Action from './Action';
 import { ITransform, AnnotateType } from '../type';
@@ -302,17 +303,10 @@ export default class ResizeTransAction extends Action {
             e.preventDefault();
             e.stopPropagation();
 
-            let maxZoom = 10;
-            let minZoom = 0.2;
             if (e.deltaY === 0 || !_this.editConfig.zoom) return;
-            if (e.deltaY > 0) {
-                renderView.zoom = renderView.zoom * 1.05;
-            } else {
-                renderView.zoom = renderView.zoom * 0.95;
-            }
-
-            if (renderView.zoom > maxZoom) renderView.zoom = maxZoom;
-            if (renderView.zoom < minZoom) renderView.zoom = minZoom;
+            // 正交视锥的宽高与显示倍率互为倒数。
+            const factor = e.deltaY > 0 ? 1.05 : 0.95;
+            renderView.zoom = 1 / clampAnnotationZoom(1 / (renderView.zoom * factor));
 
             renderView.updateCameraProject();
             // renderView.needFit = false;

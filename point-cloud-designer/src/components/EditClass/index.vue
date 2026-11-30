@@ -95,7 +95,7 @@
                 </fieldset>
             </div>
         </div>
-        <div v-if="isQcMode" class="adp-quality-comment-section">
+        <div v-if="reviewEditable" class="adp-quality-comment-section">
             <div class="adp-quality-comment-divider" aria-hidden="true" />
             <header class="adp-quality-comment-header"
                 ><strong>{{ qc$('object') }}</strong></header
@@ -120,7 +120,7 @@
                 </fieldset>
             </div>
         </div>
-        <footer v-if="isQcMode" class="adp-footer">
+        <footer v-if="reviewEditable" class="adp-footer">
             <button
                 type="button"
                 class="adp-quality-comment-button"
@@ -185,6 +185,7 @@
     const qc$ = editor.bindLocale(qcLocale);
     const {
         isQcMode,
+        reviewEditable,
         clipId,
         comments,
         selectedCommentId,

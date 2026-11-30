@@ -123,13 +123,19 @@ describe("具身智能工作台 mock", () => {
     expect(loaded.episode.actions[0]).toEqual(action);
     const stored = (await readTestMockRecord(key)) as typeof loaded;
     for (const field of ["visibility", "confidence", "inference"]) {
-      expect(Object.hasOwn(loaded.episode.actions[0]!, field)).toBe(false);
-      expect(Object.hasOwn(stored.episode.actions[0]!, field)).toBe(false);
+      expect(
+        Object.prototype.hasOwnProperty.call(loaded.episode.actions[0]!, field),
+      ).toBe(false);
+      expect(
+        Object.prototype.hasOwnProperty.call(stored.episode.actions[0]!, field),
+      ).toBe(false);
     }
     expect(stored.episode.targets).toEqual(legacy.episode.targets);
     const saved = await saveEmbodiedEpisode(context, legacy);
     for (const field of ["visibility", "confidence", "inference"])
-      expect(Object.hasOwn(saved.episode.actions[0]!, field)).toBe(false);
+      expect(
+        Object.prototype.hasOwnProperty.call(saved.episode.actions[0]!, field),
+      ).toBe(false);
     expect((await readTestMockRecord(key)) as typeof loaded).toEqual(saved);
   });
 

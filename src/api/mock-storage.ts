@@ -37,7 +37,7 @@ async function requestMockFile(
   if (
     !payload ||
     typeof payload !== "object" ||
-    !Object.hasOwn(payload, "data")
+    !Object.prototype.hasOwnProperty.call(payload, "data")
   )
     throw new Error("Invalid mock file response");
   return payload.data;
@@ -141,7 +141,7 @@ export async function compareAndSwapMockStorage<T>(
     );
     // 比较与写入之间没有await，同一页面的并发保存不能插入旧快照。
     if (
-      JSON.stringify(readBundledMockRecord(key)) !==
+      JSON.stringify(readBundledMockRecord(key) ?? null) !==
       JSON.stringify(expectedData)
     )
       return false;

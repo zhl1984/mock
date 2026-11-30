@@ -98,7 +98,7 @@ class Recommender:
         with self.lock:
             key, config, samples, histories, state, scope_key = self.context(user, query, scene)
             # Disabling the feature hides saved words without removing first-use or batch state.
-            if not config.get('enabled'):
+            if not config.get('enabled') or not state['settings'].get('vectorEnabled', True):
                 return {'phrases': [], 'cached': False}
             initialized, previous = self.service.repo.recommendation_state(user, scope_key)
             # A changed history or sample membership never regenerates an initialized account.

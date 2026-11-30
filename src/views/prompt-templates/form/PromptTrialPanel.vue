@@ -1,0 +1,319 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { message } from "ant-design-vue";
+import {
+  CloseOutlined,
+  CopyOutlined,
+  PlayCircleOutlined,
+  UploadOutlined,
+} from "@ant-design/icons-vue";
+import { parseTrialTargets } from "./trial-targets";
+import PromptTrialTargets from "./PromptTrialTargets.vue";
+import {
+  preparePromptTrialImage,
+  runPromptTemplateTrial,
+  type PromptTemplateTrial,
+} from "@/api/prompt-template-trial";
+
+const props = defineProps<{ prompt: string; disabled: boolean }>();
+const { t } = useI18n();
+const sample = ref<{ name: string; url: string }>();
+const preparing = ref(false);
+const running = ref(false);
+const result = ref<PromptTemplateTrial>();
+const imageError = ref("");
+const runError = ref("");
+const imageSize = ref({ width: 0, height: 0 });
+const targets = computed(() =>
+  parseTrialTargets(result.value?.output ?? "", imageSize.value),
+);
+const canRun = computed(
+  () =>
+    !props.disabled &&
+    !preparing.value &&
+    !running.value &&
+    !!sample.value &&
+    !!props.prompt.trim(),
+);
+let selection = 0;
+let revision = 0;
+
+/** Results belong to the selected image and the exact draft used for the call. */
+function clearResult(): void {
+  revision++;
+  result.value = undefined;
+  runError.value = "";
+}
+
+watch(() => props.prompt, clearResult, { flush: "sync" });
+
+/** Drop the local sample and ignore any unfinished image decoding. */
+function removeSample(): void {
+  selection++;
+  sample.value = undefined;
+  imageSize.value = { width: 0, height: 0 };
+  preparing.value = false;
+  imageError.value = "";
+  clearResult();
+}
+
+/** Boxes use the dimensions of the same encoded image sent to the model. */
+function handleImageLoad(event: Event): void {
+  if (event.target instanceof HTMLImageElement) {
+    imageSize.value = {
+      width: event.target.naturalWidth,
+      height: event.target.naturalHeight,
+    };
+  }
+}
+
+/** Ant Upload handles the picker and drop target; the sample stays in memory until testing. */
+function handleSelect(file: File): false {
+  // A locked preview must also ignore files delivered by an upload event.
+  if (props.disabled) return false;
+  removeSample();
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+    imageError.value = t("promptTemplates.trial.invalidImage");
+    return false;
+  }
+  const current = selection;
+  preparing.value = true;
+  void preparePromptTrialImage(file)
+    .then((url) => {
+      if (current === selection) sample.value = { name: file.name, url };
+    })
+    .catch(() => {
+      if (current === selection)
+        imageError.value = t("promptTemplates.trial.invalidImage");
+    })
+    .finally(() => {
+      if (current === selection) preparing.value = false;
+    });
+  return false;
+}
+
+/** Discard a late response if the draft or sample changed during inference. */
+async function handleRun(): Promise<void> {
+  if (!canRun.value || !sample.value) return;
+  clearResult();
+  const current = revision;
+  running.value = true;
+  try {
+    const response = await runPromptTemplateTrial(
+      props.prompt,
+      sample.value.url,
+    );
+    if (current === revision) result.value = response;
+  } catch (error) {
+    if (current === revision)
+      runError.value =
+        error instanceof Error
+          ? error.message
+          : t("promptTemplates.trial.failed");
+  } finally {
+    running.value = false;
+  }
+}
+
+/** Copy the original response without changing its formatting. */
+async function handleCopyOutput(): Promise<void> {
+  if (!result.value) return;
+  try {
+    await navigator.clipboard.writeText(result.value.output);
+    message.success(t("promptTemplates.trial.copied"));
+  } catch {
+    message.error(t("promptTemplates.trial.copyFailed"));
+  }
+}
+</script>
+
+<template>
+  <section
+    class="prompt-trial-panel"
+    :aria-label="t('promptTemplates.trial.sample')"
+  >
+    <h2 class="ptp-title font-lg font-bold m-t-0 m-b-16">
+      {{ t("promptTemplates.trial.sample") }}
+    </h2>
+    <div class="ptp-toolbar flex-between items-center gap-8">
+      <span class="font-sm ptp-filename" :title="sample?.name">{{
+        sample?.name
+      }}</span>
+      <a-button
+        type="text"
+        size="small"
+        :title="t('promptTemplates.trial.run')"
+        :aria-label="t('promptTemplates.trial.run')"
+        :loading="running"
+        :disabled="!canRun"
+        @click="handleRun"
+      >
+        <template #icon><PlayCircleOutlined /></template>
+      </a-button>
+    </div>
+    <div class="ptp-sample-area">
+      <div v-if="sample" class="ptp-preview">
+        <div class="ptp-image">
+          <img :src="sample.url" :alt="sample.name" @load="handleImageLoad" />
+          <PromptTrialTargets :targets="targets" />
+        </div>
+        <a-button
+          class="ptp-close"
+          size="small"
+          :title="t('promptTemplates.trial.remove')"
+          :aria-label="t('promptTemplates.trial.remove')"
+          :disabled="disabled"
+          @click="removeSample"
+        >
+          <template #icon><CloseOutlined /></template>
+        </a-button>
+      </div>
+      <a-spin v-else :spinning="preparing">
+        <a-upload-dragger
+          class="ptp-upload"
+          :aria-disabled="disabled"
+          height="100%"
+          accept="image/jpeg,image/png,image/webp"
+          :before-upload="handleSelect"
+          :show-upload-list="false"
+          :disabled="disabled"
+        >
+          <div class="ptp-upload-content">
+            <UploadOutlined />
+            <div class="font-base m-t-8">
+              {{ t("promptTemplates.trial.select") }}
+            </div>
+            <div class="font-sm ptp-secondary">
+              {{ t("promptTemplates.trial.formats") }}
+            </div>
+          </div>
+        </a-upload-dragger>
+      </a-spin>
+    </div>
+    <a-alert
+      v-if="imageError"
+      class="m-t-8"
+      type="error"
+      show-icon
+      :message="imageError"
+    />
+    <a-alert
+      v-if="runError"
+      class="m-t-12"
+      type="error"
+      show-icon
+      :message="runError"
+    />
+    <div class="ptp-label flex-between items-center font-base font-bold m-t-16">
+      <span>{{ t("promptTemplates.trial.output") }}</span>
+      <a-button
+        v-if="result"
+        type="text"
+        size="small"
+        :title="t('promptTemplates.trial.copyOutput')"
+        :aria-label="t('promptTemplates.trial.copyOutput')"
+        @click="handleCopyOutput"
+      >
+        <template #icon><CopyOutlined /></template>
+      </a-button>
+    </div>
+    <div class="ptp-output-area" aria-live="polite">
+      <a-textarea
+        class="ptp-output-value"
+        :value="result?.output ?? ''"
+        :disabled="!result"
+        readonly
+        :aria-label="t('promptTemplates.trial.output')"
+      />
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.prompt-trial-panel {
+  display: flex;
+  flex-direction: column;
+}
+/* 保留样本区原本的 240px，剩余高度由样本区和输出框均分。 */
+.ptp-sample-area {
+  position: relative;
+  flex: 1 0 240px;
+}
+.ptp-output-area {
+  position: relative;
+  flex: 1 0 0;
+  min-height: 60px;
+}
+.ptp-output-area .ptp-output-value {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  background: #000;
+  color: #fff;
+  resize: none;
+}
+.ptp-title {
+  line-height: 24px;
+}
+.ptp-toolbar {
+  height: var(--ptf-first-row-height);
+}
+.ptp-label {
+  min-height: 29px;
+  line-height: 22px;
+  padding-bottom: 5px;
+}
+.ptp-secondary {
+  color: var(--dm-text-3);
+}
+/* 让上传点击区撑满虚线框，整组图标和文字一起居中。 */
+.ptp-sample-area > :deep(.ant-spin-nested-loading),
+.ptp-preview {
+  position: absolute;
+  inset: 0;
+}
+.ptp-sample-area :deep(.ant-spin-container),
+.ptp-sample-area :deep(.ant-upload-wrapper) {
+  height: 100%;
+}
+.ptp-sample-area :deep(.ant-upload-wrapper) {
+  display: block;
+}
+.ptp-upload :deep(.ant-upload-drag .ant-upload-btn) {
+  display: grid;
+  place-items: center;
+}
+.ptp-upload-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ptp-preview {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 6px;
+}
+.ptp-image {
+  position: relative;
+  max-width: 100%;
+}
+.ptp-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 100cqh;
+}
+.ptp-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.ptp-filename {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

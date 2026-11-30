@@ -28,16 +28,16 @@
           />
           <CheckboxGroup
             v-else-if="field.type === 'MULTI_SELECTION'"
-            :value="asArray(getValue(field.id))"
+            :value="asCheckboxValues(getValue(field.id))"
             :disabled="isDisabled(field)"
-            :options="field.options || []"
+            :options="asCheckboxOptions(field.options)"
             @change="handleValueChange(field.id, $event)"
           />
           <Select
             v-else-if="field.type === 'DROPDOWN'"
-            :value="getValue(field.id)"
+            :value="asSelectValue(getValue(field.id))"
             :disabled="isDisabled(field)"
-            :options="field.options || []"
+            :options="asSelectOptions(field.options)"
             allow-clear
             @change="handleValueChange(field.id, $event)"
           />
@@ -98,7 +98,13 @@ import { QuestionCircleOutlined } from "@ant-design/icons-vue";
 
 import LegacyDateTimePicker from "@/dynamic-form/LegacyDateTimePicker.vue";
 import type {
+  CheckboxOptionType,
+  CheckboxValueType,
+} from "ant-design-vue/es/checkbox/interface";
+import type { DefaultOptionType, SelectValue } from "ant-design-vue/es/select";
+import type {
   DynamicFormField,
+  DynamicFormOption,
   DynamicFormTheme,
   DynamicFormValidationError,
   DynamicFormValidationErrors,
@@ -226,8 +232,55 @@ function getValue(name: string) {
   return formValues.value[name];
 }
 
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
+/** 将动态表单多选值收窄为 Ant Design CheckboxGroup 支持的基础值数组。 */
+function asCheckboxValues(value: unknown): CheckboxValueType[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is CheckboxValueType =>
+      typeof item === "string" ||
+      typeof item === "number" ||
+      typeof item === "boolean",
+  );
+}
+
+/** 将动态表单选项转换为 CheckboxGroup 选项列表。 */
+function asCheckboxOptions(
+  options?: DynamicFormOption[],
+): CheckboxOptionType[] {
+  return (options ?? []).map((option) => ({
+    label: option.label,
+    value:
+      typeof option.value === "string" ||
+      typeof option.value === "number" ||
+      typeof option.value === "boolean"
+        ? option.value
+        : String(option.value ?? ""),
+  }));
+}
+
+/** 将动态表单下拉值收窄为 Ant Design Select 支持的值类型。 */
+function asSelectValue(value: unknown): SelectValue {
+  if (typeof value === "string" || typeof value === "number") return value;
+  if (Array.isArray(value)) {
+    return value.filter(
+      (item): item is string | number =>
+        typeof item === "string" || typeof item === "number",
+    );
+  }
+  return undefined;
+}
+
+/** 将动态表单选项转换为 Select 选项列表。 */
+function asSelectOptions(options?: DynamicFormOption[]): DefaultOptionType[] {
+  return (options ?? []).map((option) => ({
+    label: option.label,
+    value:
+      typeof option.value === "string" || typeof option.value === "number"
+        ? option.value
+        : option.value == null
+          ? null
+          : String(option.value),
+  }));
 }
 
 function asString(value: unknown) {

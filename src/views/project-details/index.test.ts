@@ -1,4 +1,7 @@
-import { useMockFileStorage } from "@/test/mock-file-storage";
+import {
+  useMockFileStorage,
+  writeTestMockRecord,
+} from "@/test/mock-file-storage";
 useMockFileStorage();
 import { createApp, nextTick } from "vue";
 import Antd from "ant-design-vue";
@@ -8,6 +11,8 @@ import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import { getLocalProjectDetail } from "@/views/project-management/project-detail-mock";
 import ProjectDetailPage from "./index.vue";
 import { saveProjectDetailDesignChanges } from "@/api/project-detail-design";
+import { getProjectDesignRows } from "@/api/project-design";
+import projectDesignFixture from "../../../mock/data/project-design-v1.json";
 vi.mock("@/api/project-detail-design", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/project-detail-design")>()),
   saveProjectDetailDesignChanges: vi.fn().mockResolvedValue(undefined),
@@ -90,6 +95,24 @@ async function confirm(page: HTMLElement): Promise<void> {
   await nextTick();
 }
 describe("项目详情复用新建表单", () => {
+  it("OCC 演示项目可从列表找到，详情在新标签打开静态工作台", async () => {
+    await writeTestMockRecord("project-design-v1", projectDesignFixture);
+    const rows = await getProjectDesignRows();
+    expect(rows.filter((row) => row.projectCode === "PJDEMO-OCC")).toHaveLength(
+      1,
+    );
+    routeState.params.id = "PJDEMO-OCC";
+
+    const page = await mountPage();
+    const link = [...page.querySelectorAll("a")].find(
+      (item) => item.textContent?.trim() === "进入工作台",
+    );
+    expect(link?.getAttribute("href")).toBe(
+      "/designs/occ-workbench/workbench.html",
+    );
+    expect(link?.target).toBe("_blank");
+  });
+
   it("完整回显六区块及已保存控件值，不依赖当前候选列表", async () => {
     const page = await mountPage();
     const titles = [...page.querySelectorAll("h2")].map((node) =>

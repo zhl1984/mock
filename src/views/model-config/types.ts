@@ -14,12 +14,13 @@ export interface ModelRecord {
   confidence: string;
   description: string;
   endpoint: string;
-  key: number;
+  key: number | string;
   labels: ModelLabelRecord[];
   name: string;
   protocol: string;
   selfIterationEnabled: boolean;
   selfIterationSupported: boolean;
+  enabled?: boolean;
   status: ModelStatus;
   updatedAt: string;
   version: string;

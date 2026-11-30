@@ -27,6 +27,7 @@ const props = defineProps<{
   maskTolerance?: number;
   skeletonMethod?: SkeletonDrawingMethod;
   label: string;
+  titleOverride?: string;
   light?: boolean;
   toolsElement?: HTMLElement;
   canvasElement?: HTMLElement;
@@ -48,7 +49,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
 const title = computed(() =>
-  t(`imageAnnotationWorkbench.toolPanel.${props.tool}`),
+  props.titleOverride ?? t(`imageAnnotationWorkbench.toolPanel.${props.tool}`),
 );
 const choices = computed(
   () =>

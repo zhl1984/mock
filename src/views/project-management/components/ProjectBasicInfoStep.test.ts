@@ -9,6 +9,17 @@ import type {
   ProjectStepExpose,
 } from "../types";
 
+const { projectRouterPush, getScenes } = vi.hoisted(() => ({
+  projectRouterPush: vi.fn(),
+  getScenes: vi.fn(),
+}));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push: projectRouterPush }),
+}));
+vi.mock("@/api/scenario-design", () => ({
+  getScenarioDesignListApi: getScenes,
+}));
+import { PROJECT_TYPE_CATEGORIES } from "../project-type-options";
 let dispose = () => {};
 
 const draft: ProjectFormDraft = {
@@ -26,6 +37,7 @@ const draft: ProjectFormDraft = {
     reviewerUserIds: [],
   },
   qualityPlan: { qualityPlanId: undefined },
+  labelTemplate: { labelTemplateId: undefined },
   dataSource: {
     datasetId: undefined,
     dataType: "",
@@ -60,6 +72,9 @@ async function mountBasicInfo(
   dispose = () => {
     app.unmount();
     container.remove();
+    document
+      .querySelectorAll(".ant-select-dropdown")
+      .forEach((x) => x.remove());
   };
   await nextTick();
   await Promise.resolve();
@@ -73,6 +88,11 @@ function button(container: HTMLElement, name: string): HTMLButtonElement {
 }
 
 beforeEach(() => {
+  getScenes.mockReset();
+  getScenes.mockResolvedValue([
+    { id: 11, name: "自动驾驶" },
+    { id: 22, name: "治安防控" },
+  ]);
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -163,18 +183,8 @@ describe("项目基础信息", () => {
 
   it("在项目名称后展示场景类型下拉单选并保持指定顺序", async () => {
     const { container, exposed } = await mountBasicInfo();
-    const expectedOptions = [
-      "自动驾驶",
-      "医学影像",
-      "具身智能",
-      "智能制造",
-      "集成电路",
-      "生命科学",
-      "遥感测绘",
-      "轨道交通",
-      "低空经济",
-      "其他",
-    ];
+    const expectedOptions = ["自动驾驶", "治安防控"];
+    expect(getScenes).toHaveBeenCalledTimes(1);
     const text = container.textContent ?? "";
 
     expect(text.indexOf("场景类型")).toBeGreaterThan(text.indexOf("项目名称"));
@@ -194,10 +204,63 @@ describe("项目基础信息", () => {
     expect(options.map((item) => item.textContent?.trim())).toEqual(
       expectedOptions,
     );
-    options.find((item) => item.textContent?.trim() === "其他")!.click();
+    options.find((item) => item.textContent?.trim() === "治安防控")!.click();
     await nextTick();
 
-    expect(exposed.getForm()).toMatchObject({ sceneType: "其他" });
+    expect(exposed.getForm()).toMatchObject({ sceneType: "治安防控" });
+  });
+
+  it("场景读取失败可重试，空列表不会补回固定选项", async () => {
+    getScenes.mockRejectedValueOnce(new Error("场景接口失败"));
+    const { container } = await mountBasicInfo();
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("场景列表加载失败"),
+    );
+    getScenes.mockResolvedValueOnce([]);
+    button(
+      container,
+      i18n.global.t("projectManagement.createPage.retry"),
+    ).click();
+    await vi.waitFor(() => expect(getScenes).toHaveBeenCalledTimes(2));
+    await nextTick();
+    expect(container.textContent).not.toContain("场景列表加载失败");
+    container
+      .querySelector<HTMLElement>(".scene-type-select .ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    expect(document.querySelectorAll(".ant-select-item-option")).toHaveLength(
+      0,
+    );
+  });
+
+  it("重新打开读取最新场景，详情保留历史名称且不请求当前列表", async () => {
+    getScenes.mockResolvedValueOnce([{ id: 99, name: "新增场景" }]);
+    let mounted = await mountBasicInfo();
+    expect(getScenes).toHaveBeenCalledTimes(1);
+    dispose();
+    getScenes.mockResolvedValueOnce([{ id: 99, name: "已改名场景" }]);
+    mounted = await mountBasicInfo();
+    mounted.container
+      .querySelector<HTMLElement>(".scene-type-select .ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    expect(
+      [...document.querySelectorAll(".ant-select-item-option")].map((x) =>
+        x.textContent?.trim(),
+      ),
+    ).toEqual(["已改名场景"]);
+    dispose();
+    const original = draft.basic.sceneType;
+    draft.basic.sceneType = "历史已删除场景";
+    try {
+      mounted = await mountBasicInfo("view");
+      expect(
+        mounted.container.querySelector(".scene-type-select")?.textContent,
+      ).toContain("历史已删除场景");
+      expect(getScenes).toHaveBeenCalledTimes(2);
+    } finally {
+      draft.basic.sceneType = original;
+    }
   });
 
   it("不显示负责人，并使用起止日期和描述文案", async () => {
@@ -241,5 +304,26 @@ describe("项目基础信息", () => {
       projectTypeCategory: "image",
       projectType: "image-sequence-2d",
     });
+  });
+});
+
+// 新类型仅属于项目创建流程，不能泄漏到复用的传统模板和设计器目录。
+describe("多模态项目入口隔离", () => {
+  it("选择图像标注保留原创建表单并同步类型", async () => {
+    const { container, exposed } = await mountBasicInfo();
+    projectRouterPush.mockClear();
+    button(container, "大模型").click();
+    await nextTick();
+    button(container, "图像标注").click();
+    await nextTick();
+    expect(exposed.getForm().projectType).toBe("llm-image-annotation");
+    expect(projectRouterPush).not.toHaveBeenCalled();
+  });
+  it("传统模板和模型共享目录不包含多模态项目专属入口", () => {
+    expect(
+      PROJECT_TYPE_CATEGORIES.flatMap((category) =>
+        category.options.map((option) => option.value),
+      ),
+    ).not.toContain("large-model-image");
   });
 });

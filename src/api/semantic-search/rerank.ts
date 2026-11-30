@@ -81,15 +81,21 @@ export async function startRerank(
   searchId: string,
   sampleIds: string[],
   threshold: number | null,
+  annotationPrompt?: string | null,
 ) {
   const task = validate(
     await remoteRequest(
       "POST",
       `/searches/${encodeURIComponent(searchId)}/rerank`,
-      { userId, sampleIds, threshold },
+      { userId, sampleIds, threshold, annotationPrompt },
     ),
     userId,
   );
+  if (
+    annotationPrompt !== undefined &&
+    task.annotationPromptVersion === undefined
+  )
+    throw new Error(i18n.global.t("semanticSearch.scenePromptUpgradeRequired"));
   if (
     task.searchId !== searchId ||
     task.sampleIds.length !== sampleIds.length ||

@@ -7,14 +7,54 @@ import {
   onMounted,
   ref,
   type App,
-  type PropType,
 } from "vue";
 import { createI18n } from "vue-i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia } from "pinia";
+import { createMemoryHistory, createRouter } from "vue-router";
 
 import zhCN from "@/locales/messages/zh-CN";
-import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import type { ModelRecord } from "./types";
+import type { SearchSettings } from "@/api/semantic-search/types";
+
+const searchMocks = vi.hoisted(() => ({
+  admin: false,
+  load: vi.fn(),
+  save: vi.fn(),
+}));
+
+const modelCardMock = vi.hoisted(() => ({
+  records: null as Record<string, boolean | null> | null,
+}));
+
+vi.mock("@/api/mock-storage", async (original) => ({
+  ...(await original<typeof import("@/api/mock-storage")>()),
+  readMockStorage: vi.fn(async () => modelCardMock.records),
+  compareAndSwapMockStorage: vi.fn(
+    async (
+      _key: string,
+      _previous: typeof modelCardMock.records,
+      next: typeof modelCardMock.records,
+    ) => {
+      modelCardMock.records = next;
+      return true;
+    },
+  ),
+}));
+
+vi.mock("@/api/semantic-search", async (original) => ({
+  ...(await original<typeof import("@/api/semantic-search")>()),
+  loadSearchState: searchMocks.load,
+  saveSettings: searchMocks.save,
+}));
+
+vi.mock("@/views/search-settings/useSearchSettingsAccess", () => ({
+  useSearchSettingsAccess: () => ({
+    admin: ref(searchMocks.admin),
+    role: ref("R0"),
+    permissions: ref([]),
+  }),
+}));
 
 const {
   createModelConfigApi,
@@ -82,103 +122,6 @@ vi.mock("@/api/model-config", () => ({
 
 vi.mock("@/api/label", () => ({ getLabelTreeNodeListApi }));
 
-vi.mock("@/components/Table/index.vue", () => ({
-  default: defineComponent({
-    name: "DmAppTableStub",
-    props: {
-      columns: {
-        type: Array as PropType<DmTableColumn<ModelRecord>[]>,
-        default: () => [],
-      },
-      dataSource: {
-        type: Array as PropType<ModelRecord[]>,
-        default: () => [],
-      },
-      pagination: {
-        type: Object as PropType<{ current?: number; pageSize?: number }>,
-        default: () => ({}),
-      },
-      tableTitle: { type: String, default: "" },
-    },
-    emits: ["filter"],
-    setup(props, { emit, slots }) {
-      return () =>
-        h("section", { class: "dm-table-stub" }, [
-          h("h3", props.tableTitle),
-          h("div", { class: "dm-table-stub__tools" }, slots.titleTool?.()),
-          props.columns.some(
-            (column) => column.key === "iteration" && column.dmFilter,
-          )
-            ? h(
-                "button",
-                {
-                  class: "dm-table-stub__iteration-filter",
-                  onClick: () =>
-                    emit("filter", {
-                      filters: { iteration: ["enabled"] },
-                      sorter: {},
-                      pagination: { current: 1, pageSize: 10 },
-                    } satisfies DmTableQuery),
-                },
-                "filter iteration",
-              )
-            : null,
-          h(
-            "button",
-            {
-              class: "dm-table-stub__paginate",
-              onClick: () =>
-                emit("filter", {
-                  filters: {},
-                  sorter: {},
-                  pagination: { current: 3, pageSize: 10 },
-                } satisfies DmTableQuery),
-            },
-            "page 3",
-          ),
-          h("table", [
-            h(
-              "thead",
-              h(
-                "tr",
-                props.columns.map((column) =>
-                  h("th", { key: String(column.key) }, String(column.title)),
-                ),
-              ),
-            ),
-            h(
-              "tbody",
-              props.dataSource.map((record) =>
-                h(
-                  "tr",
-                  { key: record.key },
-                  props.columns.map((column) => {
-                    const usesCustomCell = [
-                      "description",
-                      "iteration",
-                      "actions",
-                    ].includes(String(column.key));
-                    const cell = usesCustomCell
-                      ? slots.bodyCell?.({ column, record })
-                      : undefined;
-                    const rawValue = column.dataIndex
-                      ? record[column.dataIndex as keyof ModelRecord]
-                      : "";
-                    return h(
-                      "td",
-                      { key: String(column.key) },
-                      cell?.length ? cell : String(rawValue ?? ""),
-                    );
-                  }),
-                ),
-              ),
-            ),
-          ]),
-        ]);
-    },
-  }),
-}));
-
 import ConnectModelModal from "./components/ConnectModelModal.vue";
 import { CONNECT_MODEL_DESIGNER_OPTIONS } from "./designer-options";
 import EditModelModal, {
@@ -235,6 +178,13 @@ function mount(component: Parameters<typeof createApp>[0]): HTMLDivElement {
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp(component);
+  app.use(createPinia());
+  app.use(
+    createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/", component }],
+    }),
+  );
   app.use(
     createI18n({
       legacy: false,
@@ -263,7 +213,21 @@ function setInputValue(input: HTMLInputElement, value: string): void {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+/** 以用户操作打开下拉列表并选择开启。 */
+async function filterEnabledModels(container: HTMLElement): Promise<void> {
+  container
+    .querySelector(".mlp-iteration-filter .ant-select-selector")!
+    .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+  await nextTick();
+  document.body
+    .querySelector<HTMLElement>('.ant-select-item-option[title="开启"]')!
+    .click();
+  await flushUi();
+}
+
 beforeEach(() => {
+  searchMocks.admin = false;
+  modelCardMock.records = null;
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -298,7 +262,105 @@ afterEach(() => {
 });
 
 describe("model management list", () => {
-  it("renders the model columns without a GPU entry and keeps model creation available", async () => {
+  it("renders all model cards when a model record has no name", async () => {
+    getModelConfigPageApi.mockResolvedValueOnce({
+      list: [
+        { ...backendFixture, modelId: 8, modelName: null },
+        backendFixture,
+      ],
+      pageNo: 1,
+      pageSize: 10,
+      total: 2,
+    });
+    const container = mount(ModelManagement);
+    await vi.waitFor(() => {
+      const names = [...container.querySelectorAll("h4")].map((heading) =>
+        heading.textContent?.trim(),
+      );
+      expect(names).toEqual(["-", fixture.name]);
+    });
+  });
+
+  it("saves only the selected search model's switch and retains its state on failure", async () => {
+    searchMocks.admin = true;
+    const initial: SearchSettings = {
+      endpoint: "https://example.test/vector",
+      model: "vector",
+      threshold: 0.64,
+      historyDays: 45,
+      connections: [],
+      generation: { enabled: true, endpoint: "generation", model: "current" },
+      reranker: {
+        enabled: false,
+        endpoint: "rank",
+        model: "rank",
+        threshold: 0.72,
+      },
+    };
+    let settings = initial;
+    searchMocks.load.mockImplementation(async () => ({ settings }));
+    searchMocks.save.mockRejectedValueOnce(new Error("保存失败"));
+    searchMocks.save.mockImplementationOnce(
+      async (_role: string, next: SearchSettings) => {
+        settings = next;
+      },
+    );
+
+    const container = mount(ModelManagement);
+    const card = (name: string) =>
+      [...container.querySelectorAll(".mlp-card")].find((row) =>
+        row.textContent?.includes(name),
+      );
+    const rerankerSwitch = () =>
+      card("重排模型")?.querySelector<HTMLButtonElement>('[role="switch"]');
+    await vi.waitFor(() =>
+      expect(rerankerSwitch()?.getAttribute("aria-checked")).toBe("false"),
+    );
+    const deleteButton =
+      card("重排模型")?.querySelector<HTMLButtonElement>('[aria-label="删除"]');
+    expect(deleteButton?.disabled).toBe(false);
+    const regularSwitch = card(fixture.name)?.querySelector<HTMLButtonElement>(
+      '[role="switch"]',
+    );
+    expect(regularSwitch?.getAttribute("aria-checked")).toBe("true");
+    expect(regularSwitch?.disabled).toBe(false);
+    regularSwitch?.click();
+    await vi.waitFor(() =>
+      expect(regularSwitch?.getAttribute("aria-checked")).toBe("false"),
+    );
+    expect(modelCardMock.records).toEqual({ [fixture.key]: false });
+    rerankerSwitch()?.click();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("保存失败"),
+    );
+    expect(rerankerSwitch()?.getAttribute("aria-checked")).toBe("false");
+    expect(rerankerSwitch()?.disabled).toBe(false);
+    rerankerSwitch()?.click();
+    await vi.waitFor(() =>
+      expect(rerankerSwitch()?.getAttribute("aria-checked")).toBe("true"),
+    );
+    expect(settings).toEqual({
+      ...initial,
+      reranker: { ...initial.reranker, enabled: true },
+    });
+    deleteButton?.click();
+    await vi.waitFor(() => {
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+        "删除模型",
+      );
+    });
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] .ant-btn-dangerous')
+      ?.click();
+    await vi.waitFor(() => expect(card("重排模型")).toBeUndefined());
+    expect(modelCardMock.records).toEqual({
+      [fixture.key]: false,
+      "search-reranker": null,
+    });
+    expect(container.textContent).toContain("共 4 条");
+  });
+
+  it("renders the model fields and keeps model creation available", async () => {
     const pageEvents = {
       create: 0,
       delete: 0,
@@ -332,34 +394,32 @@ describe("model management list", () => {
     await flushUi();
 
     const text = container.textContent ?? "";
-    expect(text).toContain("模型名称");
     expect(text).toContain("描述");
     expect(text).not.toContain("模型用途");
     expect(text).toContain("自迭代状态");
     expect(text).toContain("接入时间");
     expect(text).toContain("平均置信度");
-    expect(text).toContain("操作");
+    expect(
+      container.querySelector('[role="group"][aria-label="操作"]'),
+    ).not.toBeNull();
     expect(text).toContain(fixture.name);
     expect(text).toContain(fixture.description);
     expect(text).toContain("开启");
     expect(text).toContain(fixture.updatedAt);
     expect(text).toContain(fixture.confidence);
-    expect(
-      [...container.querySelectorAll("th")].map((header) =>
-        header.textContent?.trim(),
-      ),
-    ).toEqual([
-      "模型名称",
-      "自迭代状态",
-      "接入时间",
-      "平均置信度",
-      "描述",
-      "操作",
-    ]);
+
+    const heading = container.querySelector<HTMLElement>("h4");
+    heading?.click();
+    expect(pageEvents.view).toBe(1);
+    expect(container.querySelector('button[aria-label="编辑"]')).not.toBeNull();
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="编辑"]')
+      ?.click();
+    expect(pageEvents.edit).toBe(1);
+    expect(pageEvents.view).toBe(1);
 
     expect(container.querySelector("button.model-list-gpu")).toBeNull();
     expect(container.querySelector('[title="功能待接入"]')).toBeNull();
-    expect(container.querySelector(".model-list-iteration-filter")).toBeNull();
     const createButton = [...container.querySelectorAll("button")].find(
       (button) => button.textContent?.includes("接入模型"),
     );
@@ -371,14 +431,11 @@ describe("model management list", () => {
     expect(container.textContent).not.toContain("最近训练记录");
   });
 
-  it("maps the model status column filter to the enabled-state query", async () => {
+  it("maps the model status filter to the enabled-state query", async () => {
     const container = mount(ModelManagement);
     await flushUi();
 
-    container
-      .querySelector<HTMLButtonElement>(".dm-table-stub__iteration-filter")
-      ?.click();
-    await flushUi();
+    await filterEnabledModels(container);
 
     expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
       keyword: undefined,
@@ -389,9 +446,16 @@ describe("model management list", () => {
   });
 
   it("sends keyword and enabled-state filters to the page API from page one", async () => {
+    getModelConfigPageApi.mockResolvedValueOnce({
+      list: [backendFixture],
+      pageNo: 1,
+      pageSize: 10,
+      total: 30,
+    });
     const container = mount(ModelManagement);
-    await flushUi();
-    expect(container.textContent).toContain("2026-09-01 09:15:00");
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("2026-09-01 09:15:00"),
+    );
     expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
       keyword: undefined,
       pageNo: 1,
@@ -399,9 +463,7 @@ describe("model management list", () => {
       selfIterationEnabled: undefined,
     });
 
-    container
-      .querySelector<HTMLButtonElement>(".dm-table-stub__paginate")
-      ?.click();
+    container.querySelector<HTMLElement>(".ant-pagination-item-3")!.click();
     await flushUi();
     expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
       keyword: undefined,
@@ -450,10 +512,7 @@ describe("model management list", () => {
       selfIterationEnabled: undefined,
     });
 
-    container
-      .querySelector<HTMLButtonElement>(".dm-table-stub__iteration-filter")
-      ?.click();
-    await flushUi();
+    await filterEnabledModels(container);
     expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
       keyword: undefined,
       pageNo: 1,

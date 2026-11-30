@@ -53,6 +53,7 @@ const props = defineProps<{
   existingResultNames?: string[];
   comments?: ImageAnnotationComment[];
   isQualityMode?: boolean;
+  externalDetails?: boolean;
   readonly?: boolean;
   activeReviewId?: string;
   currentReviewer?: string;
@@ -326,10 +327,14 @@ function handleTabChange(tab: PanelTab): void {
 function openComments(): void {
   handleTabChange("comments");
 }
-/** 聚焦保持属性面板显隐；仅新建或显式编辑入口请求打开。 */
+/** 定位对象行，可保留触发区域的键盘焦点；仅显式请求才打开属性。 */
 async function focusResult(
   result: ImageAnnotationResult,
-  options?: { preserveTab?: boolean; openDetail?: boolean },
+  options?: {
+    preserveTab?: boolean;
+    openDetail?: boolean;
+    preserveFocus?: boolean;
+  },
 ): Promise<void> {
   if (options?.openDetail) {
     if (props.dockable) openPanel("attributes");
@@ -357,7 +362,7 @@ async function focusResult(
       "[data-result-id]",
     ) ?? []),
   ].find((element) => element.dataset.resultId === result.id);
-  resultButton?.focus({ preventScroll: true });
+  if (!options?.preserveFocus) resultButton?.focus({ preventScroll: true });
   resultButton?.scrollIntoView?.({ block: "nearest" });
 }
 /** 关闭内容面板时同步清除详情，避免关闭后仍有悬空详情区。 */

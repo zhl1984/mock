@@ -346,8 +346,8 @@ async function enableModelMatching(): Promise<void> {
 }
 
 /** 开启前校验授权，关闭前确认并保留已配置的映射数据。 */
-function handleModelMatchingToggle(enabled: boolean): void {
-  if (enabled) {
+function handleModelMatchingToggle(enabled: boolean | string | number): void {
+  if (Boolean(enabled)) {
     void enableModelMatching();
     return;
   }

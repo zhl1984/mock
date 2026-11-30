@@ -8,6 +8,12 @@ import {
 } from "@/api/project-design-seed";
 import { getMedicalProjectTaskRows } from "@/api/medical-project-task";
 import { i18n } from "@/locales";
+import { getLlmTaskRows } from "@/api/llm-image-project/task-adapter";
+import {
+  decideLlmTask,
+  getLlmProject,
+  runLlmPendingTasks,
+} from "@/api/llm-image-project";
 import {
   getPointCloudProjectTaskRows,
   migratePointCloudProjectTaskRows,
@@ -29,25 +35,13 @@ export type ProjectTaskRow = {
   processedSamples: number;
   assigneeName?: string;
   rework?: boolean;
+  /** 本类项目的状态说明独立于原任务主状态，不影响传统任务筛选。 */
+  llmState?: string;
+  isTrial?: boolean;
+  reviewLevel?: number;
 };
 
 const STORAGE_PREFIX = "project-task-mocks:";
-const ROAD_2D_PROJECT_CODE = "PJ202609230001";
-// Only known legacy names are migrated; user-renamed and custom tasks remain intact.
-const road2DTaskNames: Record<string, { legacy: string; key: string }> = {
-  "project-task-1": { legacy: "医学影像标注任务", key: "road2DAnnotation" },
-  "project-task-2": { legacy: "医学影像审核任务", key: "road2DReview" },
-  "project-task-3": {
-    legacy: "医学影像标注任务二",
-    key: "intersection2DAnnotation",
-  },
-  "project-task-4": { legacy: "历史影像审核任务", key: "intersection2DReview" },
-  "project-task-5": {
-    legacy: "待领取影像标注任务",
-    key: "pedestrian2DAnnotation",
-  },
-  "project-task-6": { legacy: "已完成影像审核任务", key: "pedestrian2DReview" },
-};
 // 固定任务 ID 与业务名称对应，兼容旧快照的顺序及已保存任务状态。
 const embodiedTaskNameKeys: Record<string, string> = {
   "project-task-1": "graspAnnotation",
@@ -167,6 +161,8 @@ function isTaskRows(value: unknown): value is ProjectTaskRow[] {
 export async function getProjectTaskMockRows(
   projectCode: string,
 ): Promise<ProjectTaskRow[]> {
+  const llmRows = await getLlmTaskRows(projectCode);
+  if (llmRows) return llmRows;
   const saved = await readMockStorage(
     `${STORAGE_PREFIX}${projectCode}`,
     isTaskRows,
@@ -177,7 +173,7 @@ export async function getProjectTaskMockRows(
       saved ?? [
         {
           id: "lane-line-task-1",
-          taskName: i18n.global.t("laneLineDesigner.batchName"),
+          taskName: i18n.global.t("laneLineProject.batchName"),
           type: "annotation",
           status: "running",
           sampleTotal: LANE_LINE_SAMPLE_TOTAL,
@@ -282,6 +278,10 @@ export async function applyProjectTaskReviewDecision(
   reviewTaskId: string,
   decision: ProjectTaskReviewDecision,
 ): Promise<ProjectTaskRow[]> {
+  if (await getLlmProject(projectCode)) {
+    await decideLlmTask(projectCode, reviewTaskId, decision);
+    return (await getLlmTaskRows(projectCode)) ?? [];
+  }
   const rows = await getProjectTaskMockRows(projectCode);
   const reviewTask = rows.find((row) => row.id === reviewTaskId);
   if (reviewTask?.type === "review" && decision === "pass") {
@@ -305,6 +305,10 @@ export async function submitProjectAnnotationTask(
   projectCode: string,
   annotationTaskId: string,
 ): Promise<ProjectTaskRow[]> {
+  if (await getLlmProject(projectCode)) {
+    await runLlmPendingTasks(projectCode, annotationTaskId);
+    return (await getLlmTaskRows(projectCode)) ?? [];
+  }
   const rows = await getProjectTaskMockRows(projectCode);
   const annotationTask = rows.find((row) => row.id === annotationTaskId);
   if (annotationTask?.type === "annotation") {

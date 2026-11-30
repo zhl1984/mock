@@ -1,0 +1,58 @@
+// 设置、Mask、AI 共用布局及轨道皮肤，防止管理端主题算法改变局部控件颜色。
+.annotation-slider-row {
+  --asr-rail: #3b4657;
+  --asr-rail-hover: #4b596d;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 38px;
+  gap: 8px;
+  align-items: center;
+  min-height: 34px;
+}
+.annotation-slider-row--light {
+  --asr-rail: #e8e8e8;
+  --asr-rail-hover: #d9d9d9;
+}
+.annotation-slider-row > :first-child {
+  padding-left: 8px;
+}
+// 工具面板里的配置名与上方选择项同级，设置面板继续保留分组缩进。
+.annotation-slider-row--peer > :first-child {
+  padding-left: 0;
+  font-size: 0.14rem;
+  line-height: 20px;
+}
+.annotation-slider-row > :last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.annotation-slider-row :deep(.ant-slider) {
+  min-width: 0;
+  margin: 10px 5px;
+}
+.annotation-slider-row :deep(.ant-slider-rail) {
+  background-color: var(--asr-rail);
+}
+.annotation-slider-row :deep(.ant-slider-track) {
+  background-color: #1677ff;
+}
+.annotation-slider-row :deep(.ant-slider-handle::after) {
+  background-color: #fff;
+  box-shadow: 0 0 0 2px #1677ff;
+}
+.annotation-slider-row
+  :deep(.ant-slider:hover:not(.ant-slider-disabled) .ant-slider-rail) {
+  background-color: var(--asr-rail-hover);
+}
+.annotation-slider-row
+  :deep(.ant-slider:hover:not(.ant-slider-disabled) .ant-slider-track) {
+  background-color: #4096ff;
+}
+.annotation-slider-row
+  :deep(.ant-slider:not(.ant-slider-disabled) .ant-slider-handle:hover::after),
+.annotation-slider-row
+  :deep(.ant-slider:not(.ant-slider-disabled) .ant-slider-handle:focus::after) {
+  box-shadow: 0 0 0 4px #4096ff;
+}
+.annotation-slider-row :deep(.ant-slider-disabled) {
+  opacity: 0.45;
+}

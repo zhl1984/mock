@@ -1,4 +1,7 @@
-import type { AnnotationFrameResource } from "@/views/image-annotation-workbench/types";
+import type {
+  AnnotationFrameResource,
+  AnnotationSample,
+} from "@/views/image-annotation-workbench/types";
 import { IMAGE_ANNOTATION_SAMPLES } from "./image-annotation-samples";
 
 // 静态样本的多个帧共用加载请求；仅成功资源保留缓存，失败可重试。
@@ -21,12 +24,13 @@ function loadSampleImage(url: string): Promise<void> {
   return request;
 }
 
-/** 读取项目内置样本图片，静态样本各帧共用底图，不访问本地文件目录。 */
+/** 从当前工作台的样本目录读取指定帧，等图片加载完成后返回。 */
 export async function loadAnnotationFrame(
   sampleId: string,
   frame: number,
+  samples: readonly AnnotationSample[] = IMAGE_ANNOTATION_SAMPLES,
 ): Promise<AnnotationFrameResource> {
-  const sample = IMAGE_ANNOTATION_SAMPLES.find((item) => item.id === sampleId);
+  const sample = samples.find((item) => item.id === sampleId);
   if (!sample || !Number.isInteger(frame) || frame < 1)
     throw new Error("Invalid annotation sample or frame");
   await loadSampleImage(sample.imageUrl);

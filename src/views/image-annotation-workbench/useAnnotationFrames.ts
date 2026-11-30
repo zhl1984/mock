@@ -10,6 +10,7 @@ import type { AnnotationFrameResource } from "./types";
 export function useAnnotationFrames(
   sampleId: Ref<string>,
   totalFrames: number,
+  loadFrame: typeof loadAnnotationFrame = loadAnnotationFrame,
 ) {
   const currentFrame = ref(1);
   const autoLoad = ref(false);
@@ -40,7 +41,7 @@ export function useAnnotationFrames(
     const existing = pending.get(key);
     if (existing) return existing;
     failedFrames.value = failedFrames.value.filter((item) => item !== frame);
-    const request = loadAnnotationFrame(sample, frame)
+    const request = loadFrame(sample, frame)
       .then((loaded) => {
         // 旧样本或已卸载的请求不再改变当前资源及界面状态。
         if (!disposed && generation === token)

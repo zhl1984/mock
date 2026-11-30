@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { message, type FormInstance } from "ant-design-vue";
+import { message, type FormInstance, type TreeProps } from "ant-design-vue";
 import { Modal as ModalView } from "ant-design-vue/es";
 import FormPageFrame from "@/components/Form/FormPageFrame.vue";
 import {
@@ -25,6 +25,7 @@ type LabelTreeNode = {
   selectable?: boolean;
   title: string;
 };
+type LabelTreeSelectInfo = Parameters<NonNullable<TreeProps["onSelect"]>>[1];
 
 export interface EditOutputLabel {
   code: string;
@@ -49,6 +50,10 @@ const props = defineProps<{
   page?: boolean;
   submitting?: boolean;
   readonly?: boolean;
+  searchService?: boolean;
+  searchModelName?: string;
+  searchDetails?: Pick<EditModelForm, "designers" | "purpose">;
+  confirmDisabled?: boolean;
 }>();
 const emit = defineEmits<{
   (event: "update:open", value: boolean): void;
@@ -126,8 +131,12 @@ async function loadLabelTree(): Promise<void> {
   }
 }
 
-/** 打开弹窗时根据模型卡片数据初始化表单，API 密钥始终保持空白。 */
+/** 打开表单时回填当前模型；检索服务只回填已保存的非敏感信息。 */
 function handleOpenChange(open: boolean): void {
+  if (open && props.searchDetails) {
+    form.designers = [...props.searchDetails.designers];
+    form.purpose = props.searchDetails.purpose;
+  }
   if (open && props.model) {
     Object.assign(form, {
       apiKey: props.model.apiKey,
@@ -180,26 +189,30 @@ function handleToggleLabelTree(index: number): void {
   expandedLabelIndex.value = expandedLabelIndex.value === index ? null : index;
 }
 
+/** 选择叶子标签后回填标题与平台标签 ID，并自动收起树面板。 */
 function handleSelectLabel(
   index: number,
   _keys: (number | string)[],
-  info: { node: LabelTreeNode },
+  info: LabelTreeSelectInfo,
 ): void {
-  if (
-    info.node.disabled ||
-    info.node.children?.length ||
-    info.node.selectable === false
-  )
+  const { node } = info;
+  // 禁用节点、非叶子节点或不可选分类节点不允许绑定为输出标签。
+  if (node.disabled || node.children?.length || node.selectable === false) {
     return;
-  form.labels[index].related = info.node.title;
-  form.labels[index].platformLabelId = info.node.key;
+  }
+  // 在脚本层收窄树节点标题与数字主键类型，避免模板内使用类型断言。
+  if (typeof node.title !== "string" || typeof node.key !== "number") {
+    return;
+  }
+  form.labels[index].related = node.title;
+  form.labels[index].platformLabelId = node.key;
   labelTreeData.value = rawLabelTreeData.value.map(mapLabelTreeNode);
   expandedLabelIndex.value = null;
 }
 
 /** 提交表单副本，避免父组件持有可被继续修改的响应式对象。 */
 async function handleSubmit(): Promise<void> {
-  if (props.readonly || props.submitting) return;
+  if (props.readonly || props.submitting || props.confirmDisabled) return;
   try {
     await formRef.value?.validate();
   } catch {
@@ -256,6 +269,7 @@ function handleCancel(): void {
       :class="{ 'app-form-page-form': page }"
     >
       <a-form-item
+        v-if="!props.searchService"
         :label="t('modelConfig.connectModal.name')"
         name="name"
         class="form-half"
@@ -272,6 +286,13 @@ function handleCancel(): void {
           :disabled="props.readonly"
           :placeholder="t('modelConfig.connectModal.namePlaceholder')"
         />
+      </a-form-item>
+      <a-form-item
+        v-else-if="!props.readonly"
+        :label="t('modelConfig.connectModal.name')"
+        class="form-half"
+      >
+        <a-input :value="props.searchModelName" size="large" disabled />
       </a-form-item>
       <a-form-item
         v-if="!page"
@@ -303,7 +324,11 @@ function handleCancel(): void {
           :disabled="props.readonly"
         />
       </a-form-item>
+      <div v-if="$slots.endpoint" class="form-full">
+        <slot name="endpoint" />
+      </div>
       <a-form-item
+        v-else
         :label="t('modelConfig.connectModal.endpoint')"
         name="endpoint"
         class="form-full page-wide-field"
@@ -328,7 +353,7 @@ function handleCancel(): void {
         <a-input-password
           v-model:value="form.apiKey"
           size="large"
-          :disabled="props.readonly"
+          :disabled="props.readonly || props.searchService"
           :placeholder="t('modelConfig.connectModal.apiKeyPlaceholder')"
           autocomplete="new-password"
         />
@@ -338,20 +363,24 @@ function handleCancel(): void {
         v-if="page"
         :label="t('modelConfig.connectModal.designers')"
         name="designers"
-        required
-        :rules="[
-          {
-            required: true,
-            type: 'array',
-            min: 1,
-            message: t('modelConfig.connectModal.requiredDesigners'),
-          },
-        ]"
+        :required="!props.searchService"
+        :rules="
+          props.searchService
+            ? []
+            : [
+                {
+                  required: true,
+                  type: 'array',
+                  min: 1,
+                  message: t('modelConfig.connectModal.requiredDesigners'),
+                },
+              ]
+        "
         class="form-full designer-form-item"
       >
         <ModelDesignerCards
           :model-value="form.designers"
-          :disabled="props.readonly"
+          :disabled="props.readonly || props.submitting"
           @update:model-value="handleDesignersChange"
         />
       </a-form-item>
@@ -375,7 +404,7 @@ function handleCancel(): void {
           }}</strong>
           <a-switch
             :checked="form.supportsIteration"
-            :disabled="props.readonly"
+            :disabled="props.readonly || props.searchService"
             @change="handleToggleIteration"
           />
         </div>
@@ -390,9 +419,13 @@ function handleCancel(): void {
           v-model:value="form.purpose"
           class="app-description-textarea"
           :rows="1"
-          :disabled="props.readonly"
+          :disabled="props.readonly || props.submitting"
         />
       </a-form-item>
+
+      <div v-if="$slots.serviceOptions" class="form-full">
+        <slot name="serviceOptions" />
+      </div>
 
       <div v-if="!page" class="labels-section form-full">
         <div class="labels-heading">
@@ -458,14 +491,7 @@ function handleCancel(): void {
                 :selected-keys="
                   label.platformLabelId ? [label.platformLabelId] : []
                 "
-                @select="
-                  (keys, info) =>
-                    handleSelectLabel(
-                      index,
-                      keys,
-                      info as { node: LabelTreeNode },
-                    )
-                "
+                @select="(keys, info) => handleSelectLabel(index, keys, info)"
               />
             </a-spin>
           </div>
@@ -490,7 +516,7 @@ function handleCancel(): void {
         type="primary"
         size="large"
         :loading="props.submitting"
-        :disabled="props.submitting"
+        :disabled="props.submitting || props.confirmDisabled"
         @click="handleSubmit"
         >{{ t("common.confirmAction") }}</a-button
       >

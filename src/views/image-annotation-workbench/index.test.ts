@@ -19,7 +19,10 @@ function failMockFileWrites(): void {
 import { createSequence } from "./sequence";
 import { useUserStore } from "@/stores/user";
 
-const testRoute = vi.hoisted(() => ({ name: "image-annotation-workbench" }));
+const testRoute = vi.hoisted(() => ({
+  name: "image-annotation-workbench",
+  query: {} as Record<string, string>,
+}));
 const routerPush = vi.hoisted(() => vi.fn());
 const routerReplace = vi.hoisted(() => vi.fn());
 const toggleObjectDetail = vi.hoisted(() => vi.fn());
@@ -37,7 +40,8 @@ vi.mock("@/api/image-annotation-workbench", () => ({
   })),
 }));
 // 隔离绘制与动画；保留页面保存按钮、状态和真实存储 API。
-vi.mock("vue-router", () => ({
+vi.mock("vue-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("vue-router")>()),
   useRoute: () => testRoute,
   useRouter: () => ({
     push: routerPush,
@@ -89,7 +93,7 @@ vi.mock("./components/AnnotationResultPanel.vue", () => ({
       focusResult,
       toggleObjectDetail,
     }),
-    template: `<div><output aria-label="测试选中对象">{{selectedResultId || '未选中'}}</output>
+    template: `<div><slot name="llm-details"/><output aria-label="测试选中对象">{{selectedResultId || '未选中'}}</output>
       <button @click="$emit('sampleComment')">样本批注</button>
       <button @click="$emit('commentSelect', '样本')">定位样本批注</button>
       <button @click="$emit('qualityComment', 'result-1')">批注车辆1</button>
@@ -130,6 +134,7 @@ beforeEach(async () => {
     })),
   });
   testRoute.name = "image-annotation-workbench";
+  testRoute.query = {};
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
@@ -300,7 +305,7 @@ describe("图像标注保存操作", () => {
       ).toBe(id);
       expect(focusResult).toHaveBeenLastCalledWith(
         expect.objectContaining({ id }),
-        { preserveTab: true, openDetail: false },
+        { preserveTab: true, preserveFocus: true, openDetail: false },
       );
       expect((await readImageAnnotationMock("sample-1")).sequence).toEqual(
         snapshot.sequence,

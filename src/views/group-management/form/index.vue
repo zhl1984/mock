@@ -3,11 +3,7 @@ import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import type { FormInstance } from "ant-design-vue";
-import {
-  ApartmentOutlined,
-  CloseOutlined,
-  SearchOutlined,
-} from "@ant-design/icons-vue";
+import { SearchOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import {
   createWorkGroupApi,
@@ -86,10 +82,6 @@ const pagedSelectedMembers = computed(() => {
   return selectedMembers.value.slice(start, start + SELECTED_PAGE_SIZE);
 });
 
-/** 当前候选页的成员标识，用于顶部“全选本页”操作。 */
-const currentPageKeys = computed(() =>
-  pagedMembers.value.map((member) => String(member.id)),
-);
 
 /** 重置表单；编辑模式等待详情回填。 */
 function formReset(): void {
@@ -172,10 +164,6 @@ function selectAllMembers(): void {
   form.memberIds = availableMembers.value.map((member) => String(member.id));
 }
 
-/** 从已选成员集合中移除单个成员，并同步左侧勾选状态。 */
-function removeSelectedMember(memberId: string): void {
-  form.memberIds = form.memberIds.filter((id) => id !== memberId);
-}
 
 /** 清空已选成员。 */
 function clearSelected(): void {

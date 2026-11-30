@@ -1,4 +1,4 @@
-import { getProjectIterationsApi, type ProjectIteration } from "@/api/project";
+import type { ProjectIteration } from "@/api/project";
 
 /** 固定二维投影中的样本；id 在所有轮次中保持一致。 */
 export interface SaltPoint {
@@ -112,7 +112,7 @@ function createRounds(points: SaltPoint[]): SaltRound[] {
     });
     const previousCount = totals[roundNo - 1] ?? 0;
     const contractedCount = annotations.filter(
-      (item, index) => index < previousCount && index % 8 === 0,
+      (_item, index) => index < previousCount && index % 8 === 0,
     ).length;
     // 使用 some 计算圆域并集，重叠覆盖的样本只统计一次。
     const coveredCount = points.filter((point) =>

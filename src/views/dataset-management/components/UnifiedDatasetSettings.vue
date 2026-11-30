@@ -24,6 +24,7 @@ const vectorAvailable = computed(
 );
 /** 场景与其他页面同源加载，不以新静态列表替代既有配置。 */
 onMounted(async () => {
+  if (props.embedded) return;
   try {
     scenes.value = (await getSearchScenes()).map((scene) => ({
       value: scene.id,
@@ -69,31 +70,13 @@ function handleBuild(): void {
     :class="{ 'uds-embedded': embedded }"
   >
     <template v-if="embedded">
-      <div class="uds-row items-center gap-16 m-b-12">
-        <label
-          class="uds-label font-base"
-          :for="`design-dataset-scenes-${record.dataset.id}`"
-          >{{ t("semanticSearch.scenes") }}</label
-        >
-        <a-select
-          :id="`design-dataset-scenes-${record.dataset.id}`"
-          class="uds-scene-select"
-          :value="record.sceneIds"
-          mode="multiple"
-          max-tag-count="responsive"
-          :options="scenes"
-          :disabled="busy"
-          :placeholder="t('semanticSearch.selectScene')"
-          @change="handleScenes"
-        />
-      </div>
       <div v-if="vectorAvailable" class="uds-row items-center gap-16">
         <span class="uds-label font-base">{{
           t("datasetImport.generateRetrieval")
         }}</span>
-        <div class="items-center gap-12">
+        <div class="items-center gap-12 uds-actions">
           <a-tooltip :title="t('datasetImport.retrievalUnknown')"
-            ><span class="font-base">-- / --</span></a-tooltip
+            ><span class="font-base uds-count">-- / --</span></a-tooltip
           >
           <a-tooltip :title="t('datasetImport.previewBuild')"
             ><a-button
@@ -154,8 +137,11 @@ function handleBuild(): void {
   color: var(--dm-text-3);
   font-weight: 400;
 }
-.uds-scene-select {
-  width: 400px;
-  max-width: 100%;
+.uds-actions {
+  padding-left: 44px;
+}
+.uds-count {
+  order: 1;
+  white-space: nowrap;
 }
 </style>

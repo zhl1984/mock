@@ -15,11 +15,11 @@ export type PerformanceExportSheet = {
 /** 转义 SpreadsheetML 文本，避免成员名称等内容破坏工作簿结构。 */
 function escapeXml(value: string): string {
   return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&apos;");
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }
 
 /** 将单位移动到列名后，生成与界面中文字段一致的导出表头。 */

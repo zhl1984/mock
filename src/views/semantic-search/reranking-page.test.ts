@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   add: vi.fn(),
   annotation: vi.fn(),
   annotationEnabled: false,
+  scenePrompt: "",
 }));
 vi.mock("@/api/semantic-search/annotation", async (importOriginal) => ({
   ...(await importOriginal<
@@ -21,8 +22,11 @@ vi.mock("@/api/semantic-search/annotation", async (importOriginal) => ({
   annotateSearchImage: mocks.annotation,
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/api/prompt-templates", () => ({
+  resolveScenePrompt: async () => mocks.scenePrompt || null,
+}));
 vi.mock("@/stores/user", () => ({
-  useUserStore: () => ({ user: { id: "u" } }),
+  useUserStore: () => ({ user: { id: "u" }, menus: [] }),
 }));
 vi.mock("./useRecommendations", async () => {
   const { ref } = await import("vue");
@@ -62,6 +66,7 @@ vi.mock("@/stores/semantic-search", () => ({
           enabled: mocks.annotationEnabled,
           endpoint: "api",
           model: "model",
+          scenePrompts: { 1: mocks.scenePrompt },
         },
         reranker: { enabled: true, threshold: 0.35 },
       },
@@ -121,6 +126,7 @@ let dispose = () => {};
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.annotationEnabled = false;
+  mocks.scenePrompt = "";
   mocks.annotation.mockReset();
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -139,6 +145,11 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 it("manual rerank shows real scan and progress, locks selection and supports pause/continue", async () => {
+  let resolveSearch!: (value: SearchSnapshot) => void;
+  const searchPromise = new Promise<SearchSnapshot>((resolve) => {
+    resolveSearch = resolve;
+  });
+  mocks.search.mockReturnValueOnce(searchPromise);
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp(Page);
@@ -152,8 +163,17 @@ it("manual rerank shows real scan and progress, locks selection and supports pau
     .querySelector<HTMLButtonElement>('button[aria-label="检索"]')!
     .click();
   await vi.waitFor(() =>
+    expect(
+      container.querySelector('[role="status"][aria-label="加载中..."]'),
+    ).not.toBeNull(),
+  );
+  resolveSearch(structuredClone(snapshot));
+  await vi.waitFor(() =>
     expect(container.querySelectorAll(".sig-card")).toHaveLength(2),
   );
+  expect(
+    container.querySelector('[role="status"][aria-label="加载中..."]'),
+  ).toBeNull();
   expect(mocks.start).not.toHaveBeenCalled();
   const clear = container.querySelector<HTMLButtonElement>(
     'button[aria-label="取消选择"]',
@@ -174,7 +194,7 @@ it("manual rerank shows real scan and progress, locks selection and supports pau
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull(),
   );
   expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
-  expect(mocks.start).toHaveBeenCalledWith("u", "s", ["a", "b"], 0.35);
+  expect(mocks.start).toHaveBeenCalledWith("u", "s", ["a", "b"], 0.35, null);
   expect(container.textContent).toContain("已处理 0/2");
   expect(container.textContent).not.toContain("二次过滤中");
   expect(container.querySelector(".ssp-examples")).toBeNull();
@@ -261,52 +281,70 @@ it("manual rerank shows real scan and progress, locks selection and supports pau
   expect(container.querySelector('[role="progressbar"]')).toBeNull();
 });
 
-it("annotates the first retained image while the second image is still reranking", async () => {
-  mocks.annotationEnabled = true;
-  mocks.annotation.mockResolvedValue({ sampleId: "a" });
-  mocks.pause.mockResolvedValue({
-    ...base,
-    status: "paused",
-    activeSampleId: null,
-  });
-  mocks.poll.mockResolvedValue({
-    ...base,
-    activeSampleId: "b",
-    completed: 1,
-    results: [{ sampleId: "a", rerankScore: 0.8 }],
-  });
-  const container = document.createElement("div");
-  document.body.append(container);
-  const app = createApp(Page);
-  app.use(Antd).use(i18n);
-  app.mount(container);
-  dispose = () => app.unmount();
-  await vi.waitFor(() =>
-    expect(container.querySelector('button[aria-label="检索"]')).not.toBeNull(),
-  );
-  container
-    .querySelector<HTMLButtonElement>('button[aria-label="检索"]')!
-    .click();
-  await vi.waitFor(() =>
-    expect(container.querySelectorAll(".sig-card")).toHaveLength(2),
-  );
-  container
-    .querySelector<HTMLButtonElement>('button[aria-label="二次重排"]')!
-    .click();
-  await vi.waitFor(
-    () =>
-      expect(mocks.annotation).toHaveBeenCalledWith({
+it.each([
+  { prompt: "标注道路图像", shouldAnnotate: true },
+  { prompt: "", shouldAnnotate: false },
+])(
+  "reranks independently of the scene prompt ($shouldAnnotate)",
+  async ({ prompt, shouldAnnotate }) => {
+    mocks.annotationEnabled = true;
+    mocks.scenePrompt = prompt;
+    mocks.annotation.mockResolvedValue({ sampleId: "a" });
+    mocks.pause.mockResolvedValue({
+      ...base,
+      status: "paused",
+      activeSampleId: null,
+    });
+    mocks.poll.mockResolvedValue({
+      ...base,
+      annotationPromptVersion: prompt ? "pinned-version" : null,
+      activeSampleId: "b",
+      completed: 1,
+      results: [{ sampleId: "a", rerankScore: 0.8 }],
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const app = createApp(Page);
+    app.use(Antd).use(i18n);
+    app.mount(container);
+    dispose = () => app.unmount();
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector('button[aria-label="检索"]'),
+      ).not.toBeNull(),
+    );
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="检索"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(container.querySelectorAll(".sig-card")).toHaveLength(2),
+    );
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="二次重排"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(
+        container
+          .querySelector('[role="progressbar"]')
+          ?.getAttribute("aria-valuenow"),
+      ).toBe("50"),
+    );
+    if (shouldAnnotate) {
+      expect(mocks.annotation).toHaveBeenCalledExactlyOnceWith({
         userId: "u",
         searchId: "s",
         taskId: "job",
         sampleId: "a",
-      }),
-    { timeout: 2000 },
-  );
-  expect(
-    container
-      .querySelector('[role="progressbar"]')
-      ?.getAttribute("aria-valuenow"),
-  ).toBe("50");
-  expect(mocks.annotation).toHaveBeenCalledTimes(1);
-});
+      });
+    } else {
+      expect(mocks.annotation).not.toHaveBeenCalled();
+      container.querySelector<HTMLButtonElement>(".sig-open")!.click();
+      await vi.waitFor(() => {
+        const dialog = document.body.querySelector('[role="dialog"]');
+        expect(dialog?.textContent).toContain("文件信息");
+        expect(dialog?.textContent).toContain("first.jpg");
+        expect(dialog?.textContent).not.toContain("标注信息");
+      });
+    }
+  },
+);

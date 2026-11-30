@@ -19,6 +19,11 @@ export type ImageAnnotationTool =
   | "mask"
   | "cuboid";
 
+export type AnnotationToolLabels = Record<
+  "rectangle" | "line" | "polygon",
+  readonly { label: string; color: string }[]
+>;
+
 /** Mask 次级工具；与佩戴口罩属性的 Mask 类型分别命名。 */
 export type MaskTool = "brush" | "eraser" | "wand";
 

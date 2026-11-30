@@ -34,7 +34,9 @@ const text = computed({
   },
 });
 const customized = computed(
-  () => key.value !== undefined && Object.hasOwn(prompts.value, key.value),
+  () =>
+    key.value !== undefined &&
+    Object.prototype.hasOwnProperty.call(prompts.value, key.value),
 );
 const invalid = computed(
   () =>
@@ -47,12 +49,6 @@ const inputDisabled = computed(
     key.value === undefined ||
     loading.value ||
     !!error.value,
-);
-const contractHint = computed(() =>
-  tr("scenePromptContract", {
-    image_width: "{image_width}",
-    image_height: "{image_height}",
-  }),
 );
 
 /** 读取已部署模板；失败明确展示，不用本地另一套提示词冒充当前服务。 */
@@ -104,6 +100,7 @@ onBeforeUnmount(() => {
       />
     </a-form-item>
     <a-form-item
+      class="spe-prompt-field"
       :label="tr('multimodalScenePrompt')"
       :validate-status="invalid ? 'error' : undefined"
       :help="invalid ? tr('scenePromptInvalid') : undefined"
@@ -129,8 +126,6 @@ onBeforeUnmount(() => {
         :rows="10"
         class="spe-prompt"
       />
-      <div class="spe-hint font-sm m-t-12">{{ tr("scenePromptDefault") }}</div>
-      <div class="spe-hint font-sm m-t-8">{{ contractHint }}</div>
       <a-button
         class="m-t-12"
         size="small"
@@ -143,14 +138,18 @@ onBeforeUnmount(() => {
   </section>
 </template>
 <style scoped>
+/* 提示词与模型管理的通栏 API 地址同宽。 */
+.scene-prompt-editor
+  .ant-form-item.spe-prompt-field
+  :deep(.ant-form-item-control-input-content) {
+  width: 100%;
+  max-width: 816px;
+}
 .spe-scene {
   width: 400px;
   max-width: 100%;
 }
 .spe-prompt {
   resize: vertical;
-}
-.spe-hint {
-  color: var(--dm-text-3);
 }
 </style>

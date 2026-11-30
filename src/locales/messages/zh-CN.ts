@@ -1,3 +1,11 @@
+import platformDatasets from "./platform-datasets";
+import opsWorkflows from "./ops-workflows";
+import opsCanvas from "./ops-canvas";
+import promptTemplates from "./prompt-templates";
+import llmImageProject from "./llm-image-project";
+import llmImageForm from "./llm-image-form";
+import llmImageWorkbench from "./llm-image-workbench";
+import llmImageResults from "./llm-image-results";
 import datasetImport from "./dataset-import";
 import semanticSearch from "./semantic-search";
 import scenarioWorkbench from "./scenario-workbench";
@@ -14,6 +22,14 @@ import {
 } from "./image-annotation-workbench";
 
 export default {
+  promptTemplates,
+  platformDatasets,
+  opsWorkflows,
+  opsCanvas,
+  llmImageProject,
+  llmImageForm,
+  llmImageWorkbench,
+  llmImageResults,
   medicalWorkbench,
   datasetImport,
   semanticSearch,
@@ -32,9 +48,12 @@ export default {
   imageAnnotationAi,
   imageAnnotationValidation,
   imageAnnotationSync,
-  laneLineDesigner: {
-    title: "车道线标注设计器",
+  laneLineProject: {
     batchName: "车道线标注项目·第1批标注任务",
+    workbenchTitle: "车道线标注设计器",
+    polyline: "折线",
+    polylineTool: "折线工具",
+    createPolyline: "创建折线",
   },
   pointCloudDesigner: {
     tabTitle: "顺昌4D点云标注设计器",
@@ -1515,12 +1534,14 @@ export default {
       confidence: "平均置信度",
       accessTime: "接入时间",
       selfIterationStatus: "自迭代状态",
+      serviceState: "状态",
       actions: "操作",
       outputLabels: "模型输出标签",
       unconfigured: "未配置",
       versionHistory: "版本记录",
       edit: "编辑",
       view: "查看",
+      viewModel: "查看模型 {name}",
       delete: "删除",
       empty: "暂无模型",
       paginationTotal: "第 {start}-{end} 条，共 {total} 条",
@@ -2395,7 +2416,9 @@ export default {
         ai: "AI标注",
         reviewed: "已审核",
         unreviewed: "未审核",
-        reviewRework: "返修审核",
+        unsubmittedOrRework: "未提交/待返修",
+        unreviewedOrRecheck: "未审核/复审",
+        reviewRework: "复审",
       },
       passed: "质检通过",
       failed: "质检未通过",
@@ -2585,6 +2608,7 @@ export default {
     },
     actions: {
       create: "新增场景",
+      editScene: "编辑场景",
       retry: "重试",
       back: "返回场景配置",
       view: "查看",

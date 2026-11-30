@@ -31,6 +31,9 @@ const props = defineProps<{
   annotation?: TemporaryAnnotation;
   annotationEnabled?: boolean;
   showAnnotations?: boolean;
+  /** 数据集提供独立正式结果叠加；未传时保留检索临时标注的原渲染。 */
+  externalOverlayKey?: string;
+  externalOverlayAvailable?: boolean;
   /** 数据集预览直接提供当前页图片，未传时继续使用原检索Store。 */
   images?: {
     id: string;
@@ -55,6 +58,14 @@ const stage = ref<HTMLElement>();
 const stageSize = ref({ width: 0, height: 0 });
 const boxesVisible = ref(true);
 const selectedDetection = ref<string>();
+/** 切换正式来源时重置目标高亮，防止不同版本同名ID沿用旧选择。 */
+watch(
+  () => props.externalOverlayKey,
+  () => {
+    selectedDetection.value = undefined;
+    boxesVisible.value = true;
+  },
+);
 const informationPanel = ref<string | number>("annotations");
 let stageObserver: ResizeObserver | undefined;
 /** 目标列表与图片检测框保持同一高亮；点击列表时显示被选框。 */
@@ -274,6 +285,14 @@ watch(
   { immediate: true },
 );
 watch(
+  () => props.showAnnotations,
+  (visible) => {
+    // Keep file information open when the scene prompt is cleared with the detail still open.
+    if (!visible && informationPanel.value === "annotations")
+      informationPanel.value = "file";
+  },
+);
+watch(
   () => props.sampleId,
   async () => {
     scale.value = 1;
@@ -318,12 +337,19 @@ onBeforeUnmount(() => {
               @error="failed = true"
               @load="handleImageLoad"
             />
-            <DetectionOverlay
-              v-if="boxesVisible && annotation?.result"
-              :annotation="annotation.result"
-              :selected="selectedDetection"
-              @select="handleDetection"
-            />
+            <slot
+              name="overlay"
+              :visible="boxesVisible"
+              :selected-object="selectedDetection"
+              :select-object="handleDetection"
+            >
+              <DetectionOverlay
+                v-if="boxesVisible && annotation?.result"
+                :annotation="annotation.result"
+                :selected="selectedDetection"
+                @select="handleDetection"
+              />
+            </slot>
           </div>
           <span v-else class="sid-failure">{{ tr("imageLoadFailed") }}</span>
           <a-tooltip :title="tr('closePreview')"
@@ -357,7 +383,9 @@ onBeforeUnmount(() => {
           ></a-tooltip>
           <div class="sid-zoom items-center gap-8">
             <a-tooltip
-              v-if="annotation?.result?.objects.length"
+              v-if="
+                externalOverlayAvailable || annotation?.result?.objects.length
+              "
               :title="tr('showDetectionBoxes')"
             >
               <button
@@ -459,9 +487,18 @@ onBeforeUnmount(() => {
         </header>
         <div
           class="sid-content pd-20"
-          :class="{ 'sid-content--sections': !$slots.information }"
+          :class="{
+            'sid-content--sections': !$slots.information,
+            'sid-content--custom-information': Boolean($slots.information),
+          }"
         >
-          <slot name="information" :width="width" :height="height">
+          <slot
+            name="information"
+            :width="width"
+            :height="height"
+            :selected-object="selectedDetection"
+            :select-object="handleDetection"
+          >
             <a-collapse
               v-model:active-key="informationPanel"
               class="sid-info-sections"
@@ -758,6 +795,10 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+/* 自定义栏目自带顶部间距，避免首项叠加外层20px而比后续栏目更空。 */
+.sid-content--custom-information {
+  padding-top: 0;
 }
 /* 展开区独立滚动，两部分标题固定可见，数据集专属信息插槽继续原有滚动方式。 */
 .sid-content--sections {

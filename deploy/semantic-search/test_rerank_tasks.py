@@ -11,6 +11,7 @@ from service import PlatformService
 from test_service import Bucket, Encoder
 from reranker import MODEL, REVISION, RerankerGateway
 from rerank_tasks import RerankTaskManager
+from annotation import annotation_context
 
 
 class TaskTest(unittest.TestCase):
@@ -62,6 +63,22 @@ class TaskTest(unittest.TestCase):
         """Use exactly the same scoped inputs as the public start endpoint."""
         return self.manager.start('search', 'u', self.ids if ids is None else ids, threshold)
 
+    def test_annotation_prompt_is_durable_and_affects_only_new_tasks(self):
+        old = self.manager.start('search', 'u', self.ids[:1], annotation_prompt=' old text\n', legacy_prompt=False)
+        self.settled(old)
+        self.repo.change(lambda state: state['settings']['multimodal'].update(scenePrompts={'1': 'changed'}))
+        request = {'userId': 'u', 'searchId': 'search', 'taskId': old['id'], 'sampleId': self.ids[0]}
+        self.assertEqual(annotation_context(self.repo.state(), request, self.repo)[3], ' old text\n')
+        self.assertNotIn(' old text', str(self.repo.state()))
+        repeated = self.manager.start('search', 'u', self.ids[:1], annotation_prompt=None, legacy_prompt=False)
+        self.assertEqual(repeated['annotationPromptVersion'], old['annotationPromptVersion'])
+        self.repo.change(lambda state: state['histories'].append({**self.snap, 'id': 'new-search'}))
+        new = self.manager.start('new-search', 'u', self.ids[:1], annotation_prompt=None, legacy_prompt=False)
+        self.settled(new)
+        self.assertIsNone(new['annotationPromptVersion'])
+        with self.assertRaisesRegex(ValueError, '未配置提示词'):
+            annotation_context(self.repo.state(), {**request, 'searchId': 'new-search', 'taskId': new['id']}, self.repo)
+
     def settled(self, task):
         """A barrier in the one-worker executor waits for genuine work, not fake time."""
         self.manager.worker.submit(lambda: None).result(timeout=5)
@@ -90,7 +107,8 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(snapshot['hits'], self.snap['hits'])
         self.assertEqual(snapshot['rerank'], done)
         self.assertEqual(set(done), {'id', 'searchId', 'userId', 'status', 'sampleIds', 'results', 'failures',
-                                    'activeSampleId', 'completed', 'total', 'model', 'revision', 'threshold'})
+                                    'activeSampleId', 'completed', 'total', 'model', 'revision', 'threshold',
+                                    'annotationPromptVersion'})
 
     def test_scope_validation_and_owner_checks_before_inference(self):
         for user, ids in [('other', self.ids), ('u', []), ('u', self.ids*2), ('u', ['missing']), ('', self.ids)]:
@@ -126,7 +144,7 @@ class TaskTest(unittest.TestCase):
         task = self.start(threshold=0.5)
         self.assertTrue(self.started.wait(5))
         _, pinned = self.repo.rerank_task(task['id'])
-        self.assertEqual(set(pinned), {'enabled', 'endpoint', 'model'})
+        self.assertEqual(set(pinned), {'enabled', 'endpoint', 'model', 'annotationPrompt'})
         self.repo.change(lambda state: state['settings']['reranker'].update(threshold=0.9))
         self.release.set()
         done = self.settled(task)

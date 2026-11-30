@@ -66,6 +66,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         permissionKey: "scene-search",
         children: [
           {
+            menuName: "检索配置",
+            menuType: 3,
+            permissionKey: "search-settings",
+            children: [],
+          },
+          {
             menuName: "候选库",
             menuType: 3,
             permissionKey: "semantic-candidates",
@@ -125,6 +131,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         children: [],
       },
       {
+        menuName: "提示词模板",
+        menuType: 2,
+        permissionKey: "prompt-templates",
+        children: [],
+      },
+      {
         menuName: "规则管理",
         menuType: 2,
         permissionKey: "rule-center",
@@ -169,21 +181,27 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
     permissionKey: "system-management",
     children: [
       {
-        menuName: "检索服务配置",
-        menuType: 2,
-        permissionKey: "search-settings",
-        children: [],
-      },
-      {
         menuName: "商户列表",
         menuType: 2,
         permissionKey: "merchant-management",
         children: [],
       },
       {
+        menuName: "数据集",
+        menuType: 2,
+        permissionKey: "platform-datasets",
+        children: [],
+      },
+      {
         menuName: "模型管理",
         menuType: 2,
         permissionKey: "model-config",
+        children: [],
+      },
+      {
+        menuName: "工作流",
+        menuType: 2,
+        permissionKey: "ops-workflows",
         children: [],
       },
     ],

@@ -33,7 +33,7 @@ export function demo(): IPageHandler {
     }
 
     function onAction(action: IAction) {
-        if ((editor.bsState as any).qcMode) return;
+        if ((editor.bsState as any).qcMode || editor.bsState.sampleSubmitted) return;
         switch (action) {
             case 'save':
                 editor.saveObject();

@@ -1,10 +1,13 @@
 import utils from "@/utils";
 
 /** 构建时直接导入项目样例，不发出 JSON fetch 或 mock 接口请求。 */
-const files = import.meta.glob<unknown>("/mock/data/*.json", {
-  eager: true,
-  import: "default",
-});
+const files = import.meta.glob<unknown>(
+  ["/mock/data/*.json", "!/mock/data/platform-dataset-catalog-v1.json"],
+  {
+    eager: true,
+    import: "default",
+  },
+);
 const samples = new Map(
   Object.entries(files).map(([path, value]) => [
     decodeURIComponent(path.slice(path.lastIndexOf("/") + 1, -5)),

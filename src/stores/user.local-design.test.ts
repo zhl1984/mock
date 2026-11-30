@@ -9,8 +9,22 @@ vi.mock("@/api/auth", async (importOriginal) => {
 });
 
 import { useUserStore } from "@/stores/user";
+import { getRoutes } from "@/router";
+import type { MemberInfo } from "@/api/auth";
 
 const LOCAL_SESSION_KEY = "local-design-admin-session";
+const serverMember: MemberInfo = {
+  id: 7,
+  loginName: "server-user",
+  userName: "服务端用户",
+  roleId: 7,
+  roleCode: "R1",
+  roleName: "普通用户",
+  workGroupId: null,
+  workGroupName: null,
+  jobDescription: null,
+  menuTree: [],
+};
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -23,6 +37,63 @@ afterEach(() => {
 });
 
 describe("local design admin session", () => {
+  it.each([
+    { dev: true, granted: false, visible: true },
+    { dev: false, granted: false, visible: false },
+    { dev: false, granted: true, visible: true },
+  ])(
+    "恢复已有会话后提示词菜单与路由一致：$dev / $granted",
+    async ({ dev, granted, visible }) => {
+      vi.stubEnv("DEV", dev);
+      getMemberInfoApi.mockResolvedValue({
+        ...serverMember,
+        menuTree: granted
+          ? [
+              {
+                id: 80,
+                parentId: 0,
+                menuName: "提示词模板",
+                menuType: 2,
+                permissionKey: "prompt-templates",
+                children: [],
+              },
+            ]
+          : [],
+      } satisfies MemberInfo);
+
+      const store = useUserStore();
+      await store.initialize();
+
+      expect(store.user?.loginName).toBe("server-user");
+      const group = store.menus.find(
+        ({ permissionKey }) => permissionKey === "configuration-management",
+      );
+      expect(
+        group?.children.some(
+          ({ permissionKey }) => permissionKey === "prompt-templates",
+        ),
+      ).toBe(visible);
+      expect(
+        getRoutes(store.menus)
+          .map(({ name }) => name)
+          .filter(
+            (name) =>
+              typeof name === "string" && name.startsWith("prompt-templates"),
+          )
+          .sort(),
+      ).toEqual(
+        visible
+          ? [
+              "prompt-templates",
+              "prompt-templates-create",
+              "prompt-templates-detail",
+              "prompt-templates-edit",
+            ]
+          : [],
+      );
+    },
+  );
+
   it("创建本地 admin 会话并提供设计页面权限", () => {
     const store = useUserStore();
 

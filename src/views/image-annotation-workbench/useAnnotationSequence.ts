@@ -34,8 +34,9 @@ import type {
 export function useAnnotationSequence(
   sampleId: Ref<string>,
   frame: Ref<number>,
+  initialResults: () => ImageAnnotationResult[] = createInitialImageAnnotationResults,
 ) {
-  const sequence = ref(createSequence(createInitialImageAnnotationResults()));
+  const sequence = ref(createSequence(initialResults()));
   const history = ref<AnnotationSequence[]>([]);
   const redoHistory = ref<AnnotationSequence[]>([]);
   const selectedResultId = ref<string>();
@@ -101,7 +102,7 @@ export function useAnnotationSequence(
       const saved = sessions.get(next);
       sequence.value =
         saved?.sequence ??
-        createSequence(createInitialImageAnnotationResults());
+        createSequence(initialResults());
       history.value = saved?.history ?? [];
       redoHistory.value = saved?.redo ?? [];
       selectedResultId.value = undefined;
@@ -528,7 +529,7 @@ export function useAnnotationSequence(
 
   /** 清空当前样本全部帧并重置全局属性，整次清除只形成一条撤回记录。 */
   function clearResults(): void {
-    const empty = createSequence(createInitialImageAnnotationResults());
+    const empty = createSequence(initialResults());
     if (!utils.isEqual(sequence.value, empty)) commit(empty);
     selectedResultId.value = undefined;
   }

@@ -1,5 +1,5 @@
 import { createApp, nextTick, reactive } from "vue";
-import Antd from "ant-design-vue";
+import Antd, { message } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
@@ -7,16 +7,35 @@ import type { DatasetReferenceCopy } from "@/api/dataset-catalog";
 import type { Dataset } from "@/api/dataset";
 import type { SearchDataset } from "@/api/semantic-search";
 import type { ImportDesignRecord } from "@/api/dataset-import-design";
+import {
+  getLlmDesignDataset,
+  getLlmVideoDesignDataset,
+} from "@/api/llm-image-project/demo-dataset";
 const mocks = vi.hoisted(() => ({
   samples: vi.fn(),
+  published: vi.fn(),
   update: vi.fn(),
   build: vi.fn(),
   refresh: vi.fn(),
   initialize: vi.fn(),
   designUpdate: vi.fn(),
   designRefresh: vi.fn(),
+  saveDemoScenes: vi.fn(),
+  refreshCatalog: vi.fn(),
   scenes: vi.fn(),
   breadcrumb: vi.fn(),
+  routerPush: vi.fn(),
+  readAnnotationSettings: vi.fn(),
+  saveAnnotationSettings: vi.fn(),
+  startAnnotation: vi.fn(),
+}));
+vi.mock("@/api/prompt-templates", async (original) => ({
+  ...(await original<typeof import("@/api/prompt-templates")>()),
+  listDatasetPromptTemplates: async () => [{ id: "roads", name: "道路模板" }],
+  getDatasetAnnotationRun: async () => undefined,
+  getDatasetPromptSettings: mocks.readAnnotationSettings,
+  saveDatasetPromptSettings: mocks.saveAnnotationSettings,
+  submitDatasetAnnotation: mocks.startAnnotation,
 }));
 const route = reactive({
   params: { id: "920001" },
@@ -29,6 +48,7 @@ const datasetState = reactive({
   referenceCopies: [] as DatasetReferenceCopy[],
   initialize: mocks.initialize,
   refreshImportDesignRecords: mocks.designRefresh,
+  refreshCatalog: mocks.refreshCatalog,
 });
 const searchState = reactive({
   datasets: [] as SearchDataset[],
@@ -39,15 +59,23 @@ const searchState = reactive({
   state: { jobs: [] },
   refresh: mocks.refresh,
 });
-vi.mock("vue-router", () => ({
+vi.mock("vue-router", async (original) => ({
+  ...(await original<typeof import("vue-router")>()),
   useRoute: () => route,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: mocks.routerPush, hasRoute: () => true }),
 }));
 vi.mock("@/stores/dataset", () => ({ useDatasetStore: () => datasetState }));
 vi.mock("@/stores/semantic-search", () => ({
   useSemanticSearchStore: () => searchState,
 }));
+vi.mock("@/api/dataset-annotations", () => ({
+  getDatasetAnnotationResults: mocks.published,
+}));
 vi.mock("@/api/dataset", () => ({ getDatasetSamplesApi: mocks.samples }));
+vi.mock("@/api/dataset-catalog", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/dataset-catalog")>()),
+  updateLlmDemoScenes: mocks.saveDemoScenes,
+}));
 vi.mock("@/api/semantic-search", () => ({
   updateDataset: mocks.update,
   buildDatasetVectors: mocks.build,
@@ -60,6 +88,7 @@ vi.mock("@/api/dataset-import-design", () => ({
   updateUnifiedImportSettings: mocks.designUpdate,
 }));
 import Page from "./index.vue";
+import { publishedResult } from "./result-test-fixtures";
 import DatasetSearchSettings from "../components/DatasetSearchSettings.vue";
 let dispose = () => {};
 /** 挂载真实Ant卡片和检索组件，覆盖合并后保存、加载及分页协作。 */
@@ -79,6 +108,12 @@ async function mountPage() {
   return container;
 }
 beforeEach(() => {
+  mocks.readAnnotationSettings
+    .mockReset()
+    .mockResolvedValue({ enabled: false });
+  mocks.saveAnnotationSettings.mockReset().mockResolvedValue(undefined);
+  mocks.startAnnotation.mockReset().mockResolvedValue(undefined);
+  mocks.published.mockReset().mockResolvedValue([]);
   route.params.id = "920001";
   route.meta.title = undefined;
   datasetState.datasets = [
@@ -144,11 +179,120 @@ beforeEach(() => {
     })),
   });
 });
+
 afterEach(() => {
   dispose();
   vi.clearAllMocks();
 });
 describe("数据集详情信息合并", () => {
+  it("样本当前正式来源的画布与侧栏同步切换，隐藏叠加及切图保留原文件信息", async () => {
+    mocks.samples.mockResolvedValueOnce({
+      list: [
+        {
+          id: 1,
+          name: "one.jpg",
+          imagePath: "/one.jpg",
+          width: 800,
+          height: 600,
+        },
+        {
+          id: 2,
+          name: "two.jpg",
+          imagePath: "/two.jpg",
+          width: 800,
+          height: 600,
+        },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    const oldResult = {
+      ...publishedResult("旧目标", "P1", 1),
+      datasetId: 920001,
+      sampleId: "1",
+    };
+    const latestResult = {
+      ...publishedResult("新目标", "P1", 2),
+      datasetId: 920001,
+      sampleId: "1",
+    };
+    mocks.published.mockResolvedValueOnce([oldResult, latestResult]);
+    const page = await mountPage();
+    page
+      .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector(".dataset-result-overlay")?.textContent,
+      ).toContain("新目标"),
+    );
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(mocks.published).toHaveBeenCalledWith(920001, "1");
+    expect(
+      dialog.querySelectorAll('.dataset-result-overlay [role="button"]'),
+    ).toHaveLength(1);
+    expect(
+      dialog.querySelector('[aria-label="选择目标 新目标"]'),
+    ).not.toBeNull();
+    dialog
+      .querySelector<HTMLElement>('svg.dataset-result-overlay [role="button"]')!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await nextTick();
+    expect(
+      dialog
+        .querySelector('svg.dataset-result-overlay [role="button"]')!
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="显示检测框"]')!
+      .click();
+    await nextTick();
+    expect(dialog.querySelector(".dataset-result-overlay")).toBeNull();
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="选择目标 新目标"]')!
+      .click();
+    await nextTick();
+    expect(dialog.querySelector(".dataset-result-overlay")).not.toBeNull();
+    dialog
+      .querySelector('[aria-label="结果版本"]')!
+      .closest(".ant-select")!
+      .querySelector(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('.ant-select-item-option[title="v1"]'),
+      ).not.toBeNull(),
+    );
+    document
+      .querySelector<HTMLElement>('.ant-select-item-option[title="v1"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(
+        dialog.querySelector(".dataset-result-overlay")?.textContent,
+      ).toContain("旧目标"),
+    );
+    expect(
+      dialog.querySelector(".dataset-result-overlay")?.textContent,
+    ).not.toContain("新目标");
+    expect(
+      dialog
+        .querySelector('svg.dataset-result-overlay [role="button"]')!
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(dialog.textContent).toContain("文件信息");
+    expect(dialog.querySelector('[aria-label="下载"]')).not.toBeNull();
+    dialog.querySelector<HTMLButtonElement>('[aria-label="下一张"]')!.click();
+    await vi.waitFor(() =>
+      expect(mocks.published).toHaveBeenLastCalledWith(920001, "2"),
+    );
+    expect(dialog.querySelector(".dataset-result-overlay")).toBeNull();
+    [...dialog.querySelectorAll<HTMLElement>(".ant-collapse-header")]
+      .find((header) => header.textContent?.trim() === "文件信息")!
+      .click();
+    await nextTick();
+    expect(dialog.textContent).toContain("two.jpg");
+  });
   it("翻页中收到向量更新时，先完成新页再刷新元信息，不回到旧页", async () => {
     const first = {
       list: [
@@ -216,6 +360,15 @@ describe("数据集详情信息合并", () => {
     await vi.waitFor(() => expect(page.textContent).toContain("图片.jpg"));
     page
       .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await nextTick();
+    // 元信息只在文件栏目展开时展示，后台更新不应关闭该栏目。
+    [
+      ...document.body.querySelectorAll<HTMLElement>(
+        '[role="dialog"] .ant-collapse-header',
+      ),
+    ]
+      .find((header) => header.textContent?.trim() === "文件信息")!
       .click();
     await nextTick();
     expect(
@@ -295,6 +448,11 @@ describe("数据集详情信息合并", () => {
     await nextTick();
     const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog).not.toBeNull();
+    // 文件信息与标注分类同级，需先展开当前栏目再查看已有元信息。
+    [...dialog.querySelectorAll<HTMLElement>(".ant-collapse-header")]
+      .find((header) => header.textContent?.trim() === "文件信息")!
+      .click();
+    await nextTick();
     expect(
       [...dialog.querySelectorAll("dt")].map((node) => node.textContent),
     ).toEqual([
@@ -312,6 +470,10 @@ describe("数据集详情信息合并", () => {
     expect(dialog.textContent).not.toContain("查询来源");
     expect(dialog.querySelector('[aria-label="下载"]')).not.toBeNull();
     dialog.querySelector<HTMLButtonElement>('[aria-label="下一张"]')!.click();
+    await nextTick();
+    [...dialog.querySelectorAll<HTMLElement>(".ant-collapse-header")]
+      .find((header) => header.textContent?.trim() === "文件信息")!
+      .click();
     await nextTick();
     expect(dialog.textContent).toContain("第二张.jpg");
     expect(dialog.textContent).not.toContain("road-images/one.jpg");
@@ -353,8 +515,9 @@ describe("数据集详情信息合并", () => {
     expect(page.textContent).not.toContain("数据集说明");
     expect(page.textContent).not.toContain("数据单元数");
     expect(page.textContent).toContain("1 / 11");
-    expect(page.textContent).toContain("生成检索");
+    expect(page.textContent).toContain("生成向量");
     expect(page.querySelector('[role="switch"]')).toBeNull();
+    expect(page.querySelector('[aria-label="设置多模态标注"]')).not.toBeNull();
   });
   it("一键启动缺失样本向量任务，不改自动策略并保留图片预览", async () => {
     const page = await mountPage();
@@ -423,6 +586,9 @@ describe("数据集详情信息合并", () => {
   });
   it("信息卡片合并后关联场景仍可修改并保存", async () => {
     const page = await mountPage();
+    expect(
+      page.querySelector('[aria-label="基本信息"] .ant-select'),
+    ).not.toBeNull();
     page
       .querySelector(".ant-select-selector")!
       .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -437,6 +603,79 @@ describe("数据集详情信息合并", () => {
     await vi.waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith(920001, { sceneIds: [1, 2] }),
     );
+  });
+  it("无需模板即可开始，失败可重试，完成后换模板可重新标注", async () => {
+    const page = await mountPage();
+    const start = page.querySelector<HTMLButtonElement>(
+      '[aria-label="开始多模态标注"]',
+    )!;
+    mocks.startAnnotation.mockResolvedValueOnce({
+      total: 11,
+      retry: false,
+      submittedAt: new Date().toISOString(),
+    });
+    start.click();
+    await vi.waitFor(() => expect(page.textContent).toContain("标注中"));
+    expect(mocks.startAnnotation).toHaveBeenCalledWith(920001, 11);
+    await vi.waitFor(() => expect(page.textContent).toContain("10 / 11失败"), {
+      timeout: 3000,
+    });
+    mocks.startAnnotation.mockResolvedValueOnce({
+      total: 11,
+      retry: true,
+      submittedAt: new Date(Date.now() - 3000).toISOString(),
+    });
+    page
+      .querySelector<HTMLButtonElement>('[aria-label="重试多模态标注"]')!
+      .click();
+    await vi.waitFor(() => expect(page.textContent).toContain("11 / 11已完成"));
+    expect(
+      page.querySelector<HTMLButtonElement>('[aria-label="开始多模态标注"]')!
+        .disabled,
+    ).toBe(true);
+    page
+      .querySelector<HTMLButtonElement>('[aria-label="设置多模态标注"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')).not.toBeNull(),
+    );
+    const dialog = document.querySelector('[role="dialog"]')!;
+    dialog
+      .querySelector(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('.ant-select-item-option[title="道路模板"]'),
+      ).not.toBeNull(),
+    );
+    document
+      .querySelector<HTMLElement>('.ant-select-item-option[title="道路模板"]')!
+      .click();
+    await nextTick();
+    [...dialog.querySelectorAll("button")]
+      .find((button) => button.textContent?.replace(/\s/g, "") === "确认")!
+      .click();
+    await vi.waitFor(() =>
+      expect(mocks.saveAnnotationSettings).toHaveBeenCalledWith(920001, {
+        enabled: true,
+        templateId: "roads",
+      }),
+    );
+    expect(mocks.startAnnotation).toHaveBeenCalledTimes(2);
+    const findStart = () =>
+      page.querySelector<HTMLButtonElement>('[aria-label="开始多模态标注"]')!;
+    await vi.waitFor(() => expect(findStart().disabled).toBe(false));
+    expect(page.textContent).toContain("11 / 11已完成");
+    mocks.startAnnotation.mockResolvedValueOnce({
+      total: 11,
+      retry: false,
+      submittedAt: new Date().toISOString(),
+      templateId: "roads",
+    });
+    findStart().click();
+    await vi.waitFor(() => expect(page.textContent).toContain("标注中"));
+    expect(mocks.startAnnotation).toHaveBeenCalledTimes(3);
+    message.destroy();
   });
   it("移除图库标题后仍按页替换样本并连续编号", async () => {
     mocks.samples.mockResolvedValueOnce({
@@ -486,7 +725,7 @@ describe("数据集详情信息合并", () => {
       container.remove();
     };
     await nextTick();
-    expect(container.textContent).toContain("自动生成检索向量");
+    expect(container.textContent).toContain("生成向量");
     expect(container.textContent).toContain("补建向量");
     container.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     await vi.waitFor(() =>
@@ -518,12 +757,91 @@ describe("数据集详情信息合并", () => {
       expect(page.textContent).toContain("真正坏图-0.png"),
     );
   });
+  it.each([920011, 920012])(
+    "本地设计数据集%s可打开图片且不挂载无效检索配置",
+    async (id) => {
+      route.params.id = String(id);
+      const sample =
+        id === 920011 ? getLlmDesignDataset() : getLlmVideoDesignDataset();
+      datasetState.datasets = [{ ...sample, name: "详情数据集" }];
+      mocks.scenes.mockResolvedValue([{ id: 11, name: "治安防控" }]);
+      mocks.samples.mockResolvedValue({
+        list: [
+          {
+            id: 9200100,
+            name: "设计原图.png",
+            imagePath: "/src/assets/image-annotation-samples/sample-1.png",
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      });
+      const page = await mountPage();
+      const thumb = page.querySelector<HTMLImageElement>(".dsc-thumb__image")!;
+      expect(thumb.getAttribute("src")).toBe(
+        "/src/assets/image-annotation-samples/sample-1.png",
+      );
+      expect(page.textContent).not.toContain("检索设置");
+      expect(mocks.refresh).not.toHaveBeenCalled();
+      if (id === 920011) {
+        expect(page.querySelector("#demo-dataset-scenes")).not.toBeNull();
+      } else {
+        expect(page.textContent).not.toContain("治安防控");
+      }
+      page
+        .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+        .click();
+      await vi.waitFor(() =>
+        expect(document.querySelector('[role="dialog"]')).not.toBeNull(),
+      );
+      expect(mocks.published).toHaveBeenCalledWith(id, "9200100");
+    },
+  );
+  it("内置图像数据集可移除默认关联并重新选择场景", async () => {
+    route.params.id = "920011";
+    datasetState.datasets = [{ ...getLlmDesignDataset(), name: "详情数据集" }];
+    mocks.scenes.mockResolvedValue([
+      { id: 11, name: "治安防控" },
+      { id: 1, name: "自动驾驶" },
+    ]);
+    let saved: number[] = [];
+    mocks.saveDemoScenes.mockImplementation(async (sceneIds: number[]) => {
+      saved = sceneIds;
+    });
+    mocks.refreshCatalog.mockImplementation(async () => {
+      datasetState.datasets = [
+        { ...datasetState.datasets[0]!, sceneIds: saved },
+      ];
+    });
+    const page = await mountPage();
+    page
+      .querySelector(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    const initial = '.ant-select-item-option-selected[title="治安防控"]';
+    await vi.waitFor(() =>
+      expect(document.querySelector(initial)).not.toBeNull(),
+    );
+    document.querySelector<HTMLElement>(initial)!.click();
+    await vi.waitFor(() =>
+      expect(mocks.saveDemoScenes).toHaveBeenCalledWith([]),
+    );
+    await vi.waitFor(() => expect(document.querySelector(initial)).toBeNull());
+    document
+      .querySelector<HTMLElement>('.ant-select-item-option[title="自动驾驶"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(mocks.saveDemoScenes).toHaveBeenCalledWith([1]),
+    );
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
   it("普通平台数据集不新增未提供的检索设置", async () => {
     route.params.id = "101";
     datasetState.datasets[0]!.id = 101;
     const page = await mountPage();
+    expect(page.textContent).not.toContain("检索设置");
     expect(page.querySelector('[role="switch"]')).toBeNull();
-    expect(page.textContent).not.toContain("自动生成检索向量");
+    expect(page.textContent).not.toContain("生成向量");
     await vi.waitFor(() =>
       expect(mocks.samples).toHaveBeenCalledWith({
         datasetId: 101,

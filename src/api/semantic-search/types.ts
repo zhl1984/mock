@@ -1,3 +1,10 @@
+/** 本地测试导入阶段；文件传输完成不等于数据集入库或向量完成。 */
+export type SearchImportStage =
+  | "uploading"
+  | "importing"
+  | "uncertain"
+  | "confirmed";
+
 /** 检索服务业务模型，与平台原有数据集接口隔离。 */
 export interface SearchDataset {
   id: number;
@@ -86,6 +93,10 @@ export interface Candidate {
 export interface SearchSettings {
   endpoint: string;
   model: string;
+  /** Optional model management fields, separate from inference configuration. */
+  modelDetails?: Record<string, { designers: string[]; description: string }>;
+  /** 旧配置未设置时保持图文向量开启。 */
+  vectorEnabled?: boolean;
   /** 独立生成服务；旧配置未包含此字段时由前端使用默认配置。 */
   generation?: GenerationSettings;
   /** 独立多模态图文模型，不替换推荐服务。 */
@@ -94,6 +105,9 @@ export interface SearchSettings {
   reranker?: RerankerSettings;
   threshold: number;
   historyDays: number;
+  /** 旧配置默认不去重，未勾选图片时默认重排前 50 张。 */
+  suppress?: boolean;
+  rerankLimit?: 20 | 50 | 100;
   connections: {
     id: string;
     name: string;
@@ -194,4 +208,5 @@ export interface RerankTask {
   revision: string;
   threshold: number | null;
   error?: string;
+  annotationPromptVersion?: string | null;
 }

@@ -9,6 +9,8 @@ vi.mock("@/api/image-annotation-skeleton", () => ({
 }));
 
 import AnnotationCanvas from "./AnnotationCanvas.vue";
+import { LANE_LINE_LABELS } from "@/views/lane-line-designer/labels";
+import { provideAnnotationLabelColors } from "../useAnnotationLabelColors";
 import { i18n } from "@/locales";
 import {
   createAnnotationDisplaySettings,
@@ -46,7 +48,7 @@ afterEach(() => {
 });
 
 /** 使用真实受控画布和确定的图像屏幕范围验证坐标，不依赖CSS字符串。 */
-function mountEditable() {
+function mountEditable(toolLabels?: typeof LANE_LINE_LABELS) {
   const result: ImageAnnotationResult = {
     id: "result-1",
     label: "车辆",
@@ -75,6 +77,7 @@ function mountEditable() {
     displaySettings: undefined as AnnotationDisplaySettings | undefined,
     medicalNavigation: false,
     wheelNavigation: false,
+    wheelZoomAtPointer: false,
   });
   const transform = vi.fn();
   const create = vi.fn();
@@ -85,29 +88,39 @@ function mountEditable() {
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp({
-    setup: () => () =>
-      h(AnnotationCanvas, {
-        ...state,
-        onTransform: transform,
-        onCreate: create,
-        onSelect: select,
-        onSliceStep: sliceStep,
-        onShowLabelsChange: (value: boolean) => {
-          state.showLabels = value;
-        },
-        onOnlySelectedChange: (value: boolean) => {
-          state.displaySettings = {
-            ...(state.displaySettings ?? createAnnotationDisplaySettings()),
-            onlySelected: value,
-          };
-        },
-        onShowAnnotationsChange: (value: boolean) => {
-          state.displaySettings = {
-            ...(state.displaySettings ?? createAnnotationDisplaySettings()),
-            showAnnotations: value,
-          };
-        },
-      }),
+    setup() {
+      if (toolLabels) {
+        provideAnnotationLabelColors(
+          Object.values(toolLabels)
+            .flat()
+            .map((option) => ({ ...option, id: option.label })),
+        );
+      }
+      return () =>
+        h(AnnotationCanvas, {
+          ...state,
+          toolLabels,
+          onTransform: transform,
+          onCreate: create,
+          onSelect: select,
+          onSliceStep: sliceStep,
+          onShowLabelsChange: (value: boolean) => {
+            state.showLabels = value;
+          },
+          onOnlySelectedChange: (value: boolean) => {
+            state.displaySettings = {
+              ...(state.displaySettings ?? createAnnotationDisplaySettings()),
+              onlySelected: value,
+            };
+          },
+          onShowAnnotationsChange: (value: boolean) => {
+            state.displaySettings = {
+              ...(state.displaySettings ?? createAnnotationDisplaySettings()),
+              showAnnotations: value,
+            };
+          },
+        });
+    },
   });
   app.use(i18n).mount(container);
   mountedApps.push(() => app.unmount());
@@ -155,6 +168,54 @@ function mountEditable() {
 }
 
 describe("AnnotationCanvas", () => {
+  it("车道线工具按图元筛选标签和色板，所选标签用于创建对象", async () => {
+    const { container, state, stage, pointer, create } =
+      mountEditable(LANE_LINE_LABELS);
+    for (const tool of ["line", "polygon", "rectangle"] as const) {
+      state.tool = tool;
+      await nextTick();
+      const panel = container.querySelector('[role="dialog"]')!;
+      expect(
+        panel.querySelector(".ant-select-selection-item")?.textContent,
+      ).toBe(LANE_LINE_LABELS[tool][0].label);
+      panel
+        .querySelector(".ant-select-selector")!
+        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      await nextTick();
+      const options = [...panel.querySelectorAll(".ant-select-item-option")];
+      expect(options.map((option) => option.textContent?.trim())).toEqual(
+        LANE_LINE_LABELS[tool].map(({ label }) => label),
+      );
+      const lastOption = LANE_LINE_LABELS[tool].at(-1)!;
+      const lastItem = options.at(-1)!;
+      const swatch = lastItem.querySelector<HTMLElement>(".atp-dot")!;
+      const expectedSwatch = document.createElement("span");
+      expectedSwatch.style.backgroundColor = lastOption.color;
+      expect(swatch.style.backgroundColor).toBe(
+        expectedSwatch.style.backgroundColor,
+      );
+      (lastItem as HTMLElement).click();
+      await nextTick();
+      pointer(stage, "pointerdown", 70, 40);
+      if (tool === "rectangle") {
+        pointer(stage, "pointermove", 110, 70);
+        pointer(stage, "pointerup", 110, 70);
+      } else {
+        pointer(stage, "pointerdown", 110, 40);
+        if (tool === "polygon") pointer(stage, "pointerdown", 90, 60);
+        container
+          .querySelector("section")!
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+          );
+      }
+      expect(create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ label: lastOption.label, shape: tool }),
+      );
+    }
+    expect(create).toHaveBeenCalledTimes(3);
+  });
+
   it("医疗画布显示相同的六个按钮，按钮缩放与滚轮切层可独立使用", async () => {
     const { container, state, viewport, stage, sliceStep } = mountEditable();
     state.showViewControls = true;
@@ -185,6 +246,85 @@ describe("AnnotationCanvas", () => {
     expect(state.results[0]!.visible).toBe(true);
   });
 
+  it("按钮和滚轮的缩放步进随当前倍率增大，反向操作恢复原倍率", async () => {
+    const { container, state, viewport, stage } = mountEditable();
+    state.showViewControls = true;
+    await nextTick();
+    const [zoomIn, zoomOut] = container.querySelectorAll<HTMLButtonElement>(
+      ".ac-view-controls button",
+    );
+    const getZoom = () =>
+      Number(viewport.style.transform.match(/scale\(([^)]+)\)/)?.[1]);
+    zoomIn!.click();
+    await nextTick();
+    expect(getZoom()).toBeCloseTo(1.1);
+    stage.dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }));
+    await nextTick();
+    expect(getZoom()).toBeCloseTo(1.21);
+    stage.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
+    await nextTick();
+    expect(getZoom()).toBeCloseTo(1.1);
+    zoomOut!.click();
+    await nextTick();
+    expect(getZoom()).toBeCloseTo(1);
+  });
+
+  it("平移后滚轮仍锚定指针下的图像点，到达缩放边界后不再移动", async () => {
+    const { state, viewport, stage, pointer } = mountEditable();
+    state.wheelZoomAtPointer = true;
+    await nextTick();
+    pointer(stage, "pointerdown", 90, 50, 2);
+    pointer(stage, "pointermove", 110, 60, 2);
+    pointer(stage, "pointerup", 110, 60, 2);
+    await nextTick();
+
+    const clientX = 220;
+    const clientY = 65;
+    const getView = () => {
+      const [x, y, zoom] = viewport.style.transform
+        .match(/-?[\d.]+/g)!
+        .map(Number);
+      return { x: x!, y: y!, zoom: zoom! };
+    };
+    vi.mocked(viewport.getBoundingClientRect).mockImplementation(() => {
+      const { x, y, zoom } = getView();
+      return new DOMRect(
+        150 + x - 100 * zoom,
+        80 + y - 50 * zoom,
+        200 * zoom,
+        100 * zoom,
+      );
+    });
+    const wheel = async (deltaY: number) => {
+      stage.dispatchEvent(
+        new WheelEvent("wheel", { clientX, clientY, deltaY }),
+      );
+      await nextTick();
+    };
+    const getPoint = () => {
+      const rect = viewport.getBoundingClientRect();
+      return [
+        (clientX - rect.left) / rect.width,
+        (clientY - rect.top) / rect.height,
+      ];
+    };
+    const [expectedX, expectedY] = getPoint();
+    for (const [deltaY, expectedZoom] of [
+      [-100, 1.1],
+      [100, 1],
+      [-10000, 20],
+      [-100, 20],
+      [10000, 0.1],
+      [100, 0.1],
+    ]) {
+      await wheel(deltaY!);
+      expect(getView().zoom).toBeCloseTo(expectedZoom!);
+      const [x, y] = getPoint();
+      expect(x).toBeCloseTo(expectedX!);
+      expect(y).toBeCloseTo(expectedY!);
+    }
+  });
+
   it("视图按钮缩放有边界，自适应复位，且不会创建或选择对象", async () => {
     const { container, state, viewport, create, select, stage, pointer } =
       mountEditable();
@@ -194,17 +334,17 @@ describe("AnnotationCanvas", () => {
       ".ac-view-controls button",
     );
     const [zoomIn, zoomOut, fit] = buttons;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 100; i++) {
       zoomIn.click();
       await nextTick();
     }
-    expect(viewport.style.transform).toContain("scale(3)");
+    expect(viewport.style.transform).toContain("scale(20)");
     expect(zoomIn.disabled).toBe(true);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 100; i++) {
       zoomOut.click();
       await nextTick();
     }
-    expect(viewport.style.transform).toContain("scale(0.5)");
+    expect(viewport.style.transform).toContain("scale(0.1)");
     expect(zoomOut.disabled).toBe(true);
     pointer(stage, "pointerdown", 90, 50, 2);
     pointer(stage, "pointermove", 110, 70, 2);
@@ -1116,10 +1256,10 @@ describe("AnnotationCanvas", () => {
     expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1)");
     pointer(stage, "pointermove", 90, -99999, 2);
     await nextTick();
-    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(3)");
+    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(20)");
     pointer(stage, "pointermove", 90, 99999, 2);
     await nextTick();
-    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(0.5)");
+    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(0.1)");
     for (const end of [
       "pointercancel",
       "lostpointercapture",
@@ -1133,7 +1273,7 @@ describe("AnnotationCanvas", () => {
       await nextTick();
       pointer(stage, "pointermove", 90, -100, 2);
       await nextTick();
-      expect(viewport.style.transform).toBe("translate(0px, 0px) scale(0.5)");
+      expect(viewport.style.transform).toBe("translate(0px, 0px) scale(0.1)");
       state.tool = "move";
       await nextTick();
     }
@@ -1375,22 +1515,25 @@ describe("AnnotationCanvas", () => {
 
   it("右键双击和医疗导航不复位，连续左键双击可重复复位", async () => {
     const { viewport, stage, state } = mountEditable();
+    const initialTransform = viewport.style.transform;
     stage.dispatchEvent(
       new WheelEvent("wheel", { bubbles: true, deltaY: -500 }),
     );
     await nextTick();
+    const zoomedTransform = viewport.style.transform;
+    expect(zoomedTransform).not.toBe(initialTransform);
     stage.dispatchEvent(
       new MouseEvent("dblclick", { bubbles: true, button: 2 }),
     );
     await nextTick();
-    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1.5)");
+    expect(viewport.style.transform).toBe(zoomedTransform);
     state.medicalNavigation = true;
     await nextTick();
     stage.dispatchEvent(
       new MouseEvent("dblclick", { bubbles: true, button: 0 }),
     );
     await nextTick();
-    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1.5)");
+    expect(viewport.style.transform).toBe(zoomedTransform);
     state.medicalNavigation = false;
     await nextTick();
     for (let count = 0; count < 2; count++) {

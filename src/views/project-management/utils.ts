@@ -36,7 +36,7 @@ export function fromProjectDetail(
     ) ??
     PROJECT_TYPE_CATEGORIES.find(
       (item) =>
-        item.value === detail.dataType?.toLowerCase().replaceAll("_", "-"),
+        item.value === detail.dataType?.toLowerCase().replace(/_/g, "-"),
     );
   return {
     basic: {

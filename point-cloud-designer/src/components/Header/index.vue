@@ -39,56 +39,20 @@
             />
         </div>
         <div class="iaw-header-tools">
-            <template v-if="!isQcMode">
-                <HeaderActionIcon
-                    :title="$$('btn-undo')"
-                    :disabled="blocking || !canUndo"
-                    @click="onUndo"
-                >
-                    <template #icon><UndoOutlined /></template>
-                </HeaderActionIcon>
-                <HeaderActionIcon
-                    :title="$$('btn-redo')"
-                    :disabled="blocking || !canRedo"
-                    @click="onRedo"
-                >
-                    <template #icon><RedoOutlined /></template>
-                </HeaderActionIcon>
-                <HeaderActionIcon
-                    :title="$$('btn-save')"
-                    :disabled="blocking || !currentFrame"
-                    :loading="bsState.saving"
-                    @click="onSave"
-                >
-                    <template #icon><SaveOutlined /></template>
-                </HeaderActionIcon>
-                <HeaderActionIcon
-                    :title="$$('btn-commit')"
-                    :disabled="blocking || !currentFrame"
-                    :loading="bsState.submitting"
-                    @click="onCommitSample"
-                >
-                    <template #icon><SendOutlined /></template>
-                </HeaderActionIcon>
-            </template>
-            <template v-else>
-                <HeaderActionIcon
-                    :title="qc$('reject')"
-                    :aria-label="qc$('reject')"
-                    :disabled="blocking || qcBusy || !currentFrame"
-                    @click="handleReject"
-                >
-                    <template #icon><RollbackOutlined /></template>
-                </HeaderActionIcon>
-                <HeaderActionIcon
-                    :title="qc$('approve')"
-                    :aria-label="qc$('approve')"
-                    :disabled="blocking || qcBusy || !currentFrame"
-                    @click="handleReviewSubmit"
-                >
-                    <template #icon><CheckCircleOutlined /></template>
-                </HeaderActionIcon>
-            </template>
+            <SampleWorkflowActions
+              :review-mode="isQcMode"
+              :completion="{ submitted: bsState.sampleSubmitted, reviewDecision: bsState.sampleReviewDecision }"
+              :disabled="blocking || qcBusy || !currentFrame"
+              :can-undo="canUndo"
+              :can-redo="canRedo"
+              @undo="onUndo"
+              @redo="onRedo"
+              @save="onSave"
+              @submit="onCommitSample"
+              @edit="editSample"
+              @reject="handleReject"
+              @pass="handleReviewSubmit"
+            />
             <HeaderActionIcon utility :title="$$('btn-shortcut')" :disabled="blocking" @click="onHelp">
                 <template #icon><QuestionCircleOutlined /></template>
             </HeaderActionIcon>
@@ -132,13 +96,9 @@
         FullscreenExitOutlined,
         FullscreenOutlined,
         QuestionCircleOutlined,
-        RedoOutlined,
-        SaveOutlined,
-        SendOutlined,
-        UndoOutlined,
-        RollbackOutlined,
-        CheckCircleOutlined,
     } from '@ant-design/icons-vue';
+    import SampleWorkflowActions from '@/components/annotation/SampleWorkflowActions.vue';
+    import { isSampleComplete } from '@/components/annotation/sampleWorkflow';
     import { useInjectEditor } from '../../state';
     import useHeader from './useHeader';
     import useFlow from '../../hook/useFlow';
@@ -149,6 +109,7 @@
     import HeaderStatusPill from './components/HeaderStatusPill.vue';
     import useQcComments from '../Qc/useQcComments';
     import * as qcLocale from '../Qc/lang';
+    import { advancePendingClip, updateSampleProgress } from '../../common/switchDemoClip';
 
     let {
         $$,
@@ -184,6 +145,22 @@
     const { isQcMode, busy: qcBusy, clipId, finishReview } = useQcComments();
     const qc$ = editor.bindLocale(qcLocale);
     const rejectVisible = ref(false);
+    const completed = computed(() => isSampleComplete(isQcMode.value, {
+        submitted: bsState.sampleSubmitted,
+        reviewDecision: bsState.sampleReviewDecision,
+    }));
+
+    async function editSample() {
+        if (blocking.value || qcBusy.value || !completed.value) return;
+        bsState.submitting = true;
+        try {
+            await updateSampleProgress(editor, isQcMode.value ? { reviewDecision: null } : { submitted: false });
+        } catch (error) {
+            editor.handleErr(error, '编辑失败');
+        } finally {
+            bsState.submitting = false;
+        }
+    }
 
     /** 驳回前仅二次确认，忙碌期间不重复打开。 */
     function handleReject() {
@@ -201,13 +178,18 @@
         if (await finishReview('reject')) {
             rejectVisible.value = false;
             editor.showMsg('warning', qc$('rejected'));
+            await advancePendingClip(editor, true);
         }
     }
 
     /** 提交当前审核结论，保留当前样本并将本轮批注归入历史。 */
     async function handleReviewSubmit() {
+        if (blocking.value || qcBusy.value || completed.value) return;
         if (!(await guardPointCloudSubmission(editor))) return;
-        if (await finishReview('pass')) editor.showMsg('success', qc$('passed'));
+        if (await finishReview('pass')) {
+            editor.showMsg('success', qc$('passed'));
+            await advancePendingClip(editor, true);
+        }
     }
 
     // 切换样本或退出质检模式时关闭未确认弹窗。

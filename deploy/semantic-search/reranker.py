@@ -36,6 +36,9 @@ def validate_reranker(config):
         raise ValueError('重排模型配置无效')
     if not all(isinstance(config.get(key, ''), str) for key in ('endpoint', 'model')):
         raise ValueError('重排服务地址和模型必须为文字')
+    # An enabled bridge uses its installed model when the draft has no display name.
+    if config['enabled'] and not config.get('model'):
+        config = {**config, 'model': MODEL}
     # Disabled drafts may be empty; enabled destinations must match the installed bridge.
     if config['enabled'] and (config.get('endpoint', '').rstrip('/') != ENDPOINT or config.get('model') != MODEL):
         raise ValueError('请输入本项目已部署的重排服务地址和模型')

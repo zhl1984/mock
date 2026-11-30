@@ -63,7 +63,7 @@ def create_app(service):
             raise ValueError('请输入本项目已部署的存储地址和桶名称')
         valid_prefix(connection.get('prefix',''))
     @app.get(PREFIX+'/state')
-    def state(): return ok(service.repo.state())
+    def state(): return ok({**service.repo.state(), 'capabilities': {'storageSettingsManaged': True}})
     @app.get(PREFIX+'/health')
     def health(): return ok({'ok':service.encoder.state=='ready','modelState':service.encoder.state,'dimension':service.dimension,'service':'annotation-platform'})
     @app.post(PREFIX+'/test/vector')
@@ -82,7 +82,7 @@ def create_app(service):
     @app.post(PREFIX+'/test/generation')
     async def test_generation(request:Request):
         """Probe only the installed model and return its actual generation result status."""
-        config=validate_generation({**(await body(request)), 'enabled':True})
+        config=validate_generation({**(await body(request)), 'enabled':True, 'model':''})
         from starlette.concurrency import run_in_threadpool
         start=time.monotonic()
         result=await run_in_threadpool(service.recommender.generator.test,config)
@@ -98,7 +98,7 @@ def create_app(service):
     @app.post(PREFIX+'/test/reranker')
     async def test_reranker(request:Request):
         """A real image-text probe validates scoring instead of only checking connectivity."""
-        config=validate_reranker({**(await body(request)), 'enabled':True})
+        config=validate_reranker({**(await body(request)), 'enabled':True, 'model':''})
         from starlette.concurrency import run_in_threadpool
         start=time.monotonic()
         result=await run_in_threadpool(reranker.client.test,config)
@@ -112,10 +112,17 @@ def create_app(service):
     async def settings(request:Request):
         value=await body(request)
         if value.get('endpoint','').rstrip('/')!=PUBLIC_ROOT: raise ValueError('服务地址与已部署服务不一致')
-        if value.get('model')!=service.repo.state()['settings']['model']: raise ValueError('模型版本由已部署服务确定，不能通过修改名称升级')
+        installed_model = service.repo.state()['settings']['model']
+        if value.get('model', '') not in ('', installed_model): raise ValueError('模型版本由已部署服务确定，不能通过修改名称升级')
+        value['model'] = installed_model
+        if 'vectorEnabled' in value and type(value['vectorEnabled']) is not bool:
+            raise ValueError('图文向量开关无效')
+        if 'suppress' in value and type(value['suppress']) is not bool:
+            raise ValueError('相似度去重开关无效')
+        if 'rerankLimit' in value and (type(value['rerankLimit']) is not int or value['rerankLimit'] not in (20, 50, 100)):
+            raise ValueError('重排召回数量无效')
         if not isinstance(value.get('historyDays'),int) or not 1<=value['historyDays']<=3650 or not 0<=value.get('threshold',-1)<=1:
             raise ValueError('门槛或历史保留期无效')
-        for conn in value.get('connections',[]): check_storage(conn)
         # Older clients preserve the installed generation config instead of erasing it.
         value['generation']=validate_generation(value.get('generation',service.repo.state()['settings'].get('generation',generation_defaults())))
         # An older page must not erase backend-only reranker configuration when saving.
@@ -126,7 +133,15 @@ def create_app(service):
         if isinstance(submitted, dict) and 'scenePrompts' not in submitted and 'scenePrompts' in existing:
             submitted = {**submitted, 'scenePrompts': existing['scenePrompts']}
         value['multimodal'] = validate_multimodal(submitted)
-        service.repo.change(lambda s:s.update(settings=value))
+        def save_model_settings(state):
+            """Preserve backend storage atomically, including edits made while validation ran."""
+            value['connections'] = state['settings'].get('connections', [])
+            # Older clients omit this field; keep the current toggle in that case.
+            value.setdefault('vectorEnabled', state['settings'].get('vectorEnabled', True))
+            value.setdefault('suppress', state['settings'].get('suppress', False))
+            value.setdefault('rerankLimit', state['settings'].get('rerankLimit', 50))
+            state['settings'] = value
+        service.repo.change(save_model_settings)
         return ok()
     @app.get(PREFIX+'/multimodal')
     def multimodal_info():
@@ -146,7 +161,7 @@ def create_app(service):
     @app.post(PREFIX+'/test/multimodal')
     async def test_multimodal(request:Request):
         """Test the submitted draft with a real image; it need not be saved first."""
-        config=validate_multimodal({**(await body(request)), 'enabled':True})
+        config=validate_multimodal({**(await body(request)), 'enabled':True, 'model':''})
         from starlette.concurrency import run_in_threadpool
         start=time.monotonic()
         result=await run_in_threadpool(multimodal.test,config)
@@ -244,7 +259,9 @@ def create_app(service):
         """Start only this user's selected original hits; no model inference blocks the request."""
         from starlette.concurrency import run_in_threadpool
         value=await body(request)
-        return ok(await run_in_threadpool(tasks.start,search_id,value.get('userId'),value.get('sampleIds'),value.get('threshold')))
+        return ok(await run_in_threadpool(tasks.start, search_id, value.get('userId'),
+                                         value.get('sampleIds'), value.get('threshold'),
+                                         value.get('annotationPrompt'), 'annotationPrompt' not in value))
     @app.get(PREFIX+'/rerank-tasks/{task_id}')
     def rerank_task(task_id:str,userId:str):
         """Poll durable, genuine per-image progress after ownership validation."""

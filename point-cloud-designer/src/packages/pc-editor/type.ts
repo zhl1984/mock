@@ -263,6 +263,7 @@ export interface IConfig {
     // type: string;
     pointSize: number;
     heightRange: [number, number];
+    showRoi: boolean;
     groundEnable: boolean;
     // setting
     pointColorMode: ColorModeEnum;

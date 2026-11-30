@@ -1,0 +1,1134 @@
+{
+  "results": [
+    {
+      "id": "design:920011:9200100:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200100",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200100",
+        "name": "万达金街南区东门摄像机_20261008183054.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-1.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [30, 180, 365, 485],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "固定摄像机斜向俯视的城市道路画面。近景为铺装人行区域，可见多名行人及停放、通行的电动两轮车；靠近道路处设置黄色立柱和路侧护栏。画面左上方可见一辆深色汽车，远处道路上还有车辆，背景为沿街建筑与店铺。路面可见区域较干燥；天空未进入画面，天气及远处交通信号状态无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [30, 180, 365, 485],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "固定摄像机斜向俯视的城市道路画面。近景为铺装人行区域，可见多名行人及停放、通行的电动两轮车；靠近道路处设置黄色立柱和路侧护栏。画面左上方可见一辆深色汽车，远处道路上还有车辆，背景为沿街建筑与店铺。路面可见区域较干燥；天空未进入画面，天气及远处交通信号状态无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [30, 180, 365, 485],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "固定摄像机斜向俯视的城市道路画面。近景为铺装人行区域，可见多名行人及停放、通行的电动两轮车；靠近道路处设置黄色立柱和路侧护栏。画面左上方可见一辆深色汽车，远处道路上还有车辆，背景为沿街建筑与店铺。路面可见区域较干燥；天空未进入画面，天气及远处交通信号状态无法确认。",
+        "history": []
+      }
+    },
+    {
+      "id": "design:920011:9200101:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200101",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200101",
+        "name": "中华四巷兴海路21号院门口照北_20261008183059.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-2.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [512, 432, 1152, 864],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。",
+        "history": []
+      }
+    },
+    {
+      "id": "design:920011:9200102:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200102",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200102",
+        "name": "兴海路涂家卤肉店门口照西_20261008182956.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-3.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [512, 432, 1152, 864],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。",
+        "history": []
+      }
+    },
+    {
+      "id": "design:920011:9200103:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200103",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200103",
+        "name": "文汇路小学对面2_20261008182946.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-4.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [512, 432, 1152, 864],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。",
+        "history": []
+      }
+    },
+    {
+      "id": "design:920011:9200104:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200104",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200104",
+        "name": "海晏路10号院门口照东_20261008183125.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-5.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [512, 432, 1152, 864],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。",
+        "history": []
+      }
+    },
+    {
+      "id": "design:920011:9200105:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200105",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200105",
+        "name": "万达地下通道1_20261008183205.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-6.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [512, 432, 1152, 864],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。",
+        "history": []
+      }
+    },
+    {
+      "id": "design:920011:9200106:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200106",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200106",
+        "name": "万达地下通道西北出入口_20261008183209.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-7.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [512, 432, 1152, 864],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。",
+        "history": []
+      }
+    },
+    {
+      "id": "design:920011:9200107:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200107",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200107",
+        "name": "中华巷6号院1号楼外枪机_20261008183123.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-8.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [512, 432, 1152, 864],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。",
+        "history": []
+      }
+    },
+    {
+      "id": "design:920011:9200108:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200108",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200108",
+        "name": "五四桥2_20261008183207.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-9.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [512, 432, 1152, 864],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。",
+        "history": []
+      }
+    },
+    {
+      "id": "design:920011:9200109:llm:1",
+      "projectCode": "DESIGN-LLM",
+      "projectName": "道路图像大模型结果样例",
+      "datasetId": 920011,
+      "sampleId": "9200109",
+      "sourceType": "llm",
+      "version": 1,
+      "publishedAt": "2026-11-16T02:00:00Z",
+      "sample": {
+        "id": "9200109",
+        "name": "五四西路开放大学门口人行辅道人脸检测照西南_20261008182647.png",
+        "imageUrl": "/src/assets/image-annotation-samples/sample-10.png",
+        "imageWidth": 2560,
+        "imageHeight": 1440
+      },
+      "result": {
+        "raw": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "current": {
+          "objects": [
+            {
+              "label": "car",
+              "bbox": [512, 432, 1152, 864],
+              "score": 0.9
+            }
+          ],
+          "tags": {
+            "roadType": "普通道路",
+            "roadShape": "直路",
+            "weather": "不确定",
+            "lighting": "白天柔光",
+            "visibility": "良好",
+            "surface": "干燥",
+            "trafficDensity": "稀疏",
+            "laneMarkings": "不确定",
+            "trafficLights": "不确定",
+            "pedestrians": "是",
+            "cyclists": "是",
+            "obstacles": "否",
+            "construction": "否",
+            "riskLevel": "中",
+            "riskFactors": "行人与电动两轮车交织通行",
+            "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+            "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+            "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+          },
+          "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。"
+        },
+        "objects": [
+          {
+            "id": "object-1",
+            "label": "car",
+            "bbox": [512, 432, 1152, 864],
+            "geometry": "rectangle",
+            "score": 0.9,
+            "attributes": {
+              "score": 0.9
+            }
+          }
+        ],
+        "tags": {
+          "roadType": "普通道路",
+          "roadShape": "直路",
+          "weather": "不确定",
+          "lighting": "白天柔光",
+          "visibility": "良好",
+          "surface": "干燥",
+          "trafficDensity": "稀疏",
+          "laneMarkings": "不确定",
+          "trafficLights": "不确定",
+          "pedestrians": "是",
+          "cyclists": "是",
+          "obstacles": "否",
+          "construction": "否",
+          "riskLevel": "中",
+          "riskFactors": "行人与电动两轮车交织通行",
+          "uncertainty": "天空未进入画面，远处标志和被遮挡区域细节无法确认",
+          "drivableArea": "道路中部可通行路面，近景为铺装人行区域",
+          "sceneDescription": "城市道路监控画面，道路两侧可见沿街建筑、路侧设施及交通参与者"
+        },
+        "caption": "城市道路监控视角，画面中可见道路、路侧建筑以及车辆等交通元素。近处路面铺装和道路边界清晰，沿街设施分布于道路两侧，远处目标及被遮挡区域的细节无法确认。",
+        "history": []
+      }
+    }
+  ]
+}

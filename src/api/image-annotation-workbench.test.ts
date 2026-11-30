@@ -6,6 +6,7 @@ const images: Array<{ src: string; onload: () => void; onerror: () => void }> =
 
 beforeEach(async () => {
   vi.resetModules();
+  vi.resetAllMocks();
   images.splice(0);
   // 手动控制图片完成事件，验证加载完成前不能提前标记帧可用。
   vi.stubGlobal(

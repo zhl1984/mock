@@ -9,3 +9,6 @@ dist
 !.vscode/settings.json
 .temp
 .yarn
+
+# Platform dataset design imports may contain local files.
+/mock/data/platform-dataset-catalog-v1.json

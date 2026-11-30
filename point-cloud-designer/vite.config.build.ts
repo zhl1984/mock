@@ -91,6 +91,7 @@ export default defineConfig({
     resolve: {
         dedupe: ['vue'],
         alias: {
+            '@': path.resolve(__dirname, '../src'),
             // 子工程只需点云批注样例，不打入整个管理端的业务 mock。
             './bundled-mock-storage': path.resolve(
                 __dirname,

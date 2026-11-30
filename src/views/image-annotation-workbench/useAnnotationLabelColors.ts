@@ -23,12 +23,14 @@ interface LabelColors {
 const colorKey: InjectionKey<LabelColors> = Symbol("2d-template-label-colors");
 
 /** 工作台拥有配色会话，卸载后自然释放；不把颜色加载写进标注及撤销历史。 */
-export function provideAnnotationLabelColors() {
-  const labels = shallowRef<LabelColor[]>([]);
+export function provideAnnotationLabelColors(fixedLabels?: LabelColor[]) {
+  const labels = shallowRef<LabelColor[]>(fixedLabels ?? []);
   let requestVersion = 0;
   const state: LabelColors = {
     labels,
     async refresh() {
+      // 独立工作台的类别和颜色来自页面配置，无需读取2D项目模板。
+      if (fixedLabels) return;
       const version = ++requestVersion;
       try {
         const next = await getImageAnnotationTemplateColors();

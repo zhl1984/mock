@@ -32,7 +32,7 @@ function isImportRecord(value: unknown): value is ImportRecord {
   return (
     typeof record.key === "string" &&
     isMockStorageKey(record.key) &&
-    Object.hasOwn(record, "value") &&
+    Object.prototype.hasOwnProperty.call(record, "value") &&
     ["localStorage", "sessionStorage"].includes(String(record.source))
   );
 }
@@ -141,7 +141,10 @@ export function createMockFileApi(root: string) {
           // 仅显式提供读取快照的调用方启用冲突保护；原有PUT保持无条件保存。
           if (request.expectedData !== undefined) {
             const latest = await readJson(join(dataDirectory, filename(key)));
-            if (JSON.stringify(latest) !== JSON.stringify(request.expectedData))
+            if (
+              JSON.stringify(latest ?? null) !==
+              JSON.stringify(request.expectedData)
+            )
               return false;
           }
           await writeJson(dataDirectory, filename(key), request.data);

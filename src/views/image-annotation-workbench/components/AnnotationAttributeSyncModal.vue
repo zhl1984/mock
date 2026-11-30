@@ -70,6 +70,20 @@ watch(
   { immediate: true },
 );
 
+/** 同步帧范围数字输入，将清空后的值收窄为 null。 */
+function handleFrameChange(
+  target: "start" | "end",
+  value: string | number | null,
+): void {
+  const next = typeof value === "number" ? value : null;
+  if (target === "start") startFrame.value = next;
+  else endFrame.value = next;
+}
+/** 一键选择全序列，仍允许用户随后手工缩小范围。 */
+function handleAllFrames(): void {
+  startFrame.value = 1;
+  endFrame.value = props.totalFrames;
+}
 /** 校验通过才发出配置；由页面一次提交全部目标帧并记录撤销历史。 */
 function handleConfirm(): void {
   attempted.value = true;
@@ -142,21 +156,23 @@ function handleConfirm(): void {
         >
           <div class="ias-range">
             <a-input-number
-              v-model:value="startFrame"
+              :value="startFrame ?? undefined"
               :aria-label="t('imageAnnotationSync.startFrame')"
               :min="1"
               :max="totalFrames"
               :disabled="busy"
               :controls="false"
+              @update:value="handleFrameChange('start', $event)"
             />
             <span>{{ t("imageAnnotationSync.to") }}</span>
             <a-input-number
-              v-model:value="endFrame"
+              :value="endFrame ?? undefined"
               :aria-label="t('imageAnnotationSync.endFrame')"
               :min="1"
               :max="totalFrames"
               :disabled="busy"
               :controls="false"
+              @update:value="handleFrameChange('end', $event)"
             />
             <span>{{ t("imageAnnotationSync.frame") }}</span>
           </div>

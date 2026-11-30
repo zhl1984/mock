@@ -205,6 +205,8 @@ export async function runSearch(
   )
     throw new Error(tr("invalidQuery"));
   return mutate((state) => {
+    if (state.settings.vectorEnabled === false)
+      throw new Error(tr("vectorDisabled"));
     const datasets = state.datasets.filter((d) =>
       query.datasetIds.includes(d.id),
     );
@@ -282,8 +284,9 @@ export async function getSearchHistory(
   return state.histories.filter(
     (h) =>
       h.userId === userId &&
-      Date.parse(h.createdAt) >
-        Date.now() - state.settings.historyDays * 86400000,
+      (state.settings.vectorEnabled === false ||
+        Date.parse(h.createdAt) >
+          Date.now() - state.settings.historyDays * 86400000),
   );
 }
 /** 删除历史不清空候选来源或生成数据集。 */
@@ -457,6 +460,8 @@ export async function buildDatasetVectors(
     return;
   }
   await mutate((state) => {
+    if (state.settings.vectorEnabled === false && !complete)
+      throw new Error(tr("vectorDisabled"));
     const item = state.datasets.find((d) => d.id === id);
     if (!item) throw new Error(tr("notFound"));
     if (complete) {
@@ -525,7 +530,11 @@ export async function saveSettings(
   )
     throw new Error(tr("required"));
   await mutate((state) => {
-    state.settings = structuredClone(settings);
+    // 设计态同样保留后端存储，不允许旧表单覆盖当前连接。
+    state.settings = {
+      ...structuredClone(settings),
+      connections: state.settings.connections,
+    };
   });
 }
 /** 导出可选标注复用生成表单的规则，CSV单元格避免公式注入。 */

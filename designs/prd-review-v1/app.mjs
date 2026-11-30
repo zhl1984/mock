@@ -4,6 +4,7 @@ import {
   escapeHtml as esc,
 } from "./document.mjs";
 import {
+  assignIteration,
   readIterations,
   updateIterations,
   paintIterations,
@@ -107,6 +108,9 @@ async function write(id, content, version) {
       version,
       iteration: state.iteration,
       editSession: state.editSession,
+      ...(pendingAssignments.length
+        ? { assignUnits: pendingAssignments.map(([key]) => key) }
+        : {}),
     }),
   });
   const result = await response.json();
@@ -114,6 +118,10 @@ async function write(id, content, version) {
     throw Object.assign(new Error(result.message || "文件保存失败"), {
       status: response.status,
     });
+  // 仅清理本次已提交且未被新操作覆盖的选文记录。
+  for (const [key, token] of pendingAssignments) {
+    if (assignments.get(key) === token) assignments.delete(key);
+  }
   if (result.revisions)
     revisions[pages.find((page) => page.id === id)?.module] = result.revisions;
   return result;

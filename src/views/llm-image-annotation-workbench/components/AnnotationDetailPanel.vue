@@ -1,0 +1,784 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { CloseCircleOutlined } from "@ant-design/icons-vue";
+import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
+import type { RadioChangeEvent } from "ant-design-vue/es/radio/interface";
+import type { SelectValue } from "ant-design-vue/es/select";
+
+import type { ImageAnnotationResult } from "../types";
+import {
+  annotationObjectName,
+  isAnnotationObjectNameMissing,
+} from "../validation";
+import {
+  createDefaultAnnotationAttributes,
+  createDefaultEnvironmentAttributes,
+  createDefaultRoadAttributes,
+  environmentAttributeKeys,
+  environmentAttributeOptions,
+  helmetOptions,
+  maskOptions,
+  occlusionOptions,
+  openDoorOptions,
+  roadAttributeKeys,
+  roadAttributeOptions,
+} from "../annotationAttributes";
+import type {
+  ImageAnnotationEnvironmentKey,
+  ImageAnnotationRoadKey,
+  ImageAnnotationHelmet,
+  ImageAnnotationMask,
+  ImageAnnotationOcclusion,
+  ImageAnnotationOpenDoor,
+} from "../annotationAttributes";
+
+const props = defineProps<{
+  result: ImageAnnotationResult;
+  labelOptions: string[];
+  light?: boolean;
+  isGlobalTag?: boolean;
+  isQualityMode?: boolean;
+  showQualityCommentAction?: boolean;
+  qualityComment?: {
+    reason: string;
+    type: "must-fix" | "suggestion";
+  };
+  storageBusy?: boolean;
+  requiredObjectName?: boolean;
+  showAttributeSync?: boolean;
+  attributeSyncDisabled?: boolean;
+}>();
+
+const emit = defineEmits<{
+  dragStart: [event: PointerEvent];
+  close: [];
+  attributeSync: [];
+  qualityComment: [];
+  qualityCommentUpdate: [patch: Partial<QualityCommentDraft>];
+  qualityCommentSave: [];
+  update: [patch: Partial<ImageAnnotationResult>];
+}>();
+const { t } = useI18n();
+// 下拉挂在 body，显式传递主题，避免依赖属性卡片的祖先选择器。
+const labelDropdownClass = computed(() =>
+  props.light
+    ? "iaw-property-select-dropdown iaw-property-select-dropdown--light font-base"
+    : "iaw-property-select-dropdown font-base",
+);
+
+type QualityCommentDraft = {
+  reason: string;
+  type: "must-fix" | "suggestion";
+};
+
+// 属性选择项独立使用黑色主题，其他按钮和标签颜色不受影响。
+const optionTheme = {
+  token: {
+    colorPrimary: "#000000",
+    colorPrimaryHover: "#000000",
+    colorPrimaryActive: "#000000",
+  },
+};
+const label = ref(props.result.label);
+const occlusion = ref<ImageAnnotationOcclusion>(
+  props.result.occlusion ?? occlusionOptions[0],
+);
+const licensePlate = ref(props.result.licensePlate ?? "");
+const openDoors = ref<ImageAnnotationOpenDoor[]>([
+  ...(props.result.openDoors ?? []),
+]);
+const wearsMask = ref<ImageAnnotationMask>(
+  props.result.wearsMask ?? maskOptions[0],
+);
+const wearsHelmet = ref<ImageAnnotationHelmet>(
+  props.result.wearsHelmet ?? helmetOptions[0],
+);
+const labelName = ref(annotationObjectName(props.result));
+// 使用与异常列表及提交相同的规则，清空立即红框，撤销恢复也同步清除错误。
+const objectNameMissing = computed(
+  () =>
+    Boolean(props.requiredObjectName) &&
+    isAnnotationObjectNameMissing({
+      ...props.result,
+      labelName: labelName.value,
+    }),
+);
+const isCar = computed(() => label.value === "小轿车");
+const isPedestrian = computed(() => label.value === "行人");
+const isMotorcycle = computed(() => label.value === "摩托车");
+// 保留旧全局 ID，使已有快照和当前选中对象在更名后继续关联。
+const isEnvironment = computed(
+  () => props.isGlobalTag && props.result.id === "global-weather",
+);
+const isRoad = computed(
+  () => props.isGlobalTag && props.result.id === "global-event",
+);
+const roadFields = computed(() => {
+  const values = createDefaultRoadAttributes(props.result);
+  return roadAttributeKeys.map((key) => ({
+    key,
+    title: t(`imageAnnotationWorkbench.road.${key}.title`),
+    value: values[key],
+    options: roadAttributeOptions[key].map((value, index) => ({
+      value,
+      label: t(`imageAnnotationWorkbench.road.${key}.options.${index}`),
+    })),
+  }));
+});
+const environmentFields = computed(() => {
+  const values = createDefaultEnvironmentAttributes(props.result);
+  return environmentAttributeKeys.map((key) => ({
+    key,
+    title: t(`imageAnnotationWorkbench.environment.${key}.title`),
+    value: values[key],
+    options: environmentAttributeOptions[key].map((value, index) => ({
+      value,
+      label: t(`imageAnnotationWorkbench.environment.${key}.options.${index}`),
+    })),
+  }));
+});
+const qualityOpinion = ref("");
+const qualityCommentType = ref<QualityCommentDraft["type"]>("must-fix");
+
+/** 对象属性经切换、撤回或恢复后，同步详情表单的受控字段。 */
+watch(
+  () => props.result,
+  () => {
+    label.value = props.result.label;
+    occlusion.value = props.result.occlusion ?? occlusionOptions[0];
+    licensePlate.value = props.result.licensePlate ?? "";
+    openDoors.value = [...(props.result.openDoors ?? [])];
+    wearsMask.value = props.result.wearsMask ?? maskOptions[0];
+    wearsHelmet.value = props.result.wearsHelmet ?? helmetOptions[0];
+    labelName.value = annotationObjectName(props.result);
+  },
+  { deep: true },
+);
+
+/** 审核对象切换时同步批注草稿，避免不同对象沿用相同输入。 */
+watch(
+  () => props.qualityComment,
+  (comment) => {
+    qualityOpinion.value = comment?.reason ?? "";
+    qualityCommentType.value = comment?.type ?? "must-fix";
+  },
+  { immediate: true, deep: true },
+);
+
+/** 标签类型切换会同步更新当前标注对象的标签分组。 */
+function handleLabelChange(value: SelectValue): void {
+  if (typeof value !== "string" || props.isGlobalTag || value === label.value)
+    return;
+  const defaults = createDefaultAnnotationAttributes(value);
+  label.value = value;
+  occlusion.value = defaults.occlusion;
+  licensePlate.value = defaults.licensePlate ?? "";
+  openDoors.value = [...(defaults.openDoors ?? [])];
+  wearsMask.value = defaults.wearsMask ?? maskOptions[0];
+  wearsHelmet.value = defaults.wearsHelmet ?? helmetOptions[0];
+  emit("update", {
+    label: value,
+    ...defaults,
+    licensePlate: defaults.licensePlate,
+    openDoors: defaults.openDoors,
+    wearsMask: defaults.wearsMask,
+    wearsHelmet: defaults.wearsHelmet,
+  });
+}
+/** 保留空名称草稿以供保存和修复，2D全局对象同样允许编辑；审核模式保持只读。 */
+function handleLabelNameChange(value: string): void {
+  if (props.isQualityMode || (props.isGlobalTag && !props.requiredObjectName))
+    return;
+  labelName.value = value;
+  emit("update", { labelName: value });
+}
+/** 统一处理输入框原生 change 事件，避免在模板中写类型断言。 */
+function getInputValue(event: Event): string {
+  return (event.target as HTMLInputElement).value;
+}
+/** 统一读取复选框状态，供模板事件调用。 */
+function getCheckedValue(event: CheckboxChangeEvent): boolean {
+  return Boolean(event.target.checked);
+}
+/** 更新车牌号，并保留用户主动清空的输入。 */
+function handleLicensePlateChange(value: string): void {
+  licensePlate.value = value;
+  emit("update", { licensePlate: value });
+}
+/** 更新遮挡程度单选属性。 */
+function handleOcclusionChange(event: RadioChangeEvent): void {
+  const value = String(event.target.value);
+  if (!occlusionOptions.includes(value as ImageAnnotationOcclusion)) return;
+  occlusion.value = value as ImageAnnotationOcclusion;
+  emit("update", { occlusion: occlusion.value });
+}
+/** 环境字段独立更新；审核模式与其他全局标签均不接受属性写入。 */
+function handleEnvironmentChange(
+  key: ImageAnnotationEnvironmentKey,
+  event: RadioChangeEvent,
+): void {
+  if (!isEnvironment.value || props.isQualityMode) return;
+  const value = String(event.target.value);
+  if (!environmentAttributeOptions[key].some((option) => option === value))
+    return;
+  emit("update", { [key]: value });
+}
+/** 道路单选只更新对应字段，不影响同一样本的环境数据。 */
+function handleRoadChange(
+  key: ImageAnnotationRoadKey,
+  event: RadioChangeEvent,
+): void {
+  if (!isRoad.value || props.isQualityMode) return;
+  const value = String(event.target.value);
+  if (!roadAttributeOptions[key].some((option) => option === value)) return;
+  emit("update", { [key]: value });
+}
+/** 车道数允许留空，仅接受正整数；审核模式禁止写入。 */
+function handleLaneCountChange(value: number | string | null): void {
+  if (!isRoad.value || props.isQualityMode) return;
+  if (value === null || value === "") {
+    emit("update", { laneCount: undefined });
+    return;
+  }
+  const laneCount = Number(value);
+  if (!Number.isSafeInteger(laneCount) || laneCount < 1) return;
+  emit("update", { laneCount });
+}
+/** 更新口罩佩戴状态。 */
+function handleMaskChange(event: RadioChangeEvent): void {
+  const value = String(event.target.value);
+  if (!maskOptions.includes(value as ImageAnnotationMask)) return;
+  wearsMask.value = value as ImageAnnotationMask;
+  emit("update", { wearsMask: wearsMask.value });
+}
+/** 更新头盔佩戴状态。 */
+function handleHelmetChange(event: RadioChangeEvent): void {
+  const value = String(event.target.value);
+  if (!helmetOptions.includes(value as ImageAnnotationHelmet)) return;
+  wearsHelmet.value = value as ImageAnnotationHelmet;
+  emit("update", { wearsHelmet: wearsHelmet.value });
+}
+/** 更新车门多选状态并回传新数组，避免直接暴露内部引用。 */
+function handleDoorChange(
+  option: ImageAnnotationOpenDoor,
+  checked: boolean,
+): void {
+  const nextValues = checked
+    ? [...openDoors.value, option]
+    : openDoors.value.filter((item) => item !== option);
+  openDoors.value = nextValues;
+  emit("update", { openDoors: nextValues });
+}
+/** 更新审核批注内容并同步到工作台草稿。 */
+function handleQualityOpinionChange(value: string): void {
+  qualityOpinion.value = value;
+  emit("qualityCommentUpdate", { reason: value });
+}
+/** 更新审核意见类型并同步到工作台草稿。 */
+function handleQualityCommentTypeChange(event: RadioChangeEvent): void {
+  const value = String(event.target.value);
+  if (value !== "must-fix" && value !== "suggestion") return;
+  qualityCommentType.value = value;
+  emit("qualityCommentUpdate", { type: value });
+}
+/** 根据当前工作模式触发审核批注保存或保留旧版入口事件。 */
+function handleFooterAction(): void {
+  if (props.isQualityMode) emit("qualityCommentSave");
+  else emit("qualityComment");
+}
+/** 标题文字及空白可拖动，关闭按钮继续独立点击，不启动面板移动。 */
+function handleHeaderPointerDown(event: PointerEvent): void {
+  if (event.target instanceof Element && event.target.closest("button")) return;
+  emit("dragStart", event);
+}
+</script>
+
+<template>
+  <section
+    class="annotation-detail-panel"
+    :class="{ 'annotation-detail-panel--light': light }"
+    aria-label="对象属性"
+  >
+    <header class="adp-header" @pointerdown="handleHeaderPointerDown">
+      <div class="adp-heading">
+        <strong>对象属性</strong>
+        <button
+          v-if="showAttributeSync && !isGlobalTag && !isQualityMode"
+          type="button"
+          class="adp-sync-button"
+          :aria-label="t('imageAnnotationSync.title')"
+          :title="t('imageAnnotationSync.title')"
+          :disabled="attributeSyncDisabled || storageBusy"
+          @click="emit('attributeSync')"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M8 5h8M8 10h8M8 15h8M8 20h8M4 19C1 14 1 9 5 4M2 5l3-1 .5 3M20 5c3 5 3 10-1 15M22 19l-3 1-.5-3"
+            />
+          </svg>
+        </button>
+      </div>
+      <button
+        type="button"
+        class="adp-close-button"
+        aria-label="关闭对象属性"
+        title="关闭"
+        @click="emit('close')"
+      >
+        <CloseCircleOutlined />
+      </button>
+    </header>
+    <div class="adp-form">
+      <label class="adp-field"
+        ><span>标签</span
+        ><a-select
+          :popup-class-name="labelDropdownClass"
+          :value="props.isGlobalTag ? '全局标签' : label"
+          :disabled="props.isGlobalTag || props.isQualityMode"
+          @change="handleLabelChange"
+          ><a-select-option
+            v-for="option in labelOptions"
+            :key="option"
+            :value="option"
+            >{{ option }}</a-select-option
+          ></a-select
+        ></label
+      >
+      <label class="adp-field"
+        ><span
+          >{{ t("imageAnnotationValidation.objectName")
+          }}<span
+            v-if="requiredObjectName"
+            class="adp-required"
+            aria-hidden="true"
+          >
+            *</span
+          ></span
+        ><a-input
+          :value="labelName"
+          :disabled="
+            (props.isGlobalTag && !props.requiredObjectName) ||
+            props.isQualityMode
+          "
+          :aria-label="t('imageAnnotationValidation.objectName')"
+          :aria-required="props.requiredObjectName"
+          :aria-invalid="objectNameMissing"
+          :status="objectNameMissing ? 'error' : undefined"
+          :class="{ 'adp-name--error': objectNameMissing }"
+          @update:value="handleLabelNameChange"
+      /></label>
+      <!-- 业务页复用字段容器并提供属性内容，2D保留原有表单。 -->
+      <label v-if="$slots.attributes" class="adp-field">
+        <slot name="attributes" :result="props.result" />
+      </label>
+      <a-config-provider v-else :theme="optionTheme">
+        <template v-if="isEnvironment">
+          <fieldset
+            v-for="field in environmentFields"
+            :key="field.key"
+            class="adp-fieldset"
+          >
+            <legend>{{ field.title }}</legend>
+            <a-radio-group
+              :value="field.value"
+              :disabled="props.isQualityMode"
+              @change="handleEnvironmentChange(field.key, $event)"
+            >
+              <a-radio
+                v-for="option in field.options"
+                :key="option.value"
+                class="adp-option font-xs"
+                :value="option.value"
+                >{{ option.label }}</a-radio
+              >
+            </a-radio-group>
+          </fieldset>
+        </template>
+        <template v-if="isRoad">
+          <template v-for="field in roadFields" :key="field.key">
+            <label v-if="field.key === 'intersectionType'" class="adp-field">
+              <span>{{ t("imageAnnotationWorkbench.road.laneCount") }}</span>
+              <a-input-number
+                :value="props.result.laneCount"
+                :min="1"
+                :precision="0"
+                :disabled="props.isQualityMode"
+                @change="handleLaneCountChange"
+              />
+            </label>
+            <fieldset class="adp-fieldset">
+              <legend>{{ field.title }}</legend>
+              <a-radio-group
+                :value="field.value"
+                :disabled="props.isQualityMode"
+                @change="handleRoadChange(field.key, $event)"
+              >
+                <a-radio
+                  v-for="option in field.options"
+                  :key="option.value"
+                  class="adp-option font-xs"
+                  :value="option.value"
+                  >{{ option.label }}</a-radio
+                >
+              </a-radio-group>
+            </fieldset>
+          </template>
+        </template>
+        <template v-if="!props.isGlobalTag">
+          <fieldset class="adp-fieldset">
+            <legend>遮挡程度</legend>
+            <a-radio-group
+              :value="occlusion"
+              :disabled="props.isQualityMode"
+              @change="handleOcclusionChange"
+            >
+              <a-radio
+                v-for="option in occlusionOptions"
+                :key="option"
+                class="adp-option font-xs"
+                :value="option"
+                >{{ option }}</a-radio
+              >
+            </a-radio-group>
+          </fieldset>
+          <template v-if="isCar">
+            <label class="adp-field">
+              <span>车牌号</span>
+              <a-input
+                :value="licensePlate"
+                :disabled="props.isQualityMode"
+                @change="handleLicensePlateChange(getInputValue($event))"
+              />
+            </label>
+            <fieldset class="adp-fieldset">
+              <legend>车门打开状态</legend>
+              <a-checkbox
+                v-for="option in openDoorOptions"
+                :key="option"
+                class="adp-option font-xs"
+                :checked="openDoors.includes(option)"
+                :disabled="props.isQualityMode"
+                @change="handleDoorChange(option, getCheckedValue($event))"
+                >{{ option }}</a-checkbox
+              >
+            </fieldset>
+          </template>
+          <fieldset v-if="isPedestrian" class="adp-fieldset">
+            <legend>是否佩戴口罩</legend>
+            <a-radio-group
+              :value="wearsMask"
+              :disabled="props.isQualityMode"
+              @change="handleMaskChange"
+            >
+              <a-radio
+                v-for="option in maskOptions"
+                :key="option"
+                class="adp-option font-xs"
+                :value="option"
+                >{{ option }}</a-radio
+              >
+            </a-radio-group>
+          </fieldset>
+          <fieldset v-if="isMotorcycle" class="adp-fieldset">
+            <legend>是否佩戴头盔</legend>
+            <a-radio-group
+              :value="wearsHelmet"
+              :disabled="props.isQualityMode"
+              @change="handleHelmetChange"
+            >
+              <a-radio
+                v-for="option in helmetOptions"
+                :key="option"
+                class="adp-option font-xs"
+                :value="option"
+                >{{ option }}</a-radio
+              >
+            </a-radio-group>
+          </fieldset>
+        </template>
+      </a-config-provider>
+    </div>
+    <div v-if="props.isQualityMode" class="adp-quality-comment-section">
+      <div class="adp-quality-comment-divider" aria-hidden="true" />
+      <header class="adp-quality-comment-header">
+        <strong>对象批注</strong>
+      </header>
+      <div class="adp-form">
+        <label class="adp-field">
+          <span>批注内容</span>
+          <a-textarea
+            :value="qualityOpinion"
+            :rows="1"
+            placeholder="请输入批注内容"
+            @update:value="handleQualityOpinionChange"
+          />
+        </label>
+        <fieldset class="adp-fieldset">
+          <legend>批注类型</legend>
+          <a-radio-group
+            :value="qualityCommentType"
+            @change="handleQualityCommentTypeChange"
+          >
+            <a-radio value="must-fix" class="adp-option font-xs"
+              >必须修改</a-radio
+            >
+            <a-radio value="suggestion" class="adp-option font-xs"
+              >建议修改</a-radio
+            >
+          </a-radio-group>
+        </fieldset>
+      </div>
+    </div>
+    <footer v-if="showQualityCommentAction" class="adp-footer">
+      <button
+        type="button"
+        class="adp-quality-comment-button"
+        :disabled="props.storageBusy"
+        @click="handleFooterAction"
+      >
+        {{ props.isQualityMode ? "保存" : "审核批注" }}
+      </button>
+    </footer>
+  </section>
+</template>
+
+<style lang="less">
+// body 浮层仅以专属类限定，避免改变工具栏或管理端的其他下拉菜单。
+.iaw-property-select-dropdown.ant-select-dropdown {
+  --adp-menu-bg: #111c2d;
+  --adp-menu-border: #2a405d;
+  --adp-menu-text: #dce6f5;
+  --adp-menu-hover: #14243a;
+  --adp-menu-selected: #12345a;
+  --adp-menu-selected-text: #69b1ff;
+  padding: 4px;
+  border: 1px solid var(--adp-menu-border);
+  border-radius: 8px;
+  background: var(--adp-menu-bg);
+  font-family: Avenir, Helvetica, Arial, sans-serif;
+
+  &.iaw-property-select-dropdown--light {
+    --adp-menu-bg: #fff;
+    --adp-menu-border: #d9d9d9;
+    --adp-menu-text: #1f1f1f;
+    --adp-menu-hover: #f5f5f5;
+    --adp-menu-selected: #e6f4ff;
+    --adp-menu-selected-text: #1677ff;
+  }
+
+  .ant-select-item {
+    min-height: 32px;
+    padding: 5px 12px;
+    border-radius: 4px;
+    color: var(--adp-menu-text);
+    font-size: inherit;
+    line-height: 22px;
+  }
+  .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+    background: var(--adp-menu-hover);
+  }
+  .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+    background: var(--adp-menu-selected);
+    color: var(--adp-menu-selected-text);
+    font-weight: 600;
+  }
+}
+</style>
+
+<style scoped lang="less">
+/* 浅色共用皮肤对输入框边框有important规则，必填错误需要更具体的选择器覆盖。 */
+.annotation-detail-panel .adp-form :deep(.ant-input.adp-name--error) {
+  border-color: var(--dm-error, #ff4d4f) !important;
+}
+.adp-required {
+  color: var(--dm-error, #ff4d4f);
+}
+.annotation-detail-panel {
+  box-sizing: border-box;
+  display: flex;
+  width: 330px;
+  height: auto;
+  max-height: 100%;
+  flex: 0 0 330px;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+  border: 1px solid var(--iaw-card-border, #20314a);
+  border-radius: var(--iaw-card-radius, 8px);
+  background: var(--iaw-card-bg, #0b1220);
+  color: var(--iaw-text, #dce6f5);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+}
+.adp-header {
+  display: flex;
+  height: 55px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--iaw-card-border, #20314a);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.adp-header strong {
+  font-size: 16px;
+}
+.adp-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* 同步按钮显式接收组件主题，不依赖旧浅色皮肤逐个覆盖新增按钮。 */
+.annotation-detail-panel--light {
+  --adp-sync-color: var(--iaw-light-text-secondary, #595959);
+  --adp-sync-border: var(--dm-border, #d9d9d9);
+}
+.adp-sync-button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--adp-sync-border, var(--iaw-control-border, #2a405d));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--adp-sync-color, var(--iaw-text, #dce6f5));
+  cursor: pointer;
+}
+.adp-sync-button:hover:not(:disabled) {
+  color: #1677ff;
+  border-color: #1677ff;
+}
+.adp-sync-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.adp-close-button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--iaw-text-muted, #8798b1);
+  cursor: pointer;
+  font-size: 18px;
+}
+.adp-close-button:hover {
+  color: var(--iaw-text-hover, #eef4ff);
+}
+.adp-form {
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  padding: 16px;
+  // 隐藏滚动条但保留原生滚动和控件聚焦时的自动滚入。
+  scrollbar-width: none;
+}
+.adp-form::-webkit-scrollbar {
+  display: none;
+}
+.adp-quality-comment-divider {
+  height: 1px;
+  margin: 0 0 14px;
+  background: var(--iaw-control-border, #2a405d);
+}
+.adp-quality-comment-header {
+  padding: 0 16px;
+  color: inherit;
+}
+.adp-quality-comment-header strong {
+  font-size: 16px;
+}
+.adp-quality-comment-section .adp-form {
+  padding-top: 16px;
+  padding-bottom: 0;
+}
+.annotation-detail-panel > .adp-form:first-of-type {
+  padding-bottom: 0;
+}
+.adp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 16px;
+  color: var(--iaw-text-secondary, #b7c4d7);
+  font-size: 12px;
+}
+.adp-field > :deep(span),
+.adp-fieldset legend {
+  font-size: 14px;
+}
+.adp-field :deep(.ant-input),
+.adp-field :deep(.ant-input-number),
+.adp-field :deep(.ant-input-number-input),
+.adp-field :deep(.ant-select-selector) {
+  border-color: var(--iaw-control-border, #2a405d) !important;
+  background: var(--iaw-input-bg, #111c2d) !important;
+  color: var(--iaw-text, #dce6f5) !important;
+  font-size: 13px;
+}
+.adp-field :deep(.ant-input-number) {
+  width: 100%;
+}
+.adp-field :deep(.ant-input) {
+  height: 34px;
+}
+.adp-field :deep(textarea.ant-input) {
+  height: auto;
+  min-height: 34px;
+  resize: vertical;
+}
+.adp-fieldset {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  color: var(--iaw-text-secondary, #b7c4d7);
+  font-size: 12px;
+}
+.adp-fieldset legend {
+  margin-bottom: 8px;
+}
+.adp-option {
+  margin: 0 14px 8px 0;
+  color: var(--iaw-text-secondary, #b7c4d7);
+  font-size: 13px;
+}
+.adp-option :deep(.ant-radio-wrapper),
+.adp-option :deep(.ant-checkbox-wrapper) {
+  font-size: 13px;
+}
+.adp-footer {
+  flex-shrink: 0;
+  padding: 14px 16px;
+  border-top: 1px solid var(--iaw-card-border, #20314a);
+  background: var(--iaw-card-bg, #0b1220);
+}
+.adp-quality-comment-button {
+  width: 100%;
+  height: 34px;
+  border: 1px solid var(--dm-primary);
+  border-radius: 4px;
+  background: var(--dm-primary);
+  color: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.adp-quality-comment-button:hover {
+  border-color: var(--dm-primary-hover);
+  background: var(--dm-primary-hover);
+}
+</style>

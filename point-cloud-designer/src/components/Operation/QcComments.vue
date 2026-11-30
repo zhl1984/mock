@@ -7,7 +7,7 @@
             @close="emit('close')"
             ><template #before-actions
                 ><button
-                    v-if="isQcMode"
+                    v-if="reviewEditable"
                     class="arp-sample-comment"
                     type="button"
                     :title="qc$('sample')"
@@ -119,7 +119,7 @@
     const commentModalVisible = ref(false);
     const objectRevision = ref(0);
     const {
-        isQcMode,
+        reviewEditable,
         clipId,
         comments,
         historyComments,
@@ -185,10 +185,10 @@
             keyword.value,
         ).map((card) => ({
             ...card,
-            isReviewing: isQcMode.value && card.id === activeReviewId.value,
+            isReviewing: reviewEditable.value && card.id === activeReviewId.value,
         }));
         // 尚未保存首条批注时也显示当前审核卡片，与2D保持一致。
-        if (isQcMode.value && !keyword.value.trim() && !cards.some((card) => card.isReviewing))
+        if (reviewEditable.value && !keyword.value.trim() && !cards.some((card) => card.isReviewing))
             cards.unshift({
                 id: 'reviewing',
                 createdAt: '',
@@ -231,7 +231,7 @@
 
     /** 仅在质检模式调用异步删除，失败不改变当前卡片。 */
     async function deleteComment(commentId: string) {
-        if (isQcMode.value) await removeComment(commentId);
+        if (reviewEditable.value) await removeComment(commentId);
     }
 
     /** 先加载批注对应帧，再选中真实轨迹并回显该条批注。 */
@@ -240,7 +240,7 @@
         if (comment.scope === 'clip') {
             selectedCommentId.value = comment.id;
             // 历史样本批注只读，不允许将历史内容带入当前轮次。
-            if (isQcMode.value && comment.reviewId === activeReviewId.value) openSampleComment();
+            if (reviewEditable.value && comment.reviewId === activeReviewId.value) openSampleComment();
             return;
         }
         if (!comment.trackId) return;

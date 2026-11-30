@@ -1,0 +1,25 @@
+{
+  "templates": [
+    {
+      "id": "demo-29-road-images",
+      "name": "道路图像标注（示例）",
+      "prompt": "描述图片中可见的道路、车道线和交通参与者。只描述有画面证据的内容；看不清的内容标记为不确定。",
+      "description": "用于验证道路图像数据集的模板配置。"
+    },
+    {
+      "id": "demo-29-image-quality",
+      "name": "图像质量检查（示例）",
+      "prompt": "检查图像是否模糊、曝光异常或存在明显遮挡。逐项给出结论；没有足够证据时标记为不确定。",
+      "description": "用于验证图像质量检查模板的选择和保存。"
+    }
+  ],
+  "sceneBindings": {},
+  "legacyMigrated": false,
+  "datasetAnnotationSubmissions": {
+    "920018": {
+      "submittedAt": "2026-11-24T10:17:13.348Z",
+      "total": 20,
+      "retry": true
+    }
+  }
+}

@@ -1,9 +1,18 @@
 <script setup lang="ts">
-import { inject, nextTick, onMounted, reactive, ref } from "vue";
+import { computed, inject, nextTick, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import { createProjectDesign } from "@/api/project-design";
+import { createDefaultLlmConfig, getLlmProject } from "@/api/llm-image-project";
+import { getDatasetSamplesApi } from "@/api/dataset";
+import { getQualityPlanDetailApi } from "@/api/quality-plan";
+import type {
+  LlmImageConfig,
+  LlmInputSample,
+} from "@/api/llm-image-project/types";
+import llmImageForm from "@/locales/messages/llm-image-form";
+import LlmImageSettings from "./LlmImageSettings.vue";
 import { saveProjectDetailDesignChanges } from "@/api/project-detail-design";
 import dayjs from "dayjs";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
@@ -31,7 +40,18 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ (event: "saved"): void }>();
 
-const { t } = useI18n();
+const { t } = useI18n({
+  useScope: "local",
+  messages: { "zh-CN": { llmImageForm } },
+});
+const llmSettingsRef = ref<InstanceType<typeof LlmImageSettings>>();
+const llmPromptRef = ref<InstanceType<typeof LlmImageSettings>>();
+// 已有项目回显提示词快照；新建项目留空，避免把范例当成用户输入。
+const llmConfig = ref<LlmImageConfig>(
+  props.snapshot?.llmImage
+    ? JSON.parse(JSON.stringify(props.snapshot.llmImage))
+    : { ...createDefaultLlmConfig(), prompt: "" },
+);
 const router = useRouter();
 const setLayoutPath = inject(MAIN_LAYOUT_BREADCRUMB);
 const basicRef = ref<InstanceType<typeof ProjectBasicInfoStep>>();
@@ -42,6 +62,8 @@ const qualityPlanRef = ref<InstanceType<typeof ProjectQualityPlanStep>>();
 const iterationRef = ref<InstanceType<typeof ProjectIterationStep>>();
 const contentRef = ref<HTMLElement>();
 const submitting = ref(false);
+// 两份快照分别落盘；任务初始化重试只使用已保存项目编号，防止重复创建。
+const pendingProjectCode = ref<string>();
 // 详情在项目切换时按 key 重新挂载，避免旧项目表单状态遗留。
 const draft = reactive<ProjectFormDraft>(
   props.snapshot
@@ -77,6 +99,118 @@ const draft = reactive<ProjectFormDraft>(
         },
       },
 );
+
+// 即时类型由基础表单事件同步，避免用户选择后仍显示传统 SALT 配置。
+const isLlmImage = computed(
+  () => draft.basic.projectType === "llm-image-annotation",
+);
+
+// 新类型不进入共用类型目录；历史详情转换后仅在本表单恢复正确分类。
+if (props.snapshot && isLlmImage.value)
+  draft.basic.projectTypeCategory = "large-model";
+
+/** 分页冻结所选数据集的实际成员与尺寸，禁止借用其他设计素材补足数量。 */
+async function collectLlmConfig(): Promise<LlmImageConfig> {
+  const config = {
+    ...llmSettingsRef.value!.getForm(),
+    ...llmPromptRef.value!.getPromptSnapshot(),
+  };
+  const samples: LlmInputSample[] = [];
+  const ids = new Set<string>();
+  // 数据集类型决定输入方式，忽略旧项目表单中的手动选择。
+  config.inputMode =
+    draft.dataSource.dataType.toUpperCase() === "VIDEO" ? "video" : "image";
+  let total: number | undefined;
+  let received = 0;
+  for (let page = 1; ; page += 1) {
+    const result = await getDatasetSamplesApi({
+      datasetId: draft.dataSource.datasetId!,
+      page,
+      pageSize: 200,
+    });
+    if (
+      !Number.isSafeInteger(result.total) ||
+      result.total < 0 ||
+      (total !== undefined && total !== result.total) ||
+      (!result.list.length && received < result.total)
+    )
+      throw new Error(t("llmImageForm.samplesChanged"));
+    total = result.total;
+    received += result.list.length;
+    for (const item of result.list) {
+      // 缺少图片引用的成员不是有效输入；重复成员只保留第一次出现。
+      if (
+        !item.imagePath ||
+        !Number.isSafeInteger(item.id) ||
+        ids.has(String(item.id))
+      )
+        continue;
+      ids.add(String(item.id));
+      if (
+        !item.width ||
+        !item.height ||
+        !Number.isFinite(item.width) ||
+        !Number.isFinite(item.height) ||
+        item.width <= 0 ||
+        item.height <= 0
+      )
+        throw new Error(
+          t("llmImageForm.sampleDimensions", { name: item.name ?? item.id }),
+        );
+      const sample: LlmInputSample = {
+        id: String(item.id),
+        name: item.name ?? String(item.id),
+        imageUrl: item.imagePath,
+        imageWidth: item.width,
+        imageHeight: item.height,
+      };
+      if (config.inputMode === "video") {
+        // 仅消费带真实来源的已有帧；普通图片不能冒充视频抽样结果。
+        const frame = item;
+        if (
+          !frame.sourceVideo ||
+          typeof frame.timestamp !== "number" ||
+          !Number.isFinite(frame.timestamp) ||
+          frame.timestamp < 0
+        )
+          throw new Error(t("llmImageForm.videoMetadata"));
+        sample.sourceVideo = frame.sourceVideo;
+        sample.timestamp = frame.timestamp;
+      }
+      samples.push(sample);
+    }
+    if (received >= total) break;
+  }
+  if (received !== total) throw new Error(t("llmImageForm.samplesChanged"));
+  if (!samples.length) throw new Error(t("llmImageForm.samplesEmpty"));
+  const plan = await getQualityPlanDetailApi(draft.qualityPlan.qualityPlanId!);
+  const levels = [...plan.levels].sort((a, b) => a.levelOrder - b.levelOrder);
+  // 每级保留自己的抽检比例；试标一级全量规则由任务域单独执行。
+  const reviewPercents = levels.map((level) =>
+    level.scope === "full" ? 100 : (level.sampleRate ?? 0),
+  );
+  const reviewPercent = reviewPercents[0] ?? 0;
+  if (
+    !levels.length ||
+    levels.length > 3 ||
+    reviewPercents.some(
+      (percent) => !Number.isInteger(percent) || percent < 1 || percent > 100,
+    )
+  )
+    throw new Error(t("llmImageForm.qualityMissing"));
+  if (config.trialEnabled && samples.length < config.trialCount)
+    message.info(t("llmImageForm.samplesFew", { count: samples.length }));
+  return {
+    ...config,
+    templateMappings: draft.labelTemplate.labelTemplateId
+      ? config.templateMappings
+      : {},
+    samples,
+    levelCount: levels.length,
+    reviewPercent,
+    reviewPercents,
+  };
+}
 
 /** 独立路由始终保留列表返回入口，并激活原项目管理菜单。 */
 onMounted(() => {
@@ -143,14 +277,20 @@ async function handleCreate(): Promise<void> {
   // 只读模式同时阻断提交入口，不能仅依赖按钮隐藏。
   if (props.mode === "view" || submitting.value) return;
   submitting.value = true;
-  const sections = [
-    basicRef.value,
-    dataRef.value,
-    labelTemplateRef.value,
-    qualityPlanRef.value,
-    membersRef.value,
-    iterationRef.value,
-  ];
+  // 再读一次基础类型，确保事件尚未刷新时也能挂载正确的模型服务。
+  draft.basic = basicRef.value!.getForm();
+  await nextTick();
+  const sections = pendingProjectCode.value
+    ? []
+    : [
+        basicRef.value,
+        dataRef.value,
+        labelTemplateRef.value,
+        qualityPlanRef.value,
+        membersRef.value,
+        isLlmImage.value ? llmSettingsRef.value : iterationRef.value,
+        ...(isLlmImage.value ? [llmPromptRef.value] : []),
+      ];
   try {
     for (let index = 0; index < sections.length; index += 1) {
       try {
@@ -170,13 +310,21 @@ async function handleCreate(): Promise<void> {
         return;
       }
     }
+    // 项目已经创建时只重试任务初始化，固定已提交配置，不再分配第二个项目编号。
+    if (pendingProjectCode.value) {
+      await getLlmProject(pendingProjectCode.value);
+      message.success(t("projectManagement.feedback.createSuccess"));
+      handleBack();
+      return;
+    }
     // 组件始终挂载，统一收集最新快照后复用既有 API 转换边界。
     draft.basic = basicRef.value!.getForm();
     draft.dataSource = dataRef.value!.getForm();
     draft.labelTemplate = labelTemplateRef.value!.getForm();
     draft.qualityPlan = qualityPlanRef.value!.getForm();
     draft.members = membersRef.value!.getForm();
-    draft.iteration = iterationRef.value!.getForm();
+    if (!isLlmImage.value) draft.iteration = iterationRef.value!.getForm();
+    const llmImage = isLlmImage.value ? await collectLlmConfig() : undefined;
     // 仅保存用户已确认的 mock 配置；写入失败由现有错误分支保留表单。
     const categoryIds = {
       image: 1,
@@ -186,7 +334,7 @@ async function handleCreate(): Promise<void> {
       "audio-video": 5,
       collection: 6,
     };
-    await createProjectDesign({
+    const created = await createProjectDesign({
       projectName: draft.basic.projectName,
       projectDesc: draft.basic.projectDesc,
       projectType: draft.basic.projectType,
@@ -211,18 +359,26 @@ async function handleCreate(): Promise<void> {
         ]),
       ),
       memberNames: membersRef.value!.getAssignments?.().memberNames ?? {},
-      preAnnotationEnabled: draft.iteration.preAnnotationEnabled,
-      iterationEnabled: draft.iteration.iterationEnabled,
-      iterationConfig: draft.iteration.iterationEnabled
-        ? {
-            targetAccuracy: draft.iteration.iterationConfig.targetAccuracy!,
-            maxRounds: draft.iteration.iterationConfig.maxRounds!,
-          }
-        : null,
+      llmImage,
+      preAnnotationEnabled:
+        isLlmImage.value || draft.iteration.preAnnotationEnabled,
+      iterationEnabled: !isLlmImage.value && draft.iteration.iterationEnabled,
+      iterationConfig:
+        !isLlmImage.value && draft.iteration.iterationEnabled
+          ? {
+              targetAccuracy: draft.iteration.iterationConfig.targetAccuracy!,
+              maxRounds: draft.iteration.iterationConfig.maxRounds!,
+            }
+          : null,
       ...dataRef.value!.getSnapshot?.(),
       ...labelTemplateRef.value!.getSnapshot?.(),
       ...qualityPlanRef.value!.getSnapshot?.(),
     });
+    // 项目落盘后立即创建关联任务并执行试标，不延迟到用户打开任务列表。
+    if (llmImage) {
+      pendingProjectCode.value = created.projectCode;
+      await getLlmProject(created.projectCode);
+    }
     message.success(t("projectManagement.feedback.createSuccess"));
     handleBack();
   } catch (error: unknown) {
@@ -246,17 +402,30 @@ async function handleCreate(): Promise<void> {
     <div
       ref="contentRef"
       class="pc-sections app-form-page-form"
-      :inert="submitting"
+      :inert="submitting || Boolean(pendingProjectCode)"
       :aria-busy="submitting"
     >
       <ProjectFormSection :title="t('projectManagement.createPage.basic')">
+        <template v-if="$slots['basic-actions']" #header>
+          <slot name="basic-actions" />
+        </template>
         <ProjectBasicInfoStep
           ref="basicRef"
           :mode="mode"
           :model-value="draft.basic"
           :draft="draft"
           :editable="mode === 'view'"
-        />
+          @update:model-value="draft.basic = $event"
+        >
+          <template v-if="isLlmImage" #llm-prompt>
+            <LlmImageSettings
+              ref="llmPromptRef"
+              v-model="llmConfig"
+              :mode="mode"
+              section="prompt"
+            />
+          </template>
+        </ProjectBasicInfoStep>
       </ProjectFormSection>
       <ProjectFormSection :title="t('projectManagement.createPage.dataSource')">
         <ProjectDataSourceStep
@@ -265,6 +434,7 @@ async function handleCreate(): Promise<void> {
           :model-value="draft.dataSource"
           :draft="draft"
           :snapshot="snapshot"
+          @update:model-value="draft.dataSource = $event"
         />
       </ProjectFormSection>
       <ProjectFormSection
@@ -276,6 +446,7 @@ async function handleCreate(): Promise<void> {
           :model-value="draft.labelTemplate"
           :draft="draft"
           :snapshot="snapshot"
+          @update:model-value="draft.labelTemplate = $event"
         />
       </ProjectFormSection>
       <ProjectFormSection
@@ -306,11 +477,27 @@ async function handleCreate(): Promise<void> {
         :model-value="draft.iteration"
         :draft="draft"
         :snapshot="snapshot"
-      />
+      >
+        <template v-if="isLlmImage" #after-pre-annotation>
+          <LlmImageSettings v-model="llmConfig" :mode="mode" section="trial" />
+        </template>
+        <template v-if="isLlmImage" #model-settings>
+          <LlmImageSettings
+            ref="llmSettingsRef"
+            v-model="llmConfig"
+            :mode="mode"
+            section="model"
+          />
+        </template>
+      </ProjectIterationStep>
     </div>
     <template v-if="mode === 'create'" #actions>
       <a-button type="primary" :loading="submitting" @click="handleCreate">{{
-        t("common.confirmAction")
+        t(
+          pendingProjectCode
+            ? "llmImageForm.retryInitialization"
+            : "common.confirmAction",
+        )
       }}</a-button>
       <a-button :disabled="submitting" @click="handleBack">{{
         t("projectManagement.createPage.cancel")
@@ -387,6 +574,16 @@ async function handleCreate(): Promise<void> {
   flex: 0 0 100%;
   max-width: 100%;
   width: 100%;
+}
+/* 两侧内容共享同一高度，清除左侧额外表单间距避免上下边界错位。 */
+.project-create-page :deep(.lis-prompt-layout > .lis-prompt) {
+  margin-bottom: 0;
+}
+/* 提示词跨两列（400 + 16 + 400），只在空间不足时收缩。 */
+.project-create-page :deep(.lis-prompt .ant-form-item-control-input-content) {
+  flex: 0 1 816px;
+  max-width: 100%;
+  width: 816px;
 }
 .project-create-page :deep(.pmc-tree) {
   width: calc(var(--project-control-width) / 2);

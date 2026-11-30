@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from "vue";
+import { computed, inject, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { message, Modal } from "ant-design-vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import DmAppTable from "@/components/Table/index.vue";
-import { LANE_LINE_PROJECT_CODE } from "@/api/project-design-seed";
 import { getProjectTaskDataStatisticsMock } from "@/api/project-task-statistics";
 import ProjectTaskStatistics from "./components/ProjectTaskStatistics.vue";
 import ProjectDailyProduction from "./components/ProjectDailyProduction.vue";
+import LlmProjectControls from "./components/LlmProjectControls.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import {
   MAIN_LAYOUT_BREADCRUMB,
@@ -52,10 +52,53 @@ const reassignOptions = [
 const projectCode = computed(() => String(route.params.id ?? ""));
 
 const taskRows = ref<ProjectTaskRow[]>([]);
-// 两个入口复用原型的数据分布演示值，独立于任务状态统计。
-const projectStatistics = computed(() =>
-  getProjectTaskDataStatisticsMock(projectCode.value),
+/** 工作台返回后重新读取同一份任务记录，避免审核进度停留在旧列表。 */
+async function refreshTaskRows(): Promise<void> {
+  try {
+    taskRows.value = await getProjectTaskMockRows(projectCode.value);
+  } catch (error: unknown) {
+    message.error(
+      error instanceof Error ? error.message : t("common.mockLoadFailed"),
+    );
+  }
+}
+const isLlmProject = computed(() =>
+  taskRows.value.some((row) => row.id.startsWith("llm-")),
 );
+/** 新类型按唯一样本所在标注任务统计，不能把各级质检成员重复计入数据总量。 */
+const projectStatistics = computed(() => {
+  if (!isLlmProject.value)
+    return getProjectTaskDataStatisticsMock(projectCode.value);
+  const data = {
+    pending: 0,
+    annotation: 0,
+    review: 0,
+    rework: 0,
+    completed: 0,
+  };
+  for (const row of taskRows.value.filter(
+    (item) => item.type === "annotation",
+  )) {
+    const key =
+      row.llmState === t("llmImageProject.published")
+        ? "completed"
+        : row.rework
+          ? "rework"
+          : row.status === "pending"
+            ? "pending"
+            : row.status === "completed"
+              ? "review"
+              : "annotation";
+    data[key] += row.sampleTotal;
+  }
+  return data;
+});
+/** 工作台在新标签页完成后，返回原列表立即同步最新质检状态。 */
+function handleWindowFocus(): void {
+  void refreshTaskRows();
+}
+onMounted(() => window.addEventListener("focus", handleWindowFocus));
+onBeforeUnmount(() => window.removeEventListener("focus", handleWindowFocus));
 
 const typeOptions = computed(() => [
   {
@@ -139,16 +182,8 @@ function getTaskActionText(row: ProjectTaskRow): string {
     : getTypeText(row.type);
 }
 
-/** 根据项目和任务类型打开相应的工作台或任务详情。 */
+/** 根据入口和任务类型打开对应的任务详情。 */
 function openTaskDetail(row: ProjectTaskRow): void {
-  // 车道线项目的批次直接进入独立工作台，并保留项目和任务上下文。
-  if (projectCode.value === LANE_LINE_PROJECT_CODE) {
-    void router.push({
-      name: "lane-line-designer",
-      query: { projectId: projectCode.value, taskId: row.id },
-    });
-    return;
-  }
   const taskRouteName =
     row.type === "annotation"
       ? managerEntry.value
@@ -343,6 +378,12 @@ watch(
               >
                 {{ t("projectManagement.detail.actions.reassign") }}
               </a-button>
+              <LlmProjectControls
+                v-if="record.isTrial && record.type === 'annotation'"
+                :project-code="projectCode"
+                :task-id="record.id"
+                @changed="refreshTaskRows"
+              />
             </div>
           </template>
         </template>
