@@ -232,7 +232,11 @@ const columns = computed<DmTableColumn<ScenarioTask>[]>(() => [
     title: t("scenarioDetail.tasksPage.samples"),
     key: "samples",
     dataIndex: "samples",
+    // 样本数是数量，表头和单元格右对齐，便于纵向比较。
+    align: "right",
     sorter: true,
+    customCell: () => ({ class: "st-samples-cell" }),
+    customHeaderCell: () => ({ class: "st-samples-header" }),
   },
   {
     title: t("scenarioDetail.tasksPage.progress"),
@@ -450,6 +454,14 @@ const pagination = computed(() => ({
 .st-search {
   width: 240px;
   height: 40px;
+}
+/* 全局排序标题默认靠左，样本数列把标题和排序图标一起靠右。 */
+.scenario-tasks :deep(.st-samples-cell),
+.scenario-tasks :deep(.st-samples-header) {
+  text-align: right;
+}
+.scenario-tasks :deep(.st-samples-header) .ant-table-column-sorters {
+  justify-content: flex-end;
 }
 .st-name {
   max-width: 100%;
