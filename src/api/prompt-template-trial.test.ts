@@ -100,4 +100,31 @@ describe("提示词试跑", () => {
       "未返回完整结果",
     );
   });
+
+  it("工作流选择的模型与服务不一致时不发送提示词或图片", async () => {
+    await expect(
+      runPromptTemplateTrial("描述图片", image, "different-model"),
+    ).rejects.toThrow("服务模型已变化");
+    expect(remoteRequest).not.toHaveBeenCalled();
+  });
+
+  it("工作流保留选定模型的响应并拒绝其他模型的结果", async () => {
+    vi.mocked(remoteRequest).mockResolvedValue({
+      model: "preview-model",
+      choices: [{ message: { content: "  描述结果\n" } }],
+    });
+    await expect(
+      runPromptTemplateTrial("描述图片", image, "preview-model"),
+    ).resolves.toMatchObject({
+      model: "preview-model",
+      output: "  描述结果\n",
+    });
+    vi.mocked(remoteRequest).mockResolvedValue({
+      model: "different-model",
+      choices: [{ message: { content: "来自另一个模型" } }],
+    });
+    await expect(
+      runPromptTemplateTrial("描述图片", image, "preview-model"),
+    ).rejects.toThrow();
+  });
 });

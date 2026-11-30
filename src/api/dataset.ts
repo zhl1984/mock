@@ -30,6 +30,8 @@ export type Dataset = {
   autoVector?: boolean;
   name: string;
   dataType: string;
+  /** Recorded by the import API. Legacy datasets may have no format metadata. */
+  dataFormat?: string;
   status: DatasetStatus | null;
   itemCount: number;
   projectReferenceCount: number;
@@ -157,9 +159,9 @@ export async function startDatasetImportApi(
 }
 
 /** 分页查询数据集并返回摘要集合及后端的新鲜度标记。 */
-export async function getDatasetListApi(): Promise<
-  ApiResponse<DatasetListResult | null>
-> {
+export async function getDatasetListApi(
+  includeImportFormat = false,
+): Promise<ApiResponse<DatasetListResult | null>> {
   const response = await http.get<ApiResponse<DatasetListResponse>>(
     "/datasets",
     {
@@ -170,7 +172,15 @@ export async function getDatasetListApi(): Promise<
   // 分页数据整体可能缺失，读取前统一兜底为空集合。
   const data = response.data.data ?? null;
   const datasetList =
-    data?.list?.flatMap(({ dataset }) => (dataset ? [dataset] : [])) || [];
+    data?.list?.flatMap(({ dataset, importRecord }) => {
+      if (!dataset) return [];
+      // The workflow scope preview needs the producing format, not the upload file extension.
+      return [
+        includeImportFormat && importRecord?.dataFormat
+          ? { ...dataset, dataFormat: importRecord.dataFormat }
+          : dataset,
+      ];
+    }) || [];
   const successDatasetList = datasetList.filter(
     (dataset) => dataset.status === "SUCCESS",
   );

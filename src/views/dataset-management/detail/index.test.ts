@@ -616,7 +616,11 @@ describe("数据集详情信息合并", () => {
     });
     start.click();
     await vi.waitFor(() => expect(page.textContent).toContain("标注中"));
-    expect(mocks.startAnnotation).toHaveBeenCalledWith(920001, 11);
+    expect(mocks.startAnnotation).toHaveBeenCalledWith(
+      920001,
+      11,
+      expect.any(Function),
+    );
     await vi.waitFor(() => expect(page.textContent).toContain("10 / 11失败"), {
       timeout: 3000,
     });

@@ -49,9 +49,9 @@ def validate_reranker(config):
             'threshold': validate_threshold(threshold)}
 
 
-def validate_scores(result, ids):
+def validate_scores(result, ids, model=MODEL, revision=REVISION):
     """Every image must occur once as a finite score or an explicit failure, never silently vanish."""
-    if not isinstance(result, dict) or result.get('model') != MODEL or result.get('revision') != REVISION:
+    if not isinstance(result, dict) or result.get('model') != model or result.get('revision') != revision:
         raise ValueError('重排模型响应版本无效')
     scores, failures = result.get('results'), result.get('failures')
     if not isinstance(scores, list) or not isinstance(failures, list):
@@ -78,24 +78,37 @@ class RerankerClient:
     """Use existing urllib and a backend-only timeout instead of adding an SDK."""
     def score(self, config, query, documents):
         """Return verified pair scores; service failures are never replaced with embedding scores."""
-        config = validate_reranker(config)
+        if 'worker' not in config:
+            config = {**validate_reranker(config), 'worker': LOCAL_ROOT, 'revision': REVISION}
         if not config['enabled']:
             raise ValueError('重排服务未启用')
-        payload = json.dumps({'model': MODEL, 'query': query, 'documents': documents}).encode()
+        payload = json.dumps({'model': config['model'], 'query': query, 'documents': documents}).encode()
         # Bound the internal transport before buffering or sending a large image batch.
         if len(payload) > MAX_BODY:
             raise ValueError('重排图片批次过大，请减少图片数量')
-        request = urllib.request.Request(LOCAL_ROOT + '/v1/rerank', payload, {'Content-Type': 'application/json'})
+        request = urllib.request.Request(config['worker'] + '/v1/rerank', payload, {'Content-Type': 'application/json'})
         try:
             with urllib.request.urlopen(request, timeout=float(os.environ.get('ANNOTATION_RERANK_TIMEOUT', '180'))) as response:
                 raw = response.read(1024 * 1024 + 1)
             if len(raw) > 1024 * 1024:
                 raise ValueError('重排响应过大')
-            return validate_scores(json.loads(raw), [item['id'] for item in documents])
+            return validate_scores(json.loads(raw), [item['id'] for item in documents], config['model'], config['revision'])
         except (urllib.error.URLError, TimeoutError) as exc:
             raise ValueError('重排服务不可用、繁忙或超时，请稍后重试') from exc
         except (KeyError, TypeError, json.JSONDecodeError) as exc:
             raise ValueError('重排模型响应格式无效') from exc
+
+    def check_worker(self, config):
+        """Verify the worker reports the exact identity registered for publication."""
+        try:
+            with urllib.request.urlopen(config['worker'] + '/health', timeout=3) as response:
+                data = json.loads(response.read(8192))
+            if not isinstance(data, dict) or data.get('ok') is not True or any(
+                    data.get(key) != config[key] for key in ('model', 'revision')):
+                raise ValueError('重排服务身份不匹配')
+            return data
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            raise ValueError('所选模型服务不可用') from exc
 
     def health(self):
         """Read worker identity without inference; unavailable workers are explicitly not ready."""
@@ -137,7 +150,9 @@ class RerankerGateway:
             raise ValueError('请输入1至1000字的重排查询')
         if not isinstance(ids, list) or not 1 <= len(ids) <= 100 or any(not isinstance(i, str) for i in ids) or len(set(ids)) != len(ids):
             raise ValueError('重排样本必须为1至100个不重复的样本ID')
-        config = validate_reranker(config if config is not None else self.service.repo.state()['settings']['reranker'])
+        config = config if config is not None else self.service.repo.state()['settings']['reranker']
+        if 'worker' not in config:
+            config = validate_reranker(config)
         if not config['enabled']:
             raise ValueError('重排服务未启用')
         # Validate the complete sample set before reading any storage object.
@@ -145,6 +160,9 @@ class RerankerGateway:
         documents, failures = [], []
         start = time.monotonic()
         for image in images:
+            if config.get('input') == 'text':
+                documents.append({'id': image['id'], 'text': config['captions'][image['id']]})
+                continue
             try:
                 raw = self.service.storage.get(image['objectKey'])
                 if len(raw) > 100 * 1024 * 1024:
@@ -161,12 +179,20 @@ class RerankerGateway:
             except (OSError, ValueError, KeyError, Image.DecompressionBombError):
                 failures.append({'sampleId': image['id'], 'reason': '原图不可用或超出处理限制'})
         # Storage failures remain explicit; an empty usable batch must not invoke the GPU.
-        result = self.client.score(config, query.strip(), documents) if documents else {'results': [], 'failures': []}
+        try:
+            result = self.client.score(config, query.strip(), documents) if documents else {'results': [], 'failures': []}
+        except ValueError as exc:
+            if 'workflowVersionId' not in config:
+                raise
+            # Distinguish model request failures from samples skipped before transport.
+            result = {'results': [], 'failures': [{'id': item['id'], 'reason': str(exc)} for item in documents],
+                      'model': config['model'], 'revision': config['revision']}
         if documents:
-            validate_scores(result, [item['id'] for item in documents])
+            validate_scores(result, [item['id'] for item in documents], config['model'], config.get('revision', REVISION))
         scores = [{'sampleId': item['id'], 'rerankScore': item['score']} for item in result['results']]
         failures.extend({'sampleId': item['id'], 'reason': item['reason']} for item in result['failures'])
         scores.sort(key=lambda item: (-item['rerankScore'], item['sampleId']))
-        return {'model': MODEL, 'revision': REVISION, 'requested': len(ids), 'succeeded': len(scores),
+        return {'model': config.get('model') or MODEL, 'revision': config.get('revision', REVISION),
+                'sent': len(documents), 'requested': len(ids), 'succeeded': len(scores),
                 'failed': len(failures), 'results': scores, 'failures': failures,
                 'elapsedMs': round((time.monotonic() - start) * 1000)}

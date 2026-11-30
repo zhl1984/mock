@@ -21,6 +21,8 @@ import {
   updateConfiguration,
 } from "./domain";
 import { llmError } from "./messages";
+import { generateWorkflowPending } from "./workflow-generation";
+import { resolveImageWorkbench } from "./workbench-binding";
 export * from "./types";
 export * from "./defaults";
 export * from "./mapping";
@@ -120,7 +122,7 @@ export async function getLlmProject(
 /** 所有修改先恢复当前快照再原子写入，冲突时保留调用方草稿。 */
 async function mutate(
   projectCode: string,
-  action: (project: LlmImageProject) => void,
+  action: (project: LlmImageProject) => void | Promise<void>,
   expectedRevision?: number,
 ): Promise<LlmImageProject> {
   if (!(await getLlmProject(projectCode))) throw llmError("unavailable");
@@ -130,7 +132,7 @@ async function mutate(
   if (!project) throw llmError("unavailable");
   if (expectedRevision !== undefined && project.revision !== expectedRevision)
     throw llmError("conflict");
-  action(project);
+  await action(project);
   project.revision += 1;
   if (!(await compareAndSwapMockStorage(STORAGE_KEY, previous, next)))
     throw llmError("conflict");
@@ -152,14 +154,21 @@ export async function getLlmWorkbenchContext(
   if (!sample) throw llmError("unavailable");
   const levelIndex = task.reviewTaskIds.indexOf(taskId);
   const reviewLevel = levelIndex >= 0 ? levelIndex + 1 : undefined;
+  const binding = resolveImageWorkbench(
+    project.config,
+    reviewLevel !== undefined,
+  );
   const canEdit =
     reviewLevel !== undefined
-      ? task.status === "review" && reviewLevel === task.reviewLevel
+      ? binding.mode === "review-edit" &&
+        task.status === "review" &&
+        reviewLevel === task.reviewLevel
       : task.status === "rework";
   return {
     project,
     task,
     sample,
+    ...binding,
     reviewLevel,
     canEdit,
     reviewed: task.reviewedSampleIds.includes(sample.id),
@@ -222,16 +231,22 @@ export async function runLlmPendingTasks(
   projectCode: string,
   taskId?: string,
 ): Promise<LlmImageProject> {
-  return mutate(projectCode, (project) => {
-    const trial = project.tasks.find((task) => task.isTrial);
-    // 手动停止不抹除已通过事实；驳回返修的试标则必须重新审核才能恢复。
-    if (
-      !trial ||
-      (trial.status !== "rework" && trial.completedLevels.includes(1))
-    )
-      project.gateOpen = true;
-    generatePending(project, taskId);
-  });
+  const run = () =>
+    mutate(projectCode, async (project) => {
+      const trial = project.tasks.find((task) => task.isTrial);
+      // 手动停止不抹除已通过事实；驳回返修的试标则必须重新审核才能恢复。
+      if (
+        !trial ||
+        (trial.status !== "rework" && trial.completedLevels.includes(1))
+      )
+        project.gateOpen = true;
+      if (project.config.workflow) {
+        if (!taskId) throw llmError("unavailable");
+        await generateWorkflowPending(project, taskId);
+      } else generatePending(project, taskId);
+    });
+  if (!navigator.locks) return run();
+  return navigator.locks.request("llm-project-generation:" + projectCode, run);
 }
 
 /** 显式重跑试标创建独立运行版本，冻结旧结果，不把已成功任务当作失败重试。 */
@@ -275,6 +290,7 @@ export async function updateLlmProjectConfig(
   config: LlmImageConfig,
 ): Promise<LlmImageProject> {
   return mutate(projectCode, (project) => {
+    if (project.config.workflow) throw llmError("invalidConfig");
     updateConfiguration(project, config);
     generatePending(project);
   });

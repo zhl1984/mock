@@ -6,7 +6,6 @@ import {
   getDatasetAnnotationResults,
   type DatasetAnnotationResult,
 } from "@/api/dataset-annotations";
-import type { LlmPublishedResult } from "@/api/llm-image-project/types";
 import LlmAnnotationResult from "@/components/LlmAnnotationResult.vue";
 import llmImageResults from "@/locales/messages/llm-image-results";
 import { formatDateTime } from "@/utils/format";
@@ -28,7 +27,7 @@ const props = defineProps<{
   selectedObject?: string;
 }>();
 const emit = defineEmits<{
-  select: [value: LlmPublishedResult | null];
+  select: [value: DatasetAnnotationResult | null];
   selectObject: [id: string];
 }>();
 // 局部注册文案，避免与其他并行任务修改共享语言包入口。
@@ -52,6 +51,14 @@ const groupResults = computed(() =>
 const selected = computed(() =>
   selectPublishedResult(groupResults.value, projectCode.value, resultId.value),
 );
+const visibleSections = computed(() => {
+  const result = selected.value?.result;
+  return {
+    caption: Boolean(result?.caption.trim()),
+    tags: Boolean(result && Object.keys(result.tags).length),
+    objects: Boolean(result?.objects.length),
+  };
+});
 const sourceLabel = computed(() =>
   t(
     activeGroup.value === "llm" || activeGroup.value === "template"
@@ -224,20 +231,39 @@ onBeforeUnmount(() => {
               />
             </label>
             <LlmAnnotationResult
+              v-if="
+                visibleSections.caption ||
+                visibleSections.tags ||
+                visibleSections.objects
+              "
               :result="selected.result"
+              :show-caption="visibleSections.caption"
+              :show-tags="visibleSections.tags"
+              :show-objects="visibleSections.objects"
               :selected-object-id="selectedObject"
               @select-object="emit('selectObject', $event)"
             />
             <!-- 使用原生按需展开保留完整追溯，字段内容始终作为文本渲染。 -->
-            <details>
+            <details
+              v-if="typeof selected.result.current !== 'string'"
+              :open="
+                !visibleSections.caption &&
+                !visibleSections.tags &&
+                !visibleSections.objects
+              "
+            >
               <summary>{{ t("llmImageResults.fullJson") }}</summary>
               <pre class="dar-json pd-12">{{ currentJson }}</pre>
             </details>
-            <details>
+            <details v-if="selected.result.raw !== selected.result.current">
               <summary>{{ t("llmImageResults.rawJson") }}</summary>
               <pre class="dar-json pd-12">{{ rawJson }}</pre>
             </details>
-            <details>
+            <details
+              v-if="
+                history.length || typeof selected.result.current !== 'string'
+              "
+            >
               <summary>
                 {{ t("llmImageResults.history") }} ({{ history.length }})
               </summary>

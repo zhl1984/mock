@@ -1,0 +1,590 @@
+[
+  {
+    "name": "分页查询场景",
+    "module": "场景中心 -- 场景列表",
+    "method": "GET",
+    "path": "/api/business-scenes",
+    "category": "data"
+  },
+  {
+    "name": "场景选项",
+    "module": "场景中心 -- 场景列表",
+    "method": "GET",
+    "path": "/api/business-scenes/options",
+    "category": "data"
+  },
+  {
+    "name": "场景数据资产",
+    "module": "场景中心 -- 场景详情",
+    "method": "GET",
+    "path": "/api/business-scenes/{id}/datasets",
+    "category": "data"
+  },
+  {
+    "name": "场景总览",
+    "module": "场景中心 -- 场景详情",
+    "method": "GET",
+    "path": "/api/business-scenes/{id}/overview",
+    "category": "data"
+  },
+  {
+    "name": "场景项目管理",
+    "module": "场景中心 -- 场景详情",
+    "method": "GET",
+    "path": "/api/business-scenes/{id}/projects",
+    "category": "data"
+  },
+  {
+    "name": "场景任务管理",
+    "module": "场景中心 -- 场景详情",
+    "method": "GET",
+    "path": "/api/business-scenes/{id}/tasks",
+    "category": "data"
+  },
+  {
+    "name": "创建试标项目",
+    "module": "开放平台项目管理",
+    "method": "POST",
+    "path": "/api/open/projects",
+    "category": "human"
+  },
+  {
+    "name": "查询试标项目的试标任务",
+    "module": "开放平台项目管理",
+    "method": "GET",
+    "path": "/api/open/projects/{projectCode}/tasks",
+    "category": "human"
+  },
+  {
+    "name": "查询标注任务标注结果",
+    "module": "开放平台项目管理",
+    "method": "GET",
+    "path": "/api/open/projects/{projectCode}/tasks/{taskId}/annotation-results",
+    "category": "output"
+  },
+  {
+    "name": "领取标注或质检任务",
+    "module": "开放平台项目管理",
+    "method": "POST",
+    "path": "/api/open/projects/{projectCode}/tasks/{taskId}/claim",
+    "category": "human"
+  },
+  {
+    "name": "退回已领取任务",
+    "module": "开放平台项目管理",
+    "method": "POST",
+    "path": "/api/open/projects/{projectCode}/tasks/{taskId}/release",
+    "category": "human"
+  },
+  {
+    "name": "查询可领取任务列表",
+    "module": "开放平台项目管理",
+    "method": "GET",
+    "path": "/api/open/projects/tasks/claimable",
+    "category": "human"
+  },
+  {
+    "name": "查询我已领取的任务列表",
+    "module": "开放平台项目管理",
+    "method": "GET",
+    "path": "/api/open/projects/tasks/claimed",
+    "category": "human"
+  },
+  {
+    "name": "分页查询有效模板",
+    "module": "平台配置 -- 标签模板",
+    "method": "GET",
+    "path": "/api/label-templates",
+    "category": "human"
+  },
+  {
+    "name": "读取最新版本或指定历史版本",
+    "module": "平台配置 -- 标签模板",
+    "method": "GET",
+    "path": "/api/label-templates/{templateId}",
+    "category": "human"
+  },
+  {
+    "name": "查询模板标签候选",
+    "module": "平台配置 -- 标签模板",
+    "method": "GET",
+    "path": "/api/label-templates/label-options",
+    "category": "human"
+  },
+  {
+    "name": "查询标签属性候选",
+    "module": "平台配置 -- 标签模板",
+    "method": "GET",
+    "path": "/api/label-templates/labels/{labelId}/attributes",
+    "category": "human"
+  },
+  {
+    "name": "查询标注设计器列表",
+    "module": "平台配置 -- 标注设计器",
+    "method": "GET",
+    "path": "/api/annotation-designers",
+    "category": "human"
+  },
+  {
+    "name": "查询标注设计器详情",
+    "module": "平台配置 -- 标注设计器",
+    "method": "GET",
+    "path": "/api/annotation-designers/{designerId}",
+    "category": "human"
+  },
+  {
+    "name": "分页查询当前用户创建的导出任务",
+    "module": "平台配置 -- 导出任务",
+    "method": "GET",
+    "path": "/api/api/exports",
+    "category": "output"
+  },
+  {
+    "name": "创建异步导出任务，并立即返回任务状态供前端轮询",
+    "module": "平台配置 -- 导出任务",
+    "method": "POST",
+    "path": "/api/api/exports",
+    "category": "output"
+  },
+  {
+    "name": "查询导出任务执行状态和下载地址",
+    "module": "平台配置 -- 导出任务",
+    "method": "GET",
+    "path": "/api/api/exports/{taskCode}",
+    "category": "output"
+  },
+  {
+    "name": "下载已完成的导出文件",
+    "module": "平台配置 -- 导出任务",
+    "method": "GET",
+    "path": "/api/api/exports/{taskCode}/download",
+    "category": "output"
+  },
+  {
+    "name": "查询可用模型的标签及其来源，不调用算法服务",
+    "module": "平台配置 -- 模型标签",
+    "method": "GET",
+    "path": "/api/model-labels",
+    "category": "ai"
+  },
+  {
+    "name": "查询模型及其当前生效版本",
+    "module": "平台配置 -- 模型管理",
+    "method": "GET",
+    "path": "/api/models/{modelId}",
+    "category": "ai"
+  },
+  {
+    "name": "查询模型版本历史",
+    "module": "平台配置 -- 模型管理",
+    "method": "GET",
+    "path": "/api/models/{modelId}/versions",
+    "category": "ai"
+  },
+  {
+    "name": "分页查询模型及当前版本标签映射",
+    "module": "平台配置 -- 模型管理",
+    "method": "GET",
+    "path": "/api/models/page",
+    "category": "ai"
+  },
+  {
+    "name": "分页查询质量方案，关键字、节点数量多选和复审方式多选筛选同时生效",
+    "module": "平台配置 -- 质检方案",
+    "method": "GET",
+    "path": "/api/quality-schemes",
+    "category": "quality"
+  },
+  {
+    "name": "查询质量方案详情",
+    "module": "平台配置 -- 质检方案",
+    "method": "GET",
+    "path": "/api/quality-schemes/{schemeId}",
+    "category": "quality"
+  },
+  {
+    "name": "分页查询可信规则",
+    "module": "平台配置 -- 质检规则",
+    "method": "GET",
+    "path": "/api/trusted-rules",
+    "category": "quality"
+  },
+  {
+    "name": "查询可信规则详情",
+    "module": "平台配置 -- 质检规则",
+    "method": "GET",
+    "path": "/api/trusted-rules/{ruleId}",
+    "category": "quality"
+  },
+  {
+    "name": "创建 Dataset-Import，并按上传模式返回单文件地址或 Multipart 会话",
+    "module": "数据集 -- 接入与资源",
+    "method": "POST",
+    "path": "/api/dataset-imports",
+    "category": "data"
+  },
+  {
+    "name": "读取导入详情及当前上传、执行状态",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/dataset-imports/{importId}",
+    "category": "data"
+  },
+  {
+    "name": "读取本次导入的问题明细",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/dataset-imports/{importId}/issues",
+    "category": "data"
+  },
+  {
+    "name": "清理完成后手动重试未成功 Item，已成功结果保持不变",
+    "module": "数据集 -- 接入与资源",
+    "method": "POST",
+    "path": "/api/dataset-imports/{importId}/retry",
+    "category": "data"
+  },
+  {
+    "name": "校验源文件已上传后立即返回，并把实际解析任务放入专用线程池",
+    "module": "数据集 -- 接入与资源",
+    "method": "POST",
+    "path": "/api/dataset-imports/{importId}/start",
+    "category": "data"
+  },
+  {
+    "name": "查询 Multipart 上传会话状态和操作能力",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/dataset-imports/{importId}/upload",
+    "category": "data"
+  },
+  {
+    "name": "核对并合并 Multipart 全部分片",
+    "module": "数据集 -- 接入与资源",
+    "method": "POST",
+    "path": "/api/dataset-imports/{importId}/upload/complete",
+    "category": "data"
+  },
+  {
+    "name": "为指定 Multipart 分片签发 PUT 地址",
+    "module": "数据集 -- 接入与资源",
+    "method": "POST",
+    "path": "/api/dataset-imports/{importId}/upload/part-urls",
+    "category": "data"
+  },
+  {
+    "name": "查询 MinIO 已确认的 Multipart 分片",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/dataset-imports/{importId}/upload/parts",
+    "category": "data"
+  },
+  {
+    "name": "checkObjectStorage",
+    "module": "数据集 -- 接入与资源",
+    "method": "POST",
+    "path": "/api/dataset-imports/object-storage/check",
+    "category": "data"
+  },
+  {
+    "name": "查询当前帧与资源的绑定关系",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/dataset-item-frames/{frameId}/resources",
+    "category": "data"
+  },
+  {
+    "name": "分页查询一个 Item 的帧",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/dataset-items/{itemId}/frames",
+    "category": "data"
+  },
+  {
+    "name": "查询一个 Item 的资源及表现形式",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/dataset-items/{itemId}/resources",
+    "category": "data"
+  },
+  {
+    "name": "为当前可用的表现形式签发访问地址",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/dataset-resource-representations/{representationId}/access-url",
+    "category": "data"
+  },
+  {
+    "name": "返回前端可选择的数据类型及其支持的导入格式",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/dataset-types",
+    "category": "data"
+  },
+  {
+    "name": "分页查询全部未软删除数据集，并返回全局导入运行状态供列表页控制轮询",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/datasets",
+    "category": "data"
+  },
+  {
+    "name": "读取数据集详情及关联导入摘要",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/datasets/{datasetId}",
+    "category": "data"
+  },
+  {
+    "name": "分页查询当前可见的样本",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/datasets/{datasetId}/items",
+    "category": "data"
+  },
+  {
+    "name": "查看数据集样本分页列表",
+    "module": "数据集 -- 接入与资源",
+    "method": "GET",
+    "path": "/api/datasets/samples/pageList",
+    "category": "data"
+  },
+  {
+    "name": "分页查询 Item 下的 Frame 元信息",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "GET",
+    "path": "/api/annotation-items/{itemId}/frames",
+    "category": "human"
+  },
+  {
+    "name": "查询多个 Frame 的点云、图片和 camera_config 资源",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "POST",
+    "path": "/api/annotation-items/{itemId}/frames/resources/query",
+    "category": "human"
+  },
+  {
+    "name": "framesQuery",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "GET",
+    "path": "/api/annotation-items/{itemId}/video/frames/query",
+    "category": "human"
+  },
+  {
+    "name": "查询指定任务 Item 的多个 Frame 标注结果",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "POST",
+    "path": "/api/annotation-tasks/{taskId}/items/{itemId}/annotation-results/query",
+    "category": "human"
+  },
+  {
+    "name": "全量保存多个 Frame 的人工标注快照",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "POST",
+    "path": "/api/annotation-tasks/{taskId}/items/{itemId}/annotation-results/save",
+    "category": "human"
+  },
+  {
+    "name": "增量保存自动驾驶帧对象",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "POST",
+    "path": "/api/annotation-tasks/{taskId}/items/{itemId}/annotation-results/save-incremental",
+    "category": "human"
+  },
+  {
+    "name": "提交一个 Item",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "POST",
+    "path": "/api/annotation-tasks/{taskId}/items/{itemId}/submit",
+    "category": "human"
+  },
+  {
+    "name": "查询任务关联项目固定模板版本的标签配置",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "GET",
+    "path": "/api/annotation-tasks/{taskId}/label-config",
+    "category": "human"
+  },
+  {
+    "name": "查询 DICOM 样本对应的 OHIF Study 参数",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "GET",
+    "path": "/api/annotation-tasks/ohif/{itemId}",
+    "category": "human"
+  },
+  {
+    "name": "查询 DICOM 样本各 Frame 的 OHIF 元数据",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "GET",
+    "path": "/api/annotation-tasks/ohif/metadata/{itemId}",
+    "category": "human"
+  },
+  {
+    "name": "保存统一质检任务的问题",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "POST",
+    "path": "/api/quality-tasks/{qualityTaskId}/quality-issues",
+    "category": "quality"
+  },
+  {
+    "name": "编辑当前质检问题",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "PUT",
+    "path": "/api/quality-tasks/{qualityTaskId}/quality-issues/{issueId}",
+    "category": "quality"
+  },
+  {
+    "name": "质检审核: 审核通过或驳回一个 Item",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "POST",
+    "path": "/api/quality-tasks/{taskId}/items/{itemId}/review",
+    "category": "quality"
+  },
+  {
+    "name": "查询质检批注",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "GET",
+    "path": "/api/quality-tasks/{taskId}/quality-records",
+    "category": "quality"
+  },
+  {
+    "name": "查询当前用户可见任务及其全部样本",
+    "module": "项目生产 -- 标注与质检工作台",
+    "method": "GET",
+    "path": "/api/task-items/{taskId}",
+    "category": "human"
+  },
+  {
+    "name": "分页查询指定项目下全部有效任务",
+    "module": "项目生产 -- 任务管理",
+    "method": "GET",
+    "path": "/api/task",
+    "category": "human"
+  },
+  {
+    "name": "查询任务详情和样本分页",
+    "module": "项目生产 -- 任务管理",
+    "method": "GET",
+    "path": "/api/task/{taskId}",
+    "category": "human"
+  },
+  {
+    "name": "整体通过审核任务",
+    "module": "项目生产 -- 任务管理",
+    "method": "POST",
+    "path": "/api/task/{taskId}/approve",
+    "category": "quality"
+  },
+  {
+    "name": "项目管理用户向合资格成员指派待开始任务",
+    "module": "项目生产 -- 任务管理",
+    "method": "POST",
+    "path": "/api/task/{taskId}/assign",
+    "category": "human"
+  },
+  {
+    "name": "当前成员领取待开始任务",
+    "module": "项目生产 -- 任务管理",
+    "method": "POST",
+    "path": "/api/task/{taskId}/claim",
+    "category": "human"
+  },
+  {
+    "name": "整体驳回审核任务",
+    "module": "项目生产 -- 任务管理",
+    "method": "POST",
+    "path": "/api/task/{taskId}/reject",
+    "category": "quality"
+  },
+  {
+    "name": "分页查询质检任务的样本审核记录",
+    "module": "项目生产 -- 任务管理",
+    "method": "GET",
+    "path": "/api/task/{taskId}/review-records",
+    "category": "quality"
+  },
+  {
+    "name": "整体提交标注任务",
+    "module": "项目生产 -- 任务管理",
+    "method": "POST",
+    "path": "/api/task/{taskId}/submit",
+    "category": "human"
+  },
+  {
+    "name": "统计指定项目全部有效任务的状态数量及项目样本总量和处理阶段数据量",
+    "module": "项目生产 -- 任务管理",
+    "method": "GET",
+    "path": "/api/task/statistics",
+    "category": "human"
+  },
+  {
+    "name": "获取数据同步拉取地址",
+    "module": "项目生产 -- 算法任务回调",
+    "method": "GET",
+    "path": "/api/model-iteration/callback/projects/{projectCode}/data-sync-url",
+    "category": "data"
+  },
+  {
+    "name": "分页查询项目",
+    "module": "项目生产 -- 项目管理",
+    "method": "GET",
+    "path": "/api/projects",
+    "category": "human"
+  },
+  {
+    "name": "创建项目",
+    "module": "项目生产 -- 项目管理",
+    "method": "POST",
+    "path": "/api/projects",
+    "category": "human"
+  },
+  {
+    "name": "查询项目详情",
+    "module": "项目生产 -- 项目管理",
+    "method": "GET",
+    "path": "/api/projects/{projectCode}",
+    "category": "human"
+  },
+  {
+    "name": "编辑项目",
+    "module": "项目生产 -- 项目管理",
+    "method": "PUT",
+    "path": "/api/projects/{projectCode}",
+    "category": "human"
+  },
+  {
+    "name": "查询项目模型迭代记录",
+    "module": "项目生产 -- 项目管理",
+    "method": "GET",
+    "path": "/api/projects/{projectCode}/iterations",
+    "category": "ai"
+  },
+  {
+    "name": "查询项目成员",
+    "module": "项目生产 -- 项目管理",
+    "method": "GET",
+    "path": "/api/projects/{projectCode}/members",
+    "category": "human"
+  },
+  {
+    "name": "查询项目概览",
+    "module": "项目生产 -- 项目管理",
+    "method": "GET",
+    "path": "/api/projects/{projectCode}/simple",
+    "category": "human"
+  },
+  {
+    "name": "获取指定项目的 Atlas 数据集地址及各轮次覆盖率",
+    "module": "项目生产 -- Atlas 可视化",
+    "method": "GET",
+    "path": "/api/atlas/project/{projectCode}/visual",
+    "category": "data"
+  },
+  {
+    "name": "copy",
+    "module": "dataset-copy-controller",
+    "method": "POST",
+    "path": "/api/datasets/{datasetId}/copy",
+    "category": "data"
+  }
+]

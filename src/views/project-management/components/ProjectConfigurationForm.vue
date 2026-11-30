@@ -1,11 +1,26 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, reactive, ref } from "vue";
+import {
+  computed,
+  inject,
+  nextTick,
+  onMounted,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import { createProjectDesign } from "@/api/project-design";
+import {
+  assertWorkflowDataset,
+  listProjectWorkflowReleases,
+  type ProjectWorkflowRelease,
+} from "@/api/project-workflow";
 import { createDefaultLlmConfig, getLlmProject } from "@/api/llm-image-project";
 import { getDatasetSamplesApi } from "@/api/dataset";
+import { readWorkflowImageSize } from "@/api/workflow-resources";
 import { getQualityPlanDetailApi } from "@/api/quality-plan";
 import type {
   LlmImageConfig,
@@ -104,17 +119,87 @@ const draft = reactive<ProjectFormDraft>(
 const isLlmImage = computed(
   () => draft.basic.projectType === "llm-image-annotation",
 );
+const plans = shallowRef<ProjectWorkflowRelease[]>([]);
+const planKey = ref<string>();
+const planError = ref("");
+const selectedPlan = computed(() =>
+  plans.value.find((plan) => releaseKey(plan) === planKey.value),
+);
+const planOptions = computed(() =>
+  plans.value.map((plan) => ({
+    value: releaseKey(plan),
+    label: t("opsWorkflows.platform.projectPlanLabel", {
+      name: plan.name,
+      version: plan.version,
+    }),
+  })),
+);
+const planSnapshot = computed(() => {
+  const plan = selectedPlan.value;
+  return (
+    plan && {
+      labelTemplate: plan.labelTemplate,
+      qualityPlan: {
+        name: plan.qualityPlan.name,
+        levelCount: plan.qualityPlan.reviewPercents.length,
+      },
+    }
+  );
+});
+
+/** The choice identifies an immutable release rather than the mutable canvas draft. */
+function releaseKey(plan: ProjectWorkflowRelease) {
+  return plan.id + "@" + plan.version;
+}
+watch(isLlmImage, async (enabled, _, cleanup) => {
+  planKey.value = undefined;
+  planError.value = "";
+  if (!enabled || props.mode !== "create") return;
+  let current = true;
+  cleanup(() => {
+    current = false;
+  });
+  try {
+    const records = await listProjectWorkflowReleases();
+    if (current) plans.value = [...records].reverse();
+  } catch (cause) {
+    if (current)
+      planError.value =
+        cause instanceof Error ? cause.message : t("opsWorkflows.loadFailed");
+  }
+});
+watch(selectedPlan, (plan) => {
+  if (plan) {
+    draft.labelTemplate = { labelTemplateId: plan.labelTemplate.id };
+    draft.qualityPlan = { qualityPlanId: plan.qualityPlan.id };
+  }
+});
 
 // 新类型不进入共用类型目录；历史详情转换后仅在本表单恢复正确分类。
 if (props.snapshot && isLlmImage.value)
   draft.basic.projectTypeCategory = "large-model";
 
 /** 分页冻结所选数据集的实际成员与尺寸，禁止借用其他设计素材补足数量。 */
-async function collectLlmConfig(): Promise<LlmImageConfig> {
-  const config = {
-    ...llmSettingsRef.value!.getForm(),
-    ...llmPromptRef.value!.getPromptSnapshot(),
-  };
+async function collectLlmConfig(
+  plan?: ProjectWorkflowRelease,
+): Promise<LlmImageConfig> {
+  if (plan) await assertWorkflowDataset(plan, draft.dataSource.datasetId!);
+  const config: LlmImageConfig = plan
+    ? {
+        ...createDefaultLlmConfig(),
+        ...plan.generation,
+        workflow: {
+          id: plan.id,
+          name: plan.name,
+          version: plan.version,
+          designer: plan.designer,
+          workbenches: plan.workbenches,
+        },
+      }
+    : {
+        ...llmSettingsRef.value!.getForm(),
+        ...llmPromptRef.value!.getPromptSnapshot(),
+      };
   const samples: LlmInputSample[] = [];
   const ids = new Set<string>();
   // 数据集类型决定输入方式，忽略旧项目表单中的手动选择。
@@ -146,13 +231,20 @@ async function collectLlmConfig(): Promise<LlmImageConfig> {
       )
         continue;
       ids.add(String(item.id));
+      let { width, height } = item;
+      // Older dataset endpoints only return the image reference.
+      if (plan && (!width || !height))
+        ({ width, height } = await readWorkflowImageSize({
+          ...item,
+          imagePath: item.imagePath,
+        }));
       if (
-        !item.width ||
-        !item.height ||
-        !Number.isFinite(item.width) ||
-        !Number.isFinite(item.height) ||
-        item.width <= 0 ||
-        item.height <= 0
+        !width ||
+        !height ||
+        !Number.isFinite(width) ||
+        !Number.isFinite(height) ||
+        width <= 0 ||
+        height <= 0
       )
         throw new Error(
           t("llmImageForm.sampleDimensions", { name: item.name ?? item.id }),
@@ -161,8 +253,8 @@ async function collectLlmConfig(): Promise<LlmImageConfig> {
         id: String(item.id),
         name: item.name ?? String(item.id),
         imageUrl: item.imagePath,
-        imageWidth: item.width,
-        imageHeight: item.height,
+        imageWidth: width,
+        imageHeight: height,
       };
       if (config.inputMode === "video") {
         // 仅消费带真实来源的已有帧；普通图片不能冒充视频抽样结果。
@@ -183,8 +275,22 @@ async function collectLlmConfig(): Promise<LlmImageConfig> {
   }
   if (received !== total) throw new Error(t("llmImageForm.samplesChanged"));
   if (!samples.length) throw new Error(t("llmImageForm.samplesEmpty"));
-  const plan = await getQualityPlanDetailApi(draft.qualityPlan.qualityPlanId!);
-  const levels = [...plan.levels].sort((a, b) => a.levelOrder - b.levelOrder);
+  if (plan && config.inputMode !== "image")
+    throw new Error(t("opsWorkflows.platform.projectDataScope"));
+  if (plan)
+    return {
+      ...config,
+      samples,
+      levelCount: plan.qualityPlan.reviewPercents.length,
+      reviewPercent: plan.qualityPlan.reviewPercents[0]!,
+      reviewPercents: [...plan.qualityPlan.reviewPercents],
+    };
+  const quality = await getQualityPlanDetailApi(
+    draft.qualityPlan.qualityPlanId!,
+  );
+  const levels = [...quality.levels].sort(
+    (a, b) => a.levelOrder - b.levelOrder,
+  );
   // 每级保留自己的抽检比例；试标一级全量规则由任务域单独执行。
   const reviewPercents = levels.map((level) =>
     level.scope === "full" ? 100 : (level.sampleRate ?? 0),
@@ -280,16 +386,19 @@ async function handleCreate(): Promise<void> {
   // 再读一次基础类型，确保事件尚未刷新时也能挂载正确的模型服务。
   draft.basic = basicRef.value!.getForm();
   await nextTick();
+  const plan = selectedPlan.value;
   const sections = pendingProjectCode.value
     ? []
     : [
         basicRef.value,
         dataRef.value,
-        labelTemplateRef.value,
-        qualityPlanRef.value,
+        ...(plan ? [] : [labelTemplateRef.value, qualityPlanRef.value]),
         membersRef.value,
-        isLlmImage.value ? llmSettingsRef.value : iterationRef.value,
-        ...(isLlmImage.value ? [llmPromptRef.value] : []),
+        ...(isLlmImage.value
+          ? plan
+            ? []
+            : [llmSettingsRef.value, llmPromptRef.value]
+          : [iterationRef.value]),
       ];
   try {
     for (let index = 0; index < sections.length; index += 1) {
@@ -320,11 +429,15 @@ async function handleCreate(): Promise<void> {
     // 组件始终挂载，统一收集最新快照后复用既有 API 转换边界。
     draft.basic = basicRef.value!.getForm();
     draft.dataSource = dataRef.value!.getForm();
-    draft.labelTemplate = labelTemplateRef.value!.getForm();
-    draft.qualityPlan = qualityPlanRef.value!.getForm();
+    if (!plan) {
+      draft.labelTemplate = labelTemplateRef.value!.getForm();
+      draft.qualityPlan = qualityPlanRef.value!.getForm();
+    }
     draft.members = membersRef.value!.getForm();
     if (!isLlmImage.value) draft.iteration = iterationRef.value!.getForm();
-    const llmImage = isLlmImage.value ? await collectLlmConfig() : undefined;
+    const llmImage = isLlmImage.value
+      ? await collectLlmConfig(plan)
+      : undefined;
     // 仅保存用户已确认的 mock 配置；写入失败由现有错误分支保留表单。
     const categoryIds = {
       image: 1,
@@ -371,8 +484,10 @@ async function handleCreate(): Promise<void> {
             }
           : null,
       ...dataRef.value!.getSnapshot?.(),
-      ...labelTemplateRef.value!.getSnapshot?.(),
-      ...qualityPlanRef.value!.getSnapshot?.(),
+      ...(planSnapshot.value ?? {
+        ...labelTemplateRef.value!.getSnapshot?.(),
+        ...qualityPlanRef.value!.getSnapshot?.(),
+      }),
     });
     // 项目落盘后立即创建关联任务并执行试标，不延迟到用户打开任务列表。
     if (llmImage) {
@@ -418,7 +533,32 @@ async function handleCreate(): Promise<void> {
           @update:model-value="draft.basic = $event"
         >
           <template v-if="isLlmImage" #llm-prompt>
+            <a-form-item
+              v-if="mode === 'create' && (planOptions.length || planError)"
+              :label="t('opsWorkflows.platform.projectPlan')"
+            >
+              <a-select
+                v-model:value="planKey"
+                :disabled="submitting"
+                allow-clear
+                :placeholder="t('opsWorkflows.platform.projectExisting')"
+                :options="planOptions"
+              />
+              <a-alert v-if="planError" type="error" :message="planError" />
+            </a-form-item>
+            <a-form-item
+              v-if="selectedPlan || snapshot?.llmImage?.workflow"
+              :label="t('opsWorkflows.platform.projectPlan')"
+            >
+              <a-input
+                :value="
+                  selectedPlan?.name ?? snapshot?.llmImage?.workflow?.name
+                "
+                disabled
+              />
+            </a-form-item>
             <LlmImageSettings
+              v-if="!selectedPlan"
               ref="llmPromptRef"
               v-model="llmConfig"
               :mode="mode"
@@ -442,10 +582,10 @@ async function handleCreate(): Promise<void> {
       >
         <ProjectLabelTemplateStep
           ref="labelTemplateRef"
-          :mode="mode"
+          :mode="selectedPlan ? 'view' : mode"
           :model-value="draft.labelTemplate"
           :draft="draft"
-          :snapshot="snapshot"
+          :snapshot="planSnapshot ?? snapshot"
           @update:model-value="draft.labelTemplate = $event"
         />
       </ProjectFormSection>
@@ -454,10 +594,10 @@ async function handleCreate(): Promise<void> {
       >
         <ProjectQualityPlanStep
           ref="qualityPlanRef"
-          :mode="mode"
+          :mode="selectedPlan ? 'view' : mode"
           :model-value="draft.qualityPlan"
           :draft="draft"
-          :snapshot="snapshot"
+          :snapshot="planSnapshot ?? snapshot"
           @update:model-value="draft.qualityPlan = $event"
         />
       </ProjectFormSection>
@@ -468,6 +608,9 @@ async function handleCreate(): Promise<void> {
           :model-value="draft.members"
           :draft="draft"
           :snapshot="snapshot"
+          :workflow-reviewer-count="
+            selectedPlan?.qualityPlan.reviewPercents.length
+          "
           :editable="mode === 'view'"
         />
       </ProjectFormSection>
@@ -478,10 +621,10 @@ async function handleCreate(): Promise<void> {
         :draft="draft"
         :snapshot="snapshot"
       >
-        <template v-if="isLlmImage" #after-pre-annotation>
+        <template v-if="isLlmImage && !selectedPlan" #after-pre-annotation>
           <LlmImageSettings v-model="llmConfig" :mode="mode" section="trial" />
         </template>
-        <template v-if="isLlmImage" #model-settings>
+        <template v-if="isLlmImage && !selectedPlan" #model-settings>
           <LlmImageSettings
             ref="llmSettingsRef"
             v-model="llmConfig"

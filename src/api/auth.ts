@@ -71,11 +71,23 @@ export async function loginApi(data: LoginPayload): Promise<LoginResult> {
   return result.data ?? {};
 }
 
-/** 获取当前登录用户的完整资料。 */
-export async function getMemberInfoApi(): Promise<MemberInfo> {
+/** 获取当前登录用户资料；独立预览可在页面内处理无会话状态。 */
+export async function getMemberInfoApi(
+  stayOnPage = false,
+): Promise<MemberInfo> {
   const response = await http.get<ApiResponse<MemberInfo>>(AUTH_API.info, {
     skipError: true,
+    ...(stayOnPage
+      ? { validateStatus: (status: number) => status >= 200 && status < 500 }
+      : {}),
   });
+  if (
+    stayOnPage &&
+    (response.status >= 400 ||
+      String(response.data?.code) !== "0" ||
+      !response.data?.data)
+  )
+    throw new Error("请先登录本地项目");
   return response.data.data;
 }
 

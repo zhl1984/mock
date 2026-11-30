@@ -8,16 +8,25 @@ import {
   deleteWorkflow,
   listWorkflows,
   setWorkflowEnabled,
+  applyPilotWorkflow,
+  pilotWorkflowId,
+  pilotWorkflowEnabled,
 } from "@/api/ops-workflows";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import { formatDateTime } from "@/utils/format";
+import { publishProjectWorkflow } from "@/api/project-workflow";
+import { useUserStore } from "@/stores/user";
 
 type Workflow = Awaited<ReturnType<typeof listWorkflows>>[number];
 type WorkflowRow = Workflow & { createdAtDisplay: string };
 
 const { t } = useI18n();
 const router = useRouter();
+const userStore = useUserStore();
+const canPublishProject = computed(
+  () => import.meta.env.DEV && userStore.user?.roleCode === "R0",
+);
 const records = shallowRef<Workflow[]>([]);
 const loading = ref(true);
 const error = ref("");
@@ -63,12 +72,21 @@ const columns = computed<DmTableColumn<WorkflowRow>[]>(() => [
     width: 120,
     ellipsis: true,
   },
+  ...(pilotWorkflowEnabled
+    ? [
+        {
+          title: t("opsWorkflows.pilotVersion"),
+          key: "pilotVersion",
+          width: 125,
+        },
+      ]
+    : []),
   {
     title: t("opsWorkflows.actions"),
     key: "actions",
     fixed: "right",
     className: "table-actions-cell",
-    width: 210,
+    width: pilotWorkflowEnabled ? 300 : 210,
   },
 ]);
 
@@ -113,6 +131,71 @@ async function handleToggle(record: Workflow) {
   } finally {
     updating.value = false;
   }
+}
+
+/** 确认影响范围后再切换生效指针，执行错误留给管理员处理。 */
+function handlePilot(record: Workflow, action: "publish" | "rollback") {
+  const label = t(
+    action === "publish"
+      ? "opsWorkflows.publishPilot"
+      : "opsWorkflows.rollbackPilot",
+  );
+  Modal.confirm({
+    title: label,
+    content: t("opsWorkflows.pilotConfirm", { scene: record.pilot?.sceneId }),
+    okText: label,
+    cancelText: t("common.cancel"),
+    centered: true,
+    async onOk() {
+      updating.value = true;
+      try {
+        await applyPilotWorkflow(action, record);
+        await load();
+      } catch (cause) {
+        message.error(
+          cause instanceof Error
+            ? cause.message
+            : t("opsWorkflows.toggleFailed"),
+        );
+        throw cause;
+      } finally {
+        updating.value = false;
+      }
+    },
+  });
+}
+
+/** 发布项目入口只接受已有草稿，失败时保留可编辑的节点配置。 */
+function handlePublishProject(record: Workflow) {
+  const title = t("opsWorkflows.platform.projectPublish");
+  Modal.confirm({
+    title,
+    content: t("opsWorkflows.platform.projectPublishContent"),
+    okText: title,
+    cancelText: t("common.cancel"),
+    centered: true,
+    async onOk() {
+      updating.value = true;
+      try {
+        const { version } = await publishProjectWorkflow(record);
+        message.success(
+          t("opsWorkflows.platform.projectPublished", { version }),
+        );
+      } catch (cause) {
+        message.error(
+          cause instanceof Error ? cause.message : t("opsWorkflows.saveFailed"),
+        );
+        throw cause;
+      } finally {
+        updating.value = false;
+      }
+    },
+  });
+}
+
+/** The project trigger declares which drafts can be submitted to the project adapter. */
+function isProjectWorkflow(record: Workflow) {
+  return record.graph.nodes.some(({ type }) => type === "WorkflowProject");
 }
 
 /** 确认框显示场景名，删除失败时允许在原对话框重试。 */
@@ -172,27 +255,68 @@ onMounted(load);
         >
       </template>
       <template #bodyCell="{ column, record }">
+        <span v-if="column.key === 'pilotVersion' && record.pilot">
+          {{
+            record.pilot.activeVersion === null
+              ? t("opsWorkflows.pilotUnbound")
+              : `v${record.pilot.activeVersion}`
+          }}
+        </span>
         <div v-if="column.key === 'actions'" class="table-actions">
           <a-button type="link" size="small" @click="handleOpen(record.id)">{{
             t("opsWorkflows.edit")
           }}</a-button>
-          <a-button
-            type="link"
-            size="small"
-            :disabled="updating"
-            @click="handleToggle(record)"
-            >{{
-              t(record.enabled ? "opsWorkflows.disable" : "opsWorkflows.enable")
-            }}</a-button
-          >
-          <a-button
-            type="link"
-            size="small"
-            danger
-            :disabled="updating"
-            @click="handleDelete(record)"
-            >{{ t("opsWorkflows.delete") }}</a-button
-          >
+          <template v-if="record.pilot">
+            <a-button
+              type="link"
+              size="small"
+              :disabled="updating"
+              @click="handlePilot(record, 'publish')"
+            >
+              {{ t("opsWorkflows.publishPilot") }}
+            </a-button>
+            <a-button
+              type="link"
+              size="small"
+              :disabled="updating || !record.pilot.canRollback"
+              @click="handlePilot(record, 'rollback')"
+            >
+              {{ t("opsWorkflows.rollbackPilot") }}
+            </a-button>
+          </template>
+          <template v-else-if="isProjectWorkflow(record) && canPublishProject">
+            <a-button
+              type="link"
+              size="small"
+              :disabled="updating"
+              @click="handlePublishProject(record)"
+            >
+              {{ t("opsWorkflows.platform.projectPublish") }}
+            </a-button>
+          </template>
+          <template v-else-if="record.id !== pilotWorkflowId">
+            <a-button
+              type="link"
+              size="small"
+              :disabled="updating"
+              @click="handleToggle(record)"
+              >{{
+                t(
+                  record.enabled
+                    ? "opsWorkflows.disable"
+                    : "opsWorkflows.enable",
+                )
+              }}</a-button
+            >
+            <a-button
+              type="link"
+              size="small"
+              danger
+              :disabled="updating"
+              @click="handleDelete(record)"
+              >{{ t("opsWorkflows.delete") }}</a-button
+            >
+          </template>
         </div>
       </template>
       <template #emptyText

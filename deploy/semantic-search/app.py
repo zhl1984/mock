@@ -57,6 +57,26 @@ def create_app(service):
         payload=await request.json()
         if not isinstance(payload,dict): raise ValueError('请求必须为JSON对象')
         return payload
+    @app.api_route(PREFIX+'/workflows/WF-1002', methods=['GET', 'PUT', 'POST'])
+    async def workflow_pilot(request: Request):
+        """The local operator can publish registered workflows into the configured trial scope."""
+        from starlette.concurrency import run_in_threadpool
+        workflow = tasks.workflow
+        if not workflow.scope:
+            return JSONResponse({'code': 'UNAVAILABLE', 'message': '工作流试点未启用'}, status_code=404)
+        if not workflow.allowed(request.headers.get('X-Workflow-Token')):
+            return JSONResponse({'code': 'FORBIDDEN', 'message': '试点管理权限不足'}, status_code=403)
+        if request.method == 'GET':
+            return ok(await run_in_threadpool(workflow.view))
+        value = await body(request)
+        if request.method == 'PUT':
+            return ok(await run_in_threadpool(workflow.save, value))
+        action = value.get('action')
+        if action == 'publish':
+            return ok(await run_in_threadpool(workflow.publish, value.get('workflow')))
+        if action == 'rollback':
+            return ok(await run_in_threadpool(workflow.rollback, value.get('workflowId')))
+        raise ValueError('工作流操作无效')
     def check_storage(connection):
         """The demo serves one configured S3 bucket, not arbitrary internet endpoints."""
         if connection.get('endpoint','').rstrip('/')!=PUBLIC_ROOT.split('/api/')[0] or connection.get('bucket')!=service.storage.bucket:
@@ -261,7 +281,8 @@ def create_app(service):
         value=await body(request)
         return ok(await run_in_threadpool(tasks.start, search_id, value.get('userId'),
                                          value.get('sampleIds'), value.get('threshold'),
-                                         value.get('annotationPrompt'), 'annotationPrompt' not in value))
+                                         value.get('annotationPrompt'), 'annotationPrompt' not in value,
+                                         value.get('selectionMode', 'selected')))
     @app.get(PREFIX+'/rerank-tasks/{task_id}')
     def rerank_task(task_id:str,userId:str):
         """Poll durable, genuine per-image progress after ownership validation."""

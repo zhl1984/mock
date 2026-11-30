@@ -75,13 +75,26 @@ function isCatalog(value: unknown): value is DatasetCatalog {
 
 /** 没有保存记录时仅返回空目录，不为历史数据编造创建人。 */
 export async function getDatasetCatalog(): Promise<DatasetCatalog> {
-  return (
-    (await readMockStorage(KEY, isCatalog)) ?? {
-      schema: 1,
-      identities: {},
-      copies: [],
-    }
+  const catalog = (await readMockStorage(KEY, isCatalog)) ?? {
+    schema: 1 as const,
+    identities: {},
+    copies: [],
+  };
+  if (!import.meta.env.DEV || import.meta.env.VITEST) return catalog;
+  const copy = await readMockStorage(
+    "rerank-validation-dataset-v1",
+    (value): value is DatasetReferenceCopy =>
+      !!value &&
+      typeof value === "object" &&
+      "dataset" in value &&
+      "samples" in value &&
+      Array.isArray(value.samples) &&
+      !!value.dataset &&
+      typeof value.dataset === "object" &&
+      "id" in value.dataset &&
+      Number.isSafeInteger(value.dataset.id),
   );
+  return copy ? { ...catalog, copies: [...catalog.copies, copy] } : catalog;
 }
 
 /** 捕获确认或点击时的本地年月日时分秒，创建时间保存同一时刻的ISO值。 */
@@ -131,7 +144,7 @@ async function saveCatalog(
     .catch(() => undefined)
     .then(async () => {
       const previous = await readMockStorage(KEY, isCatalog);
-      const next = structuredClone(
+      const next = structuredClone<DatasetCatalog>(
         previous ?? { schema: 1, identities: {}, copies: [] },
       );
       change(next);

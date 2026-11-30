@@ -4,6 +4,8 @@ import { deepEach } from "@/utils/tree";
 import { compareAndSwapMockStorage, readMockStorage } from "./mock-storage";
 import { getScenarioDesignListApi } from "./scenario-design";
 import { validateScenePrompts } from "./semantic-search/scene-prompts";
+import { RERANK_DATASET_ID } from "./rerank-workflow";
+import type { DatasetAnnotationResult } from "./dataset-annotations";
 
 export const promptTemplateTypes = [
   "objectDetection",
@@ -38,6 +40,11 @@ export interface DatasetAnnotationRun {
   total: number;
   retry: boolean;
   templateId?: string;
+  completed?: number;
+  status?: "completed" | "failed";
+  prompt?: string;
+  results?: DatasetAnnotationResult[];
+  error?: string;
 }
 
 type DatasetAnnotationSubmission =
@@ -48,6 +55,7 @@ const t = i18n.global.t;
 let projectPromptWrite: Promise<unknown> = Promise.resolve();
 interface TemplateLibrary {
   templates: PromptTemplate[];
+  nextId?: number;
   sceneBindings: Record<string, string>;
   datasetSettings?: Record<string, DatasetPromptSettings>;
   datasetAnnotationSubmissions?: Record<string, DatasetAnnotationSubmission>;
@@ -147,6 +155,10 @@ function isSnapshot(
   const bindings = data.sceneBindings;
   return (
     isTemplates(data.templates) &&
+    (data.nextId === undefined ||
+      (Number.isSafeInteger(data.nextId) &&
+        data.nextId >= 1 &&
+        data.nextId <= 1000000)) &&
     isDatasetSettings(data.datasetSettings) &&
     isAnnotationSubmissions(data.datasetAnnotationSubmissions) &&
     typeof data.legacyMigrated === "boolean" &&
@@ -155,6 +167,21 @@ function isSnapshot(
     !Array.isArray(bindings) &&
     Object.values(bindings).every((id) => typeof id === "string")
   );
+}
+
+/** Start after the largest issued number, including numbers of deleted templates. */
+function nextTemplateNumber(library: TemplateLibrary): number {
+  return library.templates.reduce(
+    (next, { id }) =>
+      /^\d{6}$/.test(id) ? Math.max(next, Number(id) + 1) : next,
+    library.nextId ?? 1,
+  );
+}
+
+/** Keep leading zeroes and fail explicitly when the six-digit sequence is full. */
+function formatTemplateId(number: number): string {
+  if (number > 999999) throw new Error(t("promptTemplates.idExhausted"));
+  return String(number).padStart(6, "0");
 }
 
 /** Normalize old records while retaining the original CAS baseline. */
@@ -261,6 +288,8 @@ export function getDatasetAnnotationProgress(
   total: number;
   status: "running" | "failed" | "completed";
 } {
+  if (run.status && run.completed !== undefined)
+    return { completed: run.completed, total: run.total, status: run.status };
   const firstPass = run.total - Math.max(1, Math.floor(run.total / 10));
   const target = run.retry ? run.total : firstPass;
   const prior = run.retry ? firstPass : 0;
@@ -284,23 +313,57 @@ export function getDatasetAnnotationProgress(
   };
 }
 
-/** 仅回读本商户的新模拟任务；历史提交快照没有可恢复的结果。 */
+/** 实际输出放在独立本地文件，避免被模板库样例一起打包。 */
+function validationRunKey(key: string) {
+  return key.replace(
+    "prompt-templates-v1:",
+    "rerank-validation-annotation-v1:",
+  );
+}
+
+/** 回读本商户的真实运行结果；旧任务继续从模板库恢复。 */
 export async function getDatasetAnnotationRun(
   id: number,
 ): Promise<DatasetAnnotationRun | undefined> {
-  const { library } = await readLibrary(storageKey(false));
+  const key = storageKey(false);
+  if (import.meta.env.DEV && id === RERANK_DATASET_ID) {
+    const run = await readMockStorage(validationRunKey(key), isValidationRun);
+    if (run) return run;
+  }
+  const { library } = await readLibrary(key);
   const run = library.datasetAnnotationSubmissions?.[id];
   return run && "total" in run ? run : undefined;
+}
+
+/** 校验本地真实运行记录可用于计数及重试。 */
+function isValidationRun(value: unknown): value is DatasetAnnotationRun {
+  const run = value as Partial<DatasetAnnotationRun> | null;
+  return (
+    !!run &&
+    isAnnotationSubmissions({ run }) &&
+    (run.status === "completed" || run.status === "failed") &&
+    Number.isSafeInteger(run.completed) &&
+    Array.isArray(run.results) &&
+    run.completed === run.results.length
+  );
 }
 
 /** 固定本轮模板；同模板失败只重试余量，更换模板后从头处理。 */
 export async function submitDatasetAnnotation(
   id: number,
   total: number,
+  onProgress?: (completed: number) => void,
 ): Promise<DatasetAnnotationRun> {
   const key = storageKey(false);
   const { previous, library } = await readLibrary(key);
-  const last = library.datasetAnnotationSubmissions?.[id];
+  const liveKey =
+    import.meta.env.DEV && id === RERANK_DATASET_ID
+      ? validationRunKey(key)
+      : undefined;
+  const savedLive = liveKey
+    ? await readMockStorage(liveKey, isValidationRun)
+    : null;
+  const last = savedLive ?? library.datasetAnnotationSubmissions?.[id];
   const current = last && "total" in last ? last : undefined;
   const progress = current && getDatasetAnnotationProgress(current);
   const templateId = library.datasetSettings?.[id]?.templateId;
@@ -315,6 +378,25 @@ export async function submitDatasetAnnotation(
     return current;
   if (!Number.isSafeInteger(total) || total <= 0)
     throw new Error(t("datasetImport.annotationStartFailed"));
+  if (liveKey) {
+    const template = library.templates.find((item) => item.id === templateId);
+    if (!template) throw new Error(t("promptTemplates.selectRequired"));
+    const { annotateValidationDataset } = await import(
+      "./dataset-annotation-live"
+    );
+    const run = await annotateValidationDataset(
+      id,
+      total,
+      template,
+      sameTemplate && current?.prompt === template.prompt
+        ? current.results
+        : undefined,
+      onProgress,
+    );
+    if (!(await compareAndSwapMockStorage(liveKey, savedLive, run)))
+      throw new Error(t("promptTemplates.conflict"));
+    return run;
+  }
   const run: DatasetAnnotationRun = {
     submittedAt: new Date().toISOString(),
     total,
@@ -396,10 +478,11 @@ export async function savePromptTemplate(
     throw new Error(t("promptTemplates.duplicate"));
   // Editing leaves creation metadata intact, including gaps in historical records.
   const { prompt, description } = input;
+  const nextId = nextTemplateNumber(library);
   const item = original
     ? { ...original, name, prompt, description, types }
     : {
-        id: crypto.randomUUID(),
+        id: formatTemplateId(nextId),
         name,
         prompt,
         description,
@@ -411,7 +494,11 @@ export async function savePromptTemplate(
     ? records.map((record) => (record.id === item.id ? item : record))
     : [item, ...records];
   await withProjectPromptLock(() =>
-    writeLibrary(key, previous, { ...library, templates: next }),
+    writeLibrary(key, previous, {
+      ...library,
+      templates: next,
+      ...(!original ? { nextId: nextId + 1 } : {}),
+    }),
   );
   return item;
 }
@@ -431,8 +518,9 @@ export async function copyPromptTemplate(id: string): Promise<PromptTemplate> {
   for (let suffix = 2; usedNames.has(name.toLowerCase()); suffix++) {
     name = `${base}${suffix}`;
   }
+  const nextId = nextTemplateNumber(library);
   const copy: PromptTemplate = {
-    id: crypto.randomUUID(),
+    id: formatTemplateId(nextId),
     name,
     prompt: source.prompt,
     description: source.description,
@@ -443,6 +531,7 @@ export async function copyPromptTemplate(id: string): Promise<PromptTemplate> {
   await writeLibrary(key, previous, {
     ...library,
     templates: [copy, ...records],
+    nextId: nextId + 1,
   });
   return copy;
 }
@@ -471,6 +560,7 @@ export async function deletePromptTemplate(id: string): Promise<void> {
     await writeLibrary(key, previous, {
       ...library,
       templates: library.templates.filter((record) => record.id !== id),
+      nextId: nextTemplateNumber(library),
       sceneBindings: Object.fromEntries(
         Object.entries(library.sceneBindings).filter(
           ([, templateId]) => templateId !== id,
@@ -493,6 +583,7 @@ export async function loadScenePromptLibrary(): Promise<TemplateLibrary> {
   ]);
   const prompts = state.settings.multimodal?.scenePrompts ?? {};
   const templates = [...library.templates];
+  let nextId = nextTemplateNumber(library);
   const sceneBindings = { ...library.sceneBindings };
   for (const scene of scenes) {
     const prompt = prompts[scene.id];
@@ -510,7 +601,12 @@ export async function loadScenePromptLibrary(): Promise<TemplateLibrary> {
         suffix++
       )
         name = `${base} ${suffix}`;
-      template = { id: crypto.randomUUID(), name, prompt, description: "" };
+      template = {
+        id: formatTemplateId(nextId++),
+        name,
+        prompt,
+        description: "",
+      };
       templates.push(template);
     }
     sceneBindings[scene.id] = template.id;
@@ -518,6 +614,7 @@ export async function loadScenePromptLibrary(): Promise<TemplateLibrary> {
   const migrated = {
     ...library,
     templates,
+    nextId,
     sceneBindings,
     legacyMigrated: true,
   };

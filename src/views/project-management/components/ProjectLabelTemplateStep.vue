@@ -18,7 +18,7 @@ const props = defineProps<{
   mode: ProjectModalMode;
   modelValue: ProjectLabelTemplateForm;
   draft: import("../types").ProjectFormDraft;
-  snapshot?: ProjectDetailDisplay;
+  snapshot?: Pick<ProjectDetailDisplay, "labelTemplate">;
 }>();
 const emit = defineEmits<{
   (event: "update:modelValue", value: ProjectLabelTemplateForm): void;

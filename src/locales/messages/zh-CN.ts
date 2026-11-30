@@ -1,6 +1,7 @@
 import platformDatasets from "./platform-datasets";
 import opsWorkflows from "./ops-workflows";
 import opsCanvas from "./ops-canvas";
+import opsDriving from "./ops-driving";
 import promptTemplates from "./prompt-templates";
 import llmImageProject from "./llm-image-project";
 import llmImageForm from "./llm-image-form";
@@ -26,6 +27,7 @@ export default {
   platformDatasets,
   opsWorkflows,
   opsCanvas,
+  opsDriving,
   llmImageProject,
   llmImageForm,
   llmImageWorkbench,

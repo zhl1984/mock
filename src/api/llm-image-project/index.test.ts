@@ -4,6 +4,7 @@ import { describe, it, expect } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useUserStore } from "@/stores/user";
 import {
+  deletePromptTemplate,
   savePromptTemplate,
   type PromptTemplate,
 } from "@/api/prompt-templates";
@@ -49,6 +50,28 @@ async function create(template?: PromptTemplate) {
   });
 }
 describe("原项目与LLM任务适配", () => {
+  it("不同商户的同号模板不会被其他商户的项目阻止删除", async () => {
+    setActivePinia(createPinia());
+    const store = useUserStore();
+    store.setLocalDesignAdmin();
+    const admin = { ...store.user!, menuTree: [] };
+    const input = {
+      name: "道路标注",
+      types: ["objectDetection"],
+      prompt: "正文",
+      description: "",
+    } as const;
+    const first = await savePromptTemplate(input);
+    await create(first);
+    await expect(deletePromptTemplate(first.id)).rejects.toThrow(
+      "被大模型图像标注项目关联",
+    );
+    store.setUser({ ...admin, merchantId: 40 });
+    const second = await savePromptTemplate(input);
+    expect(second.id).toBe(first.id);
+    await deletePromptTemplate(second.id);
+  });
+
   it("新建后自动完成试标，对应质检任务保持待人工审核，成员数准确", async () => {
     const detail = await create();
     const p = await getLlmProject(detail.projectCode);

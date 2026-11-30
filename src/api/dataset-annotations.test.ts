@@ -3,7 +3,8 @@ import {
   writeTestMockRecord,
 } from "@/test/mock-file-storage";
 useMockFileStorage();
-import { describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDatasetAnnotationResults } from "./dataset-annotations";
 import { getLlmPublishedResults } from "./llm-image-project";
 import {
@@ -13,6 +14,7 @@ import {
 vi.mock("./llm-image-project", () => ({
   getLlmPublishedResults: vi.fn(async () => []),
 }));
+beforeEach(() => setActivePinia(createPinia()));
 
 describe("数据集样本多来源标注API", () => {
   it("仅保留已有大模型标注，其他来源和未生成样本不补造结果", async () => {
