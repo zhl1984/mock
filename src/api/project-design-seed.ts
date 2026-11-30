@@ -2,9 +2,9 @@ import type { ProjectListItem } from "@/api/project";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
 
 export const LANE_LINE_PROJECT_CODE = "PJ202611210001";
-export const LANE_LINE_SAMPLE_TOTAL = 20;
+export const LANE_LINE_SAMPLE_TOTAL = 2;
 
-// 单批次的点云样例，与设计器内的 20 个单帧样本对应。
+// 单批次样例，与车道线设计器的两张单帧图像对应。
 export const laneLineProjectDesignSeed: ProjectDetailDisplay = {
   projectId: 9020261121,
   projectCode: LANE_LINE_PROJECT_CODE,

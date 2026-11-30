@@ -305,7 +305,7 @@ describe("图像标注保存操作", () => {
       ).toBe(id);
       expect(focusResult).toHaveBeenLastCalledWith(
         expect.objectContaining({ id }),
-        { preserveTab: true, openDetail: false },
+        { preserveTab: true, preserveFocus: true, openDetail: false },
       );
       expect((await readImageAnnotationMock("sample-1")).sequence).toEqual(
         snapshot.sequence,

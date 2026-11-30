@@ -25,7 +25,6 @@ export function isMockStorageKey(key: string): boolean {
       "upload-task-mock",
       "image-annotation-ai-v1",
       "point-cloud-ai-v1",
-      "lane-line-ai-v1",
       "vla-annotation:PJLOCAL9009:project-task-1",
       "vla-annotation:PJLOCAL9009:project-task-3",
       "vla-annotation:PJLOCAL9009:project-task-5",
@@ -35,7 +34,7 @@ export function isMockStorageKey(key: string): boolean {
     /^rerank-validation-annotation-v1:(single-merchant|[1-9][0-9]*)$/.test(
       key,
     ) ||
-    /^(hkydesign-project-detail|project-task-mocks|label-template-editor|image-annotation-mock|medical-annotation|point-cloud-qc|embodied-annotation|embodied-task-media|scenario-workbench-v1|scenario-workflow-config-v1):[^\r\n]{1,300}$/.test(
+    /^(hkydesign-project-detail|project-task-mocks|label-template-editor|image-annotation-mock|lane-line-annotation-v1|medical-annotation|point-cloud-qc|embodied-annotation|embodied-task-media|scenario-workbench-v1|scenario-workflow-config-v1):[^\r\n]{1,300}$/.test(
       key,
     )
   );

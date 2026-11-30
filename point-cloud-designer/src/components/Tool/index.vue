@@ -46,7 +46,6 @@
                         <component :is="item.extra()" />
                     </div>
                 </template>
-                <AiPreannotation :drawing-panel-open="panelOpen" @open="closePanel" />
                 <div
                     v-show="editor.state.status === StatusType.Play"
                     class="over-not-allowed"
@@ -72,7 +71,6 @@
     import ToolPopover from './ToolPopover.vue';
     import useTool from './useTool';
     import CuboidToolPanel from './CuboidToolPanel.vue';
-    import AiPreannotation from './AiPreannotation.vue';
     import { useCuboidToolPanel } from './useCuboidToolPanel';
     import { useInjectEditor } from '../../state';
     import { StatusType } from 'pc-editor';

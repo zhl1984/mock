@@ -5,8 +5,29 @@ import { createPointCloudQcHistory } from "./point-cloud-qc-history";
 /** 一个数据集的批注合并保存，清除全任务时只需一次原子写入。 */
 interface QcDatasetSnapshot {
   clips: Record<string, IQcComment[]>;
+  progress?: Record<string, SampleProgress>;
   /** 内置历史单独保存，清除标注与当前批注时不修改。 */
   histories?: Record<string, IQcComment[]>;
+}
+
+export interface SampleProgress {
+  submitted?: boolean;
+  reviewDecision?: "pass" | "reject" | null;
+}
+
+export function readPointCloudProgress(dataset: string, clipId: string): Promise<SampleProgress> {
+  return inDataset(dataset, async (key) => {
+    const snapshot = await readMockStorage(key, isSnapshot);
+    return snapshot?.progress?.[clipId] ?? {};
+  });
+}
+
+export function savePointCloudProgress(dataset: string, clipId: string, patch: SampleProgress): Promise<void> {
+  return inDataset(dataset, async (key) => {
+    const snapshot: QcDatasetSnapshot = (await readMockStorage(key, isSnapshot)) ?? { clips: {} };
+    snapshot.progress = { ...snapshot.progress, [clipId]: { ...snapshot.progress?.[clipId], ...patch } };
+    await writeMockStorage(key, snapshot);
+  });
 }
 
 const pending = new Map<string, Promise<unknown>>();
@@ -116,10 +137,12 @@ export function savePointCloudQcMock(
   dataset: string,
   clipId: string,
   comments: IQcComment[],
+  decision?: "pass" | "reject",
 ): Promise<void> {
   return inDataset(dataset, async (key) => {
-    const snapshot = (await readMockStorage(key, isSnapshot)) ?? { clips: {} };
+    const snapshot: QcDatasetSnapshot = (await readMockStorage(key, isSnapshot)) ?? { clips: {} };
     snapshot.clips[clipId] = structuredClone(comments);
+    if (decision) snapshot.progress = { ...snapshot.progress, [clipId]: { ...snapshot.progress?.[clipId], reviewDecision: decision } };
     await writeMockStorage(key, snapshot);
   });
 }
@@ -144,6 +167,7 @@ export function clearPointCloudQcMock(
         };
       }
       snapshot.clips[clipId] = [];
+      if (snapshot.progress) delete snapshot.progress[clipId];
     });
     await writeMockStorage(key, snapshot);
     // 兼容旧标注存储失败时由调用方回滚，避免仅清空批注。

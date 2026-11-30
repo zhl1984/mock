@@ -22,7 +22,7 @@ import {
 } from "@/views/image-annotation-workbench/annotationAttributes";
 import utils from "@/utils";
 import { isMaskData } from "@/views/image-annotation-workbench/mask";
-import { readMockStorage } from "./mock-storage";
+import { readMockStorage, writeMockStorage } from "./mock-storage";
 
 // 本工作台按用户要求自动暂存到浏览器；版本前缀避免迁移旧 mock 记录。
 const draftStoragePrefix = "image-annotation-draft:v1:";
@@ -341,4 +341,22 @@ export async function saveImageAnnotationMock(
   snapshot: ImageAnnotationSnapshot,
 ): Promise<void> {
   saveImageAnnotationDraft(sampleId, snapshot);
+}
+
+/** 车道线标注按样本读取独立快照，新样本从空标注开始。 */
+export async function readLaneLineAnnotationMock(
+  sampleId: string,
+): Promise<ImageAnnotationSnapshot> {
+  return (
+    (await readMockStorage(`lane-line-annotation-v1:${sampleId}`, isSnapshot)) ??
+    { results: [], comments: [], status: "draft" }
+  );
+}
+
+/** 显式保存车道线快照，沿用项目的本地文件和发布版会话存储。 */
+export async function saveLaneLineAnnotationMock(
+  sampleId: string,
+  snapshot: ImageAnnotationSnapshot,
+): Promise<void> {
+  await writeMockStorage(`lane-line-annotation-v1:${sampleId}`, snapshot);
 }

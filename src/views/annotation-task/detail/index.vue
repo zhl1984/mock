@@ -40,7 +40,11 @@ import type {
   AnnotationTaskValidationRecord,
 } from "../types";
 import SampleCard from "../components/SampleCard.vue";
-import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
+import {
+  LANE_LINE_PROJECT_CODE,
+  MEDICAL_PROJECT_CODE,
+} from "@/api/project-design-seed";
+import { createLaneLineTaskDetail } from "@/api/lane-line-project-task";
 import { createMedicalTaskDetail } from "@/api/medical-project-task";
 import {
   createPointCloudTaskDetail,
@@ -265,8 +269,9 @@ async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
       })),
     };
   }
-  // 医疗及点云必须匹配当前任务和类型，错误链接不回填其他项目样例。
+  // 独立设计器项目必须匹配当前任务编号和类型。
   if (
+    projectCode === LANE_LINE_PROJECT_CODE ||
     projectCode === POINT_CLOUD_PROJECT_CODE ||
     projectCode === MEDICAL_PROJECT_CODE
   ) {
@@ -278,6 +283,8 @@ async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
       throw new Error(t("annotationTask.detail.loadFailed"));
     }
     designTask.value = row;
+    if (projectCode === LANE_LINE_PROJECT_CODE)
+      return createLaneLineTaskDetail(row);
     return projectCode === MEDICAL_PROJECT_CODE
       ? createMedicalTaskDetail(row)
       : createPointCloudTaskDetail(row);
@@ -591,7 +598,7 @@ function updateSamplePage() {
 
 /** 调用公共工作台入口，定位到当前任务的指定样本。 */
 function openWorkbench(sample?: AnnotationTaskSample) {
-  // 医疗入口提示建设中，点云任务跳转本工程工具。
+  // 本地设计任务通过独立路由打开。
   if (designTask.value) {
     openDesignWorkbench(sample);
     return;
@@ -628,14 +635,16 @@ function openWorkbench(sample?: AnnotationTaskSample) {
   });
 }
 
-/** 医疗与点云分别打开独立路由，保留原型项目、任务及样本上下文。 */
+/** 用新标签页打开独立设计器并传递项目、任务和样本。 */
 function openDesignWorkbench(sample?: AnnotationTaskSample) {
   const projectId = String(route.params.projectId ?? "");
   const { href } = router.resolve({
     name:
-      projectId === MEDICAL_PROJECT_CODE
-        ? "medical-annotation-workbench"
-        : "point-cloud-designer",
+      projectId === LANE_LINE_PROJECT_CODE
+        ? "lane-line-designer"
+        : projectId === MEDICAL_PROJECT_CODE
+          ? "medical-annotation-workbench"
+          : "point-cloud-designer",
     query: {
       projectId,
       taskId: taskId.value,

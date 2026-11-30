@@ -57,48 +57,6 @@
                 <output aria-labelledby="pcs-brightness-label">{{ config.brightness }}</output>
             </div>
             <ColorSlider />
-            <template v-if="config.pointInfo.hasIntensity">
-                <div class="pcs-row">
-                    <span>{{ $$('setting_colorintensity') }}</span>
-                    <a-switch
-                        v-model:checked="config.openIntensity"
-                        size="small"
-                        :aria-label="$$('setting_colorintensity')"
-                    />
-                </div>
-                <div class="pcs-range-inputs">
-                    <a-input-number
-                        v-model:value="config.pointIntensity[0]"
-                        size="small"
-                        :min="0"
-                        :max="255"
-                    />
-                    <span>~</span>
-                    <a-input-number
-                        v-model:value="config.pointIntensity[1]"
-                        size="small"
-                        :min="0"
-                        :max="255"
-                    />
-                    <a-button
-                        class="pcs-reset-icon"
-                        :title="$$('setting_pointreset')"
-                        :aria-label="$$('setting_pointreset')"
-                        size="small"
-                        @click="onResetIntensity"
-                        ><RetweetOutlined
-                    /></a-button>
-                </div>
-                <a-slider
-                    class="pcs-range-slider"
-                    range
-                    v-model:value="config.pointIntensity"
-                    :min="0"
-                    :max="255"
-                    :step="0.1"
-                    :aria-label="$$('setting_colorintensity')"
-                />
-            </template>
         </section>
         <section v-if="!_config.noUtility" class="pcs-section">
             <h3>{{ $$('utility') }}</h3>
@@ -196,7 +154,7 @@
             </div>
             <a-button
                 class="pcs-clear"
-                :disabled="clearDisabled || qcBusy"
+                :disabled="clearDisabled || qcBusy || editor.bsState.sampleSubmitted || isQcMode"
                 :loading="clearPending"
                 @click="onClearAllData"
                 >{{ $$('setting_clear_all') }}</a-button
@@ -213,7 +171,6 @@
     import * as _ from 'lodash';
     import { useInjectState, useInjectEditor } from '../../state';
     // import useRenderConfig from '../hook/useRenderConfig';
-    import { RetweetOutlined } from '@ant-design/icons-vue';
     import { PointsMaterial, Event, Image2DRenderView } from 'pc-render';
     // import useLang from '../../hook/useLang';
     import * as locale from './lang';
@@ -227,7 +184,7 @@
         getInitialDemoUrl,
     } from '../../common/clearDemoData';
     import { clearPointCloudQcMock } from '../../../../src/api/point-cloud-qc-mock';
-    import modes from '../../config/mode';
+    import { applySampleMode } from '../../common/switchDemoClip';
     import useQcComments from '../Qc/useQcComments';
     let editor = useInjectEditor();
     let $$ = editor.bindLocale(locale);
@@ -255,12 +212,13 @@
         editor.bsState.qcMode = qcMode;
         editor.bsState.query.mode = qcMode ? 'qc' : 'annotate';
         editor.bsState.query.workbench = qcMode ? 'qc' : 'annotate';
-        editor.setMode(qcMode ? modes.qc : modes.execute);
+        applySampleMode(editor);
         editor.pc.render();
     }
 
     /** Confirm once before discarding all samples; cancellation leaves the workspace untouched. */
     async function onClearAllData(): Promise<void> {
+        if (editor.bsState.sampleSubmitted || isQcMode.value) return;
         clearPending.value = true;
         const confirmed = await editor
             .showConfirm({
@@ -375,17 +333,8 @@
             case 'pointSize':
                 options.pointSize = config.pointSize * 10;
                 break;
-            case 'intensity':
-                options.openIntensity = config.openIntensity ? 1.0 : -1.0;
-                break;
             case 'brightness':
                 options.brightness = config.brightness;
-                break;
-            case 'intensityRange':
-                options.intensityRange = new THREE.Vector2(
-                    config.pointIntensity[0],
-                    config.pointIntensity[1],
-                );
                 break;
         }
 
@@ -393,24 +342,6 @@
         pc.render();
         // console.log('update config', type, options);
     }, 200);
-
-    function onResetIntensity() {
-        config.pointIntensity = [0, 255];
-    }
-
-    watch(
-        () => [config.pointIntensity[0], config.pointIntensity[1]],
-        () => {
-            update('intensityRange');
-        },
-    );
-
-    watch(
-        () => config.openIntensity,
-        () => {
-            update('intensity');
-        },
-    );
 
     watch(
         () => [
@@ -530,21 +461,6 @@
             padding: 0;
             border: 1px solid #dce6f5;
             cursor: pointer;
-        }
-        .pcs-range-inputs {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-height: 34px;
-            padding-left: 8px;
-            .ant-input-number {
-                flex: 1;
-                min-width: 0;
-                width: 0;
-            }
-        }
-        .pcs-range-slider {
-            margin: 10px 5px 10px 13px;
         }
         .pcs-measure-row {
             gap: 8px;

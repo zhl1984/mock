@@ -49,7 +49,7 @@ const businessRoutes: RouteRecordRaw[] = [
       menu: false,
       permissionKeys: ["project-management", "task-management"],
       requiresAuth: true,
-      titleKey: "laneLineDesigner.title",
+      titleKey: "laneLineProject.workbenchTitle",
     },
   },
   {

@@ -78,6 +78,7 @@ module.exports = defineConfig(({ mode }) => {
         ],
         resolve: {
             alias: {
+                '@': path.resolve(__dirname, '../src'),
                 'pc-render': path.resolve(__dirname, './src/packages/pc-render'),
                 'pc-editor': path.resolve(__dirname, './src/packages/pc-editor'),
             },

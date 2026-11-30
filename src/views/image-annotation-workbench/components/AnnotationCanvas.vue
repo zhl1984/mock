@@ -13,6 +13,13 @@ import { useSkeletonDrawing } from "../useSkeletonDrawing";
 import AnnotationSkeletonLayer from "./AnnotationSkeletonLayer.vue";
 import AnnotationToolPanel from "./AnnotationToolPanel.vue";
 import AnnotationCanvasControls from "./AnnotationCanvasControls.vue";
+import {
+  clampAnnotationZoom,
+  MAX_ANNOTATION_ZOOM,
+  MIN_ANNOTATION_ZOOM,
+  stepAnnotationZoom,
+  wheelAnnotationZoom,
+} from "@/constants/annotation-zoom";
 import AnnotationMaskLayer from "./AnnotationMaskLayer.vue";
 import AnnotationPastePreview from "./AnnotationPastePreview.vue";
 import AnnotationPointMarker from "./AnnotationPointMarker.vue";
@@ -28,6 +35,7 @@ import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
 import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 import type {
   AnnotationMotionPath,
+  AnnotationToolLabels,
   ImageAnnotationGeometry,
   ImageAnnotationPoint,
   ImageAnnotationResult,
@@ -39,9 +47,12 @@ import type {
 type Rect = { x: number; y: number; width: number; height: number };
 const props = defineProps<{
   tool: ImageAnnotationTool | null;
+  lineToolName?: string;
   results: ImageAnnotationResult[];
   selectedResultId?: string;
   showLabels?: boolean;
+  /** 轮廓模式下用图形描边命中对象，并隐藏画布标签。 */
+  outlineSelection?: boolean;
   /** 各工作台按需启用共用的画布视图操作。 */
   showViewControls?: boolean;
   showMeasurement?: boolean;
@@ -62,7 +73,10 @@ const props = defineProps<{
   toolsElement?: HTMLElement;
   /** 医疗复用百分比画布，但只开放医疗标签及滚轮切层。 */
   labels?: string[];
+  toolLabels?: AnnotationToolLabels;
   wheelNavigation?: boolean;
+  /** 将滚轮缩放的锚点设为指针所在位置。 */
+  wheelZoomAtPointer?: boolean;
   /** 医疗选择工具使用右键纵向拖动缩放，默认2D仍为右键平移。 */
   medicalNavigation?: boolean;
   /** 由画布上的自定义工具接管指针，滚轮和视图按钮仍由画布处理。 */
@@ -92,6 +106,7 @@ const frameSceneStyle = computed(() => ({
 // 图片与图形共享同一比例区域，避免宽屏或面板切换导致图片拉伸及框位偏移。
 const imageViewportStyle = computed(() => ({
   transform: imageTransform.value,
+  "--ac-viewport-zoom": zoom.value,
   "--ac-image-aspect-ratio":
     (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440),
   // 轮廓用屏幕像素；不修改几何尺寸，缩放后仍可精确选择与编辑。
@@ -303,8 +318,28 @@ const cuboidPreviewEdges = computed(() =>
       }).edges
     : [],
 );
-const labelOptions = props.labels ?? IMAGE_ANNOTATION_LABELS;
-const activeLabel = ref(labelOptions[0]);
+const labelOptions = computed(() => {
+  const tool = props.tool;
+  if (
+    props.toolLabels &&
+    (tool === "rectangle" || tool === "line" || tool === "polygon")
+  ) {
+    return props.toolLabels[tool].map(({ label }) => label);
+  }
+  return props.labels ?? IMAGE_ANNOTATION_LABELS;
+});
+const selectedLabel = ref(labelOptions.value[0]);
+const activeLabel = computed({
+  get: () => {
+    const label = selectedLabel.value;
+    return !props.toolLabels || labelOptions.value.includes(label)
+      ? label
+      : labelOptions.value[0];
+  },
+  set: (label: string) => {
+    selectedLabel.value = label;
+  },
+});
 const activeLabelStyle = computed(() => ({
   "--ac-label-color": getImageAnnotationLabelColor(activeLabel.value),
 }));
@@ -444,8 +479,9 @@ const renderedMasks = computed(() =>
   ),
 );
 // 补绘和覆盖时属性标签跟随实际像素边界，不停留在提交前的位置。
-const resultTargets = computed(() =>
-  stackedResults.value
+const resultTargets = computed(() => {
+  if (props.outlineSelection) return [];
+  return stackedResults.value
     .filter((result) => isResultDisplayed(result.id))
     .flatMap((result) => {
       if (result.shape !== "mask") return [result];
@@ -457,8 +493,8 @@ const resultTargets = computed(() =>
         (item) => item.id === result.id,
       );
       return preview ? [preview] : [];
-    }),
-);
+    });
+});
 /** 改变绘制方式时丢弃未完成的一笔，之后仍编辑同一选中对象。 */
 function handleMaskToolChange(tool: MaskTool): void {
   maskEditing.cancel();
@@ -601,15 +637,6 @@ function isOnImage(event: PointerEvent): boolean {
 /** 生成 SVG 可用的多点坐标字符串。 */
 function svgPoints(points: ImageAnnotationPoint[]): string {
   return points.map((point) => `${point.x},${point.y}`).join(" ");
-}
-/** 顶点使用图像坐标定位，并抵消画布缩放以维持固定屏幕尺寸。 */
-function polygonVertexStyle(point: ImageAnnotationPoint, label: string) {
-  return {
-    left: `${point.x}%`,
-    top: `${point.y}%`,
-    "--ac-label-color": getImageAnnotationLabelColor(label),
-    transform: `translate(-50%, -50%) scale(${1 / zoom.value})`,
-  };
 }
 /** 仅在正在绘制时追加鼠标位置用于折线预览。 */
 function addCursor(points: ImageAnnotationPoint[]): ImageAnnotationPoint[] {
@@ -894,13 +921,9 @@ function handlePointerMove(event: PointerEvent): void {
     if (event.pointerId !== panStart.value.pointerId) return;
     // 上拖为正向缩放；只使用纵向位移，水平移动不改变原平移。
     if (panStart.value.mode === "zoom") {
-      zoom.value = Math.min(
-        3,
-        Math.max(
-          0.5,
-          panStart.value.zoom *
-            Math.exp((panStart.value.clientY - event.clientY) * 0.005),
-        ),
+      zoom.value = clampAnnotationZoom(
+        panStart.value.zoom *
+          Math.exp((panStart.value.clientY - event.clientY) * 0.005),
       );
       return;
     }
@@ -947,7 +970,7 @@ function handlePointerUp(event: PointerEvent): void {
   }
   if (tool === "rectangle")
     emit("create", {
-      label: activeLabel.value || labelOptions[0],
+      label: activeLabel.value || labelOptions.value[0],
       ...next,
       visible: true,
       isAiSuggestion: false,
@@ -964,13 +987,10 @@ const viewControlsDisabled = computed(
     !!drawingStart.value ||
     !!panStart.value,
 );
-/** 缩放按钮与滚轮使用相同的50%至300%范围，每次调整10%。 */
-function changeViewZoom(delta: number): void {
+/** 缩放按钮按当前倍率等比调整。 */
+function changeViewZoom(steps: number): void {
   if (viewControlsDisabled.value) return;
-  zoom.value = Math.min(
-    3,
-    Math.max(0.5, Math.round((zoom.value + delta) * 10) / 10),
-  );
+  zoom.value = stepAnnotationZoom(zoom.value, steps);
 }
 /** 自适应恢复初始适配比例和中心位置，不改变标注及绘制草稿。 */
 function fitView(): void {
@@ -995,15 +1015,31 @@ function handleDoubleClick(event: MouseEvent): void {
   event.preventDefault();
   fitView();
 }
-/** 滚轮缩放范围限制为 50% 至 300%。 */
+/** 滚轮按滚动量调整缩放，并限制在当前工作台的范围内。 */
 function handleWheel(event: WheelEvent): void {
-  // 医疗序列滚轮只切层，不同时缩放底图；2D继续原缩放行为。
+  // 医疗序列滚轮用于切层。
   if (props.wheelNavigation) {
     if (event.deltaY) emit("sliceStep", Math.sign(event.deltaY));
     return;
   }
   if (transforming.value || maskEditing.active.value) return;
-  zoom.value = Math.min(3, Math.max(0.5, zoom.value - event.deltaY * 0.001));
+  const nextZoom = wheelAnnotationZoom(zoom.value, event.deltaY);
+  if (nextZoom === zoom.value) return;
+  if (props.wheelZoomAtPointer) {
+    const bounds = imageViewport.value?.getBoundingClientRect();
+    if (!bounds?.width || !bounds.height || panStart.value) return;
+    // 补偿缩放导致的屏幕位移，使指针下的图像坐标保持不变。
+    const ratioChange = 1 - nextZoom / zoom.value;
+    panOffset.value = {
+      x:
+        panOffset.value.x +
+        (event.clientX - (bounds.left + bounds.width / 2)) * ratioChange,
+      y:
+        panOffset.value.y +
+        (event.clientY - (bounds.top + bounds.height / 2)) * ratioChange,
+    };
+  }
+  zoom.value = nextZoom;
 }
 /** 将拖入的工具类型交由父级更新为当前活动工具。 */
 function handleToolDrop(event: DragEvent): void {
@@ -1105,7 +1141,7 @@ function handleKeyDown(event: KeyboardEvent): void {
   // 线段至少两点，多边形至少三点；不把首点重复追加到开放线段。
   if (polygonPoints.value.length < (props.tool === "line" ? 2 : 3)) return;
   createGeometry(
-    props.tool === "line" ? "线段" : "多边形",
+    props.tool === "line" ? (props.lineToolName ?? "线段") : "多边形",
     props.tool,
     polygonPoints.value,
   );
@@ -1149,6 +1185,20 @@ function handleResultPointerDown(
   emit("select", result.id);
   startTransform(event, result);
 }
+
+/** 绘制工具由画布接管；选择模式下复用对象选择和拖动。 */
+function handleOutlinePointerDown(
+  event: PointerEvent,
+  result: ImageAnnotationResult,
+): void {
+  if (
+    !props.outlineSelection ||
+    (props.tool && props.tool !== "move" && !props.readonly)
+  )
+    return;
+  if (event.button === 0) canvasRoot.value?.focus({ preventScroll: true });
+  handleResultPointerDown(event, result);
+}
 // 公开画布边界及工具配置入口，绘图状态仍由画布自身管理。
 defineExpose({
   element: canvasRoot,
@@ -1173,13 +1223,14 @@ defineExpose({
       v-if="showViewControls"
       :light="light"
       :show-labels="showLabels !== false"
+      :hide-label-toggle="outlineSelection"
       :only-selected="displaySettings?.onlySelected === true"
       :show-annotations="displaySettings?.showAnnotations !== false"
       :view-disabled="viewControlsDisabled"
-      :zoom-in-disabled="zoom >= 3"
-      :zoom-out-disabled="zoom <= 0.5"
-      @zoom-in="changeViewZoom(0.1)"
-      @zoom-out="changeViewZoom(-0.1)"
+      :zoom-in-disabled="zoom >= MAX_ANNOTATION_ZOOM"
+      :zoom-out-disabled="zoom <= MIN_ANNOTATION_ZOOM"
+      @zoom-in="changeViewZoom(1)"
+      @zoom-out="changeViewZoom(-1)"
       @fit="fitView"
       @show-labels-change="emit('showLabelsChange', $event)"
       @only-selected-change="emit('onlySelectedChange', $event)"
@@ -1189,6 +1240,7 @@ defineExpose({
       v-if="toolPanelOpen && panelTool"
       :key="panelTool"
       :tool="panelTool"
+      :title-override="panelTool === 'line' && lineToolName ? t('laneLineProject.createPolyline') : undefined"
       :label="panelLabel"
       :label-options="
         panelTool === 'skeleton-point'
@@ -1201,7 +1253,7 @@ defineExpose({
           ? skeletonLabels.message.value
           : undefined
       "
-      :labels="labels"
+      :labels="labelOptions"
       :light="light"
       :tools-element="toolsElement"
       :canvas-element="canvasRoot"
@@ -1222,6 +1274,7 @@ defineExpose({
       :data-frame="frame"
       :class="{
         'ac-stage--pan-ready': !tool || tool === 'move',
+        'ac-stage--outline-selection': outlineSelection && (!tool || tool === 'move'),
         'ac-stage--panning': isPanning,
         'ac-stage--mask-cursor': maskCursorVisible,
         'ac-stage--pasting': paste.active.value,
@@ -1290,6 +1343,7 @@ defineExpose({
             :key="key"
             :class="{
               'ac-geometry-ghost': ghost,
+              'ac-outline-target': outlineSelection && !ghost,
               'ac-geometry-active':
                 !ghost &&
                 (result.id === selectedResultId ||
@@ -1298,14 +1352,19 @@ defineExpose({
             :style="{
               '--ac-label-color': getImageAnnotationLabelColor(result),
             }"
+            @pointerdown="!ghost && handleOutlinePointerDown($event, result)"
           >
             <rect
-              v-if="ghost && (!result.shape || result.shape === 'rectangle')"
+              v-if="
+                (ghost || outlineSelection) &&
+                (!result.shape || result.shape === 'rectangle')
+              "
               :x="result.x"
               :y="result.y"
               :width="result.width"
               :height="result.height"
               class="ac-geometry"
+              :class="{ 'ac-geometry--rectangle': outlineSelection && !ghost }"
             />
             <polyline
               v-if="
@@ -1343,6 +1402,7 @@ defineExpose({
             v-if="annotationsVisible && polygonPoints.length"
             :points="previewPolygon"
             class="ac-geometry ac-polygon-draft"
+            :class="{ 'ac-geometry--line': tool === 'line' }"
             :style="activeLabelStyle"
           />
           <g
@@ -1394,24 +1454,36 @@ defineExpose({
           :points="skeletonDraftPoints"
           :zoom="zoom"
         />
-        <span
-          v-for="(point, index) in annotationsVisible ? polygonPoints : []"
-          :key="`draft-vertex-${index}`"
-          class="ac-polygon-vertex ac-polygon-vertex--draft"
-          :style="polygonVertexStyle(point, activeLabel)"
+        <svg
+          v-if="selectedVertexResult || (annotationsVisible && polygonPoints.length)"
+          class="ac-geometry-layer ac-vertex-layer"
+          :class="{ 'ac-vertex-layer--light': light }"
           aria-hidden="true"
-        />
-        <template v-if="selectedVertexResult">
-          <span
-            v-for="(point, index) in selectedVertexResult.points"
-            :key="`vertex-${selectedVertexResult.id}-${index}`"
-            class="ac-polygon-vertex"
-            :style="polygonVertexStyle(point, selectedVertexResult.label)"
-            @pointerdown.stop="
-              startTransform($event, selectedVertexResult, index)
-            "
+        >
+          <circle
+            v-for="(point, index) in annotationsVisible ? polygonPoints : []"
+            :key="`draft-vertex-${index}`"
+            class="ac-polygon-vertex ac-polygon-vertex--draft"
+            :cx="`${point.x}%`"
+            :cy="`${point.y}%`"
+            :r="3.5 / zoom"
+            :fill="getImageAnnotationLabelColor(activeLabel)"
           />
-        </template>
+          <template v-if="selectedVertexResult">
+            <circle
+              v-for="(point, index) in selectedVertexResult.points"
+              :key="`vertex-${selectedVertexResult.id}-${index}`"
+              class="ac-polygon-vertex"
+              :cx="`${point.x}%`"
+              :cy="`${point.y}%`"
+              :r="3.5 / zoom"
+              :fill="getImageAnnotationLabelColor(selectedVertexResult)"
+              @pointerdown.stop="
+                startTransform($event, selectedVertexResult, index)
+              "
+            />
+          </template>
+        </svg>
         <span
           v-for="marker in motionMarkers"
           :key="marker.key"
@@ -1738,6 +1810,12 @@ defineExpose({
 .ac-stage--panning {
   cursor: grabbing;
 }
+.ac-stage--outline-selection,
+.ac-stage--outline-selection .ac-polygon-vertex,
+.ac-stage--outline-selection .ac-transform-edge,
+.ac-stage--outline-selection .ac-transform-handle {
+  cursor: default;
+}
 .ac-image-viewport {
   position: absolute;
   inset: 8% 10%;
@@ -1861,23 +1939,37 @@ defineExpose({
 }
 .ac-geometry--line {
   fill: none;
-  stroke-width: var(--ac-border-width, 0.55);
+  /* non-scaling-stroke 抵消 SVG 坐标变换，外层 CSS 缩放需单独补偿。 */
+  stroke-width: calc(var(--ac-border-width, 0.55px) / var(--ac-viewport-zoom));
 }
-.ac-geometry--polygon {
-  stroke-width: var(--ac-border-width, 2);
+.ac-geometry--rectangle,
+.ac-geometry--polygon,
+.ac-polygon-draft:not(.ac-geometry--line) {
+  stroke-width: calc(var(--ac-border-width, 2px) / var(--ac-viewport-zoom));
 }
 .ac-polygon-draft {
   fill: none;
-  stroke-width: var(--ac-border-width, 2);
+}
+.ac-outline-target > .ac-geometry {
+  pointer-events: stroke;
+}
+.ac-outline-target > .ac-geometry:hover {
+  stroke-width: calc(
+    (var(--ac-border-width, 2px) + 1.5px) / var(--ac-viewport-zoom)
+  );
+}
+.ac-vertex-layer {
+  z-index: 9;
+  --ac-vertex-stroke: #000;
+}
+.ac-vertex-layer--light {
+  --ac-vertex-stroke: #fff;
 }
 .ac-polygon-vertex {
-  position: absolute;
-  z-index: 9;
-  box-sizing: border-box;
-  width: 8px;
-  height: 8px;
-  border: 1px solid var(--ac-label-color);
-  background: #fff;
+  /* 图层与折线使用相同的 SVG 视口。圆半径和描边都抵消画布缩放。 */
+  stroke: var(--ac-vertex-stroke);
+  stroke-width: calc(1px / var(--ac-viewport-zoom));
+  pointer-events: all;
   cursor: move;
   touch-action: none;
 }

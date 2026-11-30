@@ -213,6 +213,59 @@ describe("project annotation task detail", () => {
       },
     ]);
   });
+  it("车道线任务展示两张样本，进入工作台从当前详情页打开新标签", async () => {
+    routeState.name = "project-management-task-annotation-detail";
+    routeState.params = {
+      projectId: "PJ202611210001",
+      taskId: "lane-line-task-1",
+    };
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const container = document.createElement("div");
+    const app = createApp(AnnotationTaskDetail).use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await vi.waitFor(() =>
+      expect(
+        container.querySelectorAll(".project-task-sample-card"),
+      ).toHaveLength(2),
+    );
+    expect(container.textContent).toContain("车道线标注项目·第1批标注任务");
+    expect(container.textContent).toContain("20240314_115839_i.jpg");
+    expect(container.textContent).toContain("merged_1148293069913718784_i.jpg");
+    expect(open).not.toHaveBeenCalled();
+    container
+      .querySelector<HTMLButtonElement>(".annotation-task-workbench-button")!
+      .click();
+    expect(routerResolve).toHaveBeenLastCalledWith({
+      name: "lane-line-designer",
+      query: {
+        projectId: "PJ202611210001",
+        taskId: "lane-line-task-1",
+        itemId: "20240314_115839_i",
+      },
+    });
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      "/resolved-2d-workbench",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    container
+      .querySelector<HTMLElement>(
+        '[aria-label="merged_1148293069913718784_i.jpg"]',
+      )!
+      .click();
+    expect(routerResolve).toHaveBeenLastCalledWith({
+      name: "lane-line-designer",
+      query: {
+        projectId: "PJ202611210001",
+        taskId: "lane-line-task-1",
+        itemId: "merged_1148293069913718784_i",
+      },
+    });
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["project-task-annotation-detail", "image-annotation-workbench"],
     ["project-management-task-annotation-detail", "image-annotation-workbench"],

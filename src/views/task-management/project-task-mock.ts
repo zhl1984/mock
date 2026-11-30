@@ -173,7 +173,7 @@ export async function getProjectTaskMockRows(
       saved ?? [
         {
           id: "lane-line-task-1",
-          taskName: i18n.global.t("laneLineDesigner.batchName"),
+          taskName: i18n.global.t("laneLineProject.batchName"),
           type: "annotation",
           status: "running",
           sampleTotal: LANE_LINE_SAMPLE_TOTAL,

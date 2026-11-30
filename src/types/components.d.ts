@@ -89,6 +89,7 @@ declare module 'vue' {
     ProjectTypeIcon: typeof import('./../components/icons/ProjectTypeIcon.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SampleWorkflowActions: typeof import('./../components/annotation/SampleWorkflowActions.vue')['default']
     StatisticMetric: typeof import('./../components/StatisticMetric.vue')['default']
     StatisticValue: typeof import('./../components/StatisticValue.vue')['default']
     Table: typeof import('./../components/Table/index.vue')['default']

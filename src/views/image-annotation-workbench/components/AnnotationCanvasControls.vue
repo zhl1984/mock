@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 defineProps<{
   light?: boolean;
   showLabels: boolean;
+  hideLabelToggle?: boolean;
   onlySelected: boolean;
   showAnnotations: boolean;
   viewDisabled: boolean;
@@ -81,6 +82,7 @@ const paths = {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths.fit" /></svg>
     </button>
     <button
+      v-if="!hideLabelToggle"
       type="button"
       :title="t('imageAnnotationSettings.showLabels')"
       :aria-label="t('imageAnnotationSettings.showLabels')"

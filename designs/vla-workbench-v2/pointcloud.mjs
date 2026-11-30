@@ -1,3 +1,7 @@
+import { clampAnnotationZoom } from "../../src/constants/annotation-zoom.ts";
+
+const initialScale = 5.2;
+
 /** Orthographic projection of source LiDAR coordinates; no camera extrinsics or ego pose are inferred. */
 export function projectPoint(x, y, z, yaw, pitch, scale) {
   const u = x * Math.cos(yaw) - y * Math.sin(yaw),
@@ -17,7 +21,7 @@ export function createPointCloudViewer(canvas) {
     request = 0,
     yaw = -0.8,
     pitch = 0.75,
-    scale = 5.2,
+    scale = initialScale,
     color = "height",
     grid = true,
     ground = true,
@@ -111,7 +115,7 @@ export function createPointCloudViewer(canvas) {
       ctx.fillText(name, 32 + p.x, h - 28 + p.y);
     }
     document.querySelector("#lidar-zoom").textContent =
-      Math.round((scale / 5.2) * 100) + "%";
+      Math.round((scale / initialScale) * 100) + "%";
   }
   async function setFrame(next) {
     if (next === frame) return;
@@ -171,7 +175,7 @@ export function createPointCloudViewer(canvas) {
     if (name === "reset") {
       yaw = -0.8;
       pitch = 0.75;
-      scale = 5.2;
+      scale = initialScale;
     }
     if (name === "color") color = value;
     if (name === "grid") grid = value;
@@ -205,7 +209,9 @@ export function createPointCloudViewer(canvas) {
     (e) => {
       if (!active) return;
       e.preventDefault();
-      scale = Math.max(1.8, Math.min(20, scale * Math.exp(-e.deltaY * 0.001)));
+      scale =
+        initialScale *
+        clampAnnotationZoom((scale / initialScale) * Math.exp(-e.deltaY * 0.001));
       draw();
     },
     { passive: false },
@@ -216,8 +222,10 @@ export function createPointCloudViewer(canvas) {
     else if (e.key === "ArrowRight") yaw += 0.12;
     else if (e.key === "ArrowUp") pitch = Math.min(Math.PI / 2, pitch + 0.1);
     else if (e.key === "ArrowDown") pitch = Math.max(0.06, pitch - 0.1);
-    else if (e.key === "+" || e.key === "=") scale = Math.min(20, scale * 1.12);
-    else if (e.key === "-") scale = Math.max(1.8, scale / 1.12);
+    else if (e.key === "+" || e.key === "=")
+      scale = initialScale * clampAnnotationZoom((scale / initialScale) * 1.12);
+    else if (e.key === "-")
+      scale = initialScale * clampAnnotationZoom(scale / initialScale / 1.12);
     else return;
     e.preventDefault();
     e.stopPropagation();

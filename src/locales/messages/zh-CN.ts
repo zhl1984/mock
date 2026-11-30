@@ -50,9 +50,12 @@ export default {
   imageAnnotationAi,
   imageAnnotationValidation,
   imageAnnotationSync,
-  laneLineDesigner: {
-    title: "车道线标注设计器",
+  laneLineProject: {
     batchName: "车道线标注项目·第1批标注任务",
+    workbenchTitle: "车道线标注设计器",
+    polyline: "折线",
+    polylineTool: "折线工具",
+    createPolyline: "创建折线",
   },
   pointCloudDesigner: {
     tabTitle: "顺昌4D点云标注设计器",

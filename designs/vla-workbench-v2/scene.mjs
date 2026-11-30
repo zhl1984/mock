@@ -1,4 +1,7 @@
 import { createPointCloudViewer } from "./pointcloud.mjs";
+import { clampAnnotationZoom } from "../../src/constants/annotation-zoom.ts";
+
+const initialScale = 8.5;
 /** A semantic scene demonstration: imported demo boxes plus explicitly illustrative road/ego/plan layers. */
 export function createSceneViewer(canvas, onSelect) {
   const raw = createPointCloudViewer(canvas);
@@ -9,7 +12,7 @@ export function createSceneViewer(canvas, onSelect) {
     objects = [],
     yaw = -1.57,
     pitch = 0.66,
-    scale = 8.5,
+    scale = initialScale,
     drag = null,
     frame = 6,
     selected = null;
@@ -23,14 +26,14 @@ export function createSceneViewer(canvas, onSelect) {
     const u = x * Math.cos(yaw) - y * Math.sin(yaw),
       v = x * Math.sin(yaw) + y * Math.cos(yaw);
     if (pitch > 1.4) {
-      const unit = Math.min(w / 30, h / 46) * (scale / 8.5);
+      const unit = Math.min(w / 30, h / 46) * (scale / initialScale);
       return {
         x: w * 0.5 + (u + 2.5) * unit,
         y: h * 0.52 + v * unit - z * 0.12 * unit,
       };
     }
     const depth = Math.max(3, 38 - v),
-      focal = h * 2.7 * (scale / 8.5),
+      focal = h * 2.7 * (scale / initialScale),
       height = 6.2 + (pitch - 0.66) * 12;
     return {
       x: w * 0.5 + ((u + 2.5) * focal) / depth,
@@ -306,7 +309,7 @@ export function createSceneViewer(canvas, onSelect) {
     ctx.fillText("三维场景示例 · 道路 / 规划路径为示意", 12, h - 12);
     status.textContent = `场景示例 · 观察组 ${frame}`;
     document.querySelector("#lidar-zoom").textContent =
-      Math.round((scale / 8.5) * 100) + "%";
+      Math.round((scale / initialScale) * 100) + "%";
     document.querySelector("#lidar-legend")?.setAttribute("hidden", "");
   }
   async function load() {
@@ -371,7 +374,9 @@ export function createSceneViewer(canvas, onSelect) {
     (e) => {
       if (active !== "semantic") return;
       e.preventDefault();
-      scale = Math.max(4, Math.min(20, scale * Math.exp(-e.deltaY * 0.001)));
+      scale =
+        initialScale *
+        clampAnnotationZoom((scale / initialScale) * Math.exp(-e.deltaY * 0.001));
       draw();
     },
     { passive: false },
@@ -437,7 +442,7 @@ export function createSceneViewer(canvas, onSelect) {
       if (name === "reset") {
         yaw = -1.57;
         pitch = 0.66;
-        scale = 8.5;
+        scale = initialScale;
       }
       draw();
     },

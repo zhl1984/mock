@@ -186,28 +186,29 @@ describe("project tasks page", () => {
     ).toContain("日生产量");
   });
 
-  it("点云项目查看使用独立任务编号和当前项目上下文", async () => {
+  it.each([
+    ["PJ202609230002", "point-cloud-task-3"],
+    ["PJ202611210001", "lane-line-task-1"],
+  ])("%s 的查看操作在当前页打开任务详情", async (projectId, taskId) => {
     routeState.name = "project-management-tasks";
-    routeState.params.id = "PJ202609230002";
+    routeState.params.id = projectId;
     const container = document.createElement("div");
     const app = createApp(ProjectTasksPage).use(i18n);
     app.mount(container);
     mountedApps.push(() => app.unmount());
     await vi.waitFor(() =>
       expect(
-        container.querySelector(
-          '[data-rendered-cell="point-cloud-task-3-actions"]',
-        ),
+        container.querySelector(`[data-rendered-cell="${taskId}-actions"]`),
       ).not.toBeNull(),
     );
     container
       .querySelector<HTMLButtonElement>(
-        '[data-rendered-cell="point-cloud-task-3-actions"] button',
+        `[data-rendered-cell="${taskId}-actions"] button`,
       )
       ?.click();
     expect(routerPush).toHaveBeenCalledWith({
       name: "project-management-task-annotation-detail",
-      params: { projectId: "PJ202609230002", taskId: "point-cloud-task-3" },
+      params: { projectId, taskId },
     });
   });
 
