@@ -83,14 +83,14 @@ const columns = computed<DmTableColumn<Scenario>[]>(() => [
 ]);
 
 /**
- * 加载或重试全量缓存，失败不覆盖上一次有效数据。
+ * 每次进入列表刷新一次全局缓存，失败不覆盖上一次有效数据。
  * 页面只消费 Store action，不直接发请求或维护第二份缓存。
- * 已初始化时立即复用数据，搜索和翻页不触发这个入口。
+ * 搜索和翻页不触发这个入口；进行中的刷新由 Store 复用。
  */
 async function handleLoad(): Promise<void> {
   loadError.value = "";
   try {
-    await store.initialize();
+    await store.refresh();
   } catch {
     // 错误已由请求层提示，页面只维护失败状态。
     loadError.value = t("scenarioConfig.feedback.loadFailed");
@@ -154,7 +154,7 @@ function handleDelete(scenario: Scenario): void {
     },
   });
 }
-// 接住 Store 自动初始化的同一个 Promise，集中展示失败与重试。
+// 进入列表时刷新一次，失败状态集中在当前页面展示。
 onMounted(handleLoad);
 </script>
 
@@ -188,7 +188,10 @@ onMounted(handleLoad);
         </template>
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'sceneName'">
-            <span class="font-bold">{{ record.sceneName }}</span>
+            <!-- 单元格省略后，用原生 title 在悬停时展示完整场景名称。 -->
+            <span class="scp-name font-bold" :title="record.sceneName">{{
+              record.sceneName
+            }}</span>
           </template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
@@ -232,5 +235,12 @@ onMounted(handleLoad);
 .scp-search {
   width: min(240px, 100%);
   max-width: 400px;
+}
+/* 名称限制在列宽内省略，完整内容由 title 提供。 */
+.scp-name {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 </style>

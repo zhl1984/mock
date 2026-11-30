@@ -64,6 +64,9 @@ function mount() {
               ),
             ),
             ...props.dataSource.map((record) =>
+              slots.bodyCell?.({ column: { key: "sceneName" }, record }),
+            ),
+            ...props.dataSource.map((record) =>
               slots.bodyCell?.({ column: { key: "actions" }, record }),
             ),
           ]),
@@ -103,6 +106,9 @@ describe("场景列表前端搜索", () => {
     expect(deleteButtons).toHaveLength(2);
     expect(deleteButtons[0]!.disabled).toBe(true);
     expect(deleteButtons[1]!.disabled).toBe(false);
+    const names = host.querySelectorAll(".scp-name");
+    expect(names[0]?.getAttribute("title")).toBe("Medical");
+    expect(names[0]?.textContent).toBe("Medical");
   });
 
   it("查看可点击且携带当前行 ID 跳转场景详情", async () => {
@@ -131,16 +137,17 @@ describe("场景列表前端搜索", () => {
     expect(host.querySelectorAll("li")).toHaveLength(0);
     await search(host, "");
     expect(host.querySelectorAll("li")).toHaveLength(2);
-    expect(mocks.initialize).toHaveBeenCalledTimes(1);
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(mocks.initialize).not.toHaveBeenCalled();
   });
 });
 
 // 列表暂时不提供手动刷新入口，加载错误仍由既有提示渠道处理。
 it("加载失败不重复 message，且不显示刷新按钮", async () => {
   const errorMessage = vi.spyOn(message, "error");
-  mocks.initialize.mockRejectedValueOnce(new Error("invalid page size"));
+  mocks.refresh.mockRejectedValueOnce(new Error("invalid page size"));
   const host = mount();
-  await vi.waitFor(() => expect(mocks.initialize).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
   await nextTick();
   expect(errorMessage).not.toHaveBeenCalled();
   expect(host.querySelector('[role="alert"]')).toBeNull();
@@ -149,5 +156,5 @@ it("加载失败不重复 message，且不显示刷新按钮", async () => {
       (button) => button.textContent === "刷新",
     ),
   ).toBeUndefined();
-  expect(mocks.refresh).not.toHaveBeenCalled();
+  expect(mocks.initialize).not.toHaveBeenCalled();
 });
