@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useSemanticSearchStore } from "@/stores/semantic-search";
 import { computed, onMounted, ref } from "vue";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import {
@@ -13,6 +12,7 @@ import { useRouter } from "vue-router";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
 import { useDatasetStore } from "@/stores/dataset";
+import { getSearchScenes } from "@/api/semantic-search";
 import type { DatasetDisplayRow } from "@/views/dataset-management/types";
 import {
   buildDatasetDisplayRows,
@@ -24,30 +24,30 @@ const router = useRouter();
 const datasetStore = useDatasetStore();
 const keyword = ref("");
 const copyingId = ref<number>();
+const initialLoading = ref(true);
 const user = useUserStore();
-const searchStore = useSemanticSearchStore();
+const scenes = ref<Awaited<ReturnType<typeof getSearchScenes>>>([]);
 /** 仅在页面派生展示字段，不修改API返回的原模型。 */
 const searchRows = computed(() => {
   const rows = new Map<number, { scenes: string; vectors: string }>();
-  for (const item of searchStore.datasets) {
+  // 目录返回即可使用其真实计数，不等待额外的场景配置请求。
+  for (const item of datasetStore.datasets) {
+    if (item.dataSource !== "search") continue;
     rows.set(item.id, {
       scenes:
         item.sceneIds
-          .map(
-            (id) => searchStore.scenes.find((scene) => scene.id === id)?.name,
-          )
+          ?.map((id) => scenes.value.find((scene) => scene.id === id)?.name)
           .filter(Boolean)
           .join("、") || "-",
-      vectors: `${item.vectorIds.length} / ${item.imported}`,
+      vectors: `${item.vectorCount ?? 0} / ${item.itemCount}`,
     });
   }
   for (const record of datasetStore.importDesignRecords) {
+    if (rows.has(record.dataset.id)) continue;
     rows.set(record.dataset.id, {
       scenes:
         record.sceneIds
-          .map(
-            (id) => searchStore.scenes.find((scene) => scene.id === id)?.name,
-          )
+          .map((id) => scenes.value.find((scene) => scene.id === id)?.name)
           .filter(Boolean)
           .join("、") || "-",
       vectors:
@@ -62,9 +62,7 @@ const searchRows = computed(() => {
     rows.set(copy.dataset.id, {
       scenes:
         settings.sceneIds
-          .map(
-            (id) => searchStore.scenes.find((scene) => scene.id === id)?.name,
-          )
+          .map((id) => scenes.value.find((scene) => scene.id === id)?.name)
           .filter(Boolean)
           .join("、") || "-",
       vectors: copy.search
@@ -78,12 +76,21 @@ const searchRows = computed(() => {
   return rows;
 });
 onMounted(() => {
-  void searchStore
-    .refresh()
+  // Hold the first table render until both the shared load and the entry refresh settle.
+  void Promise.allSettled([
+    datasetStore.initialize(),
+    datasetStore.refreshSearchDatasets(),
+  ]).then(() => {
+    initialLoading.value = false;
+  });
+  void getSearchScenes()
+    .then((rows) => {
+      scenes.value = rows;
+    })
     .catch(() => message.error(t("semanticSearch.loadFailed")));
 });
 const displayRows = computed(() =>
-  buildDatasetDisplayRows(datasetStore.datasets),
+  initialLoading.value ? [] : buildDatasetDisplayRows(datasetStore.datasets),
 );
 const filteredRows = computed(() =>
   filterDatasetRows(displayRows.value, keyword.value),
@@ -212,10 +219,12 @@ async function handleCopyDataset(record: DatasetDisplayRow): Promise<void> {
   copyingId.value = record.id;
   try {
     await copyDatasetReference(record, identity, {
-      search: searchStore.datasets.find((dataset) => dataset.id === record.id),
-      importDesign: datasetStore.importDesignRecords.find(
-        (entry) => entry.dataset.id === record.id,
-      ),
+      importDesign:
+        record.dataSource === "search"
+          ? undefined
+          : datasetStore.importDesignRecords.find(
+              (entry) => entry.dataset.id === record.id,
+            ),
     });
     await datasetStore.refreshCatalog();
     message.success(t("datasetManagement.copy.success"));
@@ -257,6 +266,11 @@ function handleViewDataset(record: DatasetDisplayRow): void {
 function goCreate(): void {
   void router.push({ name: "dataset-management-create" });
 }
+
+/** 重试目录读取，失败时继续显示列表内的状态。 */
+function handleReload(): void {
+  void datasetStore.refreshSearchDatasets().catch(() => undefined);
+}
 </script>
 <template>
   <section class="dataset-management management-list-card">
@@ -264,11 +278,20 @@ function goCreate(): void {
       :table-title="t('datasetManagement.title')"
       :columns="columns"
       :data-source="filteredRows"
-      :loading="datasetStore.status === 'loading'"
+      :loading="initialLoading"
       row-key="id"
       :scroll="{ x: 1690 }"
     >
       <template #titleTool>
+        <a-button
+          v-if="!initialLoading && datasetStore.searchStatus === 'failed'"
+          type="link"
+          danger
+          @click="handleReload"
+        >
+          {{ t("datasetManagement.error.searchFailed") }} ·
+          {{ t("common.mockReload") }}
+        </a-button>
         <a-input
           v-model:value="keyword"
           :placeholder="t('datasetManagement.searchPlaceholder')"
@@ -284,6 +307,7 @@ function goCreate(): void {
       </template>
       <template #emptyText
         ><a-empty
+          v-if="!initialLoading"
           :description="
             t(
               keyword.trim()

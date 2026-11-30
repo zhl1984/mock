@@ -3,6 +3,7 @@ import { formatDateTime } from "@/utils/format";
 import type { Dataset, DatasetSample } from "./dataset";
 import type { SearchDataset } from "./semantic-search/types";
 import type { ImportDesignRecord } from "./dataset-import-design";
+import { getSearchDatasetSnapshot } from "./semantic-search/dataset-adapter";
 import { LLM_DEMO_DATASET_ID } from "./llm-image-project/demo-dataset";
 import {
   readMockStorage,
@@ -186,7 +187,9 @@ export function applyDatasetCatalog(
   return [...rows.values()].map((dataset) => ({
     ...dataset,
     ...catalog.identities[dataset.id],
-    ...(dataset.id === LLM_DEMO_DATASET_ID && catalog.llmDemoSceneIds
+    ...(dataset.id === LLM_DEMO_DATASET_ID &&
+    dataset.dataSource !== "search" &&
+    catalog.llmDemoSceneIds
       ? { sceneIds: catalog.llmDemoSceneIds }
       : {}),
   }));
@@ -205,7 +208,10 @@ export async function copyDatasetReference(
   const previousCopy = (await getDatasetCatalog()).copies.find(
     (copy) => copy.dataset.id === source.id,
   );
-  const search = settings?.search ?? previousCopy?.search;
+  const search =
+    source.dataSource === "search"
+      ? await getSearchDatasetSnapshot(source.id)
+      : (settings?.search ?? previousCopy?.search);
   const importDesign = settings?.importDesign ?? previousCopy?.importDesign;
   const { getDatasetSamplesApi } = await import("./dataset");
   const samples: DatasetSample[] = [];
@@ -213,6 +219,7 @@ export async function copyDatasetReference(
   for (let page = 1; !importDesign; page += 1) {
     const result = await getDatasetSamplesApi({
       datasetId: source.id,
+      ...(source.dataSource === "search" && { dataSource: source.dataSource }),
       page,
       pageSize: 200,
     });
@@ -232,6 +239,7 @@ export async function copyDatasetReference(
     throw new Error(tr("samplesChanged"));
   const dataset: Dataset = {
     ...source,
+    dataSource: undefined,
     ...identity,
     id: Number(identity.datasetCode),
     name: `${source.name}-副本`,

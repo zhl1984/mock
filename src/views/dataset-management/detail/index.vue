@@ -21,6 +21,7 @@ import {
 } from "@/api/dataset-catalog";
 import { updateUnifiedImportSettings } from "@/api/dataset-import-design";
 import { getSearchScenes, updateDataset } from "@/api/semantic-search";
+import { datasetSearchTransport } from "@/api/semantic-search/remote";
 import {
   LLM_DEMO_DATASET_ID,
   LLM_VIDEO_DEMO_DATASET_ID,
@@ -91,7 +92,8 @@ const referenceCopy = computed(() =>
 );
 const hasSearchSettings = computed(() =>
   Boolean(
-    referenceCopy.value?.search ||
+    detail.value?.dataSource === "search" ||
+      referenceCopy.value?.search ||
       referenceCopy.value?.importDesign ||
       (!detail.value?.sourceDatasetId &&
         datasetId.value !== LLM_DEMO_DATASET_ID &&
@@ -106,6 +108,14 @@ const hasProcessing = computed(
   () => hasSearchSettings.value || annotationAvailable.value,
 );
 const sceneSource = computed(() => {
+  const search = searchStore.datasets.find(
+    (item) => item.id === datasetId.value,
+  );
+  if (detail.value?.dataSource === "search")
+    return {
+      kind: "search",
+      sceneIds: search?.sceneIds ?? detail.value.sceneIds ?? [],
+    } as const;
   if (detail.value?.id === LLM_DEMO_DATASET_ID)
     return { kind: "demo", sceneIds: detail.value.sceneIds ?? [] } as const;
   const copy = referenceCopy.value?.search ?? referenceCopy.value?.importDesign;
@@ -113,9 +123,6 @@ const sceneSource = computed(() => {
   if (importDesign.value)
     return { kind: "import", sceneIds: importDesign.value.sceneIds } as const;
   if (!hasSearchSettings.value) return undefined;
-  const search = searchStore.datasets.find(
-    (item) => item.id === datasetId.value,
-  );
   return search && ({ kind: "search", sceneIds: search.sceneIds } as const);
 });
 const sceneSelectId = computed(() =>
@@ -156,8 +163,13 @@ async function handleScenesChange(value: unknown): Promise<void> {
         await datasetStore.refreshImportDesignRecords();
         break;
       case "search":
-        await updateDataset(id, { sceneIds: value });
-        await searchStore.refresh();
+        if (detail.value?.dataSource === "search") {
+          await updateDataset(id, { sceneIds: value }, datasetSearchTransport);
+          await searchStore.refresh(datasetSearchTransport);
+        } else {
+          await updateDataset(id, { sceneIds: value });
+          await searchStore.refresh();
+        }
     }
   } catch {
     message.error(t("semanticSearch.failed"));
@@ -350,6 +362,9 @@ async function loadSamples(page: number, metadataOnly = false): Promise<void> {
       ? { list: [], total: 0, page, pageSize: samplePageSize.value }
       : await getDatasetSamplesApi({
           datasetId: id,
+          ...(detail.value?.dataSource === "search" && {
+            dataSource: "search",
+          }),
           page,
           pageSize: samplePageSize.value,
         });
@@ -409,6 +424,14 @@ async function loadPage(): Promise<void> {
 
   await Promise.allSettled([loadBasicInfo(), loadSamples(1)]);
 }
+
+/** 同 ID 的样例先出现时，演示目录返回后重新按真实来源加载图库。 */
+watch(
+  () => detail.value?.dataSource,
+  (source, previous) => {
+    if (source === "search" && previous !== source) void loadPage();
+  },
+);
 
 /** 分页控件使用接口分页，不累计前一页的样本。 */
 function handleSamplePageChange(page: number, pageSize: number): void {
@@ -574,6 +597,7 @@ watch(datasetId, () => {
             <DatasetSearchSettings
               v-else-if="hasSearchSettings && datasetId"
               :dataset-id="datasetId"
+              :demo-server="detail?.dataSource === 'search'"
               embedded
             />
             <DatasetAnnotationActions

@@ -32,7 +32,7 @@ Store 不保存 `importRecord`、后端页码、页大小或总数。
 - Store 默认数据为空数组，首次实例化时自动初始化。
 - 只有 `status === "initialized"` 时，业务组件才可以认为完整集合已经加载成功。
 - 同时发生多个首次加载请求时复用同一个 Promise。
-- API 层使用 `pageNo: 1` 和 `pageSize: 10000` 单次查询，并将分页项转换为 `Dataset[]`。
+- API 层按后端返回的总条数读取全部分页，再按现有状态规则提取数据集摘要。
 - 查询成功后使用 `datasets.value = result` 整体替换集合，不执行原地增删或排序。
 - API 返回 `hasRunningImport: true` 表示仍有导入任务运行，Store 在 30 秒后自动强制刷新。
 - 自动刷新执行前若外部调用 `initialize()` 或 `refresh()`，立即取消定时器并执行刷新；已有请求进行中时仍复用该请求。
@@ -51,7 +51,7 @@ Store 不保存 `importRecord`、后端页码、页大小或总数。
 - Store 只调用 `getDatasetListApi()`，并消费其 `{ list, hasRunningImport }` 返回结果。
 - API 层负责统一响应解包、后端分页参数和 `list[].dataset` 转换。
 - 创建导入、浏览器直传和启动导入不属于 Store 职责。
-- 单次大分页策略依赖后端当前只校验 `pageSize > 0`；后端增加上限时应只调整 API 层实现。
+- 后端实际页大小小于请求值时继续读取后续页。后续页失败时保留已展示的其他来源，不把半套平台数据当作完整结果。
 
 ## 验收标准
 

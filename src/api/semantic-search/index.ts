@@ -9,6 +9,7 @@ import {
   saveRemoteSettings,
   importRemoteDataset,
   type ImportInput,
+  type RemoteRequestTransport,
 } from "./remote";
 export {
   liveSearchEnabled,
@@ -162,8 +163,10 @@ function isState(value: unknown): value is SearchState {
   );
 }
 /** 本地项目文件/远端内置样例统一入口，不写浏览器业务存储。 */
-export async function loadSearchState(): Promise<SearchState> {
-  if (liveSearchEnabled) return loadRemoteState();
+export async function loadSearchState(
+  transport?: RemoteRequestTransport,
+): Promise<SearchState> {
+  if (liveSearchEnabled) return loadRemoteState(transport);
   return (
     (await readMockStorage(KEY, isState)) ?? structuredClone(initialSearchState)
   );
@@ -442,8 +445,9 @@ export async function generateDataset(
 export async function updateDataset(
   id: number,
   patch: Pick<Partial<SearchDataset>, "autoVector" | "sceneIds">,
+  transport?: RemoteRequestTransport,
 ): Promise<void> {
-  if (liveSearchEnabled) return updateRemoteDataset(id, patch);
+  if (liveSearchEnabled) return updateRemoteDataset(id, patch, transport);
   await mutate((state) => {
     const item = state.datasets.find((d) => d.id === id);
     if (!item) throw new Error(tr("notFound"));
@@ -454,9 +458,10 @@ export async function updateDataset(
 export async function buildDatasetVectors(
   id: number,
   complete = false,
+  transport?: RemoteRequestTransport,
 ): Promise<void> {
   if (liveSearchEnabled) {
-    await buildRemoteVectors(id);
+    await buildRemoteVectors(id, transport);
     return;
   }
   await mutate((state) => {

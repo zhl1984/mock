@@ -19,9 +19,6 @@ describe("dataset management page styles", () => {
 
 describe("dataset management table states", () => {
   it("delegates loading and empty rendering to the table", () => {
-    expect(pageSource).toContain(
-      ":loading=\"datasetStore.status === 'loading'\"",
-    );
     expect(pageSource).toContain("#emptyText");
     expect(pageSource).not.toContain("<DmLoading");
   });

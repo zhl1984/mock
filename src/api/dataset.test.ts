@@ -7,7 +7,7 @@ import axios, { AxiosError, type AxiosAdapter } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import http from "@/api/http";
-import { getDatasetSamplesApi } from "@/api/dataset";
+import { getDatasetListApi, getDatasetSamplesApi } from "@/api/dataset";
 
 vi.mock("@/router", () => ({ toLogin: vi.fn() }));
 
@@ -35,6 +35,74 @@ function respondWith(status: number, data: unknown): void {
 afterEach(() => {
   http.defaults.adapter = originalAdapter;
   vi.unstubAllGlobals();
+});
+
+describe("dataset list pagination", () => {
+  it("keeps ready datasets when the platform returns a creator ID instead of a name", async () => {
+    respondWith(200, {
+      code: "0",
+      data: {
+        total: 2,
+        list: [
+          { dataset: { id: 1, status: "SUCCESS", createdBy: 29 } },
+          { dataset: { id: 2, status: "SUCCESS", createdBy: "测试人" } },
+        ],
+      },
+    });
+
+    await expect(getDatasetListApi()).resolves.toMatchObject({
+      data: {
+        list: [
+          { id: 1, createdBy: null },
+          { id: 2, createdBy: "测试人" },
+        ],
+      },
+    });
+  });
+
+  it("reads every server page even when a page has no ready datasets", async () => {
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      const pageNo = Number(config.params.pageNo);
+      expect([1, 2, 3]).toContain(pageNo);
+      return {
+        status: 200,
+        statusText: "",
+        headers: {},
+        config,
+        data: {
+          code: "0",
+          data: {
+            pageNo,
+            pageSize: 1,
+            total: 3,
+            hasRunningImport: pageNo === 2,
+            list: [
+              {
+                dataset: {
+                  id: pageNo,
+                  status: pageNo === 2 ? "FAILED" : "SUCCESS",
+                },
+                importRecord: { dataFormat: "IMAGE" },
+              },
+            ],
+          },
+        },
+      };
+    });
+    http.defaults.adapter = adapter;
+
+    await expect(getDatasetListApi(true)).resolves.toMatchObject({
+      code: "0",
+      data: {
+        list: [
+          { id: 1, dataFormat: "IMAGE" },
+          { id: 3, dataFormat: "IMAGE" },
+        ],
+        hasRunningImport: true,
+      },
+    });
+    expect(adapter).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("dataset sample request failures", () => {

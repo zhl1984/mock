@@ -4,8 +4,28 @@ import type {
   DatasetSampleListResult,
 } from "@/api/dataset";
 import { loadSearchState, searchImages, resolveSearchImageUrl } from "./index";
+import {
+  datasetSearchTransport,
+  liveSearchEnabled,
+  loadRemoteState,
+} from "./remote";
 import type { SearchDataset, SearchImage } from "./types";
 
+/** 数据集目录和图库固定读取演示服务，不随本机重排试点代理切换。 */
+function loadDatasetSearchState() {
+  return liveSearchEnabled
+    ? loadRemoteState(datasetSearchTransport)
+    : loadSearchState();
+}
+
+/** 复制记录时取得同源的场景和向量快照。 */
+export async function getSearchDatasetSnapshot(
+  id: number,
+): Promise<SearchDataset | undefined> {
+  return (await loadDatasetSearchState()).datasets.find(
+    (dataset) => dataset.id === id,
+  );
+}
 /** 服务端可选图片元数据；不假定存储路径或入库时间总是存在。 */
 type DatasetSearchImage = SearchImage & {
   objectKey?: string | null;
@@ -14,13 +34,16 @@ type DatasetSearchImage = SearchImage & {
 
 /** 仅附加隔离ID的设计数据集，不将真实请求整体替换成Mock。 */
 export async function getSearchDesignDatasets(): Promise<Dataset[]> {
-  const state = await loadSearchState();
+  const state = await loadDatasetSearchState();
   return state.datasets
     .filter((d) => d.id >= 910001)
     .map((d) => ({
       id: d.id,
+      dataSource: "search",
       name: d.name,
       dataType: "IMAGE",
+      sceneIds: d.sceneIds,
+      vectorCount: d.vectorIds.length,
       status: "SUCCESS",
       itemCount: d.imported,
       projectReferenceCount: 0,
@@ -52,7 +75,7 @@ export async function getSearchDesignSamples(
   pageSize: number,
 ): Promise<DatasetSampleListResult | null> {
   if (id < 910001) return null;
-  const state = await loadSearchState();
+  const state = await loadDatasetSearchState();
   const dataset = state.datasets.find((d) => d.id === id);
   if (!dataset) return null;
   return {
