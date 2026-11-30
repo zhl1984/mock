@@ -194,7 +194,10 @@ it("manual rerank shows real scan and progress, locks selection and supports pau
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull(),
   );
   expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
-  expect(mocks.start).toHaveBeenCalledWith("u", "s", ["a", "b"], 0.35, null);
+  expect(mocks.start).toHaveBeenCalledWith("u", "s", ["a", "b"], 0.35, null, {
+    selected: false,
+    snapshotIds: ["a", "b"],
+  });
   expect(container.textContent).toContain("已处理 0/2");
   expect(container.textContent).not.toContain("二次过滤中");
   expect(container.querySelector(".ssp-examples")).toBeNull();

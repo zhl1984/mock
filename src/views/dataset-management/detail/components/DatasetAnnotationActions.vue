@@ -25,6 +25,7 @@ const loading = ref(false);
 const settingsLoadFailed = ref(false);
 const saving = ref(false);
 const starting = ref(false);
+const liveCompleted = ref<number>();
 const restoring = ref(true);
 const options = shallowRef<{ value: string; label: string }[]>([]);
 const templatesEmpty = computed(
@@ -36,8 +37,14 @@ const savedTemplateId = ref<string>();
 const error = ref("");
 const run = shallowRef<DatasetAnnotationRun>();
 const now = ref(Date.now());
-const progress = computed(
-  () => run.value && getDatasetAnnotationProgress(run.value, now.value),
+const progress = computed(() =>
+  liveCompleted.value !== undefined
+    ? {
+        completed: liveCompleted.value,
+        total: props.total,
+        status: "running" as const,
+      }
+    : run.value && getDatasetAnnotationProgress(run.value, now.value),
 );
 const canRetry = computed(
   () =>
@@ -172,11 +179,25 @@ async function handleStart(): Promise<void> {
   if (startDisabled.value) return;
   starting.value = true;
   try {
-    const nextRun = await submitDatasetAnnotation(props.datasetId, props.total);
-    if (!disposed) showRun(nextRun);
-  } catch {
-    message.error(t("datasetImport.annotationStartFailed"));
+    const nextRun = await submitDatasetAnnotation(
+      props.datasetId,
+      props.total,
+      (completed) => {
+        if (!disposed) liveCompleted.value = completed;
+      },
+    );
+    if (!disposed) {
+      showRun(nextRun);
+      if (nextRun.error) message.error(nextRun.error);
+    }
+  } catch (cause) {
+    message.error(
+      cause instanceof Error
+        ? cause.message
+        : t("datasetImport.annotationStartFailed"),
+    );
   } finally {
+    liveCompleted.value = undefined;
     starting.value = false;
   }
 }

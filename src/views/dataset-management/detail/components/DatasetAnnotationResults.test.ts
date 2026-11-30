@@ -74,6 +74,22 @@ afterEach(() => {
 });
 
 describe("数据集样本标注分组", () => {
+  it("纯文本结果不显示标签和检测占位", async () => {
+    const value = result("caption");
+    value.result = {
+      raw: "图片中文描述",
+      current: "图片中文描述",
+      caption: "图片中文描述",
+      objects: [],
+      tags: {},
+      history: [],
+    };
+    api.load.mockResolvedValue([value]);
+    const { root } = await mountResults();
+    await vi.waitFor(() => expect(root.textContent).toContain("图片中文描述"));
+    expect(root.textContent).not.toContain("结构化标签");
+    expect(root.textContent).not.toContain("目标检测");
+  });
   it("五个栏目同级可折叠，仅已有大模型内容按工作台视图展示", async () => {
     const value = result("model-result");
     value.result.tags = { roadType: "普通道路", riskLevel: "中" };

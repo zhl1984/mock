@@ -1,6 +1,12 @@
 /** 构建时直接导入项目样例，不发出 JSON fetch 或 mock 接口请求。 */
 const files = import.meta.glob<unknown>(
-  ["/mock/data/*.json", "!/mock/data/platform-dataset-catalog-v1.json"],
+  [
+    "/mock/data/*.json",
+    "!/mock/data/platform-dataset-catalog-v1.json",
+    "!/mock/data/rerank-*.json",
+    "!/mock/data/project-workflow-releases-v1.json",
+    "!/mock/data/workflow-dataset-runs*.json",
+  ],
   {
     eager: true,
     import: "default",

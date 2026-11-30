@@ -51,6 +51,7 @@ const props = defineProps<{
   submitting?: boolean;
   readonly?: boolean;
   searchService?: boolean;
+  localReplay?: boolean;
   searchModelName?: string;
   searchDetails?: Pick<EditModelForm, "designers" | "purpose">;
   confirmDisabled?: boolean;
@@ -334,7 +335,7 @@ function handleCancel(): void {
         class="form-full page-wide-field"
         :rules="[
           {
-            required: true,
+            required: !props.searchService && !props.localReplay,
             message: t('modelConfig.connectModal.requiredEndpoint'),
           },
         ]"
@@ -353,7 +354,7 @@ function handleCancel(): void {
         <a-input-password
           v-model:value="form.apiKey"
           size="large"
-          :disabled="props.readonly || props.searchService"
+          :disabled="props.readonly || props.searchService || props.localReplay"
           :placeholder="t('modelConfig.connectModal.apiKeyPlaceholder')"
           autocomplete="new-password"
         />
@@ -363,9 +364,9 @@ function handleCancel(): void {
         v-if="page"
         :label="t('modelConfig.connectModal.designers')"
         name="designers"
-        :required="!props.searchService"
+        :required="!props.searchService && !props.localReplay"
         :rules="
-          props.searchService
+          props.searchService || props.localReplay
             ? []
             : [
                 {

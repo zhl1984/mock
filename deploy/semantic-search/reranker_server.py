@@ -44,20 +44,20 @@ def validate_request(payload):
     return query.strip(), output
 
 
-def score_documents(engine, query, documents):
+def score_documents(engine, query, documents, model=MODEL, revision=REVISION, input_key='image'):
     """Keep independent failures explicit so successful images can still be sorted."""
     results, failures = [], []
     for item in documents:
         try:
-            score = engine.score(query, item['image'])
+            score = engine.score(query, item[input_key])
             # Invalid model output is a failure, never a synthetic zero relevance.
             if type(score) not in (float, int) or not math.isfinite(score) or not 0 <= score <= 1:
                 raise ValueError('模型相关度无效')
             results.append({'id': item['id'], 'score': score})
         except Exception:
             logging.exception('reranker failed for sample %s', item['id'])
-            failures.append({'id': item['id'], 'reason': '图片推理失败，请重试此样本'})
-    return {'model': MODEL, 'revision': REVISION, 'results': results, 'failures': failures}
+            failures.append({'id': item['id'], 'reason': '重排推理失败，请重试此样本'})
+    return {'model': model, 'revision': revision, 'results': results, 'failures': failures}
 
 
 class VisualReranker:
@@ -95,7 +95,7 @@ class VisualReranker:
             return float(self.engine.compute_scores(inputs)[0])
 
 
-def create_app(engine):
+def create_app(engine, model=MODEL, revision=REVISION, input_key='image', validator=validate_request):
     """Run one inference batch at a time; reject saturation instead of hiding a growing queue."""
     import json
     from fastapi import FastAPI, Request
@@ -110,7 +110,8 @@ def create_app(engine):
 
     @app.get('/health')
     def health():
-        return {'ok': True, 'model': MODEL, 'revision': REVISION, 'weightsSha256': WEIGHTS_SHA256,
+        return {'ok': True, 'model': model, 'revision': revision,
+                **({'weightsSha256': WEIGHTS_SHA256} if input_key == 'image' else {}),
                 'busy': lock.locked(), 'maxBatch': 100}
 
     @app.post('/v1/rerank')
@@ -125,13 +126,13 @@ def create_app(engine):
             payload = json.loads(raw)
         except (ValueError, UnicodeDecodeError) as exc:
             raise ValueError('重排请求JSON无效') from exc
-        query, documents = validate_request(payload)
+        query, documents = validator(payload)
         # Reject contention rather than letting retries create an unbounded inference queue.
         if not lock.acquire(blocking=False):
             return JSONResponse({'message': '重排服务繁忙，请稍后重试'}, status_code=503)
         try:
             start = time.monotonic()
-            result = await run_in_threadpool(score_documents, engine, query, documents)
+            result = await run_in_threadpool(score_documents, engine, query, documents, model, revision, input_key)
             return {**result, 'elapsedMs': round((time.monotonic() - start) * 1000)}
         finally:
             lock.release()

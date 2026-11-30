@@ -133,11 +133,12 @@ export function useReranking(
       if (current === version) controlling.value = false;
     }
   }
-  /** 有勾选仅处理已选，否则使用快照全部；已有任务不重复创建。 */
+  /** 发送用户选择和原快照，供服务端应用已发布候选规则。 */
   async function start(threshold: number | null, limit: 20 | 50 | 100 = 50) {
     if (!snapshot.value || task.value) return;
     const snap = snapshot.value;
-    const scope = selected.value.length
+    const explicit = selected.value.length > 0;
+    const scope = explicit
       ? [...selected.value]
       : snap.hits.slice(0, limit).map((h) => h.sampleId);
     if (!scope.length) return;
@@ -149,7 +150,10 @@ export function useReranking(
     await control(async () => {
       // Resolve from the immutable search scene, not the current filter.
       const prompt = await resolveScenePrompt(snap.query.sceneId);
-      return startRerank(snap.userId, snap.id, scope, threshold, prompt);
+      return startRerank(snap.userId, snap.id, scope, threshold, prompt, {
+        selected: explicit,
+        snapshotIds: snap.hits.map((hit) => hit.sampleId),
+      });
     }, true);
   }
   /** 当前图完成后暂停，不能在模型算到一半时伪报停止。 */

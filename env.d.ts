@@ -6,3 +6,4 @@ declare module "*.vue" {
   const component: DefineComponent;
   export default component;
 }
+declare const __WF1002_LOCAL__: boolean;

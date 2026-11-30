@@ -7,6 +7,7 @@ import {
 import type { ProjectListItem } from "@/api/project";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
 import { saveProjectWithPromptTemplate } from "@/api/prompt-templates";
+import { useUserStore } from "@/stores/user";
 
 const STORAGE_KEY = "project-design-v1";
 interface ProjectDesignSnapshot {
@@ -165,13 +166,23 @@ export async function createProjectDesign(
 ): Promise<ProjectDetailDisplay> {
   const config = detail.llmImage;
   if (!config?.promptTemplate) return persistProjectDesign(detail);
+  const merchantId = useUserStore().user?.merchantId ?? null;
+  // The numeric identifier is unique within the template's merchant only.
+  if (config.workflow)
+    return persistProjectDesign({
+      ...detail,
+      llmImage: {
+        ...config,
+        promptTemplate: { ...config.promptTemplate, merchantId },
+      },
+    });
   return saveProjectWithPromptTemplate(
     config.promptTemplate.id,
     config.prompt,
     ({ id, name }) =>
       persistProjectDesign({
         ...detail,
-        llmImage: { ...config, promptTemplate: { id, name } },
+        llmImage: { ...config, promptTemplate: { id, name, merchantId } },
       }),
   );
 }
@@ -196,9 +207,15 @@ async function persistProjectDesign(
 
 /** 仅有效项目详情构成删除拦截，历史任务继续持有独立正文。 */
 export async function hasProjectPromptTemplate(id: string): Promise<boolean> {
-  return (await readSnapshot()).createdDetails.some(
-    (detail) => detail.llmImage?.promptTemplate?.id === id,
-  );
+  const merchantId = useUserStore().user?.merchantId ?? null;
+  return (await readSnapshot()).createdDetails.some(({ llmImage }) => {
+    const binding = llmImage?.promptTemplate;
+    // Older UUIDs were unique even without an explicit merchant.
+    return (
+      binding?.id === id &&
+      (binding.merchantId === undefined || binding.merchantId === merchantId)
+    );
+  });
 }
 
 /**

@@ -13,8 +13,18 @@ import {
 } from "@/api/model-config";
 import type { ModelRecord } from "../types";
 import { mapModelRecord } from "../model-record";
+import {
+  getRerankValidationModel,
+  RERANK_TEXT_ID,
+  updateRerankValidationModel,
+} from "@/api/rerank-workflow";
 import SearchModelForm from "../components/SearchModelForm.vue";
-import { getSearchModel, isSearchModelId, mergeSearchModel, type SearchModelDraft } from "../search-models";
+import {
+  getSearchModel,
+  isSearchModelId,
+  mergeSearchModel,
+  type SearchModelDraft,
+} from "../search-models";
 import { loadSearchState, saveSettings } from "@/api/semantic-search";
 import { useSearchSettingsAccess } from "@/views/search-settings/useSearchSettingsAccess";
 
@@ -28,7 +38,9 @@ const loading = ref(true);
 const loadError = ref("");
 const submitting = ref(false);
 const searchModel = ref<SearchModelDraft>();
-const searchModelId = computed(() => isSearchModelId(route.params.id) ? route.params.id : undefined);
+const searchModelId = computed(() =>
+  isSearchModelId(route.params.id) ? route.params.id : undefined,
+);
 const { admin, role, permissions } = useSearchSettingsAccess();
 
 /** 详情和编辑共用页面；切换记录或模式时重新加载，忽略过期响应。 */
@@ -66,7 +78,14 @@ watch(
       // 地址栏参数无效时直接展示失败态，避免请求不存在的记录。
       if (!Number.isInteger(id) || id <= 0)
         throw new Error(t("modelConfig.feedback.operationFailed"));
-      const detail = mapModelRecord(await getModelConfigDetailApi(id));
+      const record =
+        id === RERANK_TEXT_ID
+          ? admin.value
+            ? await getRerankValidationModel()
+            : null
+          : await getModelConfigDetailApi(id);
+      if (!record) throw new Error(t("modelConfig.feedback.operationFailed"));
+      const detail = mapModelRecord(record);
 
       if (active) editingModel.value = detail;
     } catch (error) {
@@ -94,11 +113,19 @@ async function handleSaveSearchModel(draft: SearchModelDraft) {
   submitting.value = true;
   try {
     const { settings } = await loadSearchState();
-    await saveSettings(role.value, mergeSearchModel(settings, id, draft), permissions.value);
+    await saveSettings(
+      role.value,
+      mergeSearchModel(settings, id, draft),
+      permissions.value,
+    );
     handleBack();
     message.success(t("modelConfig.feedback.updated"));
   } catch (error: unknown) {
-    message.error(error instanceof Error ? error.message : t("modelConfig.feedback.operationFailed"));
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("modelConfig.feedback.operationFailed"),
+    );
   } finally {
     submitting.value = false;
   }
@@ -109,7 +136,7 @@ async function handleSaveModel(form: EditModelForm): Promise<void> {
   if (!editingModel.value || isReadonly.value || submitting.value) return;
   submitting.value = true;
   try {
-    await updateModelConfigApi(editingModel.value.key, {
+    const input = {
       apiEndpoint: form.endpoint,
       apiKey: form.apiKey,
       labels: form.labels.flatMap((label) =>
@@ -126,7 +153,11 @@ async function handleSaveModel(form: EditModelForm): Promise<void> {
       modelName: form.name,
       selfIterationEnabled: form.supportsIteration,
       selfIterationSupported: editingModel.value.selfIterationSupported,
-    });
+    };
+    if (editingModel.value.key === RERANK_TEXT_ID) {
+      if (!admin.value) return;
+      await updateRerankValidationModel(input);
+    } else await updateModelConfigApi(editingModel.value.key, input);
     handleBack();
     message.success(t("modelConfig.feedback.updated"));
   } catch (error: unknown) {
@@ -166,6 +197,7 @@ async function handleSaveModel(form: EditModelForm): Promise<void> {
       page
       :open="true"
       :model="editingModel"
+      :local-replay="editingModel?.key === RERANK_TEXT_ID"
       :readonly="isReadonly"
       :submitting="submitting"
       @update:open="handleBack"

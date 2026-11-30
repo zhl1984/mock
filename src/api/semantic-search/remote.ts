@@ -40,7 +40,7 @@ export const defaultMultimodalSettings: MultimodalSettings = {
   model: "",
 };
 const client = axios.create({
-  baseURL: liveSearchRoot,
+  baseURL: __WF1002_LOCAL__ ? "/__wf1002" : liveSearchRoot,
   timeout: 120000,
   withCredentials: false,
 });

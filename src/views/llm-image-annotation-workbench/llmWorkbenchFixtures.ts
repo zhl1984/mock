@@ -92,6 +92,8 @@ export function createLlmWorkbenchContext(): LlmWorkbenchContext {
     project,
     task,
     sample,
+    designer: "llm-image-annotation-workbench",
+    mode: "review-edit",
     reviewLevel: 1,
     canEdit: true,
     reviewed: false,

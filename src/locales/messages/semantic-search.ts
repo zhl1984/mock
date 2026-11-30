@@ -35,6 +35,11 @@ export default {
   vectorResultCount: "检索结果 {count} 张",
   rerankProcessed: "已处理 {completed}/{total}",
   rerankCounts: "{kept}/{removed}/{failed}",
+  rerankWorkflowRun:
+    "{workflow} v{version} · {model} · {revision} · {input} · 已送入 {sent} · 跳过 {skipped}",
+  rerankTextInput: "已有中文描述",
+  rerankImageInput: "原图",
+  rerankSkippedDetails: "查看跳过样本",
   rerankCountLabels: "保留/剔除/失败",
   rerankThresholdPlaceholder: "不过滤",
   rerankScore: "重排相关度",
