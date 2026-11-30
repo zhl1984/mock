@@ -17,6 +17,94 @@ beforeEach(() => {
   apis.search.mockReset();
 });
 describe("平台数据集与检索测试服务隔离", () => {
+  it("同 ID 的演示数据集优先于内置设计样例", async () => {
+    apis.platform.mockResolvedValue({ code: "0", data: { list: [] } });
+    apis.search.mockResolvedValue([
+      { id: 920011, name: "测试向量", dataSource: "search" },
+      { id: 920006, name: "测试数据", dataSource: "search" },
+    ]);
+    const store = useDatasetStore();
+    await store.initialize();
+    expect(store.datasets.filter(({ id }) => id === 920011)).toEqual([
+      { id: 920011, name: "测试向量", dataSource: "search" },
+    ]);
+    expect(store.datasets).toHaveLength(3);
+  });
+  it("平台请求仍在等待时可独立重试演示目录并恢复数据行", async () => {
+    let finishPlatform!: () => void;
+    apis.platform.mockReturnValue(
+      new Promise((resolve) => {
+        finishPlatform = () => resolve({ code: "0", data: { list: [] } });
+      }),
+    );
+    apis.search
+      .mockRejectedValueOnce(new Error("search offline"))
+      .mockResolvedValueOnce([
+        {
+          id: 920006,
+          name: "测试数据",
+          dataSource: "search",
+          vectorCount: 501,
+          itemCount: 501,
+        },
+      ]);
+    const store = useDatasetStore();
+    try {
+      await vi.waitFor(() => expect(store.searchStatus).toBe("failed"));
+      await store.refreshSearchDatasets();
+      expect(store.searchStatus).toBe("ready");
+      expect(store.datasets.find(({ id }) => id === 920006)).toMatchObject({
+        name: "测试数据",
+        vectorCount: 501,
+        itemCount: 501,
+      });
+      expect(apis.platform).toHaveBeenCalledOnce();
+    } finally {
+      finishPlatform();
+      await store.initialize().catch(() => undefined);
+    }
+  });
+  it("平台请求未返回时先展示本地样例和引用副本，随后合入平台数据", async () => {
+    type PlatformResponse = {
+      code: string;
+      data: { list: { id: number; name: string }[] };
+    };
+    let resolvePlatform!: (response: PlatformResponse) => void;
+    apis.platform.mockReturnValue(
+      new Promise<PlatformResponse>((resolve) => {
+        resolvePlatform = resolve;
+      }),
+    );
+    apis.search.mockResolvedValue([]);
+    const copyId = 20261130120000;
+    await writeTestMockRecord("dataset-catalog-v1", {
+      schema: 1,
+      identities: {},
+      copies: [{ dataset: { id: copyId, name: "本地副本" }, samples: [] }],
+    });
+    const store = useDatasetStore();
+    try {
+      await vi.waitFor(() =>
+        expect(store.datasets.map(({ id }) => id)).toEqual([
+          920011,
+          920012,
+          copyId,
+        ]),
+      );
+    } finally {
+      resolvePlatform({
+        code: "0",
+        data: { list: [{ id: 7, name: "平台数据集" }] },
+      });
+      await store.initialize();
+    }
+    expect(store.datasets.map(({ id }) => id)).toEqual([
+      920011,
+      920012,
+      7,
+      copyId,
+    ]);
+  });
   it("检索服务故障不阻止既有平台数据集请求和展示，同时向调用方报告失败", async () => {
     apis.search.mockRejectedValue(new Error("search offline"));
     apis.platform.mockResolvedValue({

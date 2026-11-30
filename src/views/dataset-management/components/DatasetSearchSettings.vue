@@ -9,6 +9,7 @@ import {
   liveSearchEnabled,
 } from "@/api/semantic-search";
 import type { SearchDataset } from "@/api/semantic-search";
+import { datasetSearchTransport } from "@/api/semantic-search/remote";
 import { updateReferenceSettings } from "@/api/dataset-catalog";
 import { useDatasetStore } from "@/stores/dataset";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
@@ -17,7 +18,11 @@ const props = defineProps<{
   datasetId: number;
   embedded?: boolean;
   snapshot?: SearchDataset;
+  demoServer?: boolean;
 }>();
+const transportArgs = computed(() =>
+  props.demoServer ? ([datasetSearchTransport] as const) : ([] as const),
+);
 const store = useSemanticSearchStore();
 const datasets = useDatasetStore();
 const { tr } = useSearchText();
@@ -75,8 +80,8 @@ async function change(patch: { autoVector?: boolean; sceneIds?: number[] }) {
       await updateReferenceSettings(props.datasetId, patch);
       await datasets.refreshCatalog();
     } else {
-      await updateDataset(props.datasetId, patch);
-      await store.refresh();
+      await updateDataset(props.datasetId, patch, ...transportArgs.value);
+      await store.refresh(...transportArgs.value);
     }
   } catch {
     message.error(tr("failed"));
@@ -92,8 +97,9 @@ async function build() {
     await buildDatasetVectors(
       props.datasetId,
       item.value?.vectorState === "running",
+      ...transportArgs.value,
     );
-    await store.refresh();
+    await store.refresh(...transportArgs.value);
     message.success(
       props.embedded
         ? t(
@@ -115,7 +121,11 @@ async function build() {
 function handleScenes(value: unknown) {
   if (Array.isArray(value)) void change({ sceneIds: value.map(Number) });
 }
-onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
+onMounted(() =>
+  store
+    .refresh(...transportArgs.value)
+    .catch(() => message.error(tr("loadFailed"))),
+);
 </script>
 <template>
   <section

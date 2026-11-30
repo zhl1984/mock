@@ -397,6 +397,8 @@ export default {
     error: {
       title: "数据集加载失败",
       description: "暂时无法获取数据集列表，请稍后重试。",
+      searchLoading: "正在读取演示环境数据集",
+      searchFailed: "演示环境数据集读取失败，当前列表可能不完整",
       samplesTitle: "样本加载失败",
       samplesDescription: "暂时无法获取数据集样本，请稍后重试。",
     },
