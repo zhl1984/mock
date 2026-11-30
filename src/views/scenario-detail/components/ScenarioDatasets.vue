@@ -92,13 +92,13 @@ watch(
   },
   { immediate: true },
 );
-/** 统计及单条记录按约定容量公式保留两位小数，未知容量保留为空值。 */
+/** 统计及单条记录按 1 TB = 1024**4 字节换算并保留两位小数，未知容量保留为空值。 */
 function formatStorage(
   bytes: number | null | undefined,
   includeUnit = true,
 ): string {
   if (bytes == null) return DEFAULT_EMPTY_TEXT;
-  const amount = (bytes / 1024 ** 3).toFixed(2);
+  const amount = (bytes / 1024 ** 4).toFixed(2);
   return includeUnit ? `${amount} TB` : amount;
 }
 const metrics = computed(() => [

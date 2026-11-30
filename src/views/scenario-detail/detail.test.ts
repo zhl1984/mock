@@ -141,14 +141,14 @@ it("loads scene detail tabs from their APIs", async () => {
   app.provide(MAIN_LAYOUT_BREADCRUMB, async () => undefined);
   app.mount(host);
   try {
-    await vi.waitFor(() => expect(host.textContent).toContain("1862.65"));
+    await vi.waitFor(() => expect(host.textContent).toContain("1.82"));
     expect(api.overview).toHaveBeenCalledWith(7);
     const tabs = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]'));
     tabs[1]!.click();
     await vi.waitFor(() => expect(host.textContent).toContain("真实数据集"));
     const datasetPanel = host.querySelector(".scenario-datasets")!;
-    expect(datasetPanel.textContent).toContain("3259.63");
-    expect(datasetPanel.textContent).toContain("1862.65 TB");
+    expect(datasetPanel.textContent).toContain("3.18");
+    expect(datasetPanel.textContent).toContain("1.82 TB");
     datasetPanel.querySelector<HTMLButtonElement>(".sd-view")!.click();
     await vi.waitFor(() => {
       const drawer = document.body.querySelector(".ant-drawer-open");
