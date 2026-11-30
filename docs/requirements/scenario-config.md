@@ -50,4 +50,4 @@ HTTP 请求错误沿用全局 Axios；业务 code 非零时直接使用 message 
 
 ## 列表文字样式
 
-首个业务列场景名称加粗；查看、删除使用 a-button type="link"，查看可点击，删除保持 danger，操作列继续左对齐。详情的静态总览及模块占位见 src/views/scenario-detail/requirements.md。
+首个业务列场景名称加粗；查看、删除使用 a-button type="link"，查看可点击，删除保持 danger，操作列继续左对齐。详情的静态总览及模块占位见 src/views/scenario-config/detail/requirements.md。
