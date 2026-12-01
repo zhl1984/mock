@@ -54,6 +54,8 @@ html.dynamic-form-embedded-page .dynamic-form-panel {
 }
 
 body {
+  /* 根字号仅用于 rem 换算，正文需独立设定，避免无 ALayout 的页面继承 100px。 */
+  font-size: 0.14rem;
   min-width: 320px;
 }
 
