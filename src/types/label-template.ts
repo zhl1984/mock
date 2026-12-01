@@ -74,6 +74,8 @@ export interface TemplateModelLabel {
 }
 
 export interface LabelTemplateDetail extends LabelTemplateRecord {
+  /** 详情数据类型编码，由接口 dataTypeCode 转换，用于识别具身智能等场景。 */
+  typeCode: string;
   versionId?: number | null;
   // 顶层空描述在 JSON 往返时保持 null，界面仍使用可直接绑定的字符串。
   descriptionWasNull?: boolean;

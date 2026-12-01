@@ -263,6 +263,8 @@ async function readDetail(
     !isObject(value) ||
     !isId(value.id) ||
     !isId(value.dataTypeId) ||
+    // 编码缺失或 null 仍可打开；数字等其他类型不能当成场景编码继续使用。
+    !(value.dataTypeCode == null || typeof value.dataTypeCode === "string") ||
     !Array.isArray(value.labels)
   )
     throw invalidResponse();

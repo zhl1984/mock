@@ -40,6 +40,7 @@ const detail: LabelTemplateDetail = {
   categoryName: "图像",
   typeId: "1",
   typeName: "矩形框",
+  typeCode: "IMAGE_2D",
   creatorName: "测试",
   modelMatched: false,
   labels: [
@@ -152,9 +153,23 @@ describe("JSON 模式页面交互", () => {
     expect(host.textContent).not.toContain("全局信息");
   });
 
+  it("数据类型 ID 为 30 但编码不是具身智能时仍展示模型标签", async () => {
+    const ordinary = structuredClone(detail);
+    ordinary.typeId = "30";
+    ordinary.typeCode = "IMAGE_2D";
+    vi.mocked(getLabelTemplateDetailApi).mockResolvedValueOnce(ordinary);
+    const host = await mountPage();
+    const tabText = Array.from(
+      host.querySelectorAll<HTMLElement>('[role="tab"]'),
+    ).map((tab) => tab.textContent?.replace(/\s/g, ""));
+    expect(tabText).toContain("模型标签");
+    expect(tabText).not.toContain("操作片段");
+  });
+
   it("具身智能隐藏模型标签，并按操作片段、画面对象、整段语义展示文案", async () => {
     const embodied = structuredClone(detail);
-    embodied.typeId = "30";
+    embodied.typeId = "12";
+    embodied.typeCode = "IMAGE_EMBODIED_INTELLIGENCE_DESIGNER";
     embodied.labels = [
       {
         id: "201",
@@ -223,7 +238,8 @@ describe("JSON 模式页面交互", () => {
       fileName: "具身导出",
       data: expect.objectContaining({
         templateName: "具身导出",
-        dataTypeId: 30,
+        dataTypeId: 12,
+        dataTypeCode: "IMAGE_EMBODIED_INTELLIGENCE_DESIGNER",
         labels: expect.arrayContaining([
           expect.objectContaining({
             labelName: "定位商品",

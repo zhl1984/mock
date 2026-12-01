@@ -190,7 +190,7 @@ export function useTemplateEditor() {
       tools.value = candidates;
       acceptDetail(detail);
       // 具身场景默认进入第一项操作片段，其他场景仍从自定义标签开始。
-      if (isEmbodiedIntelligenceScene(detail.typeId))
+      if (isEmbodiedIntelligenceScene(detail.typeCode))
         activeTab.value = "actionSegments";
     } catch (error) {
       if (current === requestId) {

@@ -1,5 +1,4 @@
-/** 具身智能场景的数据类型，对应详情接口 dataTypeId。 */
-export const EMBODIED_INTELLIGENCE_DATA_TYPE_ID = "30";
+import { ScenarioDesignerCode } from "@/constants/scenario";
 
 export type EditorTabKey =
   | "actionSegments"
@@ -7,11 +6,14 @@ export type EditorTabKey =
   | "globalLabels"
   | "models";
 
-/** 详情 typeId 已是 dataTypeId 字符串，用它切换具身页签与文案。 */
+/**
+ * 详情 typeCode 对应接口 dataTypeCode，用它切换具身页签与文案。
+ * 只认具身智能设计器编码，不根据 dataTypeId 推断。
+ */
 export function isEmbodiedIntelligenceScene(
-  typeId: string | undefined,
+  typeCode: string | undefined,
 ): boolean {
-  return typeId === EMBODIED_INTELLIGENCE_DATA_TYPE_ID;
+  return typeCode === ScenarioDesignerCode.EmbodiedIntelligence;
 }
 
 /**

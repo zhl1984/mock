@@ -31,7 +31,7 @@
 
 - 标签模板请求设置 `skipError: true`，HTTP/业务失败交给现有页面 `message.error` 展示，不触发公共错误对话框。保持 `redirectOnNotFound: false` 和原有鉴权逻辑；错误优先显示后端消息。PUT 提交完整配置，工具修改只改变自定义标签的 `annotationToolId`，不得重置其他属性。
 - JSON 使用详情字段名称与层级：`templateName`、`modelMatchEnabled`（0/1）、统一的 `labels`；`labelType` 为 `NORMAL/GLOBAL`，模型关系位于对应标签中；属性为 `attributes[].attributeName/config`，枚举为 `config.constraint.options`，默认值保存选项 `value`，不再输出前端选项 ID。
-- JSON 展示详情元数据（模板 ID、数据类型、描述、版本）供核对，这些字段不可通过编辑修改；保存请求仅包含接口白名单，不提交响应补充的 ID、工具名称等只读字段。新增标签/属性可省略服务端 ID，前端生成临时选择标识，保存后采用服务端分配的数字 ID。
+- JSON 展示详情元数据（模板 ID、数据类型、数据类型编码 `dataTypeCode`、描述、版本）供核对，这些字段不可通过编辑修改；保存请求仅包含接口白名单，不提交响应补充的 ID、工具名称等只读字段。新增标签/属性可省略服务端 ID，前端生成临时选择标识，保存后采用服务端分配的数字 ID。
 - 自定义标签未选工具的编辑草稿在 JSON 中临时使用 `annotationToolId:0`，允许切回表单继续填写；正式详情解析及 PUT 提交均拒绝该占位值，不能将其作为合法工具提交。全局标签不设置工具，JSON、保存请求均不包含 `annotationToolId`、`annotationToolName`。
 - 两种模式共用一份业务草稿；API 层集中 DTO 转换，JSON 复用相同转换，不让页面组件依赖后端字段。未知 `config` 扩展保留，已知字段需通过类型校验，不能静默丢失。
 - 保存至少包含一个标签；模板名称最多 50 字，新增描述最多 200 字；标签名称跨自定义/全局统一查重，属性在同标签内查重。
@@ -110,7 +110,7 @@
 
 ## 2026-11-06 具身智能操作片段
 
-- 详情 `dataTypeId` 为 `30` 时，编辑页按具身智能场景展示。标签仍使用统一 `labels`，新增 `labelType: ACTION_SEGMENT`。
+- 详情 `dataTypeCode` 为 `IMAGE_EMBODIED_INTELLIGENCE_DESIGNER` 时，编辑页按具身智能场景展示。不再用 `dataTypeId`（含历史值 `30`）判断场景。编码缺失、`null` 或其他字符串时按普通场景展示，且不因此拒绝整份详情；非字符串编码视为响应不合法。标签仍使用统一 `labels`，新增 `labelType: ACTION_SEGMENT`。
 - `ACTION_SEGMENT` 与 `GLOBAL` 一样不设置标注工具。JSON 和 PUT 都不包含 `annotationToolId`、`annotationToolName`；手写 JSON 带上这两个字段时拒绝。详情响应若附带工具字段，转换时忽略，不因此拒绝整份详情。
 - 保存顺序仍是自定义标签、全局标签，操作片段追加在后。名称在三类标签之间查重。没有自定义和全局标签、仅有操作片段时允许保存。
 - 具身智能页面不展示模型标签页。已保存的 `modelMatchEnabled` 和映射不因页签隐藏而清空，保存仍提交当前草稿中的关系。

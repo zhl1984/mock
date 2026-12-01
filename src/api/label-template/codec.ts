@@ -154,6 +154,7 @@ export function parseTemplateDetailDto(
     "templateName",
     "dataTypeId",
     "dataTypeName",
+    "dataTypeCode",
     "description",
     "versionId",
     "modelMatchEnabled",
@@ -163,6 +164,8 @@ export function parseTemplateDetailDto(
   id(dto.dataTypeId, "$.dataTypeId");
   check(typeof dto.templateName === "string", "$.templateName");
   check(typeof dto.dataTypeName === "string", "$.dataTypeName");
+  // 编码是只读元数据，手写 JSON 必须原样带回，不能省略或改成其他类型。
+  check(typeof dto.dataTypeCode === "string", "$.dataTypeCode");
   check(
     dto.description === undefined ||
       dto.description === null ||
@@ -319,6 +322,8 @@ export function fromTemplateDetailDto(
     name: dto.templateName,
     typeId: String(dto.dataTypeId),
     typeName: dto.dataTypeName ?? "",
+    // 缺失或 null 不当成具身智能，也不阻断详情打开。
+    typeCode: typeof dto.dataTypeCode === "string" ? dto.dataTypeCode : "",
     categoryId: String(dto.dataTypeId),
     categoryName: dto.dataTypeName ?? "",
     description: dto.description ?? "",
@@ -535,6 +540,7 @@ export function toTemplateDetailDto(
     templateName: detail.name,
     dataTypeId,
     dataTypeName: detail.typeName,
+    dataTypeCode: detail.typeCode,
     description:
       detail.descriptionWasNull && detail.description === ""
         ? null

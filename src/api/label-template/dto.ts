@@ -53,6 +53,11 @@ export interface TemplateDetailDto {
   templateName: string;
   dataTypeId: number;
   dataTypeName: string | null;
+  /**
+   * 数据类型编码，与设计器编码一致。
+   * 具身智能为 IMAGE_EMBODIED_INTELLIGENCE_DESIGNER；服务端缺失或 null 时详情仍可打开。
+   */
+  dataTypeCode?: string | null;
   description?: string | null;
   versionId: number | null;
   modelMatchEnabled: 0 | 1;

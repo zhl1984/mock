@@ -27,6 +27,7 @@ function fixture(): TemplateDetailDto {
     templateName: "模板",
     dataTypeId: 2,
     dataTypeName: "图像",
+    dataTypeCode: "IMAGE_2D",
     description: "只读描述",
     versionId: 3,
     modelMatchEnabled: 1,
@@ -247,6 +248,7 @@ describe("正式协议 JSON 转换", () => {
     "id",
     "dataTypeId",
     "dataTypeName",
+    "dataTypeCode",
     "description",
     "versionId",
   ] as const)("元数据 %s 不能通过JSON修改", (key) => {
@@ -256,6 +258,12 @@ describe("正式协议 JSON 转换", () => {
       [key]: typeof dto[key] === "number" ? 99 : "已修改",
     };
     expectError(changed, `$.${key}`, "unknownField");
+  });
+
+  it("JSON 省略 dataTypeCode 不能通过", () => {
+    const dto = fixture();
+    delete dto.dataTypeCode;
+    expectError(dto, "$.dataTypeCode", "structure");
   });
 
   it("新标签和属性省略ID时生成临时标识，JSON及提交均不输出UUID", () => {

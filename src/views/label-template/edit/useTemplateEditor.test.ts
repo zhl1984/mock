@@ -39,6 +39,7 @@ function fixture(): LabelTemplateDetail {
     categoryName: "图像",
     typeId: "1",
     typeName: "矩形框",
+    typeCode: "IMAGE_2D",
     modelMatched: true,
     creatorName: "测试",
     description: "不可修改描述",

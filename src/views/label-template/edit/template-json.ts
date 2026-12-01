@@ -45,6 +45,7 @@ export function parseTemplateJson(
       "id",
       "dataTypeId",
       "dataTypeName",
+      "dataTypeCode",
       "description",
       "versionId",
     ] as const) {

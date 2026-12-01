@@ -590,6 +590,7 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
       id: "11",
       name: "新增3",
       typeName: "",
+      typeCode: "",
       versionId: null,
       labels: [],
       globalLabels: [],
@@ -600,6 +601,45 @@ describe("标签模板协议 API", { timeout: 30000 }, () => {
     expect(
       parseTemplateJson(serializeTemplateJson(detail), detail),
     ).toMatchObject({ name: "新增3", labels: [], globalLabels: [] });
+  });
+
+  it("详情 dataTypeCode 原样转为 typeCode，非字符串编码拒绝详情", async () => {
+    const { api, request } = await setup();
+    const raw = {
+      id: 11,
+      templateName: "具身",
+      dataTypeId: 30,
+      dataTypeName: "具身智能",
+      dataTypeCode: "IMAGE_EMBODIED_INTELLIGENCE_DESIGNER",
+      description: null,
+      versionId: null,
+      modelMatchEnabled: 0,
+      labels: [],
+    };
+    request.mockResolvedValueOnce(
+      response({ code: "0", message: "success", data: raw }),
+    );
+    expect(await api.getLabelTemplateDetailApi("11")).toMatchObject({
+      typeId: "30",
+      typeCode: "IMAGE_EMBODIED_INTELLIGENCE_DESIGNER",
+    });
+    request.mockResolvedValueOnce(
+      response({
+        code: "0",
+        message: "success",
+        data: { ...raw, dataTypeCode: null },
+      }),
+    );
+    expect((await api.getLabelTemplateDetailApi("11")).typeCode).toBe("");
+    request.mockResolvedValueOnce(
+      response({
+        code: "0",
+        message: "success",
+        data: { ...raw, dataTypeCode: 30 },
+      }),
+    );
+    // 旧的数字类型 ID 不能借 dataTypeCode 被当成具身智能编码。
+    await expect(api.getLabelTemplateDetailApi("11")).rejects.toThrow();
   });
 
   it("详情和保存回读接受空展示名称及响应扩展字段，不误用 JSON 输入校验", async () => {

@@ -91,9 +91,9 @@ const mappedLabelIds = computed(
 );
 /** 操作片段和全局标签没有工具配置，也不提供颜色编辑。 */
 const plainLabel = computed(() => isPlainLabelTab(activeTab.value));
-/** 具身智能按 dataTypeId 切换页签和文案，其他场景保持原三类标签。 */
+/** 具身智能按 dataTypeCode 切换页签和文案，其他场景保持原三类标签。 */
 const embodied = computed(() =>
-  isEmbodiedIntelligenceScene(draft.value?.typeId),
+  isEmbodiedIntelligenceScene(draft.value?.typeCode),
 );
 /** 具身动作类别不展示名称前的色块，已有颜色仍保留在草稿中。 */
 const showLabelColor = computed(
