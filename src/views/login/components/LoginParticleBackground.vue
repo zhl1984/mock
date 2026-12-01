@@ -75,7 +75,7 @@ function createOptions(reducedMotion: boolean): ISourceOptions {
       // 按参考分辨率控制密度，大屏仍限制粒子总数。
       number: {
         value: 180,
-        limit: { value: 240 },
+        limit: { value: 320, mode: "wait" },
         density: { enable: true, width: 1920, height: 1080 },
       },
       color: { value: "#5687f5" },
@@ -147,6 +147,30 @@ function handleMotionChange(): Promise<void> {
   return initialization;
 }
 
+/** 仅背景点击补充粒子，沿用引擎密度上限且不设置生命周期。 */
+function handleBackgroundClick(event: MouseEvent): void {
+  // 表单整块排除，避免输入、切换模式和提交时触发背景效果。
+  if (motionQuery?.matches || !container || !(event.target instanceof Element))
+    return;
+  if (
+    !event.target.closest(".login-page") ||
+    event.target.closest(".form-panel, .login-footer")
+  )
+    return;
+  const bounds = host.value?.getBoundingClientRect();
+  // 固定 1 倍像素密度，窗口坐标转换为画布局部坐标即可。
+  const quantity = Math.min(5, 320 - container.particles.count);
+  if (quantity <= 0) return;
+  container.particles.push(quantity, {
+    position: {
+      x: event.clientX - (bounds?.left ?? 0),
+      y: event.clientY - (bounds?.top ?? 0),
+    },
+    clicking: false,
+    inside: true,
+  });
+}
+
 /** 静态画布缩放后重建并补绘，避免清空尺寸后保持空白。 */
 function handleResize(): void {
   if (!motionQuery?.matches) return;
@@ -160,12 +184,14 @@ onMounted(() => {
   motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
   motionQuery.addEventListener("change", handleMotionChange);
   window.addEventListener("resize", handleResize);
+  window.addEventListener("click", handleBackgroundClick);
   void handleMotionChange();
 });
 onUnmounted(() => {
   disposed = true;
   clearTimeout(resizeTimer);
   window.removeEventListener("resize", handleResize);
+  window.removeEventListener("click", handleBackgroundClick);
   revision += 1;
   motionQuery?.removeEventListener("change", handleMotionChange);
   container?.destroy();
