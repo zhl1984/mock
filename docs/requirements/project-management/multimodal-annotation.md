@@ -271,7 +271,7 @@
 
 ### 13.1 复用现有多模态服务（用户指定）
 
-管理员未配置独立结构生成接口时，读取现有语义检索服务GET /state中的settings.multimodal，复用其已保存地址和模型名，调用已部署的POST /multimodal/v1/chat/completions。请求仅一条user纯文本消息，内容为结构分析指令与JSON字符串形式完整用户原文，temperature=0，max_tokens=4096。总文本长度不得超过服务4000字符限制，超限明确提示、不截断。分析响应校验模型身份、choices文字及返回的通用结构描述；不强制用户输出字段名，不执行标注或替换正式协议。
+管理员未配置独立结构生成接口时，读取现有语义检索服务 GET /state 中的 settings.multimodal，调用 POST /multimodal/v1/chat/completions。分析指令使用独立 system 消息，完整模板正文作为纯文本 user 消息，temperature=0，max_tokens=4096。与模板试跑一致，只对正文计算 4000 个 Unicode 字符；完整模型输入仍受 4096 token 预算约束，超限明确提示、不截断。分析响应继续校验模型身份和通用结构描述；不执行实际图片标注。
 
 现有开关关闭时提示启用，不自动修改共享配置。真实模型失败或非JSON结构不可改成本地猜测成功。专用接口模式保持兼容。
 

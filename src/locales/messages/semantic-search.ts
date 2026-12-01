@@ -66,6 +66,8 @@ export default {
   scenePromptLabel: "提示词",
   scenePromptLink: "关联提示词",
   scenePromptSelect: "请选择提示词模板",
+  rerankAnnotation: "多模态标注",
+  rerankTemplateInUse: "提示词模板正在用于二次重排标注，请先关闭标注或更换模板",
   scenePromptUpgradeRequired:
     "重排任务未返回提示词快照，请确认服务版本并重新检索",
   rerankEmpty: "无符合门槛的结果",

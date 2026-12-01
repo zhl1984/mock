@@ -35,6 +35,11 @@ export interface DatasetPromptSettings {
   templateId?: string;
 }
 
+export interface RerankAnnotationSettings {
+  enabled: boolean;
+  templateId?: string;
+}
+
 export interface DatasetAnnotationRun {
   submittedAt: string;
   total: number;
@@ -57,6 +62,7 @@ interface TemplateLibrary {
   templates: PromptTemplate[];
   nextId?: number;
   sceneBindings: Record<string, string>;
+  rerankAnnotation?: RerankAnnotationSettings;
   datasetSettings?: Record<string, DatasetPromptSettings>;
   datasetAnnotationSubmissions?: Record<string, DatasetAnnotationSubmission>;
   legacyMigrated: boolean;
@@ -216,6 +222,43 @@ function withProjectPromptLock<T>(action: () => Promise<T>): Promise<T> {
 /** 项目可读取当前商户全部模板，维护权限仍由模板库单独判断。 */
 export async function listProjectPromptTemplates(): Promise<PromptTemplate[]> {
   return (await readLibrary(storageKey(false))).library.templates;
+}
+
+/** Read the saved rerank option from the current merchant's template library. */
+export async function getRerankAnnotationSettings(): Promise<RerankAnnotationSettings> {
+  const { library } = await readLibrary(storageKey(false));
+  return library.rerankAnnotation ?? { enabled: false };
+}
+
+/** Validate the selected template and return its exact text for the new task. */
+export function resolveRerankAnnotationPrompt(
+  settings: RerankAnnotationSettings,
+  templates: readonly PromptTemplate[],
+): string | null {
+  if (!settings.enabled) return null;
+  if (!settings.templateId)
+    throw new Error(t("promptTemplates.selectRequired"));
+  const template = templates.find(({ id }) => id === settings.templateId);
+  if (!template) throw new Error(t("promptTemplates.missing"));
+  if (!validateScenePrompts({ 1: template.prompt }))
+    throw new Error(t("semanticSearch.scenePromptInvalid"));
+  return template.prompt;
+}
+
+/** Save the switch and template reference together, preserving other template bindings. */
+export async function saveRerankAnnotationSettings(
+  settings: RerankAnnotationSettings,
+): Promise<void> {
+  const key = storageKey(false);
+  await withProjectPromptLock(async () => {
+    const { previous, library } = await readLibrary(key);
+    resolveRerankAnnotationPrompt(settings, library.templates);
+    await writeLibrary(key, previous, {
+      ...library,
+      // Store a plain value because the configuration form uses a reactive draft.
+      rerankAnnotation: { ...settings },
+    });
+  });
 }
 
 /** 数据集业务入口读取当前商户模板，不需要模板维护权限。 */
@@ -543,6 +586,11 @@ export async function deletePromptTemplate(id: string): Promise<void> {
     const { previous, library } = await readLibrary(key);
     if (!library.templates.some((record) => record.id === id))
       throw new Error(t("promptTemplates.missing"));
+    if (
+      library.rerankAnnotation?.enabled &&
+      library.rerankAnnotation.templateId === id
+    )
+      throw new Error(t("semanticSearch.rerankTemplateInUse"));
     if (
       Object.values(library.datasetSettings ?? {}).some(
         (settings) => settings.templateId === id,

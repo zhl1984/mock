@@ -13,6 +13,7 @@ interface AnnotationContext {
   searchId?: string;
   taskId?: string;
   annotationPromptVersion?: string | null;
+  annotationEnabled?: boolean;
   ids: string[];
   config?: MultimodalSettings;
 }
@@ -20,15 +21,13 @@ interface AnnotationContext {
 /** 只保存当前页面内存；队列与真实重排进度独立，禁止落盘或写入业务Store。 */
 export function useTemporaryAnnotations(context: () => AnnotationContext) {
   const states = shallowRef<Record<string, TemporaryAnnotation>>({});
-  // Use the search snapshot's scene so changing the filter cannot enable annotation.
-  const scenePrompt = computed(() => {
-    const { config, sceneId, annotationPromptVersion } = context();
-    return annotationPromptVersion === undefined
-      ? config?.scenePrompts?.[String(sceneId)]?.trim()
-      : annotationPromptVersion;
-  });
+  // A missing snapshot never falls back to legacy scene prompts.
+  const scenePrompt = computed(() => context().annotationPromptVersion);
   const enabled = computed(
-    () => context().config?.enabled === true && !!scenePrompt.value,
+    () =>
+      context().annotationEnabled === true &&
+      context().config?.enabled === true &&
+      !!scenePrompt.value,
   );
   let queue: string[] = [];
   let working = 0;
@@ -139,6 +138,7 @@ export function useTemporaryAnnotations(context: () => AnnotationContext) {
         current.userId,
         current.sceneId,
         current.config?.enabled,
+        current.annotationEnabled,
         current.config?.endpoint,
         current.config?.model,
         scenePrompt.value,

@@ -23,7 +23,12 @@ vi.mock("@/api/semantic-search/annotation", async (importOriginal) => ({
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/api/prompt-templates", () => ({
-  resolveScenePrompt: async () => mocks.scenePrompt || null,
+  getRerankAnnotationSettings: async () => ({
+    enabled: !!mocks.scenePrompt,
+    templateId: "000001",
+  }),
+  listProjectPromptTemplates: async () => [],
+  resolveRerankAnnotationPrompt: () => mocks.scenePrompt || null,
 }));
 vi.mock("@/stores/user", () => ({
   useUserStore: () => ({ user: { id: "u" }, menus: [] }),
@@ -66,7 +71,7 @@ vi.mock("@/stores/semantic-search", () => ({
           enabled: mocks.annotationEnabled,
           endpoint: "api",
           model: "model",
-          scenePrompts: { 1: mocks.scenePrompt },
+          scenePrompts: { 1: "旧场景提示词不得触发标注" },
         },
         reranker: { enabled: true, threshold: 0.35 },
       },
@@ -288,7 +293,7 @@ it.each([
   { prompt: "标注道路图像", shouldAnnotate: true },
   { prompt: "", shouldAnnotate: false },
 ])(
-  "reranks independently of the scene prompt ($shouldAnnotate)",
+  "only annotates with the saved rerank configuration ($shouldAnnotate)",
   async ({ prompt, shouldAnnotate }) => {
     mocks.annotationEnabled = true;
     mocks.scenePrompt = prompt;
@@ -331,6 +336,14 @@ it.each([
           .querySelector('[role="progressbar"]')
           ?.getAttribute("aria-valuenow"),
       ).toBe("50"),
+    );
+    expect(mocks.start).toHaveBeenCalledWith(
+      "u",
+      "s",
+      ["a", "b"],
+      0.35,
+      prompt || null,
+      expect.any(Object),
     );
     if (shouldAnnotate) {
       expect(mocks.annotation).toHaveBeenCalledExactlyOnceWith({
