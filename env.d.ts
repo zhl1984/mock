@@ -7,3 +7,4 @@ declare module "*.vue" {
   export default component;
 }
 declare const __WF1002_LOCAL__: boolean;
+declare const __WORKFLOW_EXECUTION__: boolean;

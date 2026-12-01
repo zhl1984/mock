@@ -165,7 +165,7 @@ function merchantId() {
 
 /** Immutable releases are appended and never changed when a draft is edited. */
 export async function listProjectWorkflowReleases() {
-  if (!import.meta.env.DEV && !import.meta.env.VITEST) return [];
+  if (!__WORKFLOW_EXECUTION__ && !import.meta.env.VITEST) return [];
   const merchant = merchantId();
   const records = await readMockStorage(key, isReleases);
   return (records ?? []).filter((record) => record.merchantId === merchant);
@@ -228,7 +228,7 @@ function readMapping(fields: WorkflowNode["params"]): LlmResultMapping {
 
 /** Publish a validated local project plan using immutable resource snapshots. */
 export async function publishProjectWorkflow(record: WorkflowRecord) {
-  if (!import.meta.env.DEV && !import.meta.env.VITEST)
+  if (!__WORKFLOW_EXECUTION__ && !import.meta.env.VITEST)
     throw error("projectResources");
   const merchant = merchantId();
   if (useUserStore().user?.roleCode !== "R0") throw error("projectResources");

@@ -79,7 +79,10 @@ export async function getDatasetAnnotationResults(
   datasetId: number,
   sampleId: string,
 ): Promise<DatasetAnnotationResult[]> {
-  const workflowResults = getWorkflowDatasetResults(datasetId, sampleId);
+  // 仅显式开启本地试点时，画布写回结果才进入数据集详情。
+  const workflowResults = __WORKFLOW_EXECUTION__
+    ? getWorkflowDatasetResults(datasetId, sampleId)
+    : Promise.resolve([]);
   if (datasetId === RERANK_DATASET_ID && import.meta.env.DEV) {
     const [run, captions, workflow] = await Promise.all([
       getDatasetAnnotationRun(datasetId),

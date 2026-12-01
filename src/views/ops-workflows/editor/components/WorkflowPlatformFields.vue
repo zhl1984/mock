@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workflowExecutionEnabled } from "@/api/ops-workflows";
 import { computed, inject, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { WorkflowGraph, WorkflowNode } from "@/api/ops-workflows";
@@ -565,6 +566,7 @@ function restoreThreshold(event: FocusEvent) {
     </details>
     <WorkflowSampleTrial
       v-if="
+        workflowExecutionEnabled &&
         canPreview &&
         template &&
         activeModel &&
@@ -579,6 +581,7 @@ function restoreThreshold(event: FocusEvent) {
     />
     <WorkflowDatasetWriteback
       v-else-if="
+        workflowExecutionEnabled &&
         isWriteback &&
         writebackScope &&
         template &&

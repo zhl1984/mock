@@ -50,6 +50,8 @@ class RerankTaskManager:
     def _config(self, state, task=None, pinned=None):
         """Pin only transport/model identity; default filtering preferences never invalidate scores."""
         if task and task.get('workflowVersionId'):
+            if not self.workflow.scope:
+                raise ValueError('工作流试点已关闭，原试点任务不能继续执行')
             # A publish or rollback must never change a previously accepted task.
             if not pinned or any(pinned.get(key) != task[key] for key in ('workflowVersionId', 'model', 'revision')):
                 raise ValueError('试点任务的模型快照不可用')

@@ -18,10 +18,12 @@ export default defineConfig(({ mode, command, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const assetVersion = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const developmentServer = command === "serve" && !isPreview;
+  const workflowExecution =
+    developmentServer && env.ANNOTATION_WORKFLOW_EXECUTION === "1";
   const pilotTarget = env.ANNOTATION_WF1002_TARGET;
   const pilotToken = env.ANNOTATION_WF1002_TOKEN;
   const workflowPilot =
-    developmentServer &&
+    workflowExecution &&
     !!pilotToken &&
     /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(pilotTarget ?? "");
   return {
@@ -41,6 +43,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     define: {
       __ASSET_VERSION__: JSON.stringify(assetVersion),
       __WF1002_LOCAL__: workflowPilot,
+      __WORKFLOW_EXECUTION__: workflowExecution,
     },
     plugins: [
       mockFileStoragePlugin(),

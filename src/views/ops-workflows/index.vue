@@ -11,6 +11,7 @@ import {
   applyPilotWorkflow,
   pilotWorkflowId,
   pilotWorkflowEnabled,
+  workflowExecutionEnabled,
 } from "@/api/ops-workflows";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn } from "@/components/Table/types";
@@ -25,7 +26,7 @@ const { t } = useI18n();
 const router = useRouter();
 const userStore = useUserStore();
 const canPublishProject = computed(
-  () => import.meta.env.DEV && userStore.user?.roleCode === "R0",
+  () => workflowExecutionEnabled && userStore.user?.roleCode === "R0",
 );
 const records = shallowRef<Workflow[]>([]);
 const loading = ref(true);
@@ -296,6 +297,7 @@ onMounted(load);
           </template>
           <template v-else-if="record.id !== pilotWorkflowId">
             <a-button
+              v-if="workflowExecutionEnabled"
               type="link"
               size="small"
               :disabled="updating"
