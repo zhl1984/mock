@@ -41,7 +41,7 @@ class WorkflowPilotTest(unittest.TestCase):
                 calls.append((settings['model'], query, documents))
                 return dict(model=settings['model'], revision=settings.get('revision', REVISION),
                             results=[dict(id=documents[0]['id'], score=.8)], failures=[])
-            with patch.dict(os.environ, ANNOTATION_WF1002_TOKEN='local-test',
+            with patch.dict(os.environ, ANNOTATION_WORKFLOW_EXECUTION='1', ANNOTATION_WF1002_TOKEN='local-test',
                             ANNOTATION_WF1002_CONFIG=str(config)), patch(
                                 'reranker.RerankerClient.check_worker'), patch(
                                 'reranker.RerankerClient.score', side_effect=infer):

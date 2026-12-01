@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useMockFileStorage } from "@/test/mock-file-storage";
 import type { WorkflowRecord } from "./ops-workflows";
 import {
@@ -67,10 +67,12 @@ vi.mock("./prompt-template-trial", () => ({
 }));
 useMockFileStorage();
 beforeEach(() => {
+  vi.stubGlobal("__WORKFLOW_EXECUTION__", true);
   mocks.merchantId = 31;
   mocks.prompt = "原始提示词";
   vi.mocked(runPromptTemplateTrial).mockReset();
 });
+afterEach(() => vi.unstubAllGlobals());
 
 /** The example uses generated node identities and the same ports as the canvas. */
 function draft(): WorkflowRecord {
@@ -227,6 +229,11 @@ it.each(["review-edit", "review-only"])(
         },
       },
     });
+    // 暂停试点时，已有项目不可触发模型；恢复试点后仍使用原方案。
+    vi.stubGlobal("__WORKFLOW_EXECUTION__", false);
+    await expect(runLlmPendingTasks(code, annotationId)).rejects.toThrow();
+    expect(runPromptTemplateTrial).not.toHaveBeenCalled();
+    vi.stubGlobal("__WORKFLOW_EXECUTION__", true);
     await runLlmPendingTasks(code, annotationId);
     expect(runPromptTemplateTrial).toHaveBeenCalledWith(
       "原始提示词",

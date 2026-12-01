@@ -121,10 +121,8 @@ export async function startRerank(
     ),
     userId,
   );
-  if (
-    annotationPrompt !== undefined &&
-    task.annotationPromptVersion === undefined
-  )
+  // Only a task that will annotate needs a server-confirmed prompt snapshot.
+  if (annotationPrompt && !task.annotationPromptVersion)
     throw new Error(i18n.global.t("semanticSearch.scenePromptUpgradeRequired"));
   // Published candidate rules may change the batch, but never its source snapshot.
   const respectsScope =

@@ -26,6 +26,21 @@ const task = {
 beforeEach(() =>
   transport.request.mockReset().mockResolvedValue(structuredClone(task)),
 );
+it("accepts legacy task responses for pure rerank but requires a snapshot for annotation", async () => {
+  await expect(
+    startRerank("u", "search", ["a", "b"], null, null),
+  ).resolves.toMatchObject({ id: "job" });
+  await expect(
+    startRerank("u", "search", ["a", "b"], null, "描述图片"),
+  ).rejects.toThrow();
+  transport.request.mockResolvedValue({
+    ...task,
+    annotationPromptVersion: null,
+  });
+  await expect(
+    startRerank("u", "search", ["a", "b"], null, "描述图片"),
+  ).rejects.toThrow();
+});
 it("creates a snapshot-bound task and polls true progress", async () => {
   expect(await startRerank("u", "search", ["a", "b"], null)).toEqual(task);
   expect(transport.request).toHaveBeenLastCalledWith(

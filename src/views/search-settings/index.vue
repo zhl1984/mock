@@ -2,6 +2,14 @@
 import { computed, inject, onMounted, ref, shallowRef } from "vue";
 import { message } from "ant-design-vue";
 import {
+  getRerankAnnotationSettings,
+  listProjectPromptTemplates,
+  resolveRerankAnnotationPrompt,
+  saveRerankAnnotationSettings,
+  type PromptTemplate,
+  type RerankAnnotationSettings,
+} from "@/api/prompt-templates";
+import {
   loadSearchState,
   saveSettings,
   type SearchSettings,
@@ -21,6 +29,11 @@ inject<MainLayoutBreadcrumbSetter>(MAIN_LAYOUT_BREADCRUMB)?.(() => [
   { path: "/search-settings", title: tr("searchConfiguration") },
 ]);
 const settings = shallowRef<SearchSettings>();
+const annotation = ref<RerankAnnotationSettings>({ enabled: false });
+const templates = shallowRef<PromptTemplate[]>([]);
+const templateOptions = computed(() =>
+  templates.value.map(({ id, name }) => ({ value: id, label: name })),
+);
 const draft = ref<SearchParameters>({
   threshold: null,
   historyDays: null,
@@ -65,8 +78,15 @@ async function load() {
   loading.value = true;
   failed.value = false;
   try {
-    const result = (await loadSearchState()).settings;
+    const [state, savedAnnotation, availableTemplates] = await Promise.all([
+      loadSearchState(),
+      getRerankAnnotationSettings(),
+      listProjectPromptTemplates(),
+    ]);
+    const result = state.settings;
     settings.value = result;
+    annotation.value = savedAnnotation;
+    templates.value = availableTemplates;
     draft.value = {
       threshold: result.threshold,
       historyDays: result.historyDays,
@@ -94,7 +114,14 @@ async function save() {
       message.warning(tr("searchConfigurationInvalid"));
       return;
     }
+    if (latest.reranker?.enabled)
+      resolveRerankAnnotationPrompt(
+        annotation.value,
+        await listProjectPromptTemplates(),
+      );
     await saveSettings(role.value, next, permissions.value);
+    if (latest.reranker?.enabled)
+      await saveRerankAnnotationSettings(annotation.value);
     await load();
     message.success(tr("saved"));
   } catch (error) {
@@ -180,9 +207,7 @@ onMounted(load);
               :precision="2"
               :disabled="rerankDisabled"
               :aria-label="tr('rerankThreshold')"
-              @update:value="
-                handleNumberDraftChange('rerankThreshold', $event)
-              "
+              @update:value="handleNumberDraftChange('rerankThreshold', $event)"
             />
           </a-form-item>
           <a-form-item :label="tr('rerankLimit')" :required="rerankEnabled">
@@ -192,6 +217,27 @@ onMounted(load);
               size="large"
               :disabled="rerankDisabled"
               :aria-label="tr('rerankLimit')"
+            />
+          </a-form-item>
+          <a-form-item class="sset-switch" :label="tr('rerankAnnotation')">
+            <a-switch
+              v-model:checked="annotation.enabled"
+              :disabled="rerankDisabled"
+              :aria-label="tr('rerankAnnotation')"
+            />
+          </a-form-item>
+          <a-form-item
+            v-if="annotation.enabled"
+            :label="tr('scenePromptLabel')"
+            required
+          >
+            <a-select
+              v-model:value="annotation.templateId"
+              :options="templateOptions"
+              :placeholder="tr('scenePromptSelect')"
+              :aria-label="tr('scenePromptLabel')"
+              :disabled="rerankDisabled"
+              size="large"
             />
           </a-form-item>
         </div>

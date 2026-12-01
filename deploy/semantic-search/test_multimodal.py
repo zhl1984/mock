@@ -76,6 +76,19 @@ class MultimodalTest(unittest.TestCase):
     def test_detailed_annotation_output_budget_is_accepted(self):
         self.assertEqual(validate_request({**payload(), 'max_tokens': 4096})[1], 4096)
 
+    def test_structure_instruction_does_not_count_as_user_prompt(self):
+        prompt = '"字段"\n' * 799 + '😀' * 5
+        system = {'role': 'system', 'content': '提取用户提示词中的字段结构'}
+        user = {'role': 'user', 'content': prompt}
+        value = {**payload(), 'messages': [system, user]}
+        messages, _, _ = validate_request(value)
+        self.assertEqual(messages, [system, {'role': 'user', 'content': [{'type': 'text', 'text': prompt}]}])
+        for invalid in ([system, {**user, 'content': prompt + '😀'}],
+                        [{**system, 'content': 'x' * 1025}, user],
+                        [system, payload()['messages'][0]], [user, system]):
+            with self.subTest(roles=[item['role'] for item in invalid]), self.assertRaises(ValueError):
+                validate_request({**value, 'messages': invalid})
+
     def test_probe_uses_image_and_checks_actual_model_answer(self):
         class Client(MultimodalClient):
             def __init__(self):

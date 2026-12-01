@@ -241,7 +241,8 @@ export async function runLlmPendingTasks(
       )
         project.gateOpen = true;
       if (project.config.workflow) {
-        if (!taskId) throw llmError("unavailable");
+        // 保留历史项目和结果；设计模式暂停续跑，不切换为模拟生成。
+        if (!__WORKFLOW_EXECUTION__ || !taskId) throw llmError("unavailable");
         await generateWorkflowPending(project, taskId);
       } else generatePending(project, taskId);
     });

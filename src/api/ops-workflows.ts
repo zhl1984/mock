@@ -4,6 +4,7 @@ import { remoteRequest } from "./semantic-search/remote";
 
 export const pilotWorkflowId = "WF-1002";
 export const pilotWorkflowEnabled = __WF1002_LOCAL__;
+export const workflowExecutionEnabled = __WORKFLOW_EXECUTION__;
 const pilotPath = "/workflows/WF-1002";
 
 export interface PilotModel {

@@ -35,6 +35,9 @@ function mount(
         taskId: task.value,
         ids: ids.value,
         config: config.value,
+        annotationEnabled: true,
+        annotationPromptVersion:
+          config.value.scenePrompts[String(scene.value)]?.trim() || null,
       }));
       return () => h("div");
     },

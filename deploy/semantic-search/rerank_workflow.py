@@ -18,7 +18,9 @@ class RerankWorkflow:
         self.repo = repo
         self.token = os.environ.get('ANNOTATION_WF1002_TOKEN', '')
         path = os.environ.get('ANNOTATION_WF1002_CONFIG')
-        self.scope = json.loads(Path(path).read_text()) if path and self.token else None
+        # Existing pilot settings must not activate workflow execution by themselves.
+        enabled = os.environ.get('ANNOTATION_WORKFLOW_EXECUTION') == '1'
+        self.scope = json.loads(Path(path).read_text()) if enabled and path and self.token else None
         self.models = {}
         if self.scope:
             if (not isinstance(self.scope, dict) or type(self.scope.get('sceneId')) is not int or

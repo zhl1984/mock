@@ -9,7 +9,11 @@ import {
   type RerankTask,
   type SearchSnapshot,
 } from "@/api/semantic-search";
-import { resolveScenePrompt } from "@/api/prompt-templates";
+import {
+  listProjectPromptTemplates,
+  resolveRerankAnnotationPrompt,
+  type RerankAnnotationSettings,
+} from "@/api/prompt-templates";
 const active = new Set(["queued", "running", "pausing"]);
 /** 逐图任务仅轮询真实状态；控制请求、旧页面及新查询通过版本号隔离。 */
 export function useReranking(
@@ -134,7 +138,11 @@ export function useReranking(
     }
   }
   /** 发送用户选择和原快照，供服务端应用已发布候选规则。 */
-  async function start(threshold: number | null, limit: 20 | 50 | 100 = 50) {
+  async function start(
+    threshold: number | null,
+    limit: 20 | 50 | 100 = 50,
+    annotation?: RerankAnnotationSettings,
+  ) {
     if (!snapshot.value || task.value) return;
     const snap = snapshot.value;
     const explicit = selected.value.length > 0;
@@ -148,8 +156,13 @@ export function useReranking(
       return;
     }
     await control(async () => {
-      // Resolve from the immutable search scene, not the current filter.
-      const prompt = await resolveScenePrompt(snap.query.sceneId);
+      // Only explicitly enabled configurations resolve a template for this task.
+      const prompt = annotation?.enabled
+        ? resolveRerankAnnotationPrompt(
+            annotation,
+            await listProjectPromptTemplates(),
+          )
+        : null;
       return startRerank(snap.userId, snap.id, scope, threshold, prompt, {
         selected: explicit,
         snapshotIds: snap.hits.map((hit) => hit.sampleId),

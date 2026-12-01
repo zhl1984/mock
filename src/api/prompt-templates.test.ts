@@ -12,10 +12,12 @@ import {
   getDatasetAnnotationProgress,
   getDatasetAnnotationRun,
   getPromptTemplate,
+  getRerankAnnotationSettings,
   listPromptTemplates,
   listProjectPromptTemplates,
   savePromptTemplate,
   saveDatasetPromptSettings,
+  saveRerankAnnotationSettings,
   submitDatasetAnnotation,
 } from "./prompt-templates";
 
@@ -72,6 +74,29 @@ afterEach(() => {
 });
 
 describe("提示词模板库", () => {
+  it("保存二次重排配置、保护已启用的模板并按商户隔离", async () => {
+    const template = await savePromptTemplate(draft);
+    await expect(getRerankAnnotationSettings()).resolves.toEqual({
+      enabled: false,
+    });
+    await expect(
+      saveRerankAnnotationSettings({ enabled: true }),
+    ).rejects.toThrow();
+    const enabled = { enabled: true, templateId: template.id };
+    await saveRerankAnnotationSettings(enabled);
+    await expect(getRerankAnnotationSettings()).resolves.toEqual(enabled);
+    await expect(deletePromptTemplate(template.id)).rejects.toThrow(
+      "二次重排标注",
+    );
+    signIn(41);
+    await expect(getRerankAnnotationSettings()).resolves.toEqual({
+      enabled: false,
+    });
+    signIn(40);
+    const disabled = { ...enabled, enabled: false };
+    await saveRerankAnnotationSettings(disabled);
+    await expect(getRerankAnnotationSettings()).resolves.toEqual(disabled);
+  });
   it("新建与复制使用六位顺序编号，删除后不复用，按商户独立编号", async () => {
     const first = await savePromptTemplate(draft);
     expect(first.id).toBe("000001");
