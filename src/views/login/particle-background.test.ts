@@ -118,3 +118,47 @@ it("redraws static particles after a viewport resize", async () => {
   });
   expect(first.destroy).toHaveBeenCalledOnce();
 });
+
+/** 点击通过真实 DOM 冒泡触发，防止表单误触与卸载后监听泄漏。 */
+it("adds four particles only for background clicks and respects the limit", async () => {
+  const push = vi.fn();
+  const particles = { count: 318, push };
+  engine.load.mockResolvedValue({ destroy: vi.fn(), particles });
+  mountBackground();
+  await vi.waitFor(() => expect(engine.load).toHaveBeenCalledOnce());
+  await Promise.resolve();
+  const page = document.createElement("main");
+  page.className = "login-page";
+  document.body.append(page);
+  const panel = document.createElement("section");
+  panel.className = "form-panel";
+  const input = document.createElement("input");
+  panel.append(input);
+  page.append(panel);
+  input.click();
+  expect(push).not.toHaveBeenCalled();
+  page.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, clientX: 80, clientY: 90 }),
+  );
+  expect(push).toHaveBeenCalledWith(
+    2,
+    expect.objectContaining({ position: { x: 80, y: 90 } }),
+  );
+  push.mockClear();
+  particles.count = 100;
+  page.click();
+  expect(push).toHaveBeenCalledWith(4, expect.anything());
+  push.mockClear();
+  particles.count = 320;
+  page.click();
+  expect(push).not.toHaveBeenCalled();
+  particles.count = 100;
+  reduced = true;
+  page.click();
+  expect(push).not.toHaveBeenCalled();
+  reduced = false;
+  app?.unmount();
+  app = undefined;
+  page.click();
+  expect(push).not.toHaveBeenCalled();
+});
