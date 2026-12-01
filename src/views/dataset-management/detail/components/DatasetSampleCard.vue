@@ -19,15 +19,22 @@ const { t } = useI18n();
 /** 图片加载失败时切换为占位块，避免浏览器展示破图图标。 */
 const imageFailed = ref(false);
 
-/** 列表优先加载缩略图；空地址回退原图，预览仍使用样本原始 imagePath。 */
-const imageUrl = computed(() =>
-  resolveSampleImageUrl(props.sample.thumbnailPath || props.sample.imagePath),
+/**
+ * 列表优先加载缩略图，预览使用样本原始 imagePath。
+ * 先解析各自的地址，保证纯空白缩略图也会回退到原图。
+ */
+const imageUrl = computed(
+  () =>
+    resolveSampleImageUrl(props.sample.thumbnailPath) ||
+    resolveSampleImageUrl(props.sample.imagePath),
 );
 /** 地址为空或加载失败时都需要展示占位块。 */
 const showPlaceholder = computed(() => !imageUrl.value || imageFailed.value);
-/** 内容区按产品规则仅展示分页推导的样本编号。 */
-const label = computed(() =>
-  t("datasetManagement.detail.sampleNo", { no: props.no }),
+/** 优先显示样本名称；空名称仍可通过数据集内的编号识别。 */
+const label = computed(
+  () =>
+    props.sample.name?.trim() ||
+    t("datasetManagement.detail.sampleNo", { no: props.no }),
 );
 
 /** 将有效图片交回页面，由详情页打开大尺寸预览。 */
@@ -39,13 +46,20 @@ function handleOpen(): void {
 </script>
 
 <template>
-  <button type="button" class="dsc" :aria-label="label" @click="handleOpen">
+  <button
+    type="button"
+    class="dataset-sample-card"
+    :title="label"
+    :aria-label="label"
+    @click="handleOpen"
+  >
     <div class="dsc-thumb">
       <img
         v-if="!showPlaceholder"
         class="dsc-thumb__image"
         :src="imageUrl"
         alt=""
+        loading="lazy"
         @error="imageFailed = true"
       />
       <div v-else class="dsc-thumb__placeholder font-sm">
@@ -59,26 +73,26 @@ function handleOpen(): void {
 </template>
 
 <style scoped lang="less">
-.dsc {
+.dataset-sample-card {
   position: relative;
   display: block;
   width: 100%;
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
+  border-radius: 8px;
+  background: var(--dm-bg-container);
   cursor: pointer;
   font: inherit;
   text-align: start;
 }
 
 /* 高亮层绘制在图片和文字上方，避免绝对定位的缩略图遮住内侧边框。 */
-.dsc::after {
+.dataset-sample-card::after {
   position: absolute;
   z-index: 1;
   inset: 0;
-  border: 2px solid transparent;
+  border: 1px solid var(--dm-border-2);
   border-radius: inherit;
   pointer-events: none;
   content: "";
@@ -113,17 +127,16 @@ function handleOpen(): void {
 }
 
 .dsc-body {
-  padding: 8px 12px;
-  background: var(--dm-fill-3);
+  padding: 12px;
 }
 
 /* 覆盖边框不占布局空间，悬停和键盘聚焦均完整包围卡片。 */
-.dsc:hover::after,
-.dsc:focus-visible::after {
+.dataset-sample-card:hover::after,
+.dataset-sample-card:focus-visible::after {
   border-color: var(--dm-primary);
 }
 
-.dsc:focus-visible {
+.dataset-sample-card:focus-visible {
   outline: none;
 }
 

@@ -118,6 +118,7 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
   {
     title: t("datasetManagement.columns.samples"),
     dataIndex: "itemCount",
+    align: "right",
     key: "itemCount",
     width: 120,
   },
@@ -309,7 +310,6 @@ function getStatusColor(record: DatasetDisplayRow): string | undefined {
       :data-source="filteredRows"
       :loading="datasetStore.status === 'loading'"
       :pagination="pagination"
-      :equal-column-width="false"
       :scroll="tableScroll"
       row-key="id"
     >

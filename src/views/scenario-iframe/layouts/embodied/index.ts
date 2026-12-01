@@ -1,8 +1,54 @@
 import { defineAsyncComponent } from "vue";
 import type { ScenarioLayoutCollection } from "@/views/scenario-iframe/type";
+import EmbodiedQcHistory from "./QcHistory.vue";
+import SampleCommentDialog from "../common/SampleCommentDialog.vue";
 
-/** 四个面板使用独立通信身份，片段与属性通过各自身份定向中继。 */
+/** 标注和审核布局各自使用独立通信身份。 */
 export const embodiedLayouts: ScenarioLayoutCollection = {
+  qc: {
+    scenarioType: "embodied",
+    layoutId: "qc",
+    platformType: "qc",
+    component: EmbodiedQcHistory,
+    messageEvents: {
+      "annotation-activate": {
+        type: "ANNOTATION_ACTIVATE",
+        target: "scenario",
+      },
+      "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
+      "issue-removed": { type: "QUALITY_ISSUE_REMOVED", target: "scenario" },
+      "targets-request": {
+        type: "QUALITY_TARGETS_REQUEST",
+        target: "scenario",
+      },
+      close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
+    },
+  },
+  "qc-history": {
+    scenarioType: "embodied",
+    layoutId: "qc-history",
+    platformType: "qc-history",
+    component: EmbodiedQcHistory,
+    messageEvents: {
+      "sample-comment": { type: "SAMPLE_COMMENT_OPEN", target: "scenario" },
+      "targets-request": {
+        type: "QUALITY_TARGETS_REQUEST",
+        target: "scenario",
+      },
+      close: { type: "LABEL_PANEL_CLOSE", target: "scenario" },
+    },
+  },
+  "sample-comment": {
+    scenarioType: "embodied",
+    layoutId: "sample-comment",
+    platformType: "modal",
+    component: SampleCommentDialog,
+    messageEvents: {
+      ready: { type: "MODAL_READY", target: "scenario" },
+      close: { type: "SAMPLE_COMMENT_CLOSE", target: "scenario" },
+      saved: { type: "SAMPLE_COMMENT_SAVED", target: "scenario" },
+    },
+  },
   "annotation-objects-panel": {
     scenarioType: "embodied",
     layoutId: "annotation-objects-panel",

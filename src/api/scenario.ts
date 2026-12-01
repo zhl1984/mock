@@ -12,6 +12,8 @@ export interface Scenario {
   datasetCount?: number | null;
   projectCount?: number | null;
   taskCount?: number | null;
+  /** 后端标记的默认场景；仅 true 表示不可删除。 */
+  defaultScene: boolean;
 }
 /** 提交模型不接受统计字段，避免页面展示内容进入请求。 */
 export interface ScenarioInput {
@@ -175,6 +177,8 @@ interface ScenarioDto {
   datasetCount?: number | null;
   projectCount?: number | null;
   taskCount?: number | null;
+  /** 内置默认场景为 true 时，列表不允许删除。 */
+  defaultScene?: boolean;
 }
 interface ScenarioPageDto {
   pageNo: number;
@@ -288,7 +292,8 @@ function toScenario(dto: ScenarioDto): Scenario {
     ![dto.datasetCount, dto.projectCount, dto.taskCount].every(
       (count) => count == null || (Number.isInteger(count) && count >= 0),
     ) ||
-    (dto.description != null && typeof dto.description !== "string")
+    (dto.description != null && typeof dto.description !== "string") ||
+    (dto.defaultScene != null && typeof dto.defaultScene !== "boolean")
   ) {
     throw new Error(i18n.global.t("scenarioConfig.feedback.invalidData"));
   }
@@ -301,6 +306,8 @@ function toScenario(dto: ScenarioDto): Scenario {
     datasetCount: dto.datasetCount,
     projectCount: dto.projectCount,
     taskCount: dto.taskCount,
+    // 缺省按非默认场景处理，避免旧响应把可删除场景锁死。
+    defaultScene: dto.defaultScene === true,
   };
 }
 

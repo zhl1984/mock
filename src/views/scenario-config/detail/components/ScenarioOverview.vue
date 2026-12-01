@@ -46,12 +46,12 @@ watch(
 
 const { t } = useI18n();
 const { token } = theme.useToken();
-// 容量沿用数据资产页的转换公式，保留两位小数；其余指标保留整数。
+// 容量按 1 TB = 1024**4 字节换算并保留两位小数；其余指标保留整数。
 const metrics = computed(() => [
   {
     key: "storage",
     label: t("scenarioDetail.metrics.storage"),
-    value: ((overview.value?.storageBytes ?? 0) / 1024 ** 3).toFixed(2),
+    value: ((overview.value?.storageBytes ?? 0) / 1024 ** 4).toFixed(2),
     unit: t("scenarioDetail.storageUnit"),
     icon: DatabaseFilled,
   },

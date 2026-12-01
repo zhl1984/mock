@@ -285,10 +285,10 @@ onScopeDispose(() => {
 <style scoped lang="less">
 .workbench-page {
   width: 100%;
-  max-width: 1520px;
-  margin: 0 auto;
   min-height: 100%;
   padding-bottom: 32px;
+  // 滚动发生在本容器。用左右内边距保住 1520px 内容列，滚动条贴在视口右缘。
+  padding-inline: ~"max(0px, calc((100% - 1520px) / 2))";
 }
 
 .wb-header {

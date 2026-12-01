@@ -28,7 +28,7 @@
 
 任务列表（`GET /task`，业务模型 `TaskWorkItem`：id、name、type、status、sampleCount、processedCount、assigneeId、startAt、endAt、permissions）：
 
-- 列：任务名称（加粗）、类型（标注/审核，服务端单选筛选）、状态（待开始/进行中/已完成，纯文本展示，服务端单选筛选）、样本总数（`sampleCount`，右对齐千分位）、已提交（`processedCount` 当前已处理样本数，右对齐千分位）、操作（固定右侧，插槽内容）。
+- 列：任务名称（加粗）、类型（标注/审核，左对齐，服务端单选筛选）、状态（待开始/进行中/已完成，纯文本左对齐展示，服务端单选筛选）、样本总数（`sampleCount`，右对齐千分位）、已提交（`processedCount` 当前已处理样本数，右对齐千分位）、操作（固定右侧，插槽内容）。
 - 分页由后端执行（`pageNo`/`pageSize`，默认每页 10 条），表格使用服务端分页模式。
 - 搜索与筛选均为服务端查询：任务名称关键词 `keyword`、状态 `status`、类型 `taskType`（后端单值参数，表头筛选为单选 `dmFilter`）；搜索与筛选条件变化均回到第一页重新查询，翻页保留条件。
 - 行内 `permissions`（`canClaim`/`canOperate`/原因文案）按入口控制：携带 `checkPermissions=true` 时由后端按当前用户计算返回，原样透出给使用方插槽消费；未携带时响应不含该字段，API 层按状态兜底（待领取可领取、进行中可操作）。

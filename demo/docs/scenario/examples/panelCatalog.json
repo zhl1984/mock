@@ -957,6 +957,143 @@
     "purposes": []
   },
   {
+    "id": "embodied/qc",
+    "scenario": "embodied",
+    "layout": "qc",
+    "role": "qc",
+    "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/embodied/QcHistory.vue"],
+    "outgoing": [
+      {
+        "type": "ANNOTATION_ACTIVATE",
+        "target": "scenario",
+        "event": "annotation-activate",
+        "payload": "{ locate: 'quality', annotationObjectId, trackId, openProperty }"
+      },
+      {
+        "type": "SAMPLE_COMMENT_OPEN",
+        "target": "scenario",
+        "event": "sample-comment",
+        "payload": "已有问题时为 { id, description, issueLevel, editable }，否则为空"
+      },
+      {
+        "type": "QUALITY_ISSUE_REMOVED",
+        "target": "scenario",
+        "event": "issue-removed",
+        "payload": "{ issueId }"
+      },
+      {
+        "type": "QUALITY_TARGETS_REQUEST",
+        "target": "scenario",
+        "event": "targets-request",
+        "payload": "{}"
+      },
+      {
+        "type": "LABEL_PANEL_CLOSE",
+        "target": "scenario",
+        "event": "close",
+        "payload": "无载荷"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QUALITY_HISTORY_REFRESH",
+        "handler": "incoming.type === QUALITY_HISTORY_REFRESH",
+        "payload": "无必需载荷；重新读取审核记录"
+      },
+      {
+        "type": "QUALITY_TARGET_INDEX",
+        "handler": "incoming.type === QUALITY_TARGET_INDEX",
+        "payload": "{ targets: [{ annotationObjectId, trackId }] }"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "embodied/qc-history",
+    "scenario": "embodied",
+    "layout": "qc-history",
+    "role": "qc-history",
+    "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
+    "components": ["src/views/scenario-iframe/layouts/embodied/QcHistory.vue"],
+    "outgoing": [
+      {
+        "type": "SAMPLE_COMMENT_OPEN",
+        "target": "scenario",
+        "event": "sample-comment",
+        "payload": "样本批注草稿或空载荷"
+      },
+      {
+        "type": "QUALITY_TARGETS_REQUEST",
+        "target": "scenario",
+        "event": "targets-request",
+        "payload": "{}"
+      },
+      {
+        "type": "LABEL_PANEL_CLOSE",
+        "target": "scenario",
+        "event": "close",
+        "payload": "无载荷"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "QUALITY_HISTORY_REFRESH",
+        "handler": "incoming.type === QUALITY_HISTORY_REFRESH",
+        "payload": "无必需载荷；重新读取审核记录"
+      },
+      {
+        "type": "QUALITY_TARGET_INDEX",
+        "handler": "incoming.type === QUALITY_TARGET_INDEX",
+        "payload": "{ targets: [{ annotationObjectId, trackId }] }"
+      }
+    ],
+    "purposes": []
+  },
+  {
+    "id": "embodied/sample-comment",
+    "scenario": "embodied",
+    "layout": "sample-comment",
+    "role": "modal",
+    "source": "src/views/scenario-iframe/layouts/embodied/index.ts",
+    "components": [
+      "src/views/scenario-iframe/layouts/common/SampleCommentDialog.vue"
+    ],
+    "outgoing": [
+      {
+        "type": "MODAL_READY",
+        "target": "scenario",
+        "event": "ready",
+        "payload": "无载荷"
+      },
+      {
+        "type": "SAMPLE_COMMENT_CLOSE",
+        "target": "scenario",
+        "event": "close",
+        "payload": "无载荷"
+      },
+      {
+        "type": "SAMPLE_COMMENT_SAVED",
+        "target": "scenario",
+        "event": "saved",
+        "payload": "无载荷"
+      }
+    ],
+    "incoming": [
+      {
+        "type": "SAMPLE_COMMENT_REFRESH",
+        "handler": "message.type === SAMPLE_COMMENT_REFRESH",
+        "payload": "当前样本问题草稿，或 {} 清空"
+      },
+      {
+        "type": "QUALITY_ISSUE_REMOVED",
+        "handler": "message.type === QUALITY_ISSUE_REMOVED",
+        "payload": "{ issueId }"
+      }
+    ],
+    "purposes": []
+  },
+  {
     "id": "embodied/action-segments-panel",
     "scenario": "embodied",
     "layout": "action-segments-panel",

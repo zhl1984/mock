@@ -9,6 +9,7 @@ import { scenarioIframeApi } from "@/views/scenario-iframe/api";
 import PropertyForm from "@/views/scenario-iframe/templates/PropertyForm.vue";
 import { validateSchemaValues } from "@/views/scenario-iframe/templates/propertyForm";
 import { toDynamicFormSchema } from "@/views/scenario-iframe/layouts/2d/data";
+import { isAnnotationPanelReadonly } from "./annotationPermission";
 import type {
   ScenarioCollectResponse,
   ScenarioLayoutMessageProps,
@@ -28,11 +29,8 @@ defineOptions({ name: "EmbodiedGlobalLabelPanel", inheritAttrs: false });
 const props = defineProps<ScenarioLayoutMessageProps>();
 const emit = defineEmits<{ ready: [] }>();
 const route = useRoute();
-// 未传模式默认为标注；标注和返修可编辑，未知值保持只读以避免误改。
-const formDisabled = computed(() => {
-  const mode = route.query.mode === undefined ? "annotation" : route.query.mode;
-  return mode !== "annotation" && mode !== "re";
-});
+// 新权限参数优先，旧接入方保留原模式规则。
+const formDisabled = computed(() => isAnnotationPanelReadonly(route.query));
 const { t } = useI18n();
 const themeStore = useThemeStore();
 const theme = computed(() => (themeStore.isDark ? "dark" : "light"));

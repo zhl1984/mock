@@ -182,15 +182,15 @@ function toQualitySchemeRequestDto(
   const schemeName = input.name.trim();
   const schemeDescription = input.description.trim();
 
-  validateTextLength(schemeName, "质量方案名称", 1, 50);
+  validateTextLength(schemeName, "质检方案名称", 1, 50);
   if (schemeDescription.length > 200) {
     throw new QualityPlanApiError(
       "100001",
-      "质量方案描述长度不能超过 200 个字符",
+      "质检方案描述长度不能超过 200 个字符",
     );
   }
   if (input.levels.length < 1) {
-    throw new QualityPlanApiError("100001", "质量方案至少需要一个质检层级");
+    throw new QualityPlanApiError("100001", "质检方案至少需要一个质检层级");
   }
 
   const normalizedLevelNames = new Set<string>();
@@ -201,7 +201,7 @@ function toQualitySchemeRequestDto(
     if (normalizedLevelNames.has(levelName)) {
       throw new QualityPlanApiError(
         "160024",
-        "同一质量方案内的层级名称不能重复",
+        "同一质检方案内的层级名称不能重复",
       );
     }
     normalizedLevelNames.add(levelName);

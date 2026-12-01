@@ -597,8 +597,8 @@ async function handleQualitySave() {
 
 .spp-header {
   box-sizing: border-box;
-  flex: 0 0 var(--spp-header-height);
-  padding: 0 8px 0 24px;
+  flex: 0 0 auto;
+  padding: 12px 4px 12px 12px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 

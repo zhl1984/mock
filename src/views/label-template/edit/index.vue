@@ -252,7 +252,7 @@ async function handleSave() {
             :maxlength="50"
             :disabled="saving"
             :aria-label="t('labelTemplate.table.name')"
-            :placeholder="t('labelTemplate.create.placeholders.name')"
+            :placeholder="t('labelTemplate.editor.namePlaceholder')"
           />
         </div>
         <!-- 分类入口上收到标题行；标签规则本轮不提供。 -->

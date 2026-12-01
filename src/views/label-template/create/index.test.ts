@@ -130,7 +130,7 @@ async function selectTab(text: string) {
 /** 以真实输入事件同步表单值。 */
 async function fillName(value: string) {
   const input = document.body.querySelector<HTMLInputElement>(
-    'input[placeholder="请输入模板名称"]',
+    'input[placeholder="请输入标签模板名称"]',
   );
   expect(input).not.toBeNull();
   if (!input) return;

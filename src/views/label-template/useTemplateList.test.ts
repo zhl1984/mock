@@ -44,6 +44,36 @@ afterEach(() => {
 });
 
 describe("模板列表服务查询", () => {
+  it("输入停顿 0.4 秒后才搜索，连续输入只提交最后一次", async () => {
+    vi.useFakeTimers();
+    try {
+      const state = mountList();
+      state.keyword.value = "模";
+      state.handleKeywordInput();
+      state.keyword.value = "模板";
+      state.handleKeywordInput();
+      await vi.advanceTimersByTimeAsync(399);
+      expect(listApi).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(listApi).toHaveBeenCalledOnce();
+      expect(listApi).toHaveBeenCalledWith(
+        expect.objectContaining({ keyword: "模板", pageNo: 1 }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("相同关键词的再次提交不重复请求", () => {
+    const state = mountList();
+    state.keyword.value = " 模板 ";
+    state.handleSearch();
+    state.keyword.value = "模板";
+    state.handleSearch();
+    expect(listApi).toHaveBeenCalledOnce();
+    expect(listApi).toHaveBeenCalledWith(
+      expect.objectContaining({ keyword: "模板", pageNo: 1 }),
+    );
+  });
   it("页大小变化回第一页并保留已提交搜索和筛选", async () => {
     const state = mountList();
     state.keyword.value = "  模板  ";

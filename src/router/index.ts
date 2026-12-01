@@ -600,7 +600,7 @@ const businessRoutes: RouteRecordRaw[] = [
   {
     path: "/scenario-config/:id",
     name: "scenario-detail",
-    component: () => import("@/views/scenario-detail/index.vue"),
+    component: () => import("@/views/scenario-config/detail/index.vue"),
     meta: {
       layout: "main",
       menu: false,

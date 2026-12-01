@@ -93,7 +93,11 @@
           <ScenarioQcHistory
             v-else-if="reviewEnabled"
             review-mode
-            :review-current="!permissions.review && reviewCurrent ? { ...reviewCurrent, editable: false } : reviewCurrent"
+            :review-current="
+              !permissions.review && reviewCurrent
+                ? { ...reviewCurrent, editable: false }
+                : reviewCurrent
+            "
             :review-groups="reviewGroups"
             @select-review="handleReviewSelect"
             @delete-review="handleReviewDelete"
@@ -425,7 +429,12 @@ function handleReviewSelect(
 
 /** 删除正在审核的问题由接入方调用接口，公共面板不直接改列表。 */
 function handleReviewDelete(row: QualityReviewRow) {
-  if ((!permissions.value.review || !props.reviewCurrent?.editable || !props.reviewCurrent.issues.some(issue => issue.id === row.id))) return;
+  if (
+    !permissions.value.review ||
+    !props.reviewCurrent?.editable ||
+    !props.reviewCurrent.issues.some((issue) => issue.id === row.id)
+  )
+    return;
   emit("review-delete", row);
 }
 
@@ -474,7 +483,10 @@ onBeforeUnmount(() => {
 
 /** 样本批注入口只在质检模式展示；iframe 内不渲染弹窗，点击仅通知宿主。 */
 const canOpenSampleComment = computed(
-  () => permissions.value.review && canComment.value && props.reviewCurrent?.editable !== false,
+  () =>
+    permissions.value.review &&
+    canComment.value &&
+    props.reviewCurrent?.editable !== false,
 );
 const sampleCommentVisible = computed(
   () => props.showSampleComment && canOpenSampleComment.value,
@@ -564,9 +576,9 @@ function handleSampleComment() {
   display: flex;
   /* 与标注对象标题栏使用相同总高度，保持宿主工具栏入口对齐。 */
   box-sizing: border-box;
-  flex: 0 0 55px;
+  flex: 0 0 auto;
   align-items: center;
-  padding: 0 8px 0 16px;
+  padding: 12px 4px 12px 12px;
   border-bottom: 1px solid var(--dm-border-2);
 }
 

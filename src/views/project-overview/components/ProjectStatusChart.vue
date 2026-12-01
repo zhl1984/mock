@@ -5,21 +5,15 @@ import type { EChartsOption } from "echarts";
 
 import DmCharts from "@/components/Charts/index.vue";
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
+import {
+  PROJECT_STATUS_FALLBACK_COLOR,
+  projectStatusColors,
+} from "@/constants/project-status";
 import { formatThousands } from "@/utils/format";
-import { ProjectOverviewStatusKey } from "@/api/project-overview";
 import type { ProjectOverviewChartItem } from "@/views/project-overview/types";
 
 const props = defineProps<{ items: ProjectOverviewChartItem[] }>();
 const { t } = useI18n();
-
-/** 项目总览状态色。未列出的 key 用中性色，避免误用数据总览的状态编码。 */
-const statusColors: Record<string, string> = {
-  [ProjectOverviewStatusKey.Pending]: "#6ea1ff",
-  [ProjectOverviewStatusKey.Processing]: "#faad14",
-  [ProjectOverviewStatusKey.Running]: "#1677ff",
-  [ProjectOverviewStatusKey.Completed]: "#22b983",
-  [ProjectOverviewStatusKey.Failed]: "#ef6b62",
-};
 
 /** 环形中心使用各状态项目数合计。 */
 const total = computed(() =>
@@ -30,7 +24,7 @@ const total = computed(() =>
 const displayedStatuses = computed(() =>
   props.items.map((item) => ({
     ...item,
-    color: statusColors[item.key] ?? "#8c8c8c",
+    color: projectStatusColors[item.key] ?? PROJECT_STATUS_FALLBACK_COLOR,
     countDisplay: formatThousands(item.count, 0),
     percentDisplay: item.percentage ?? DEFAULT_EMPTY_TEXT,
   })),

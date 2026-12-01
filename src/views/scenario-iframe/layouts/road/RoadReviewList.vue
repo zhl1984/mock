@@ -220,6 +220,11 @@ onBeforeUnmount(() => {
   bottom: 16px;
   left: 16px;
 }
+.road-review-list :deep(.qch-header) {
+  flex-basis: 48px;
+  padding: 0 8px 0 12px;
+  border-color: var(--dm-border);
+}
 .road-review-list :deep(.qch-filter-button) {
   display: none;
 }

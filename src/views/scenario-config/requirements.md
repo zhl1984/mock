@@ -16,15 +16,15 @@
 
 删除确认标题使用实心圆形感叹号 `ExclamationCircleFilled`，颜色使用主题危险色 `var(--dm-error)`，与通用 UI 组件规范保持一致。
 
-固定请求第一页 1000 条，以 shallowRef 整体缓存；前端按名称、描述搜索及分页，翻页不请求后端。复用 DmAppTable 字段管理，查看跳转到 scenario-detail（/scenario-config/:id），携带当前场景 ID。删除二次确认，由后端判断限制，成功后刷新全局缓存。新增使用 /scenario-config/create，名称 trim 后非空，底部固定确认、取消，提交期间锁定操作防止重复提交。
+每次进入列表页刷新一次全局缓存，固定请求第一页 1000 条并以 shallowRef 整体替换；前端按名称、描述搜索及分页，搜索和翻页不请求后端。复用 DmAppTable 字段管理，查看跳转到 scenario-detail（/scenario-config/:id），携带当前场景 ID。删除二次确认，由后端判断限制，成功后刷新全局缓存。列表项 `defaultScene` 为 `true` 时禁用删除且不打开确认框；缺省或 `false` 仍可删除。新增使用 /scenario-config/create，名称 trim 后非空，底部固定确认、取消，提交期间锁定操作防止重复提交。
 
 ## 状态处理
 
-分别处理加载、空列表、无搜索结果和加载失败，失败保留缓存，可重新进入页面重试。初始化与刷新均复用进行中的请求，不等待后再追加查询。创建成功后返回列表；创建、删除成功但刷新失败时提示刷新失败，不允许重复执行已成功变更，可重新进入列表重试。
+分别处理加载、空列表、无搜索结果和加载失败，失败保留缓存。每次进入列表都会重新请求，失败后可再次进入重试。初始化与刷新均复用进行中的请求，不等待后再追加查询。创建成功后返回列表；创建、删除成功但刷新失败时提示刷新失败，不允许重复执行已成功变更，可重新进入列表重试。
 
 ## 接口依赖
 
-协议以新版《场景列表\_API.md》为准。API 定义 GET、POST /business-scenes，PUT、DELETE /business-scenes/{id} 和 GET /business-scenes/options。列表和提交使用 sceneName，分页使用 pageNo，查询支持 keyword；列表保留 updatedAt、datasetCount、projectCount、taskCount，空描述在 API 层转为空字符串。新增、编辑、删除成功均返回 data: null；下拉选项包含 id、sceneName。页面继续使用本地搜索分页，不新增编辑入口。检查业务码零，错误优先业务 message，再外层 message，最后模块默认提示。空列表兜底，非法结构拒绝缓存。联调期 redirectOnNotFound: false，稳定后移除，不修改通用请求层。
+协议以新版《场景列表\_API.md》为准。API 定义 GET、POST /business-scenes，PUT、DELETE /business-scenes/{id} 和 GET /business-scenes/options。列表和提交使用 sceneName，分页使用 pageNo，查询支持 keyword；列表保留 updatedAt、datasetCount、projectCount、taskCount、defaultScene，空描述在 API 层转为空字符串；`defaultScene` 缺省转为 `false`，非布尔值拒绝缓存。新增、编辑、删除成功均返回 data: null；下拉选项包含 id、sceneName。页面继续使用本地搜索分页，不新增编辑入口。检查业务码零，错误优先业务 message，再外层 message，最后模块默认提示。空列表兜底，非法结构拒绝缓存。联调期 redirectOnNotFound: false，稳定后移除，不修改通用请求层。
 
 ## 验收标准
 
@@ -52,4 +52,4 @@ HTTP 请求错误沿用全局 Axios；业务 code 非零时直接使用 message 
 
 ## 列表文字样式
 
-首个业务列场景名称加粗；查看、删除使用 a-button type="link"，查看可点击，删除保持 danger，操作列继续左对齐。详情的静态总览及模块占位见 src/views/scenario-detail/requirements.md。
+首个业务列场景名称加粗，超出列宽时省略，悬停通过元素 title 显示全文；查看、删除使用 a-button type="link"，查看可点击，删除保持 danger，操作列继续左对齐。详情的静态总览及模块占位见 src/views/scenario-config/detail/requirements.md。

@@ -3,9 +3,10 @@ import colors from "./label-template-color";
 
 export default {
   title: "标签模板",
+  listTitle: "模板列表",
   editTitle: "编辑标签模板",
   breadcrumbEditTitle: "编辑模板",
-  searchPlaceholder: "搜索模板名称",
+  searchPlaceholder: "搜索模板ID或模板名称",
   matched: "是",
   unmatched: "否",
   empty: "暂无标签模板",
@@ -70,6 +71,7 @@ export default {
       "关闭并保存后将清除已配置的模型标签关系；未保存前再次开启可继续使用草稿中的关系。",
     confirmCloseMatching: "确认关闭",
     basicInfo: "基本信息",
+    namePlaceholder: "请输入模板名称",
     labelName: "标签名称",
     tool: "标注工具",
     selectTool: "请选择标注工具",
@@ -183,8 +185,8 @@ export default {
   create: {
     title: "新增标签模板",
     confirm: "确认",
-    fields: { name: "模板名称", type: "模板类型", description: "描述" },
-    placeholders: { name: "请输入模板名称", description: "请输入模板描述" },
+    fields: { name: "标签模板名称", type: "模板类型", description: "描述" },
+    placeholders: { name: "请输入标签模板名称", description: "请输入描述" },
     validation: { name: "请输入模板名称", type: "请选择模板类型" },
     feedback: { success: "模板创建成功", error: "模板创建失败" },
   },

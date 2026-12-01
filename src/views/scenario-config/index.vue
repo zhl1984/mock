@@ -83,14 +83,14 @@ const columns = computed<DmTableColumn<Scenario>[]>(() => [
 ]);
 
 /**
- * 加载或重试全量缓存，失败不覆盖上一次有效数据。
+ * 每次进入列表刷新一次全局缓存，失败不覆盖上一次有效数据。
  * 页面只消费 Store action，不直接发请求或维护第二份缓存。
- * 已初始化时立即复用数据，搜索和翻页不触发这个入口。
+ * 搜索和翻页不触发这个入口；进行中的刷新由 Store 复用。
  */
 async function handleLoad(): Promise<void> {
   loadError.value = "";
   try {
-    await store.initialize();
+    await store.refresh();
   } catch {
     // 错误已由请求层提示，页面只维护失败状态。
     loadError.value = t("scenarioConfig.feedback.loadFailed");
@@ -107,14 +107,20 @@ function handleView(scenario: Scenario): void {
   void router.push({ name: "scenario-detail", params: { id: scenario.id } });
 }
 
+/** 默认场景不可删；加载或删除进行中锁定全部删除入口。 */
+function isDeleteDisabled(scenario: Scenario): boolean {
+  return scenario.defaultScene || deletingId.value !== null || loading.value;
+}
+
 /**
  * 二次确认删除，变更成功与缓存刷新失败分别处理。
- * 后端决定是否允许删除，不根据项目统计推断权限。
+ * 默认场景不进入确认；其余限制仍由后端判断，不根据项目统计推断权限。
  * 失败重新抛给确认弹窗，保留用户重试当前删除的机会。
  * 成功后仅重新加载列表，刷新失败不能重新执行删除。
  */
 function handleDelete(scenario: Scenario): void {
-  if (deletingId.value !== null) return;
+  // 禁用态仍可能收到点击，默认场景不进入确认。
+  if (isDeleteDisabled(scenario)) return;
   Modal.confirm({
     class: "app-delete-confirm",
     okButtonProps: { danger: true },
@@ -148,7 +154,7 @@ function handleDelete(scenario: Scenario): void {
     },
   });
 }
-// 接住 Store 自动初始化的同一个 Promise，集中展示失败与重试。
+// 进入列表时刷新一次，失败状态集中在当前页面展示。
 onMounted(handleLoad);
 </script>
 
@@ -182,7 +188,10 @@ onMounted(handleLoad);
         </template>
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'sceneName'">
-            <span class="font-bold">{{ record.sceneName }}</span>
+            <!-- 单元格省略后，用原生 title 在悬停时展示完整场景名称。 -->
+            <span class="scp-name font-bold" :title="record.sceneName">{{
+              record.sceneName
+            }}</span>
           </template>
           <template v-else-if="column.key === 'actions'">
             <div class="table-actions">
@@ -192,7 +201,7 @@ onMounted(handleLoad);
               <a-button
                 type="link"
                 danger
-                :disabled="deletingId !== null || loading"
+                :disabled="isDeleteDisabled(record)"
                 @click="handleDelete(record)"
                 >{{ t("scenarioConfig.actions.delete") }}</a-button
               >
@@ -226,5 +235,12 @@ onMounted(handleLoad);
 .scp-search {
   width: min(240px, 100%);
   max-width: 400px;
+}
+/* 名称限制在列宽内省略，完整内容由 title 提供。 */
+.scp-name {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 </style>

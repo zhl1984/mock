@@ -6,8 +6,8 @@
 
 ## 接口与数据
 
-- 总览调用 `GET /business-scenes/{id}/overview`，展示数据资产容量、项目数、任务数和迭代模型数。数据资产读取 `storageBytes`，按 `(bytes / (1024 ** 3)).toFixed(2)` 计算并显示 TB 单位。
-- 数据资产调用 `GET /business-scenes/{id}/datasets`，使用服务端分页和关键词搜索。数据总量读取 `statistics.storageBytes`，每条数据集的存储规模读取 `page.list[].storageBytes`，均按 `(bytes / (1024 ** 3)).toFixed(2)` 计算并显示 TB 单位。统计不随列表筛选变化。抽屉展示名称、描述、容量、样本数、关联项目、创建时间和更新时间。关联项目读取 `projectReferenceCount`，保留数值 0；描述为空或纯空白时显示统一空值占位；创建时间和更新时间读取 `createdAt`、`updatedAt`，按 `YYYY-MM-DD HH:mm:ss` 显示，缺失值使用统一空值占位。
+- 总览调用 `GET /business-scenes/{id}/overview`，展示数据资产容量、项目数、任务数和迭代模型数。数据资产读取 `storageBytes`，按 `(bytes / (1024 ** 4)).toFixed(2)` 计算并显示 TB 单位。
+- 数据资产调用 `GET /business-scenes/{id}/datasets`，使用服务端分页和关键词搜索。数据总量读取 `statistics.storageBytes`，每条数据集的存储规模读取 `page.list[].storageBytes`，均按 `(bytes / (1024 ** 4)).toFixed(2)` 计算并显示 TB 单位。统计不随列表筛选变化。抽屉展示名称、描述、容量、样本数、关联项目、创建时间和更新时间。关联项目读取 `projectReferenceCount`，保留数值 0；描述为空或纯空白时显示统一空值占位；创建时间和更新时间读取 `createdAt`、`updatedAt`，按 `YYYY-MM-DD HH:mm:ss` 显示，缺失值使用统一空值占位。
 - 项目管理调用 `GET /business-scenes/{id}/projects`，使用服务端分页、关键词、项目状态和进度排序。状态支持多选，`projectStatus` 多值以逗号分隔（如 `RUNNING,PROCESSING`），单选直接传状态值，清空筛选时不传该参数。统计由接口提供。项目抽屉在项目列表字段后依次展示项目类型（`projectTypeCategory`）、数据规模（`dataCount`，样本数）和项目创建人（`creatorName`）。进度显示 `%`，更新时间使用 `YYYY-MM-DD HH:mm:ss` 格式。
   项目状态在筛选、列表和详情抽屉中使用相同文案：`PENDING` 为“待开始”，`PROCESSING` 为“系统处理中”，`FAILED` 为“异常”。
 - 任务管理调用 `GET /business-scenes/{id}/tasks`，使用服务端分页、关键词、任务类型、状态、样本数和进度排序。统计由接口提供。列表及抽屉展示任务名称、类型、所属项目、负责人、样本数、进度、状态和创建时间。抽屉进度在数值后显示 `%`。截止时间读取 `page.list[].endAt`（`string`），展示在创建时间前。时间统一按 `YYYY-MM-DD HH:mm:ss` 显示，空值使用统一占位。
@@ -17,7 +17,7 @@
 
 ## 展示与验收
 
-数据资产标签中，场景关联记录数与“数据集列表”标题底部对齐。
+数据资产标签中，场景关联记录数与“数据集列表”标题底部对齐。数据集列表模块占据概览以下的剩余视口高度：列表内容超出时只在模块内纵向滚动，分页固定在该模块底部，不随卡片滚出可视区域。列表为空时，“暂无数据”在列表内容区内垂直居中。其他标签仍由页面整体滚动。
 
 数据资产、项目管理和任务管理三个标签的列表为空时，统一显示“暂无数据”。
 

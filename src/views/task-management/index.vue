@@ -160,7 +160,7 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     dataIndex: "dataCount",
     key: "dataCount",
     width: 100,
-    align: "center",
+    align: "right",
     // 项目未统计时后端返回 null，展示占位符避免渲染成 0。
     customRender: ({ record }) =>
       record.dataCount == null
