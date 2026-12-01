@@ -53,7 +53,7 @@ const columns = computed<DmTableColumn<Scenario>[]>(() => [
     width: 220,
     ellipsis: true,
   },
-  // 直接展示后端统计，零值也属于有效数据。
+  // 直接展示后端统计，零值也属于有效数据；数量列表头和单元格右对齐。
   ...(
     [
       ["datasetCount", "assets"],
@@ -65,6 +65,7 @@ const columns = computed<DmTableColumn<Scenario>[]>(() => [
     dataIndex: key,
     key,
     width: 120,
+    align: "right" as const,
   })),
   {
     title: t("scenarioConfig.table.description"),
