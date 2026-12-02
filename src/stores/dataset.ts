@@ -18,6 +18,7 @@ import {
   type DatasetReferenceCopy,
 } from "@/api/dataset-catalog";
 import { getDatasetListApi, type Dataset } from "@/api/dataset";
+import { getEmbodiedVideoDataset } from "@/api/embodied-video-dataset";
 
 export type DatasetLoadStatus = "uninitialized" | "loading" | "initialized";
 
@@ -39,7 +40,11 @@ export const useDatasetStore = defineStore("dataset", () => {
 
   /** 每个来源独立更新，按既有优先级合并，保留副本和身份信息。 */
   function publishDatasets(): void {
-    const demos = [getLlmDesignDataset(), getLlmVideoDesignDataset()];
+    const demos = [
+      getLlmDesignDataset(),
+      getLlmVideoDesignDataset(),
+      getEmbodiedVideoDataset(),
+    ];
     const searchIds = new Set(searchRows.map(({ id }) => id));
     const rows = new Map(
       demos.filter(({ id }) => !searchIds.has(id)).map((row) => [row.id, row]),

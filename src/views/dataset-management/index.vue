@@ -95,12 +95,12 @@ const displayRows = computed(() =>
 const filteredRows = computed(() =>
   filterDatasetRows(displayRows.value, keyword.value),
 );
-/** 筛选展示中文标签，实际过滤继续使用原始类型编码。 */
+/** 同类历史视频使用同一筛选项，其他类型继续按原编码筛选。 */
 const dataTypeFilterOptions = computed(() => [
   ...new Map(
     displayRows.value.map((row) => [
-      row.dataType,
-      { value: row.dataType, label: row.dataTypeDisplay },
+      row.dataTypeFilter,
+      { value: row.dataTypeFilter, label: row.dataTypeDisplay },
     ]),
   ).values(),
 ]);
@@ -151,7 +151,7 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
   },
   {
     title: t("datasetManagement.columns.dataType"),
-    dataIndex: "dataType",
+    dataIndex: "dataTypeFilter",
     customRender: ({ record }) => record.dataTypeDisplay,
     key: "dataType",
     width: 140,

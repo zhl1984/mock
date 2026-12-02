@@ -13,6 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   open: [sample: DatasetSample];
+  frames: [sample: DatasetSample];
   unavailable: [id: number];
 }>();
 
@@ -30,6 +31,18 @@ const label = computed(() =>
 
 /** 文件名与检索卡片一致；接口无名称时保留原连续编号作为兜底。 */
 const filename = computed(() => props.sample.name?.trim() || label.value);
+const frameCount = computed(() =>
+  Number.isSafeInteger(props.sample.frameCount) &&
+  (props.sample.frameCount ?? 0) > 0
+    ? props.sample.frameCount
+    : undefined,
+);
+const frameLabel = computed(() =>
+  t("datasetManagement.detail.viewFrames", {
+    name: filename.value,
+    count: frameCount.value,
+  }),
+);
 // 相同样本更新地址后允许重试新图片，不让前一地址的错误污染当前内容。
 watch(imageUrl, () => {
   imageFailed.value = false;
@@ -41,40 +54,58 @@ function handleImageError(): void {
   emit("unavailable", props.sample.id);
 }
 
-/** 将有效图片交回页面，由详情页打开大尺寸预览。 */
+/** 视频可直接播放；图片仍需要可用的预览地址。 */
 function handleOpen(): void {
-  // 空地址或加载失败的占位卡片没有可预览内容，点击时保持当前状态。
-  if (showPlaceholder.value) return;
+  if (!props.sample.videoUrl && showPlaceholder.value) return;
   emit("open", props.sample);
 }
 </script>
 
 <template>
-  <button type="button" class="dsc" :aria-label="label" @click="handleOpen">
-    <div class="dsc-thumb">
-      <img
-        v-if="!showPlaceholder"
-        class="dsc-thumb__image"
-        :src="imageUrl"
-        alt=""
-        loading="lazy"
-        @error="handleImageError"
-      />
-      <div v-else class="dsc-thumb__placeholder font-sm">
-        {{ t("datasetManagement.detail.thumbnailEmpty") }}
+  <div class="dsc">
+    <button
+      type="button"
+      class="dsc-open"
+      :aria-label="label"
+      @click="handleOpen"
+    >
+      <div class="dsc-thumb">
+        <img
+          v-if="!showPlaceholder"
+          class="dsc-thumb__image"
+          :src="imageUrl"
+          alt=""
+          loading="lazy"
+          @error="handleImageError"
+        />
+        <div v-else class="dsc-thumb__placeholder font-sm">
+          {{ t("datasetManagement.detail.thumbnailEmpty") }}
+        </div>
       </div>
-    </div>
-    <div class="dsc-body pd-12">
-      <strong class="dsc-label font-base" :title="filename">{{
-        filename
-      }}</strong>
-    </div>
-  </button>
+      <div class="dsc-body pd-12">
+        <strong class="dsc-label font-base" :title="filename">{{
+          filename
+        }}</strong>
+      </div>
+    </button>
+    <a-button
+      v-if="frameCount"
+      type="link"
+      size="small"
+      class="dsc-frames"
+      :aria-label="frameLabel"
+      @click="emit('frames', sample)"
+      >{{
+        t("datasetManagement.detail.frameCount", { count: frameCount })
+      }}</a-button
+    >
+  </div>
 </template>
 
 <style scoped>
 /* 与检索结果卡片共用白底、边框、圆角与文件名分区，保留只读浏览。 */
 .dsc {
+  position: relative;
   display: block;
   width: 100%;
   min-width: 0;
@@ -83,14 +114,29 @@ function handleOpen(): void {
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
   background: var(--dm-bg-container);
+  transition: border-color 0.15s;
+}
+.dsc-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
   font: inherit;
   text-align: start;
-  transition: border-color 0.15s;
 }
 .dsc:hover,
-.dsc:focus-visible {
+.dsc:focus-within {
   border-color: var(--dm-primary);
+}
+.dsc:has(.dsc-frames) .dsc-body {
+  padding-inline-end: 68px;
+}
+.dsc-frames {
+  position: absolute;
+  inset-inline-end: 8px;
+  bottom: 10px;
 }
 .dsc-thumb {
   position: relative;

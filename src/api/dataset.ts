@@ -8,6 +8,7 @@ import {
 import http from "@/api/http";
 import { getDatasetCatalog } from "@/api/dataset-catalog";
 import { i18n } from "@/locales";
+import { getEmbodiedVideoSamples } from "./embodied-video-dataset";
 
 export type DatasetStatus = "SUCCESS" | "FAILED";
 export type DatasetImportStatus = "WAITING_UPLOAD" | "RUNNING" | DatasetStatus;
@@ -224,6 +225,9 @@ export type DatasetSample = {
   /** 视频标注样本仅在来源明确的派生帧中提供，不从文件名推断。 */
   sourceVideo?: string;
   timestamp?: number;
+  /** 原视频样本可提供独立播放地址及已生成帧数。 */
+  videoUrl?: string;
+  frameCount?: number;
 };
 
 export type DatasetSampleListParams = {
@@ -321,6 +325,8 @@ export async function getDatasetSamplesApi(
     return getLlmDesignSamples(page, pageSize);
   if (params.datasetId === LLM_VIDEO_DEMO_DATASET_ID)
     return getLlmVideoDesignSamples(page, pageSize);
+  const videoSample = getEmbodiedVideoSamples(params.datasetId, page, pageSize);
+  if (videoSample) return videoSample;
   // 引用副本只读取冻结的样本URL，不请求后端不存在的副本主键。
   if (params.datasetId >= 10_000_000_000_000) {
     const copy = (await getDatasetCatalog()).copies.find(

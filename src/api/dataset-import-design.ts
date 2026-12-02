@@ -1,4 +1,5 @@
 import { i18n } from "@/locales";
+import { VIDEO_DATASET_TYPE } from "./dataset-type-codes";
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import {
   createDatasetImportApi,
@@ -283,7 +284,7 @@ export async function submitUnifiedDatasetImport(
     medical: "DICOM",
     autonomous: input.format === "kitti" ? "KITTI" : "nuScenes",
     image: "IMAGE",
-    video: "AUDIO_VIDEO",
+    video: VIDEO_DATASET_TYPE,
   };
   const record: ImportDesignRecord = {
     dataset: {

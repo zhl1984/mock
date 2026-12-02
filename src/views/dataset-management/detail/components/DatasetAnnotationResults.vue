@@ -25,6 +25,7 @@ const props = defineProps<{
   datasetId: number;
   sampleId: string;
   selectedObject?: string;
+  hideEmptyGroups?: boolean;
 }>();
 const emit = defineEmits<{
   select: [value: DatasetAnnotationResult | null];
@@ -42,6 +43,13 @@ const activeGroup = ref<string | number>("llm");
 const projectCode = ref<string>();
 const resultId = ref<string>();
 const groups = ["template", "coco", "llm", "other"] as const;
+const displayedGroups = computed(() =>
+  !props.hideEmptyGroups || failed.value
+    ? groups
+    : groups.filter((group) =>
+        results.value.some((item) => item.sourceType === group),
+      ),
+);
 let requestId = 0;
 
 /** 分组按真实来源区分；收起清除叠框，各组单独选择来源和固定版本。 */
@@ -144,8 +152,16 @@ async function loadResults(): Promise<void> {
     // 快速切图、切换数据集及卸载后，旧请求不能恢复旧结果或改变当前加载态。
     if (current !== requestId) return;
     results.value = filterPublishedResults(values, datasetId, sampleId);
+    // 视频没有结果时保留文件信息；有结果时默认打开已有的第一类。
+    if (props.hideEmptyGroups && displayedGroups.value.length)
+      activeGroup.value = displayedGroups.value.includes("llm")
+        ? "llm"
+        : displayedGroups.value[0]!;
   } catch {
-    if (current === requestId) failed.value = true;
+    if (current === requestId) {
+      failed.value = true;
+      if (props.hideEmptyGroups) activeGroup.value = "llm";
+    }
   } finally {
     if (current === requestId) loading.value = false;
   }
@@ -171,7 +187,7 @@ watch(
   () => [props.datasetId, props.sampleId],
   () => {
     void loadResults();
-    activeGroup.value = "llm";
+    activeGroup.value = props.hideEmptyGroups ? "file" : "llm";
   },
   { immediate: true },
 );
@@ -192,7 +208,7 @@ onBeforeUnmount(() => {
       ghost
       expand-icon-position="end"
     >
-      <a-collapse-panel v-for="group in groups" :key="group">
+      <a-collapse-panel v-for="group in displayedGroups" :key="group">
         <template #header
           ><span class="font-md font-bold">{{
             t(`llmImageResults.groups.${group}`)

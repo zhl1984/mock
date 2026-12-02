@@ -262,6 +262,35 @@ afterEach(() => {
 });
 
 describe("model management list", () => {
+  it("shows saved cards before supplemental configuration and then restores merged pagination", async () => {
+    searchMocks.admin = true;
+    const search = Promise.withResolvers<{ settings: SearchSettings }>();
+    searchMocks.load.mockReturnValue(search.promise);
+    const container = mount(ModelManagement);
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(fixture.name);
+      expect(container.textContent).toContain(fixture.description);
+      expect(container.querySelector('[role="switch"]')).toBeNull();
+      expect(container.querySelector(".mlp-pagination")).toBeNull();
+    });
+    search.resolve({
+      settings: {
+        endpoint: "https://example.test/vector",
+        model: "Saved vector model",
+        threshold: 0.64,
+        historyDays: 45,
+        connections: [],
+      },
+    });
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Saved vector model");
+      expect(container.querySelector(".mlp-pagination")).not.toBeNull();
+      expect(
+        container.querySelector('[role="switch"][aria-checked="true"]'),
+      ).not.toBeNull();
+    });
+    expect(getModelConfigPageApi).toHaveBeenCalledTimes(1);
+  });
   it("renders all model cards when a model record has no name", async () => {
     getModelConfigPageApi.mockResolvedValueOnce({
       list: [
