@@ -180,7 +180,6 @@ import LoginParticleBackground from "./components/LoginParticleBackground.vue";
 import { loginApi } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
 import { getPublicImageUrl } from "@/utils/common";
-import LoginParticleBackground from "./LoginParticleBackground.vue";
 
 type LoginMode = "verification" | "password";
 
