@@ -1,9 +1,18 @@
 <template>
   <main class="login-page">
-    <div class="login-bg"></div>
-    <div class="login-grid"></div>
+    <LoginCloudBackground />
+    <LoginParticleBackground />
 
     <section class="form-panel">
+      <button
+        class="lp-mode-switch"
+        type="button"
+        :aria-label="switchModeLabel"
+        :disabled="submitting"
+        @click="handleSwitchMode"
+      >
+        <component :is="switchModeIcon" class="lp-mode-icon" />
+      </button>
       <div class="card-brand">
         <img class="card-logo" :src="logoSrc" alt="" />
         <h1 class="card-title">{{ t("login.platformName") }}</h1>
@@ -11,123 +20,145 @@
           {{ isAdmin ? t("login.adminSubtitle") : t("login.subtitle") }}
         </p>
       </div>
-
-      <div class="login-mode-tabs" role="tablist">
-        <button
-          class="login-mode-tab"
-          :class="{ 'is-active': loginMode === 'verification' }"
-          type="button"
-          role="tab"
-          :aria-selected="loginMode === 'verification'"
-          @click="switchLoginMode('verification')"
+      <div class="login-form-viewport">
+        <div
+          class="login-form-track"
+          :class="{ 'is-password': loginMode === 'password' }"
         >
-          {{ t("login.verificationLogin") }}
-        </button>
-        <button
-          class="login-mode-tab"
-          :class="{ 'is-active': loginMode === 'password' }"
-          type="button"
-          role="tab"
-          :aria-selected="loginMode === 'password'"
-          @click="switchLoginMode('password')"
-        >
-          {{ t("login.passwordLogin") }}
-        </button>
-      </div>
-
-      <a-form
-        class="login-form"
-        :model="loginForm"
-        layout="vertical"
-        @finish="submit"
-      >
-        <template v-if="loginMode === 'verification'">
-          <a-form-item class="form-field" name="phone">
-            <a-input
-              v-model:value="loginForm.phone"
-              class="login-input"
-              :maxlength="11"
-              autocomplete="tel"
-              :placeholder="t('login.phonePlaceholder')"
-            >
-              <template #prefix>
-                <MobileOutlined />
-              </template>
-            </a-input>
-          </a-form-item>
-
-          <a-form-item class="form-field" name="verificationCode">
-            <a-input
-              v-model:value="loginForm.verificationCode"
-              class="login-input verification-input"
-              :maxlength="6"
-              autocomplete="one-time-code"
-              :placeholder="t('login.verificationCodePlaceholder')"
-            >
-              <template #prefix>
-                <SafetyCertificateOutlined />
-              </template>
-              <template #suffix>
-                <button
-                  class="verification-code-button"
-                  type="button"
-                  :disabled="!canRequestVerificationCode"
-                  @click="requestVerificationCode"
-                >
-                  {{ verificationCodeButtonText }}
-                </button>
-              </template>
-            </a-input>
-          </a-form-item>
-        </template>
-
-        <template v-else>
-          <a-form-item class="form-field" name="account">
-            <a-input
-              v-model:value="loginForm.account"
-              class="login-input"
-              :maxlength="100"
-              autocomplete="username"
-              :placeholder="t('login.accountPlaceholder')"
-            >
-              <template #prefix>
-                <MailOutlined />
-              </template>
-            </a-input>
-          </a-form-item>
-
-          <a-form-item class="form-field" name="password">
-            <a-input-password
-              v-model:value="loginForm.password"
-              class="login-input"
-              :maxlength="32"
-              autocomplete="current-password"
-              :placeholder="t('login.passwordPlaceholder')"
-            >
-              <template #prefix>
-                <LockOutlined />
-              </template>
-            </a-input-password>
-          </a-form-item>
-        </template>
-
-        <div :class="['error-message', { 'is-visible': error }]">
-          {{ error }}
-        </div>
-
-        <a-form-item class="submit-item">
-          <a-button
-            class="submit-button"
-            type="primary"
-            html-type="submit"
-            block
-            :loading="submitting"
+          <a-form
+            class="login-form"
+            :inert="loginMode !== 'verification' || undefined"
+            :model="loginForm"
+            layout="vertical"
+            @finish="submit"
           >
-            <span>{{ t("login.submit") }}</span>
-          </a-button>
-        </a-form-item>
-      </a-form>
+            <a-form-item name="phone">
+              <a-input
+                v-model:value="loginForm.phone"
+                class="login-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="tel"
+                :maxlength="11"
+                :placeholder="t('login.phonePlaceholder')"
+              >
+                <template #prefix>
+                  <MobileOutlined />
+                </template>
+              </a-input>
+            </a-form-item>
+
+            <a-form-item name="verificationCode">
+              <a-input
+                v-model:value="loginForm.verificationCode"
+                class="login-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                :maxlength="6"
+                :placeholder="t('login.verificationCodePlaceholder')"
+              >
+                <template #prefix>
+                  <SafetyCertificateOutlined />
+                </template>
+                <template #suffix>
+                  <a-button
+                    class="code-button"
+                    type="link"
+                    html-type="button"
+                    :disabled="!canRequestVerificationCode"
+                    @click="requestVerificationCode"
+                  >
+                    {{ verificationCodeButtonText }}
+                  </a-button>
+                </template>
+              </a-input>
+            </a-form-item>
+
+            <div :class="['error-message', { 'is-visible': error }]">
+              {{ error }}
+            </div>
+
+            <a-form-item class="submit-item">
+              <a-button
+                class="submit-button"
+                type="primary"
+                html-type="submit"
+                block
+                :loading="submitting"
+              >
+                <span class="button-shine"></span>
+                <span>{{ t("login.submit") }}</span>
+              </a-button>
+            </a-form-item>
+          </a-form>
+
+          <a-form
+            class="login-form"
+            :inert="loginMode !== 'password' || undefined"
+            :model="loginForm"
+            layout="vertical"
+            @finish="submit"
+          >
+            <a-form-item
+              class="form-field"
+              :label="t('login.accountLabel')"
+              name="account"
+            >
+              <a-input
+                v-model:value="loginForm.account"
+                autocomplete="username"
+                class="login-input"
+                :maxlength="100"
+                :placeholder="t('login.accountPlaceholder')"
+              >
+                <template #prefix>
+                  <UserOutlined />
+                </template>
+              </a-input>
+            </a-form-item>
+
+            <a-form-item
+              class="form-field"
+              :label="t('login.passwordLabel')"
+              name="password"
+            >
+              <a-input-password
+                v-model:value="loginForm.password"
+                autocomplete="current-password"
+                class="login-input"
+                :maxlength="32"
+                :placeholder="t('login.passwordPlaceholder')"
+              >
+                <template #prefix>
+                  <LockOutlined />
+                </template>
+              </a-input-password>
+            </a-form-item>
+
+            <div :class="['error-message', { 'is-visible': error }]">
+              {{ error }}
+            </div>
+
+            <a-form-item class="submit-item">
+              <a-button
+                class="submit-button"
+                type="primary"
+                html-type="submit"
+                block
+                :loading="submitting"
+              >
+                <span class="button-shine"></span>
+                <span>{{ t("login.submit") }}</span>
+              </a-button>
+            </a-form-item>
+          </a-form>
+        </div>
+      </div>
     </section>
+    <footer class="login-footer">
+      <div>{{ t("login.copyright") }}</div>
+    </footer>
   </main>
 </template>
 
@@ -138,10 +169,13 @@ import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import {
   LockOutlined,
-  MailOutlined,
   MobileOutlined,
   SafetyCertificateOutlined,
+  UserOutlined,
 } from "@ant-design/icons-vue";
+
+import LoginCloudBackground from "./components/LoginCloudBackground.vue";
+import LoginParticleBackground from "./components/LoginParticleBackground.vue";
 
 import { loginApi } from "@/api/auth";
 import { useUserStore } from "@/stores/user";
@@ -157,6 +191,16 @@ const userStore = useUserStore();
 const isAdmin = route.name === "admin-login";
 
 const loginMode = ref<LoginMode>("verification");
+const switchModeLabel = computed(() =>
+  t(
+    loginMode.value === "verification"
+      ? "login.switchToPassword"
+      : "login.switchToSms",
+  ),
+);
+const switchModeIcon = computed(() =>
+  loginMode.value === "verification" ? LockOutlined : MobileOutlined,
+);
 const loginForm = reactive({
   account: "",
   password: "",
@@ -199,11 +243,15 @@ function getRedirectPath(value: unknown) {
     : "/";
 }
 
-function switchLoginMode(mode: LoginMode) {
-  loginMode.value = mode;
+/** 切换登录方式，保留输入和验证码倒计时。 */
+function handleSwitchMode() {
+  if (submitting.value) return;
+  loginMode.value =
+    loginMode.value === "verification" ? "password" : "verification";
   error.value = "";
 }
 
+/** 沿用本地验证码流程及重试间隔。 */
 function requestVerificationCode() {
   if (!canRequestVerificationCode.value) return;
 
@@ -264,13 +312,10 @@ onBeforeUnmount(() => {
 <style scoped lang="less">
 .login-page {
   position: relative;
-  display: grid;
   min-height: 100vh;
-  padding: 48px 24px;
   overflow: hidden;
-  place-items: center;
   color: #0f172a;
-  background: #f3f7ff;
+  background: #f3f8ff;
   font-family:
     Inter,
     -apple-system,
@@ -281,129 +326,164 @@ onBeforeUnmount(() => {
     sans-serif;
 }
 
-.login-bg,
-.login-grid {
-  position: absolute;
-  inset: 0;
-}
-
-.login-bg {
-  background:
-    radial-gradient(circle at 4% 6%, rgb(87 130 238 / 16%), transparent 37%),
-    radial-gradient(circle at 97% 8%, rgb(53 194 215 / 14%), transparent 34%),
-    radial-gradient(
-      circle at 50% 100%,
-      rgb(113 111 241 / 14%),
-      transparent 36%
-    ),
-    linear-gradient(135deg, #eef4ff 0%, #f2f8ff 52%, #f7faff 100%);
-}
-
-.login-grid {
-  opacity: 0.55;
-  background-image:
-    linear-gradient(rgb(96 165 250 / 12%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(96 165 250 / 12%) 1px, transparent 1px);
-  background-size: 52px 52px;
-}
-
 .form-panel {
-  position: relative;
-  z-index: 1;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
-  width: min(450px, 100%);
-  min-height: 548px;
-  border: 1px solid rgb(255 255 255 / 70%);
-  border-radius: 11px;
-  background: rgb(255 255 255 / 88%);
-  box-shadow: 0 20px 50px rgb(54 97 191 / 15%);
-  backdrop-filter: blur(28px);
+  width: min(450px, calc(100% - 32px));
+  // height: 480px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 82%);
+  box-shadow: 0 18px 48px rgb(37 99 235 / 14%);
+  backdrop-filter: blur(40px);
+}
+
+.login-footer {
+  position: absolute;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  z-index: 20;
+  font-size: 12px;
+  color: #64748b;
+  text-align: center;
 }
 
 .card-brand {
+  margin-top: 38px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin-top: 38px;
+  // text-align: center;
 }
 
 .card-logo {
-  display: block;
   width: 74px;
   height: 74px;
+  display: block;
 }
 
 .card-title {
-  margin: 18px 0 0;
+  margin-top: 18px;
   font-size: 28px;
+  line-height: 1em;
   font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0;
 }
 
 .card-subtitle {
-  margin: 10px 0 0;
+  margin-top: 10px;
   padding: 8px;
-  color: #94a3b8;
+  color: var(--dm-text-3);
   font-size: 14px;
+  line-height: 1em;
   font-weight: 400;
-  line-height: 1;
 }
 
-.login-mode-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 3px 40px 0;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.login-mode-tab {
-  position: relative;
-  height: 51px;
-  padding: 0;
-  color: #94a3b8;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 51px;
-  text-align: center;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  cursor: pointer;
-}
-
-.login-mode-tab::after {
+.lp-mode-switch {
   position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  content: "";
-  background: transparent;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 50%;
+  /* 独立的轻量圆形入口，颜色跟随主题且不裁切图标。 */
+  background: var(--dm-fill-4);
+  color: var(--dm-text-2);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.lp-mode-switch:hover,
+.lp-mode-switch:focus-visible {
+  color: var(--dm-primary);
+  background: var(--dm-item-hover-bg);
+}
+.lp-mode-switch:focus-visible {
+  outline: 2px solid var(--dm-primary);
+  outline-offset: -3px;
+}
+.lp-mode-switch:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.lp-mode-icon {
+  font-size: 0.16rem;
+  /* 仅放大图标，保持圆形按钮尺寸和点击区域稳定。 */
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lp-mode-switch:not(:disabled):hover .lp-mode-icon,
+.lp-mode-switch:not(:disabled):focus-visible .lp-mode-icon {
+  transform: scale(1.15);
+}
+.lp-mode-heading {
+  margin: 8px 40px 0;
+  padding: 12px 0 14px;
+  border-bottom: 1px solid var(--dm-border-2);
+  color: var(--dm-primary);
+  font-weight: 600;
 }
 
-.login-mode-tab.is-active {
-  color: #2563eb;
+.login-form-viewport {
+  overflow: hidden;
 }
 
-.login-mode-tab.is-active::after {
-  background: #2563eb;
+.login-form-track {
+  display: flex;
+  width: 200%;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.login-mode-tab:focus-visible {
-  outline: 2px solid #93c5fd;
-  outline-offset: -2px;
+.login-form-track.is-password {
+  transform: translate3d(-50%, 0, 0);
 }
 
 .login-form {
-  padding: 24px 40px 42px;
+  flex: none;
+  width: 50%;
+  padding: 30px 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-mode-icon {
+    transition: none;
+  }
+  .lp-mode-switch:not(:disabled):hover .lp-mode-icon,
+  .lp-mode-switch:not(:disabled):focus-visible .lp-mode-icon {
+    transform: none;
+  }
+  .login-form-track {
+    transition: none;
+  }
 }
 
 .login-form :deep(.ant-form-item) {
   margin-bottom: 16px;
+}
+
+.login-form :deep(.ant-form-item-label) {
+  display: none;
+}
+
+.login-form :deep(.ant-form-item-label > label) {
+  height: auto;
+  font-size: 13px;
+  // font-weight: 500;
+  color: #64748b;
+}
+
+.login-form :deep(.ant-form-item-label > label::after) {
+  display: none;
 }
 
 .login-form :deep(.login-input.ant-input-affix-wrapper) {
@@ -411,41 +491,30 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   height: 52px;
-  padding: 10px 12px 10px 18px;
+  padding: 10px;
   font-size: 16px;
   background: rgb(255 255 255 / 72%);
-  border: 1px solid #cfe1ff;
+  border: 1px solid #dbeafe;
   border-radius: 8px;
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
-.login-form :deep(.login-input.ant-input-affix-wrapper:hover),
-.login-form :deep(.login-input.ant-input-affix-wrapper-focused) {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 2px rgb(37 99 235 / 8%);
-}
-
-.login-form :deep(.ant-input-prefix) {
-  margin-right: 4px;
-}
-
-.login-form :deep(.ant-input-prefix .anticon),
-.login-form :deep(.ant-input-suffix .anticon) {
-  color: #2875f5;
+.login-form :deep(.ant-input-prefix .anticon) {
+  color: var(--dm-primary);
 }
 
 .login-form :deep(.ant-input-suffix .anticon) {
-  font-size: 18px;
+  font-size: 20px;
+  color: var(--dm-primary);
 }
 
 .login-form :deep(.login-input .ant-input) {
   width: 100%;
   min-width: 0;
-  padding: 0;
-  color: #0f172a;
   font-size: 14px;
+  color: #0f172a;
   background: transparent;
   border: 0;
   outline: 0;
@@ -459,35 +528,23 @@ onBeforeUnmount(() => {
   color: #2563eb;
 }
 
-.verification-code-button {
-  min-width: 86px;
-  padding: 0 0 0 12px;
-  color: #2563eb;
-  font: inherit;
+.code-button.ant-btn-link {
+  height: auto;
+  padding: 0;
   font-size: 14px;
-  line-height: 28px;
-  white-space: nowrap;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-
-.verification-code-button:disabled {
   color: #2563eb;
-  cursor: not-allowed;
 }
 
-.verification-code-button:focus-visible {
-  outline: 2px solid #93c5fd;
-  outline-offset: 2px;
+.code-button.ant-btn-link:disabled {
+  color: #94a3b8;
 }
 
 .error-message {
   min-height: 18px;
-  margin: -4px 0 2px 2px;
-  color: #ef4444;
-  font-size: 12px;
+  margin-bottom: 8px;
   line-height: 18px;
+  font-size: 12px;
+  color: #ef4444;
   visibility: hidden;
 }
 
@@ -495,58 +552,37 @@ onBeforeUnmount(() => {
   visibility: visible;
 }
 
-.login-form :deep(.submit-item) {
-  margin-top: 20px;
-  margin-bottom: 0;
-}
-
 .submit-button {
+  margin-top: 8px;
   width: 100%;
   height: 50px;
-  color: #fff;
   font-size: 16px;
   font-weight: 600;
-  background: linear-gradient(90deg, #2863ed 0%, #4c7bf0 100%);
-  border: 0;
+  color: #fff;
+  background: #2563eb;
   border-radius: 8px;
-  box-shadow: 0 18px 42px rgb(37 99 235 / 25%);
+  box-shadow: 0 18px 42px rgb(37 99 235 / 32%);
 }
 
-.submit-button:hover,
-.submit-button:focus {
-  background: linear-gradient(90deg, #1d55dc 0%, #3e6ee3 100%);
+.button-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 25%),
+    transparent
+  );
+  transform: translateX(-100%);
+  transition: transform 0.7s ease;
 }
 
-@media (max-width: 520px) {
-  .login-page {
-    padding: 24px 16px;
-    overflow-y: auto;
-  }
+.submit-button:hover .button-shine {
+  transform: translateX(100%);
+}
 
-  .form-panel {
-    min-height: 0;
-  }
-
-  .card-brand {
-    margin-top: 32px;
-  }
-
-  .card-logo {
-    width: 64px;
-    height: 64px;
-  }
-
-  .card-title {
-    font-size: 24px;
-  }
-
-  .login-mode-tabs {
-    margin-right: 24px;
-    margin-left: 24px;
-  }
-
-  .login-form {
-    padding: 24px;
-  }
+.submit-button > span:not(.button-shine),
+.submit-button .anticon {
+  position: relative;
 }
 </style>
