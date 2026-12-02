@@ -10,6 +10,10 @@ import { AuthApiError } from "@/api/auth";
 const loginApi = vi.hoisted(() => vi.fn());
 const routerReplace = vi.hoisted(() => vi.fn());
 
+vi.mock("./components/LoginParticleBackground.vue", () => ({
+  default: { render: () => null },
+}));
+
 vi.mock("@/api/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/auth")>();
   return { ...actual, loginApi };
@@ -67,58 +71,51 @@ async function mountLoginPage() {
   return { container, pinia };
 }
 
-async function mountAndSubmit(account: string, password = "valid-password") {
-  const { container, pinia } = await mountLoginPage();
-
-  const inputs = container.querySelectorAll<HTMLInputElement>("input");
-  inputs[0]!.value = account;
-  inputs[0]!.dispatchEvent(new Event("input", { bubbles: true }));
-  inputs[1]!.value = password;
-  inputs[1]!.dispatchEvent(new Event("input", { bubbles: true }));
-  await nextTick();
+/** 只操作当前可交互的表单，覆盖登录方式切换后的提交。 */
+async function submitPassword(container: HTMLElement) {
   container
-    .querySelector("form")
-    ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    .querySelector<HTMLButtonElement>('[aria-label="切换到密码登录"]')
+    ?.click();
   await nextTick();
-
-  return { container, pinia };
+  const form = container.querySelector("form:not([inert])")!;
+  const [account, password] = form.querySelectorAll("input");
+  account!.value = "admin";
+  account!.dispatchEvent(new Event("input", { bubbles: true }));
+  password!.value = "valid-password";
+  password!.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
 }
 
 describe("login local design session", () => {
   it("默认展示验证码登录且可以切换为密码登录", async () => {
     const { container } = await mountLoginPage();
 
-    const modeButtons = Array.from(
-      container.querySelectorAll<HTMLButtonElement>(".login-mode-tab"),
-    );
-    expect(modeButtons.map((button) => button.textContent?.trim())).toEqual([
-      "验证码登录",
-      "密码登录",
-    ]);
-    expect(modeButtons[0]?.getAttribute("aria-selected")).toBe("true");
+    const switchButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="切换到密码登录"]',
+    )!;
     expect(
-      Array.from(container.querySelectorAll<HTMLInputElement>("input")).map(
-        (input) => input.placeholder,
-      ),
+      Array.from(
+        container.querySelectorAll<HTMLInputElement>("form:not([inert]) input"),
+      ).map((input) => input.placeholder),
     ).toEqual(["请输入手机号", "请输入验证码"]);
 
-    modeButtons[1]?.click();
+    switchButton.click();
     await nextTick();
 
-    expect(modeButtons[1]?.getAttribute("aria-selected")).toBe("true");
+    expect(switchButton.getAttribute("aria-label")).toBe("切换到验证码登录");
     expect(
-      Array.from(container.querySelectorAll<HTMLInputElement>("input")).map(
-        (input) => input.placeholder,
-      ),
+      Array.from(
+        container.querySelectorAll<HTMLInputElement>("form:not([inert]) input"),
+      ).map((input) => input.placeholder),
     ).toEqual(["请输入账号", "请输入密码"]);
   });
 
   it("手机号填写完整后可以获取验证码并进入倒计时", async () => {
     const { container } = await mountLoginPage();
     const phoneInput = container.querySelector<HTMLInputElement>("input");
-    const codeButton = container.querySelector<HTMLButtonElement>(
-      ".verification-code-button",
-    );
+    const codeButton =
+      container.querySelector<HTMLButtonElement>(".code-button");
 
     expect(codeButton?.disabled).toBe(true);
     phoneInput!.value = "13800138000";
@@ -132,10 +129,18 @@ describe("login local design session", () => {
     expect(codeButton?.disabled).toBe(true);
   });
 
-  it("开发环境任意非空验证码凭据直接进入本地设计会话且不请求登录接口", async () => {
-    const { container, pinia } = await mountAndSubmit("13800138000", "123456");
+  it("密码登录请求成功后仍恢复本地设计会话", async () => {
+    loginApi.mockResolvedValue({});
+    const { pinia, container } = await mountLoginPage();
+    await submitPassword(container);
 
-    expect(loginApi).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(loginApi).toHaveBeenCalledWith({
+        loginName: "admin",
+        loginPassword: "valid-password",
+        platform: 1,
+      }),
+    );
     const store = useUserStore(pinia);
     await vi.waitFor(() => {
       expect(store.user?.loginName).toBe("admin");
@@ -147,26 +152,11 @@ describe("login local design session", () => {
     expect(container.textContent).not.toContain("Role not found");
   });
 
-  it("生产环境继续调用登录接口且不启用本地设计会话", async () => {
+  it("登录接口拒绝时显示原错误，不创建设计会话", async () => {
     vi.stubEnv("DEV", false);
     loginApi.mockRejectedValue(new AuthApiError("110004", "Role not found"));
     const { container, pinia } = await mountLoginPage();
-    const passwordTab = Array.from(
-      container.querySelectorAll<HTMLButtonElement>(".login-mode-tab"),
-    ).find((button) => button.textContent?.trim() === "密码登录");
-    passwordTab?.click();
-    await nextTick();
-
-    const inputs = container.querySelectorAll<HTMLInputElement>("input");
-    inputs[0]!.value = "admin";
-    inputs[0]!.dispatchEvent(new Event("input", { bubbles: true }));
-    inputs[1]!.value = "valid-password";
-    inputs[1]!.dispatchEvent(new Event("input", { bubbles: true }));
-    await nextTick();
-    container
-      .querySelector("form")
-      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await nextTick();
+    await submitPassword(container);
 
     await vi.waitFor(() => expect(loginApi).toHaveBeenCalledOnce());
     await vi.waitFor(() =>
