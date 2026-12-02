@@ -908,6 +908,17 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/system-settings",
+    name: "system-settings",
+    component: () => import("@/views/system-settings/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "systemSettings.title",
+    },
+  },
+  {
     path: "/ops-workflows/create",
     name: "ops-workflows-create",
     component: () => import("@/views/ops-workflows/editor/index.vue"),

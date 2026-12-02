@@ -204,6 +204,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         permissionKey: "ops-workflows",
         children: [],
       },
+      {
+        menuName: "系统配置",
+        menuType: 2,
+        permissionKey: "system-settings",
+        children: [],
+      },
     ],
   },
   {

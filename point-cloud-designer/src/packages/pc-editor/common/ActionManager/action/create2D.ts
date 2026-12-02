@@ -15,6 +15,7 @@ import { setIdInfo, clamRange } from '../../../utils';
 import { Const, IAnnotationInfo, IObject, IUserData, StatusType } from '../../../type';
 
 export const create2DRect = define({
+    repeatAfterComplete: true,
     valid(editor: Editor) {
         let state = editor.state;
         return (
@@ -111,7 +112,6 @@ export const create2DRect = define({
 
                         let rect = editor.createAnnotateRect(center, size, userData);
                         rect.viewId = viewId;
-                        editor.state.config.showClassView = true;
 
                         editor.cmdManager.withGroup(() => {
                             editor.cmdManager.execute('add-object', [{ objects: rect }]);
@@ -130,6 +130,7 @@ export const create2DRect = define({
 });
 
 export const create2DBox = define({
+    repeatAfterComplete: true,
     valid(editor: Editor) {
         let state = editor.state;
         return (
@@ -214,7 +215,6 @@ export const create2DBox = define({
                         );
                         box.viewId = viewId;
 
-                        editor.state.config.showClassView = true;
                         editor.cmdManager.withGroup(() => {
                             editor.cmdManager.execute('add-object', [{ objects: box }]);
                             if (editor.state.isSeriesFrame) {

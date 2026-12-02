@@ -114,6 +114,7 @@ function getDefaultConfig(): IConfig {
         showSideView: true,
         showOperationView: true,
         showTimeline: true,
+        continuousAnnotation: false,
         // showCheckView: false,
         // showCheckClassView: false,
         // showCheckViewImgMax: false,

@@ -34,6 +34,7 @@ const en = {
     'object-properties-title': 'Object Properties',
     'property-label': 'Label',
     'property-object-name': 'Object Name',
+    'property-track-id': 'Track ID',
     'property-custom-1': 'Custom Property 1',
     'property-custom-2': 'Custom Property 2',
     'property-custom-3': 'Custom Property 3',

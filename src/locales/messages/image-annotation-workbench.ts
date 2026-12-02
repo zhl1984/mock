@@ -97,6 +97,7 @@ export const imageAnnotationSettings = {
   fields: {
     label: "标签类型",
     labelName: "对象名称",
+    trackId: "追踪ID",
     occlusion: "遮挡程度",
     licensePlate: "车牌号",
     openDoors: "车门打开状态",
@@ -107,6 +108,7 @@ export const imageAnnotationSettings = {
   measurement: "测量辅助线",
   quality: "审核模式",
   timeline: "时间轴",
+  continuousAnnotation: "连续标注",
   clear: "清除数据",
 };
 

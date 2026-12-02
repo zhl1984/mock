@@ -170,7 +170,7 @@
                 flex: 1;
             }
         }
-        // 一级与二级标题分别沿用“点云显示”和“点大小”的文本层级。
+        // 一级与二级标题分别沿用“图像”和“点大小”的文本层级。
         .pc-setting-primary-title {
             display: flex;
             align-items: center;
