@@ -1,6 +1,10 @@
 import { readFile, realpath } from "node:fs/promises";
 import { dirname, resolve, relative, isAbsolute, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import {
+  readIterationSnapshots,
+  iterationHeadings,
+} from "../assets/integration-source/designs/prd-review-v1/iterations.mjs";
 
 /** 绑定检查仅验证文件与目录契约，不替代业务或浏览器验收。 */
 export async function checkManifest(file) {
@@ -47,8 +51,14 @@ export async function checkManifest(file) {
       throw new Error(page.id + ": 文档越界或重复");
     documents.add(target);
     const content = await readFile(target, "utf8");
+    const snapshots = readIterationSnapshots(content);
+    for (const [version, body] of snapshots ?? [])
+      if (!iterationHeadings(body))
+        throw new Error(`${page.id}/${version}: 缺少按顺序排列的三个标准章节`);
     // 来源要求按功能分章时，三项必备说明可位于各章三级标题，不强制压平来源层级。
-    for (const heading of ["功能说明", "交互逻辑", "规则与限制"])
+    for (const heading of snapshots
+      ? []
+      : ["功能说明", "交互逻辑", "规则与限制"])
       if (
         !content
           .split(/\r?\n/)

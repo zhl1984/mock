@@ -484,6 +484,18 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/dataset-management/:id/videos/:videoId/frames",
+    name: "dataset-video-frames",
+    component: () => import("@/views/dataset-management/detail/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      permissionKeys: ["dataset-management"],
+      requiresAuth: true,
+      titleKey: "navigation.pages.datasetVideoFrames",
+    },
+  },
+  {
     path: "/development-config",
     name: "development-config",
     component: developmentConfigComponent,

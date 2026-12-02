@@ -17,6 +17,7 @@ export function isMockStorageKey(key: string): boolean {
       "semantic-search-design-v1",
       "dataset-unified-import-v09",
       "dataset-catalog-v1",
+      "embodied-video-dataset-settings",
       "platform-dataset-catalog-v1",
       "ops-workflows-v1",
       "project-workflow-releases-v1",
@@ -30,7 +31,9 @@ export function isMockStorageKey(key: string): boolean {
       "vla-annotation:PJLOCAL9009:project-task-5",
     ].includes(key) ||
     /^prompt-templates-v1:(single-merchant|[1-9][0-9]*)$/.test(key) ||
-    /^workflow-dataset-runs:(single-merchant|[1-9][0-9]*):[1-9][0-9]*$/.test(key) ||
+    /^workflow-dataset-runs:(single-merchant|[1-9][0-9]*):[1-9][0-9]*$/.test(
+      key,
+    ) ||
     /^rerank-validation-annotation-v1:(single-merchant|[1-9][0-9]*)$/.test(
       key,
     ) ||

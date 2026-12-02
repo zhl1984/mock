@@ -681,6 +681,96 @@
       "file": "documents/search-settings.md",
       "module": "检索服务配置",
       "requirementsPath": "src/views/search-settings/requirements.md"
+    },
+    {
+      "id": "scenario-edit",
+      "name": "编辑场景",
+      "path": "/scenario-config/:id/edit",
+      "aliases": [],
+      "parent": "scenario-list",
+      "file": "documents/scenario-edit.md",
+      "module": "场景列表",
+      "requirementsPath": "src/views/scenario-config/requirements.md"
+    },
+    {
+      "id": "dataset-video-frames",
+      "name": "抽帧列表",
+      "path": "/dataset-management/:id/videos/:videoId/frames",
+      "aliases": [],
+      "parent": "dataset-detail",
+      "file": "documents/dataset-video-frames.md",
+      "module": "数据集管理",
+      "requirementsPath": "src/views/dataset-management/detail/requirements.md"
+    },
+    {
+      "id": "prompt-template-list",
+      "name": "提示词模板",
+      "path": "/prompt-templates",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/prompt-template-list.md",
+      "module": "提示词模板",
+      "requirementsPath": "src/views/prompt-templates/requirements.md"
+    },
+    {
+      "id": "prompt-template-create",
+      "name": "新建模板",
+      "path": "/prompt-templates/create",
+      "aliases": [],
+      "parent": "prompt-template-list",
+      "file": "documents/prompt-template-create.md",
+      "module": "提示词模板",
+      "requirementsPath": "src/views/prompt-templates/requirements.md"
+    },
+    {
+      "id": "prompt-template-edit",
+      "name": "编辑模板",
+      "path": "/prompt-templates/:id/edit",
+      "aliases": [],
+      "parent": "prompt-template-list",
+      "file": "documents/prompt-template-edit.md",
+      "module": "提示词模板",
+      "requirementsPath": "src/views/prompt-templates/requirements.md"
+    },
+    {
+      "id": "prompt-template-detail",
+      "name": "查看模版",
+      "path": "/prompt-templates/:id",
+      "aliases": [],
+      "parent": "prompt-template-list",
+      "file": "documents/prompt-template-detail.md",
+      "module": "提示词模板",
+      "requirementsPath": "src/views/prompt-templates/requirements.md"
+    },
+    {
+      "id": "platform-dataset-list",
+      "name": "数据集",
+      "path": "/platform-datasets",
+      "aliases": [],
+      "parent": null,
+      "file": "documents/platform-dataset-list.md",
+      "module": "数据集",
+      "requirementsPath": "src/views/platform-datasets/requirements.md"
+    },
+    {
+      "id": "platform-dataset-import",
+      "name": "导入数据集",
+      "path": "/platform-datasets/import",
+      "aliases": [],
+      "parent": "platform-dataset-list",
+      "file": "documents/platform-dataset-import.md",
+      "module": "数据集",
+      "requirementsPath": "src/views/platform-datasets/requirements.md"
+    },
+    {
+      "id": "platform-dataset-detail",
+      "name": "数据集详情",
+      "path": "/platform-datasets/:id",
+      "aliases": [],
+      "parent": "platform-dataset-list",
+      "file": "documents/platform-dataset-detail.md",
+      "module": "数据集",
+      "requirementsPath": "src/views/platform-datasets/requirements.md"
     }
   ],
   "revisions": {
@@ -819,6 +909,14 @@
         "version": "v1.0",
         "date": "2026-11-18",
         "content": "删除：![image.png](./assets/uploads/9facd0b3889d8c50b73dfde3bf72a50d8de6a211c8bfcf00fb2c434571020b65.png)"
+      },
+      {
+        "date": "2026-12-02",
+        "version": "v1.0",
+        "pageIds": [
+          "project-create"
+        ],
+        "content": "大模型图像标注改为必选提示词模板，删除生成结构预览及提交门槛，保留试标与样本边界。"
       }
     ],
     "登录": [
@@ -1059,6 +1157,17 @@
         "version": "v0.9.1",
         "date": "2026-11-17",
         "content": "新增：普通图片、COCO图片及视频显示“自动生成检索向量”，默认关闭；医疗、自驾不提供向量开关。关闭时先保存视频，手动生成向量才抽帧；开启时按成功导入素材排队处理。开关只设置本次导入后的自动策略，不是即时生成按钮；不自动补建历史素材，后续由详情“生成检索”手动补齐。当前新视频策略仅保存设计配置，真实抽帧和编码尚未接入。\n删除：普通图片、COCO图片及视频显示“自动生成检索向量”，默认关闭；医疗、自驾不提供本轮新增向量开关。关闭时先保存视频，手动生成向量才抽帧；开启时按成功导入素材排队处理。开关只设置本次导入后的自动策略，不是即时生成按钮；不自动补建历史素材，后续由详情“生成检索”手动补齐。当前新视频策略仅保存设计配置，真实抽帧和编码尚未接入。"
+      },
+      {
+        "date": "2026-12-02",
+        "version": "v1.0",
+        "pageIds": [
+          "dataset-list",
+          "dataset-create",
+          "dataset-detail",
+          "dataset-video-frames"
+        ],
+        "content": "更新视频类型、导入策略、视频预览和抽帧列表，明确示例处理边界。"
       }
     ],
     "成员管理": [
@@ -1479,6 +1588,17 @@
         "version": "v0.8",
         "date": "2026-11-19",
         "content": "新增：| 模型名称 | 文本 | 是 | 当前允许修改；无额外重名或长度规则 |；| API 地址 | 文本 | 是 | 当前允许修改； |；| API 密钥 | 密码框 | 否 | 回填已有值，缺失为空； |；| 描述 | 多行纯文本 | 否 | 回填模型描述 |\n删除：| 模型名称     | 文本         | 是   | 当前允许修改；required校验，无额外重名或长度规则                 |；| API 地址     | 文本         | 是   | 当前允许修改；仅required，不做连通性测试                         |；| API 密钥     | 密码框       | 否   | 回填已有值，缺失为空；不在文档披露密钥                           |；| 描述         | 多行纯文本   | 否   | 回填模型描述，紧凑40px高度，可纵向拖拽                           |"
+      },
+      {
+        "date": "2026-12-02",
+        "version": "v1.0",
+        "pageIds": [
+          "model-list",
+          "model-create",
+          "model-detail",
+          "model-edit"
+        ],
+        "content": "更新模型卡片与状态的分阶段展示及各维护入口，记录固定模型仍依赖检索配置。"
       }
     ],
     "场景列表": [
@@ -1593,6 +1713,23 @@
         "version": "v0.9",
         "date": "2026-11-18",
         "content": "删除：- 只统一显示状态，原业务状态、人员和数量保持；类型中质检、返工、专家复核统一为审核，原标注保留，搜索、筛选和详情使用同一类型；场景项目的“质检中”等状态不受此规则影响。；- 当前仅场景任务只读展示，不提供实际领取、分配、标注、审核或任务策略维护；平台任务管理的真实流程不由本页替代。；- 资源按场景隔离，经统一 Mock 机制读取；实际任务聚合与平台任务的关联接口待后端确认。；- 移除五项指标下方辅助文案；类型中的质检、返工、专家复核统一为审核，原标注保留。操作员、样本数替代原负责人/团队、数据量文案；兼容已保存 Mock，名称、数量、状态、进度与排序保持。"
+      },
+      {
+        "id": "f6d779cc-28c2-4613-97b5-2080d9ddf0f9",
+        "pageId": "scenario-list",
+        "version": "v0.9",
+        "date": "2026-11-30",
+        "content": "新增：初始场景与新建项目“场景类型”选项一致，按下表顺序展示；“其他”也是可选择的业务场景。创建项目时选择场景类型，自动新增场景列表记录，实时关联数量。\n删除：初始场景与新建项目“场景类型”选项一致，按下表顺序展示；“其他”也是可选择的业务场景。创建项目时选择场景类型，不会自动新增场景列表记录，也不实时改写关联数量。"
+      },
+      {
+        "date": "2026-12-02",
+        "version": "v1.0",
+        "pageIds": [
+          "scenario-list",
+          "scenario-create",
+          "scenario-edit"
+        ],
+        "content": "补充新增和编辑时的提示词模板关联，列表不再提供单独关联操作。"
       }
     ],
     "规则管理": [
@@ -1935,6 +2072,14 @@
         "version": "v0.9.1",
         "date": "2026-11-18",
         "content": "新增：- 有权限的角色可导出；候选为空或无权限时入口禁用，执行时页面仍检查权限，提示“当前角色没有清单导出权限”。该检查是前端入口控制，不能据此认定服务端生产鉴权已完成。\n删除：- R0或菜单树任意层具有semantic-candidates-export权限的角色可导出；候选为空或无权限时入口禁用，执行时页面仍检查权限，提示“当前角色没有清单导出权限”。该检查是前端入口控制，不能据此认定服务端生产鉴权已完成。"
+      },
+      {
+        "date": "2026-12-02",
+        "version": "v1.0",
+        "pageIds": [
+          "scene-search"
+        ],
+        "content": "二次重排使用检索配置中保存的模板，固定任务级正文并明确临时标注边界。"
       }
     ],
     "检索服务配置": [
@@ -2074,6 +2219,14 @@
         "version": "v0.9.1",
         "date": "2026-11-12",
         "content": "新增：| 历史保留期（天） | 是 | 默认30天、整数1–90，控件下限1 |\n删除：| 历史保留期（天） | 是 | 整数1–90，控件下限1，默认30天 |"
+      },
+      {
+        "date": "2026-12-02",
+        "version": "v1.0",
+        "pageIds": [
+          "search-settings"
+        ],
+        "content": "默认参数即时展示，成功保存后按商户回显，模板按需读取。"
       }
     ],
     "项目总览": [
@@ -2127,6 +2280,31 @@
           "project-point-cloud-workbench"
         ],
         "content": "整理当前完整PRD，合并设计更新产生的重复与冲突描述，保留未接入及待确认边界；将已有迭代标识转换为隐藏归属，未标记内容归v0.8，其余显式新增/调整归v0.9。支持按页单选突出最后修改内容，不恢复历史快照；原有修订完整保留。"
+      }
+    ],
+    "提示词模板": [
+      {
+        "date": "2026-12-02",
+        "version": "v1.0",
+        "pageIds": [
+          "prompt-template-list",
+          "prompt-template-create",
+          "prompt-template-edit",
+          "prompt-template-detail"
+        ],
+        "content": "归档列表、新建、编辑、查看及样本测试的原始结果与完整结构。"
+      }
+    ],
+    "数据集": [
+      {
+        "date": "2026-12-02",
+        "version": "v1.0",
+        "pageIds": [
+          "platform-dataset-list",
+          "platform-dataset-import",
+          "platform-dataset-detail"
+        ],
+        "content": "归档运维目录、导入及详情和版本查看。"
       }
     ]
   }

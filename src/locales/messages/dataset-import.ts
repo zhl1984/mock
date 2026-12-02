@@ -15,6 +15,8 @@ export default {
   annotationStartFailed: "多模态标注任务提交失败，请重试",
   annotationSettingsLoadFailed: "多模态标注配置加载失败，请重试",
   retrievalCountTip: "可检索样本数 / 样本总数",
+  frameVectorCountTip: "已处理帧数 / 抽帧总数（模拟）",
+  frameAnnotationCountTip: "已标注帧数 / 抽帧总数（模拟）",
   retrievalCount: "可检索 {ready} 个样本，共 {total} 个样本",
   retrievalUnknown: "暂无真实向量统计",
   generationStarted: "向量生成任务已启动",

@@ -31,6 +31,7 @@ const { t } = useI18n();
 const router = useRouter();
 const modelRecords = ref<ModelRecord[]>([]);
 const loading = ref(false);
+const paginationPending = ref(false);
 const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
@@ -41,36 +42,77 @@ const { admin, role, permissions } = useSearchSettingsAccess();
 let loadRevision = 0;
 
 /** 按当前分页参数加载模型列表，失败时显示空状态。 */
-async function loadModels(): Promise<void> {
+async function loadModels(showEarly = true): Promise<void> {
   const revision = ++loadRevision;
   const query = keyword.value;
   const page = pageNo.value;
   const size = pageSize.value;
   const iteration = selfIterationEnabled.value;
   loading.value = true;
+  const isAdmin = admin.value;
+  paginationPending.value = isAdmin;
+  /** Read each underlying page once, including the page shown before the merge. */
+  const pages = new Map<number, ReturnType<typeof getModelConfigPageApi>>();
+  function readPage(next: number) {
+    const pending = pages.get(next);
+    if (pending) return pending;
+    const request = getModelConfigPageApi({
+      keyword: query || undefined,
+      pageNo: next,
+      pageSize: size,
+      selfIterationEnabled: iteration,
+    });
+    pages.set(next, request);
+    return request;
+  }
   try {
-    const overrides = await loadModelCardOverrides();
-    const supplemental = admin.value
+    const overridesRequest = loadModelCardOverrides().catch(() => undefined);
+    // Only the first merged page is guaranteed to use the first ordinary page.
+    const early =
+      showEarly && (page === 1 || !isAdmin)
+        ? readPage(page).then(
+            (result) => {
+              if (revision !== loadRevision || !result.list.length) return;
+              modelRecords.value = result.list.map((record) => ({
+                ...mapModelRecord(record),
+                enabled: undefined,
+              }));
+              loading.value = false;
+            },
+            () => undefined,
+          )
+        : undefined;
+    const savedOverrides = await overridesRequest;
+    if (revision !== loadRevision) return;
+    const overrides = savedOverrides ?? {};
+    const supplemental = isAdmin
       ? await loadSupplementalModels(true, overrides, query, iteration)
       : undefined;
+    await early;
+    if (revision !== loadRevision) return;
     const fixed = supplemental?.rows ?? [];
-    const searchError = supplemental?.searchError;
-    if (supplemental?.validationError) throw supplemental.validationError;
-    // 检索服务失败时仍展示常规模型。
-    if (searchError)
-      message.error(searchError instanceof Error ? searchError.message : t("semanticSearch.loadFailed"));
+    const supplementalError =
+      supplemental?.searchError ?? supplemental?.validationError;
+    // A failed supplemental read must not remove the ordinary cards.
+    if (supplementalError || !savedOverrides)
+      message.error(
+        supplementalError instanceof Error
+          ? supplementalError.message
+          : t("modelConfig.feedback.operationFailed"),
+      );
+    /** Apply known overrides only after they have been read. */
     const load = async (next: number) => {
-      const result = await getModelConfigPageApi({
-        keyword: query || undefined,
-        pageNo: next,
-        pageSize: size,
-        selfIterationEnabled: iteration,
-      });
+      const result = await readPage(next);
       return {
         ...result,
         list: result.list.map((record) => {
           const model = mapModelRecord(record);
-          return { ...model, enabled: overrides[model.key] ?? model.enabled };
+          return {
+            ...model,
+            enabled: savedOverrides
+              ? (overrides[model.key] ?? model.enabled)
+              : undefined,
+          };
         }),
       };
     };
@@ -104,7 +146,10 @@ async function loadModels(): Promise<void> {
         : t("modelConfig.feedback.operationFailed"),
     );
   } finally {
-    if (revision === loadRevision) loading.value = false;
+    if (revision === loadRevision) {
+      loading.value = false;
+      paginationPending.value = false;
+    }
   }
 }
 onMounted(loadModels);
@@ -148,7 +193,7 @@ async function handleToggleModel(
       // 普通模型的启停先由设计 Mock 提供，独立于自迭代。
       await saveModelCardOverride(key, enabled);
     }
-    await loadModels();
+    await loadModels(false);
     message.success(t("modelConfig.feedback.updated"));
   } catch (error: unknown) {
     message.error(
@@ -216,6 +261,7 @@ function handleIterationFilterChange(value: boolean | undefined): void {
       :keyword="keyword"
       :page-no="pageNo"
       :page-size="pageSize"
+      :pagination-pending="paginationPending"
       :pending-model-key="pendingModelKey"
       :self-iteration-enabled="selfIterationEnabled"
       :total="total"

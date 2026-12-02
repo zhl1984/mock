@@ -1,6 +1,7 @@
 import { formatDateTime } from "@/utils/format";
 import { i18n } from "@/locales";
 import type { Dataset } from "@/api/dataset";
+import { VIDEO_DATASET_TYPE } from "@/api/dataset-type-codes";
 import type { DatasetDisplayRow } from "@/views/dataset-management/types";
 
 const families: Record<string, string> = {
@@ -23,7 +24,8 @@ const families: Record<string, string> = {
   图像: "image",
   图片: "image",
   VIDEO: "video",
-  AUDIO_VIDEO: "video",
+  [VIDEO_DATASET_TYPE]: "video",
+  EMBODIED_VIDEO: "video",
   视频: "video",
   音视频: "video",
 };
@@ -65,6 +67,11 @@ export function buildDatasetDisplayRows(
 ): DatasetDisplayRow[] {
   return datasets.map((dataset) => ({
     ...dataset,
+    // 历史视频编码共用创建页的筛选项，原始类型仍用于业务请求。
+    dataTypeFilter:
+      families[dataset.dataType.trim().toUpperCase()] === "video"
+        ? VIDEO_DATASET_TYPE
+        : dataset.dataType,
     datasetIdDisplay: dataset.datasetCode || String(dataset.id),
     createdByDisplay: dataset.createdBy?.trim() || "-",
     createdAtDisplay: formatDateTime(dataset.createdAt),

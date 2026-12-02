@@ -18,7 +18,11 @@ import {
   type DatasetAnnotationRun,
 } from "@/api/prompt-templates";
 
-const props = defineProps<{ datasetId: number; total: number }>();
+const props = defineProps<{
+  datasetId: number;
+  total: number;
+  frameDemo?: boolean;
+}>();
 const { t } = useI18n();
 const open = ref(false);
 const loading = ref(false);
@@ -232,9 +236,15 @@ async function handleStart(): Promise<void> {
           /></template>
         </a-button>
       </a-tooltip>
-      <span class="font-base shrink-0"
-        >{{ progress?.completed ?? 0 }} / {{ progress?.total ?? total }}</span
+      <a-tooltip
+        :title="
+          frameDemo ? t('datasetImport.frameAnnotationCountTip') : undefined
+        "
       >
+        <span class="font-base shrink-0"
+          >{{ progress?.completed ?? 0 }} / {{ progress?.total ?? total }}</span
+        >
+      </a-tooltip>
       <a-tag
         v-if="progress"
         class="daa-status"
