@@ -199,6 +199,31 @@ function click(page: HTMLElement, label: string): void {
 }
 
 describe("图像标注保存操作", () => {
+  it.each([true, false])("连续标注为 %s 时绘制保留对象选中且不打开属性", async (enabled) => {
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe("false"),
+    );
+    click(page, "工作台配置");
+    const toggle = await vi.waitFor(() => {
+      const control = document.querySelector<HTMLButtonElement>("#aws-continuous-annotation");
+      expect(control?.getAttribute("aria-checked")).toBe("false");
+      return control!;
+    });
+    const reviewToggle = document.querySelector("#aws-quality-mode")!;
+    expect(toggle.compareDocumentPosition(reviewToggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    if (enabled) toggle.click();
+    click(page, "矩形工具");
+    click(page, "绘制测试矩形");
+    await nextTick();
+    expect(page.querySelector('[aria-label="矩形工具"]')?.classList.contains("iaw-tool--active")).toBe(enabled);
+    expect(page.querySelector('[aria-label="测试选中对象"]')?.textContent).not.toBe("未选中");
+    expect(focusResult).toHaveBeenLastCalledWith(
+      expect.objectContaining({ label: "小轿车" }),
+      expect.objectContaining({ openDetail: false }),
+    );
+  });
+
   it("模板颜色请求失败不阻塞初始化、绘制、AI入口及审核模式", async () => {
     const templateApi = await import("@/api/image-annotation-skeleton");
     const readColors = vi

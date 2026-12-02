@@ -49,6 +49,7 @@ const props = defineProps<{
   storageBusy?: boolean;
   requiredObjectName?: boolean;
   showAttributeSync?: boolean;
+  showTrackId?: boolean;
   attributeSyncDisabled?: boolean;
 }>();
 
@@ -363,6 +364,10 @@ function handleHeaderPointerDown(event: PointerEvent): void {
       ><template #actions><slot name="header-actions" /></template
     ></AnnotationPanelHeader>
     <div class="adp-form">
+      <label v-if="showTrackId && !isGlobalTag" class="adp-field">
+        <span>{{ t("imageAnnotationSettings.fields.trackId") }}</span>
+        <a-input :value="result.id" readonly :title="result.id" />
+      </label>
       <label class="adp-field"
         ><span>标签</span
         ><a-select

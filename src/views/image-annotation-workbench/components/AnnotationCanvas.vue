@@ -55,6 +55,7 @@ const props = defineProps<{
   outlineSelection?: boolean;
   /** 各工作台按需启用共用的画布视图操作。 */
   showViewControls?: boolean;
+  showTrackId?: boolean;
   showMeasurement?: boolean;
   resultPanelOpen?: boolean;
   frame?: number;
@@ -690,6 +691,7 @@ function resultLabel(result: ImageAnnotationResult): string {
     // 无显示配置的医疗共享画布沿用原有纯值标签。
     props.displaySettings?.showAttributeNames ?? Boolean(props.displaySettings),
     props.displaySettings?.commonLabelFields,
+    props.showTrackId,
   );
 }
 /** 2D每个所选字段独立展示；医疗共享调用保持一条原有文字标签。 */
@@ -702,6 +704,7 @@ function resultLabelItems(result: ImageAnnotationResult) {
     (field) => t(`imageAnnotationSettings.fields.${field}`),
     props.displaySettings.showAttributeNames,
     props.displaySettings.commonLabelFields,
+    props.showTrackId,
   );
 }
 /** 抵消图片缩放及矩形边框内缩，使标签固定尺寸并与对象外边缘对齐。 */

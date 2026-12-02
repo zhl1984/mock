@@ -1,5 +1,5 @@
 import { fileURLToPath, URL } from "node:url";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 
 import legacy from "@vitejs/plugin-legacy";
@@ -19,19 +19,6 @@ export default defineConfig(({ mode, command, isPreview }) => {
   const assetVersion = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const developmentServer = command === "serve" && !isPreview;
   return {
-    // 每次开发启动更换优化配置哈希，旧浏览器入口不再复用同一依赖 URL。
-    ...(developmentServer
-      ? {
-          optimizeDeps: {
-            esbuildOptions: {
-              define: {
-                __DEV_DEPENDENCY_CACHE_GENERATION__:
-                  JSON.stringify(randomUUID()),
-              },
-            },
-          },
-        }
-      : {}),
     define: {
       __ASSET_VERSION__: JSON.stringify(assetVersion),
     },

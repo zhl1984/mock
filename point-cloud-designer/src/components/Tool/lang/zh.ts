@@ -33,6 +33,7 @@ const zh: ILocale = {
     setting_qc_mode: '质检模式',
     setting_annotate_mode: '标注模式',
     setting_timeline: '显示时间轴',
+    setting_continuous_annotation: '连续标注',
     setting_clear_all: '清除所有数据',
     setting_clear_title: '确认清除所有数据？',
     setting_clear_description:
@@ -45,7 +46,7 @@ const zh: ILocale = {
     setting_box: '立体框',
     setting_projectbox: '映射立体框',
     setting_projectpoint: '映射点',
-    setting_pointview: '点云显示',
+    setting_pointview: '图像',
     setting_backgroundColor: '背景色',
     setting_pointsize: '点大小',
     setting_pointreset: '重置',
@@ -110,7 +111,6 @@ const zh: ILocale = {
     info_pointall: '真实',
     info_pointvisible: '可见',
 
-    utility: '辅助工具',
     measure: '辅助线',
     measure_add: '添加一条辅助线',
     measure_radius: '半径(m)',

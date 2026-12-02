@@ -62,6 +62,7 @@ const props = defineProps<{
   validationIssues?: ImageValidationIssue[];
   selectedResultId?: string;
   showAttributeSync?: boolean;
+  showTrackId?: boolean;
   attributeSyncDisabled?: boolean;
   qualityComment?: {
     reason: string;
@@ -506,6 +507,7 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
           :storage-busy="props.storageBusy"
           :required-object-name="props.showValidation"
           :show-attribute-sync="props.showAttributeSync"
+          :show-track-id="props.showTrackId"
           :attribute-sync-disabled="props.attributeSyncDisabled"
           @attribute-sync="emit('attributeSync')"
           @drag-start="startDetailDrag"
@@ -556,6 +558,7 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
               :storage-busy="storageBusy"
               :required-object-name="showValidation"
               :show-attribute-sync="showAttributeSync"
+              :show-track-id="showTrackId"
               :attribute-sync-disabled="attributeSyncDisabled"
               @attribute-sync="emit('attributeSync')"
               @close="handlePanelClose('attributes')"

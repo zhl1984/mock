@@ -35,6 +35,7 @@ const zh: ILocale = {
     'object-properties-title': '对象属性',
     'property-label': '标签',
     'property-object-name': '对象名称',
+    'property-track-id': '追踪ID',
     'property-custom-1': '自定义属性1',
     'property-custom-2': '自定义属性2',
     'property-custom-3': '自定义属性3',

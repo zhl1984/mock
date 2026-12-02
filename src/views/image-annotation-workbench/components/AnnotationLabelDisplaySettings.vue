@@ -6,7 +6,7 @@ import { useI18n } from "vue-i18n";
 import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
 import {
   cloneLabelDisplaySelection,
-  DEFAULT_LABEL_DISPLAY_FIELDS,
+  COMMON_LABEL_FIELDS,
   DEFAULT_COMMON_LABEL_FIELDS,
   getLabelDisplayFields,
   type LabelDisplayField,
@@ -20,6 +20,7 @@ const props = defineProps<{
   selection?: LabelDisplaySelection;
   showAttributeNames?: boolean;
   commonFields?: LabelDisplayField[];
+  showTrackId?: boolean;
 }>();
 const emit = defineEmits<{
   cancel: [];
@@ -33,6 +34,11 @@ const { t } = useI18n();
 const selectedLabel = ref("general");
 const draftShowAttributeNames = ref(false);
 const draftCommonFields = ref<LabelDisplayField[]>([]);
+const commonOptions = computed(() =>
+  COMMON_LABEL_FIELDS.filter(
+    (field) => field !== "trackId" || props.showTrackId,
+  ),
+);
 const tabs = computed(() => [
   { key: "general", name: t("imageAnnotationSettings.general") },
   ...IMAGE_ANNOTATION_LABELS.map((label) => ({ key: label, name: label })),
@@ -40,12 +46,12 @@ const tabs = computed(() => [
 const draft = ref<LabelDisplaySelection>({});
 const fields = computed(() =>
   getLabelDisplayFields(selectedLabel.value).filter(
-    (field) => !DEFAULT_LABEL_DISPLAY_FIELDS.includes(field),
+    (field) => !COMMON_LABEL_FIELDS.includes(field),
   ),
 );
 const selectedFields = computed(() =>
   (draft.value[selectedLabel.value] ?? []).filter(
-    (field) => !DEFAULT_LABEL_DISPLAY_FIELDS.includes(field),
+    (field) => !COMMON_LABEL_FIELDS.includes(field),
   ),
 );
 const modalClass = computed(
@@ -146,7 +152,7 @@ function handleConfirm(): void {
             t("imageAnnotationSettings.showAttributeNames")
           }}</Checkbox>
           <Checkbox
-            v-for="field in DEFAULT_LABEL_DISPLAY_FIELDS"
+            v-for="field in commonOptions"
             :key="field"
             :checked="draftCommonFields.includes(field)"
             @change="handleCommonFieldToggle(field)"

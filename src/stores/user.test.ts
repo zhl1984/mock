@@ -210,6 +210,7 @@ describe("user store local design menus", () => {
         "member-management",
         "model-config",
         "ops-workflows",
+        "system-settings",
         "permission-management",
         "point-cloud-designer",
         "project-management",
@@ -433,6 +434,7 @@ describe("user store local design menus", () => {
       "merchant-management",
       "model-config",
       "ops-workflows",
+      "system-settings",
     ]);
     expect(
       store.menus

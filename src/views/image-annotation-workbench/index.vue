@@ -231,6 +231,8 @@ watch(aiContextKey, () => {
   aiRequestVersion++;
 });
 const timelineVisible = ref(false);
+const continuousAnnotation = ref(false);
+const showTrackId = computed(() => !isLaneLine && timelineVisible.value);
 const overlayEnabled = ref(false);
 // 叠帧只投影所选轨迹；不改当前帧结果、手动显隐或跨帧标注数据。
 const selectedOverlays = computed(() => {
@@ -431,15 +433,17 @@ function handleCreateResult(
     return;
   }
   isSaved.value = false;
-  handleResultSelect(createdResult.id, true);
+  // 手动切换工具会清除选中，因此先切工具，再选中本次绘制的对象。
+  if (!continuousAnnotation.value) activeTool.value = "move";
+  handleCanvasResultSelect(createdResult.id);
 }
 
-/** 同步当前对象并恢复结果内容区；新建对象时显式打开属性。 */
-function handleResultSelect(resultId: string, openDetail = false): void {
+/** 同步当前对象并恢复结果内容区。 */
+function handleResultSelect(resultId: string): void {
   selectedResultId.value = resultId || undefined;
   syncQualityCommentDraft(resultId || undefined);
   const result = panelResults.value.find((item) => item.id === resultId);
-  if (result) void resultPanel.value?.focusResult(result, { openDetail });
+  if (result) void resultPanel.value?.focusResult(result);
 }
 
 /** 保留当前页签和属性显隐；仅创建等显式入口请求打开属性。 */
@@ -896,7 +900,7 @@ async function handleAiRun(
       return;
     }
     isSaved.value = false;
-    handleResultSelect(created[0]!.id, true);
+    handleCanvasResultSelect(created[0]!.id);
     message.success(t("imageAnnotationAi.success", { count: created.length }));
   } catch {
     if (version === aiRequestVersion)
@@ -992,14 +996,14 @@ function handleClipboardShortcut(event: KeyboardEvent): void {
   }
 }
 
-/** 粘贴统一走轨迹提交与暂存，确认后展示新结果属性。 */
+/** 粘贴保留当前工具和属性面板显隐，按原轨迹流程提交及暂存。 */
 function handlePasteResult(result: ImageAnnotationResult): void {
   if (!clipboardEnabled.value) return;
   if (isLaneLine && !laneTools.has(result.shape ?? "rectangle")) return;
   const created = sequence.pasteResult(result);
   if (!created) return;
   isSaved.value = false;
-  handleResultSelect(created.id, true);
+  handleCanvasResultSelect(created.id);
 }
 
 /** 画布按钮与N快捷键共用显示偏好，不修改对象自身的可见性。 */
@@ -1558,6 +1562,9 @@ function handleToolDragStart(
             :show-measurement="showMeasurement"
             :quality-mode="isQualityMode"
             :timeline-visible="timelineVisible"
+            :continuous-annotation="continuousAnnotation"
+            @continuous-annotation-change="continuousAnnotation = $event"
+            :show-track-id="showTrackId"
             :busy="storageBusy || storageLoadFailed || loading"
             @quality-mode-change="handleQualityModeChange"
             @timeline-change="timelineVisible = $event"
@@ -1573,6 +1580,7 @@ function handleToolDragStart(
             ref="annotationCanvas"
             :key="sampleId"
             show-view-controls
+            :show-track-id="showTrackId"
             :wheel-zoom-at-pointer="isLaneLine"
             :outline-selection="isLaneLine"
             :show-labels="showCanvasLabels"
@@ -1664,6 +1672,7 @@ function handleToolDragStart(
           :storage-busy="storageBusy"
           :selected-result-id="selectedResultId"
           show-attribute-sync
+          :show-track-id="showTrackId"
           :attribute-sync-disabled="attributeSyncDisabled"
           :quality-comment="{
             reason: qualityOpinion,

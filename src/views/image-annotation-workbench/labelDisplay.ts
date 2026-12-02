@@ -3,6 +3,7 @@ import type { ImageAnnotationResult } from "./types";
 export type LabelDisplayField =
   | "label"
   | "labelName"
+  | "trackId"
   | "occlusion"
   | "licensePlate"
   | "openDoors"
@@ -15,6 +16,10 @@ export const DEFAULT_LABEL_DISPLAY_FIELDS: LabelDisplayField[] = [
 ];
 // 可配置的通用字段与默认勾选分开，默认只显示对象名称。
 export const DEFAULT_COMMON_LABEL_FIELDS: LabelDisplayField[] = ["labelName"];
+export const COMMON_LABEL_FIELDS: LabelDisplayField[] = [
+  ...DEFAULT_LABEL_DISPLAY_FIELDS,
+  "trackId",
+];
 
 /** 与当前对象属性表单的标签条件对应，不展示其他类别的自定义属性。 */
 export function getLabelDisplayFields(label: string): LabelDisplayField[] {
@@ -41,13 +46,16 @@ export function getLabelDisplayItems(
   fieldName: (field: LabelDisplayField) => string,
   showAttributeNames = true,
   commonFields: LabelDisplayField[] = DEFAULT_LABEL_DISPLAY_FIELDS,
+  showTrackId = false,
 ): Array<{ field: LabelDisplayField; text: string }> {
   const selected = selection?.[result.label] ?? DEFAULT_LABEL_DISPLAY_FIELDS;
+  const fields = getLabelDisplayFields(result.label);
+  if (showTrackId && !result.isGlobalTag) fields.splice(2, 0, "trackId");
   return (
-    getLabelDisplayFields(result.label)
-      // 类型与名称统一来自通用配置，类别配置只决定自身属性。
+    fields
+      // 通用配置管理对象类型、名称和已有跨帧 ID。
       .filter((field) =>
-        DEFAULT_LABEL_DISPLAY_FIELDS.includes(field)
+        COMMON_LABEL_FIELDS.includes(field)
           ? commonFields.includes(field)
           : selected.includes(field),
       )
@@ -56,7 +64,9 @@ export function getLabelDisplayItems(
         const value =
           field === "labelName"
             ? (result.labelName ?? `${result.label}${result.order}`)
-            : result[field];
+            : field === "trackId"
+              ? result.id
+              : result[field];
         const text = Array.isArray(value) ? value.join("、") : value;
         const displayValue = text?.trim() || "-";
         // 通用开关仅隐藏属性名和冒号，保留空值及多选内容。

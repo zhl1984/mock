@@ -3,7 +3,6 @@ import "@/styles/components/designer-modal.less";
 import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import {
   computed,
-  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -95,6 +94,7 @@ const validationIssues = computed(() =>
   validateAnnotationObjectNames(annotations.value),
 );
 const activeTool = ref<"move" | "rectangle" | "measurement" | "window">("move");
+const continuousAnnotation = ref(false);
 const measurementTool = ref<MedicalMeasurementTool>("length");
 const measuring = computed(() => activeTool.value === "measurement");
 const windowing = computed(() => activeTool.value === "window");
@@ -347,7 +347,7 @@ function stepSlice(direction: number): void {
 
 /** 当前层新增人工矩形，ID与序号均在样本内部唯一。 */
 function create(result: Omit<ImageAnnotationResult, "id" | "order">): void {
-  if (busy.value || failed.value || loading.value) return;
+  if (annotationReadonly.value || busy.value || failed.value || loading.value) return;
   const order =
     Math.max(
       0,
@@ -366,12 +366,10 @@ function create(result: Omit<ImageAnnotationResult, "id" | "order">): void {
       labelName: `${result.label} ${order}`,
     },
   ]);
+  const created = annotations.value.find((item) => item.id === id);
+  if (!created) return;
   selectedId.value = id;
-  // 新建对象沿用2D的属性入口，原层号仍保留在医疗状态中。
-  void nextTick(() => {
-    const item = annotations.value.find((result) => result.id === id);
-    if (item) void resultPanel.value?.focusResult(item, { openDetail: true });
-  });
+  if (!continuousAnnotation.value) chooseSelection();
 }
 /** 对象列表可定位其他层，画布只投影该层矩形。 */
 function select(id: string): void {
@@ -785,6 +783,8 @@ onBeforeUnmount(() => {
             :light="isLightTheme"
             :quality-mode="qualityMode"
             :timeline-visible="false"
+            :continuous-annotation="continuousAnnotation"
+            @continuous-annotation-change="continuousAnnotation = $event"
             :clear-disabled="qualityMode"
             :busy="busy"
             :display-settings="displaySettings"

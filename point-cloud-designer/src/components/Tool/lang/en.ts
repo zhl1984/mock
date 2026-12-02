@@ -31,6 +31,7 @@ const en = {
     setting_qc_mode: 'QC',
     setting_annotate_mode: 'Annotate',
     setting_timeline: 'Show Timeline',
+    setting_continuous_annotation: 'Continuous Annotation',
     setting_clear_all: 'Clear All Data',
     setting_clear_title: 'Clear All Data?',
     setting_clear_description:
@@ -43,7 +44,7 @@ const en = {
     setting_box: '3D Cuboids',
     setting_projectbox: 'Projected Cuboids',
     setting_projectpoint: 'Projected Points',
-    setting_pointview: 'Points',
+    setting_pointview: 'Image',
     setting_backgroundColor: 'Background Color',
     setting_pointsize: 'Size',
     setting_pointreset: 'Reset',
@@ -108,7 +109,6 @@ const en = {
     info_pointall: 'Total Points',
     info_pointvisible: 'Visible Points',
 
-    utility: 'Utility',
     measure: 'Distance Measure',
     measure_add: 'Add a Measure',
     measure_radius: 'Radius(m)',

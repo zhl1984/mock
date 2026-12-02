@@ -58,50 +58,6 @@
             </div>
             <ColorSlider />
         </section>
-        <section v-if="!_config.noUtility" class="pcs-section">
-            <h3>{{ $$('utility') }}</h3>
-            <div class="pcs-row">
-                <span>{{ $$('setting_image_hover_guide') }} <kbd class="pcs-hotkey">Y</kbd></span>
-                <a-switch
-                    v-model:checked="config.showImageHoverGuide"
-                    size="small"
-                    :aria-label="$$('setting_image_hover_guide')"
-                />
-            </div>
-            <div class="pcs-row">
-                <span>{{ $$('measure') }}</span>
-                <a-switch
-                    v-model:checked="iState.measureOpen"
-                    @change="onMeasureSwitch"
-                    size="small"
-                    :aria-label="$$('measure')"
-                />
-            </div>
-            <div
-                v-for="item in iState.measureConfig"
-                :key="item.id"
-                class="pcs-row pcs-measure-row"
-            >
-                <span>{{ $$('measure_radius') }}</span>
-                <a-input-number
-                    size="small"
-                    :min="0"
-                    :max="999"
-                    @change="() => updateMeasure(item.id)"
-                    v-model:value="item.radius"
-                />
-                <a-button
-                    class="pcs-reset-icon"
-                    size="small"
-                    :aria-label="$$('setting_delete_measure')"
-                    @click="() => delMeasure(item.id)"
-                    ><DeleteOutlined
-                /></a-button>
-            </div>
-            <a-button class="pcs-add-measure" size="small" @click="addMeasure"
-                ><template #icon><PlusOutlined /></template>{{ $$('measure_add') }}</a-button
-            >
-        </section>
         <section class="pcs-section">
             <h3>{{ $$('setting_results') }}</h3>
             <div class="pcs-row">
@@ -117,7 +73,7 @@
                 <div class="pcs-controls">
                     <button
                         type="button"
-                        class="pcs-label-settings"
+                        class="pcs-icon-button"
                         :aria-label="$$('setting_label_settings')"
                         :title="$$('setting_label_settings')"
                         @click="emit('labelSettings')"
@@ -134,6 +90,64 @@
         </section>
         <section class="pcs-section">
             <h3>{{ $$('setting_other') }}</h3>
+            <template v-if="!_config.noUtility">
+                <div class="pcs-row">
+                    <span>{{ $$('setting_image_hover_guide') }} <kbd class="pcs-hotkey">Y</kbd></span>
+                    <a-switch
+                        v-model:checked="config.showImageHoverGuide"
+                        size="small"
+                        :aria-label="$$('setting_image_hover_guide')"
+                    />
+                </div>
+                <div class="pcs-row">
+                    <span>{{ $$('measure') }}</span>
+                    <div class="pcs-controls">
+                        <button
+                            type="button"
+                            class="pcs-icon-button"
+                            :aria-label="$$('measure_add')"
+                            :title="$$('measure_add')"
+                            @click="addMeasure"
+                            ><PlusOutlined
+                        /></button>
+                        <a-switch
+                            v-model:checked="iState.measureOpen"
+                            @change="onMeasureSwitch"
+                            size="small"
+                            :aria-label="$$('measure')"
+                        />
+                    </div>
+                </div>
+                <div
+                    v-for="item in iState.measureConfig"
+                    :key="item.id"
+                    class="pcs-row pcs-measure-row"
+                >
+                    <span>{{ $$('measure_radius') }}</span>
+                    <a-input-number
+                        size="small"
+                        :min="0"
+                        :max="999"
+                        @change="() => updateMeasure(item.id)"
+                        v-model:value="item.radius"
+                    />
+                    <a-button
+                        class="pcs-reset-icon"
+                        size="small"
+                        :aria-label="$$('setting_delete_measure')"
+                        @click="() => delMeasure(item.id)"
+                        ><DeleteOutlined
+                    /></a-button>
+                </div>
+            </template>
+            <div class="pcs-row">
+                <span>{{ $$('setting_continuous_annotation') }}</span>
+                <a-switch
+                    v-model:checked="config.continuousAnnotation"
+                    size="small"
+                    :aria-label="$$('setting_continuous_annotation')"
+                />
+            </div>
             <div class="pcs-row">
                 <span>{{ $$('setting_qc_mode') }}</span>
                 <a-switch
@@ -432,7 +446,7 @@
             align-items: center;
             gap: 8px;
         }
-        .pcs-label-settings {
+        .pcs-icon-button {
             display: grid;
             width: 24px;
             height: 24px;
@@ -470,10 +484,6 @@
             .ant-input-number {
                 width: 80px;
             }
-        }
-        .pcs-add-measure {
-            width: 100%;
-            margin-top: 8px;
         }
         .ant-btn.pcs-clear {
             width: 100%;

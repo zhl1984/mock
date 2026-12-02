@@ -39,6 +39,10 @@
         ></AnnotationPanelHeader>
         <div class="adp-form" ref="container">
             <div class="attr-section">
+                <label v-if="TState.isSeriesFrame && TState.config.showTimeline" class="adp-field">
+                    <span>{{ $$('property-track-id') }}</span>
+                    <a-input :value="state.trackId || '-'" readonly :title="state.trackId" />
+                </label>
                 <label class="adp-field">
                     <span>{{ $$('property-label') }}</span>
                     <a-select
