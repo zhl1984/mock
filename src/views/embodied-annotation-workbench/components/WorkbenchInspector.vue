@@ -8,6 +8,7 @@ import {
 } from "@ant-design/icons-vue";
 import type {
   ActionSegment,
+  EmbodiedCameraView,
   EmbodiedEpisode,
   QualityIssue,
   TargetObject,
@@ -18,10 +19,16 @@ import type {
   WorkbenchTemplate,
 } from "@/api/embodied-annotation-workbench/template";
 import {
+  DEFAULT_OPEN_OBJECT_LEXICON,
+  OPEN_FAIL_REASONS,
+  OPEN_VOCAB_VERB_PRESETS,
+} from "@/api/embodied-annotation-workbench/ai-segmentation";
+import {
   actionLabelOptions,
   actorOptions,
   resultOptions,
 } from "@/api/embodied-annotation-workbench/options";
+import type { ActionQualityStatus } from "@/api/embodied-annotation-workbench/types";
 import {
   frameIndex,
   frameTime,
@@ -38,6 +45,8 @@ const props = withDefaults(
     action?: ActionSegment;
     target?: TargetObject;
     template: WorkbenchTemplate | null;
+    cameras?: EmbodiedCameraView[];
+    activeCameraId?: string;
     view: "segment" | "target" | "sample";
     unit: "seconds" | "frames";
     currentMs: number;
@@ -46,7 +55,13 @@ const props = withDefaults(
     issues: QualityIssue[];
     showValidation?: boolean;
   }>(),
-  { action: undefined, target: undefined, showValidation: true },
+  {
+    action: undefined,
+    target: undefined,
+    cameras: undefined,
+    activeCameraId: undefined,
+    showValidation: true,
+  },
 );
 const emit = defineEmits<{
   action: [patch: Partial<ActionSegment>];
@@ -68,6 +83,7 @@ const emit = defineEmits<{
   removeRecord: [targetId: string, frame?: number];
   inspectorView: [view: "segment" | "target"];
   selectTarget: [id: string];
+  selectCamera: [cameraId: string];
   back: [];
   confirm: [];
   remove: [];
@@ -80,6 +96,40 @@ const prefix = "embodiedWorkbench.nextUi.inspector";
 const showBoundaryHelp = ref(false);
 const reviewOpen = ref(false);
 const isEmbodied = computed(() => props.template?.editorKind === "embodied");
+const isOpenVocabulary = computed(
+  () =>
+    props.episode.embodiedMode === "open-vocabulary" ||
+    props.template?.embodiedMode === "open-vocabulary",
+);
+const activeCameraLabel = computed(() => {
+  const list = props.cameras ?? props.episode.cameras ?? [];
+  if (list.length <= 1) return "";
+  const active = list.find((cam) => cam.id === props.activeCameraId) ?? list[0];
+  return active ? active.label.replace(/\s*\([^)]*\)\s*$/, "") : "";
+});
+const verbPresets = OPEN_VOCAB_VERB_PRESETS;
+const currentVerb = computed(() =>
+  (props.action?.verb ?? props.action?.label ?? "").trim(),
+);
+const qualityOptions = computed(
+  () =>
+    [
+      { value: "valid", label: t(`${prefix}.qualityValid`) },
+      { value: "failed", label: t(`${prefix}.qualityFailed`) },
+      { value: "skip", label: t(`${prefix}.qualitySkip`) },
+    ] as const,
+);
+const failReasonOptions = computed(() =>
+  OPEN_FAIL_REASONS.map((value) => ({ value })),
+);
+const lexiconOptions = computed(() => [
+  ...new Set([
+    ...(props.episode.objectLexicon ?? []),
+    ...DEFAULT_OPEN_OBJECT_LEXICON,
+    ...props.episode.targets.map((item) => item.name.trim()).filter(Boolean),
+  ]),
+]);
+const actorSelectOptions = computed(() => options(actorOptions));
 const actionLabel = computed(() =>
   props.template?.labels.find(
     (label) => label.scope === "segment" && label.id === props.action?.labelId,
@@ -135,7 +185,9 @@ const title = computed(() =>
     ? t(`${prefix}.sampleTitle`)
     : props.view === "target"
       ? props.target?.name || t(`${prefix}.objects`)
-      : props.action?.label || t(`${prefix}.unselectedAction`),
+      : (isOpenVocabulary.value
+          ? props.action?.verb || props.action?.label
+          : props.action?.label) || t(`${prefix}.unselectedAction`),
 );
 const scope = computed(() =>
   t(`${prefix}.scope.${props.view}`, {
@@ -322,6 +374,36 @@ function handleSelect(
 function handleActionText(field: "description", value: string): void {
   if (!props.locked && props.action) emit("action", { [field]: value });
 }
+/** 开放词表原子动词同步兼容写入 label，便于左侧导航和时间轴直接展示。 */
+function handleVerb(value: unknown): void {
+  if (props.locked || !props.action || typeof value !== "string") return;
+  emit("action", { verb: value, label: value.trim() });
+}
+/** 开放词表 Narration 同步兼容写入 description。 */
+function handleNarration(value: string): void {
+  if (!props.locked && props.action)
+    emit("action", { narration: value, description: value });
+}
+/** 片段质量清洗结论切换；无效静止同步标记为已跳过，切换回有效/失败时清空冲突结果。 */
+function handleQualityStatus(value: unknown): void {
+  if (
+    props.locked ||
+    !props.action ||
+    (value !== "valid" && value !== "failed" && value !== "skip")
+  )
+    return;
+  const nextStatus: ActionQualityStatus = value;
+  emit("action", {
+    qualityStatus: nextStatus,
+    ...(nextStatus === "skip" ? { status: "已跳过" } : { status: "编辑中" }),
+    ...(nextStatus !== "failed" ? { failReason: "" } : {}),
+  });
+}
+/** 记录动作失败原因，用于后续策略重抓样本检索与质检。 */
+function handleFailReason(value: unknown): void {
+  if (props.locked || !props.action || typeof value !== "string") return;
+  emit("action", { failReason: value });
+}
 /** 共享整段表单沿用属性事件契约，父层负责修改样本。 */
 function handleGlobalAttribute(
   scope: "global",
@@ -431,6 +513,24 @@ function handleRemove(): void {
             class="m-0 font-base"
             >{{ status }}</a-tag
           >
+          <a-tag
+            v-if="
+              isOpenVocabulary && view === 'segment' && action?.source === 'ai'
+            "
+            color="processing"
+            class="m-0 font-xs"
+            >{{ t("embodiedWorkbench.nextUi.aiBadge") }}</a-tag
+          >
+          <a-tag
+            v-if="
+              isOpenVocabulary &&
+              view === 'segment' &&
+              action?.qualityStatus === 'failed'
+            "
+            color="error"
+            class="m-0 font-xs"
+            >{{ t("embodiedWorkbench.nextUi.failedBadge") }}</a-tag
+          >
         </div>
         <a-tooltip
           v-if="!reviewMode && view === 'segment' && action"
@@ -481,9 +581,21 @@ function handleRemove(): void {
         />
         <template v-if="view === 'target'">
           <section class="m-b-20">
-            <h3 class="font-base m-0 m-b-12">
-              {{ t(`${prefix}.objectLabels`) }}
-            </h3>
+            <div class="flex-between gap-8 m-b-12">
+              <h3 class="font-base m-0">
+                {{ t(`${prefix}.objectLabels`) }}
+              </h3>
+              <a-tag
+                v-if="activeCameraLabel"
+                color="processing"
+                class="m-0 font-xs"
+                >{{
+                  t(`${prefix}.activeCameraCanvas`, {
+                    label: activeCameraLabel,
+                  })
+                }}</a-tag
+              >
+            </div>
             <div class="wi-label-options">
               <a-button
                 v-for="label in objectLabels"
@@ -520,6 +632,9 @@ function handleRemove(): void {
               :keyframe="record.keyframe"
               :targets="episode.targets"
               :template="template"
+              :cameras="cameras ?? episode.cameras"
+              :active-camera-id="activeCameraId"
+              :lexicon="lexiconOptions"
               :locked="locked"
               :issues="issues"
               :show-validation="showValidation"
@@ -530,6 +645,7 @@ function handleRemove(): void {
               @associate="handleRecordAssociate"
               @remove="handleRecordRemove"
               @select="handleRecordSelect"
+              @select-camera="emit('selectCamera', $event)"
               @seek="handleSeek"
             />
             <p
@@ -591,7 +707,106 @@ function handleRemove(): void {
               <div class="flex-between gap-8 m-b-16">
                 <h3 class="font-base m-0">{{ t(`${prefix}.content`) }}</h3>
               </div>
-              <template v-if="isEmbodied">
+              <template v-if="isOpenVocabulary">
+                <a-form-item
+                  :label="t(`${prefix}.verb`)"
+                  required
+                  data-field="verb"
+                  :help="fieldError('verb')"
+                  :validate-status="fieldError('verb') ? 'error' : undefined"
+                >
+                  <div class="wi-verb-presets m-b-8">
+                    <a-button
+                      v-for="preset in verbPresets"
+                      :key="preset"
+                      size="small"
+                      :type="currentVerb === preset ? 'primary' : 'default'"
+                      :ghost="currentVerb === preset"
+                      :disabled="locked"
+                      :aria-pressed="currentVerb === preset"
+                      @click="handleVerb(preset)"
+                    >
+                      {{ preset }}
+                    </a-button>
+                  </div>
+                  <a-input
+                    :value="action.verb ?? action.label"
+                    :disabled="locked"
+                    :placeholder="t(`${prefix}.verbPlaceholder`)"
+                    :aria-label="t(`${prefix}.verb`)"
+                    @update:value="handleVerb"
+                  />
+                </a-form-item>
+                <a-form-item
+                  :label="t(`${prefix}.narration`)"
+                  required
+                  data-field="narration"
+                  :help="fieldError('narration')"
+                  :validate-status="
+                    fieldError('narration') ? 'error' : undefined
+                  "
+                >
+                  <a-textarea
+                    :disabled="locked"
+                    :value="action.narration ?? action.description"
+                    :auto-size="true"
+                    class="app-description-textarea"
+                    :placeholder="t(`${prefix}.narrationPlaceholder`)"
+                    :aria-label="t(`${prefix}.narration`)"
+                    @update:value="handleNarration"
+                  />
+                </a-form-item>
+                <a-form-item :label="t(`${prefix}.qualityStatus`)">
+                  <div class="wi-quality-grid gap-8">
+                    <a-button
+                      v-for="item in qualityOptions"
+                      :key="item.value"
+                      :type="
+                        (action.qualityStatus ?? 'valid') === item.value
+                          ? 'primary'
+                          : 'default'
+                      "
+                      :ghost="(action.qualityStatus ?? 'valid') === item.value"
+                      :disabled="locked"
+                      :aria-pressed="
+                        (action.qualityStatus ?? 'valid') === item.value
+                      "
+                      @click="handleQualityStatus(item.value)"
+                    >
+                      {{ item.label }}
+                    </a-button>
+                  </div>
+                </a-form-item>
+                <a-form-item
+                  v-if="action.qualityStatus === 'failed'"
+                  :label="t(`${prefix}.failReason`)"
+                  required
+                  data-field="failReason"
+                  :help="fieldError('failReason')"
+                  :validate-status="
+                    fieldError('failReason') ? 'error' : undefined
+                  "
+                >
+                  <a-auto-complete
+                    :value="action.failReason ?? ''"
+                    :options="failReasonOptions"
+                    :disabled="locked"
+                    :placeholder="t(`${prefix}.failReasonPlaceholder`)"
+                    :aria-label="t(`${prefix}.failReason`)"
+                    @update:value="handleFailReason"
+                  />
+                </a-form-item>
+                <a-form-item :label="t(`${prefix}.actor`)">
+                  <a-select
+                    :disabled="locked"
+                    :value="action.actor"
+                    :options="actorSelectOptions"
+                    :aria-label="t(`${prefix}.actor`)"
+                    @change="handleSelect('actor', $event)"
+                  />
+                </a-form-item>
+              </template>
+              <template v-else-if="isEmbodied">
                 <a-form-item
                   :label="t(`${prefix}.label`)"
                   required
@@ -638,7 +853,7 @@ function handleRemove(): void {
                     @change="handleSelect(field.key, $event)"
                 /></a-form-item>
               </template>
-              <template v-if="!isEmbodied">
+              <template v-if="!isEmbodied && !isOpenVocabulary">
                 <a-form-item
                   :label="t(`${prefix}.result`)"
                   data-field="result"
@@ -748,6 +963,15 @@ function handleRemove(): void {
 .wi-time-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wi-verb-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wi-quality-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .wi-object,
 .wi-empty {

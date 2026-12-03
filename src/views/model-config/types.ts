@@ -11,7 +11,6 @@ export interface ModelLabelRecord {
 /** 模型列表向编辑流程传递的基础模型信息。 */
 export interface ModelRecord {
   apiKey: string;
-  confidence: string;
   description: string;
   endpoint: string;
   key: number | string;

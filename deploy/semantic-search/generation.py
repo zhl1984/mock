@@ -50,6 +50,38 @@ class GenerationClient:
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise ValueError('生成模型响应格式无效') from exc
 
+    def chat_complete(self, config, value):
+        """Proxy bounded OpenAI-compatible chat/completions requests to the local Qwen3-VL-2B worker."""
+        config = validate_generation(config)
+        if not config['enabled']:
+            raise ValueError('生成模型未启用')
+        if not isinstance(value, dict) or value.get('model') != config['model']:
+            raise ValueError('生成模型名称不匹配')
+        payload = json.dumps(value).encode()
+        if len(payload) > 6 * 1024 * 1024:
+            raise ValueError('生成请求过大')
+        request = urllib.request.Request(LOCAL_COMPLETIONS, payload, {'Content-Type': 'application/json'})
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                result = json.loads(response.read(1024 * 1024 + 1))
+            text = result['choices'][0]['message']['content']
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError('生成模型返回空内容')
+            return result
+        except urllib.error.HTTPError as exc:
+            detail = ''
+            try:
+                err = json.loads(exc.read(8192))
+                if isinstance(err, dict) and isinstance(err.get('message'), str):
+                    detail = err['message'].strip()
+            except (ValueError, OSError):
+                detail = ''
+            raise ValueError(f'生成请求失败（HTTP {exc.code}）：' + (detail or '模型服务未返回具体原因')) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise ValueError('生成服务不可用或超时，请检查 8767 端口进程') from exc
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ValueError('生成模型响应格式无效') from exc
+
     def test(self, config):
         """The connection probe performs actual text generation, not a health-only check."""
         self.complete(config, [{'type': 'text', 'text': '请只回复：连接成功'}], tokens=24)

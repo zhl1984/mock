@@ -11,6 +11,10 @@ import seed from "../../mock/data/dataset-annotation-results-v1.json";
 import { getRerankCaption, RERANK_DATASET_ID } from "./rerank-workflow";
 import { getDatasetAnnotationRun } from "./prompt-templates";
 import { getWorkflowDatasetResults } from "./workflow-dataset-run";
+import {
+  MULTI_SOURCE_DEMO_DATASET_ID,
+  getMultiSourceDemoAnnotations,
+} from "./multi-source-demo-dataset";
 
 /** 标注来源独立于对象类别、模板映射和导出格式。 */
 export type DatasetAnnotationSource = "template" | "coco" | "llm" | "other";
@@ -92,6 +96,18 @@ export async function getDatasetAnnotationResults(
     return [
       ...(run?.results ?? []).filter((item) => item.sampleId === sampleId),
       ...captions,
+      ...workflow,
+    ];
+  }
+  if (datasetId === MULTI_SOURCE_DEMO_DATASET_ID) {
+    const [published, demoRecords, workflow] = await Promise.all([
+      getLlmPublishedResults(datasetId, sampleId),
+      getMultiSourceDemoAnnotations(sampleId),
+      workflowResults,
+    ]);
+    return [
+      ...published.map((item) => ({ ...item, sourceType: "llm" as const })),
+      ...demoRecords,
       ...workflow,
     ];
   }

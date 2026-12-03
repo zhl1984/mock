@@ -1,6 +1,14 @@
 /** 由工作台语言包装配至 nextUi.player，播放器不维护共享语言入口。 */
 export default {
   heading: "RGB 相机",
+  multiviewHeading: "多视角协同",
+  mainViewTag: "主画布",
+  subViewsTitle: "腕部 / 辅助同步视角（点击切换主视图）",
+  toggleSideViews: "展开/收起多视角通道",
+  emptySideSlotLeft: "左腕相机 (CAM_LEFT)",
+  emptySideSlotRight: "右腕相机 (CAM_RIGHT)",
+  emptySideHint: "单视角样本未采集此路流",
+  activeViewLabel: "当前视角：{label}",
   annotations: "对象标注",
   video: "第一视角补货视频",
   canvas: "画面标注区域",

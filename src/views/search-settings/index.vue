@@ -33,9 +33,22 @@ const annotation = ref<RerankAnnotationSettings>({
   ...snapshot.value.annotation,
 });
 const templates = shallowRef<PromptTemplate[]>([]);
-const templateOptions = computed(() =>
-  templates.value.map(({ id, name }) => ({ value: id, label: name })),
-);
+const templateOptions = computed(() => {
+  const options = templates.value.map(({ id, name }) => ({
+    value: id,
+    label: name,
+  }));
+  const { templateId } = snapshot.value.annotation;
+  const { templateName } = snapshot.value;
+  // The saved label is available immediately while the option list loads on demand.
+  if (
+    templateId &&
+    templateName &&
+    !options.some(({ value }) => value === templateId)
+  )
+    options.push({ value: templateId, label: templateName });
+  return options;
+});
 const draft = ref<SearchParameters>({ ...snapshot.value.parameters });
 const limitOptions = [20, 50, 100].map((value) => ({
   value,
@@ -74,6 +87,20 @@ watch(merchant, () => {
   templates.value = [];
   reset();
 });
+
+watch(
+  () =>
+    [
+      merchant.value,
+      snapshot.value.annotation.templateId,
+      snapshot.value.templateName,
+    ] as const,
+  ([, id, name]) => {
+    // Legacy snapshots stored only the ID. Resolve its label once after entry.
+    if (id && !name) void handleTemplateDropdown(true);
+  },
+  { immediate: true },
+);
 
 /** Load the choices only when the template selector is opened. */
 async function handleTemplateDropdown(open: boolean) {
@@ -133,25 +160,39 @@ async function save() {
       return;
     }
     const annotationChanged =
-      latest.reranker?.enabled === true &&
-      (annotationDraft.enabled !== snapshot.value.annotation.enabled ||
-        annotationDraft.templateId !== snapshot.value.annotation.templateId);
+      annotationDraft.enabled !== snapshot.value.annotation.enabled ||
+      annotationDraft.templateId !== snapshot.value.annotation.templateId;
+    // A stale browser snapshot must not silently discard a template edit.
+    if (annotationChanged && latest.reranker?.enabled !== true) {
+      message.warning(tr("rerankDisabled"));
+      return;
+    }
     const savedAnnotation = annotationChanged
       ? annotationDraft
       : await getRerankAnnotationSettings();
     if (scope !== merchant.value || !admin.value) return;
     if (annotationChanged && savedAnnotation.enabled) {
-      resolveRerankAnnotationPrompt(
-        savedAnnotation,
-        await listProjectPromptTemplates(),
-      );
+      const options = await listProjectPromptTemplates();
+      if (scope !== merchant.value || !admin.value) return;
+      resolveRerankAnnotationPrompt(savedAnnotation, options);
+      templates.value = options;
     }
     if (scope !== merchant.value || !admin.value) return;
-    await saveSettings(role.value, next, permissions.value);
+    // A template-only edit uses its own storage and does not depend on a settings PUT.
+    const parametersChanged = Object.entries(submitted).some(
+      ([key, value]) => value !== baseline[key as keyof SearchParameters],
+    );
+    if (!annotationChanged || parametersChanged)
+      await saveSettings(role.value, next, permissions.value);
     if (scope !== merchant.value || !admin.value) return;
-    if (latest.reranker?.enabled && savedAnnotation === annotationDraft)
-      await saveRerankAnnotationSettings(savedAnnotation);
-    const saved = makeSnapshot(next, savedAnnotation);
+    if (annotationChanged) await saveRerankAnnotationSettings(savedAnnotation);
+    const templateName =
+      templates.value.find(({ id }) => id === savedAnnotation.templateId)
+        ?.name ??
+      (savedAnnotation.templateId === snapshot.value.annotation.templateId
+        ? snapshot.value.templateName
+        : undefined);
+    const saved = makeSnapshot(next, savedAnnotation, templateName);
     writeSnapshot(scope, saved);
     if (scope !== merchant.value) return;
     snapshot.value = saved;

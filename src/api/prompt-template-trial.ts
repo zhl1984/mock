@@ -54,7 +54,6 @@ export async function runPromptTemplateTrial(
   const t = (key: string) => i18n.global.t(`promptTemplates.trial.${key}`);
   if (!prompt.trim())
     throw new Error(i18n.global.t("promptTemplates.requiredPrompt"));
-  if (Array.from(prompt).length > 4000) throw new Error(t("promptTooLong"));
   if (!image.startsWith("data:image/jpeg;base64,") || image.length > 4_000_000)
     throw new Error(t("invalidImage"));
   const transport = import.meta.env.VITE_LLM_PREVIEW_API_BASE

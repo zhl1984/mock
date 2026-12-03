@@ -132,7 +132,6 @@ import ModelManagement from "./index.vue";
 
 const fixture: ModelRecord = {
   apiKey: "secret",
-  confidence: "0.93",
   description: "甲状腺结节预标注",
   endpoint: "https://model.example/predict",
   key: 7,
@@ -427,7 +426,7 @@ describe("model management list", () => {
     expect(text).not.toContain("模型用途");
     expect(text).toContain("自迭代状态");
     expect(text).toContain("接入时间");
-    expect(text).toContain("平均置信度");
+    expect(text).not.toContain("平均置信度");
     expect(
       container.querySelector('[role="group"][aria-label="操作"]'),
     ).not.toBeNull();
@@ -435,7 +434,6 @@ describe("model management list", () => {
     expect(text).toContain(fixture.description);
     expect(text).toContain("开启");
     expect(text).toContain(fixture.updatedAt);
-    expect(text).toContain(fixture.confidence);
 
     const heading = container.querySelector<HTMLElement>("h4");
     heading?.click();

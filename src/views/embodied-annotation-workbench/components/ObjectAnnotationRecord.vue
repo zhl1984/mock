@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { DeleteOutlined } from "@ant-design/icons-vue";
 import type {
   AttributeValue,
+  EmbodiedCameraView,
   QualityIssue,
   TargetKeyframe,
   TargetObject,
@@ -16,6 +17,9 @@ const props = defineProps<{
   keyframe?: TargetKeyframe;
   targets: TargetObject[];
   template: WorkbenchTemplate | null;
+  cameras?: EmbodiedCameraView[];
+  activeCameraId?: string;
+  lexicon?: string[];
   locked: boolean;
   issues: QualityIssue[];
   showValidation: boolean;
@@ -34,10 +38,24 @@ const emit = defineEmits<{
   associate: [sourceId: string, frame: number, destinationId: string];
   remove: [id: string, frame?: number];
   select: [id: string];
+  selectCamera: [cameraId: string];
   seek: [ms: number];
 }>();
 const { t } = useI18n();
 const prefix = "embodiedWorkbench.nextUi.inspector";
+const isOpenVocabulary = computed(
+  () => props.template?.embodiedMode === "open-vocabulary",
+);
+const lexiconOptions = computed(() => {
+  const words = new Set(props.lexicon ?? []);
+  for (const item of props.targets) {
+    if (item.name.trim()) words.add(item.name.trim());
+  }
+  const keyword = props.target.name.trim().toLowerCase();
+  return [...words]
+    .filter((word) => !keyword || word.toLowerCase().includes(keyword))
+    .map((value) => ({ value }));
+});
 const labels = computed(
   () =>
     props.template?.labels.filter(
@@ -71,14 +89,19 @@ const associationValue = computed(() =>
       }
     : undefined,
 );
-const associationOptions = computed(() =>
-  props.targets
+const associationOptions = computed(() => {
+  const isMultiview = (props.cameras?.length ?? 0) > 1;
+  const defaultCameraId = props.cameras?.[0]?.id;
+  const sourceCameraId = props.target.cameraId || defaultCameraId;
+  return props.targets
     .filter(
       (target) =>
-        // 标签名称可以重复或改名，关联只能使用相同的稳定标签ID。
+        // 标签名称可以重复或改名，关联只能使用相同的稳定标签ID；多视角仅关联同一相机轨迹。
         Boolean(props.target.labelId) &&
         target.labelId === props.target.labelId &&
-        target.id !== props.target.id,
+        target.id !== props.target.id &&
+        (!isMultiview ||
+          (target.cameraId || defaultCameraId) === sourceCameraId),
     )
     .map((target) => ({
       value: target.id,
@@ -88,11 +111,29 @@ const associationOptions = computed(() =>
         target.id !== props.target.id &&
         props.keyframe !== undefined &&
         target.keyframes.some((frame) => frame.frame === props.keyframe!.frame),
-    })),
+    }));
+});
+const targetCamera = computed(() => {
+  if ((props.cameras?.length ?? 0) <= 1) return undefined;
+  const resolvedId = props.target.cameraId || props.cameras?.[0]?.id;
+  return props.cameras?.find((camera) => camera.id === resolvedId);
+});
+const cameraBadgeLabel = computed(() =>
+  targetCamera.value
+    ? targetCamera.value.label.replace(/\s*\([^)]*\)\s*$/, "")
+    : "",
 );
-/** 每条记录显式传对象ID，不能因焦点或前一条选择错改其他对象。 */
-function handleName(value: string): void {
-  if (!props.locked) emit("target", { name: value }, props.target.id);
+const isTargetCameraActive = computed(
+  () =>
+    !targetCamera.value ||
+    !props.activeCameraId ||
+    targetCamera.value.id === props.activeCameraId,
+);
+/** 每条记录显式传对象ID，兼容 AutoComplete SelectValue 类型安全。 */
+function handleName(value: unknown): void {
+  if (!props.locked && typeof value === "string") {
+    emit("target", { name: value }, props.target.id);
+  }
 }
 /** 标签由项目模板定义，父层继续确认共享属性变更。 */
 function handleCategory(value: unknown): void {
@@ -120,8 +161,16 @@ function handleAssociate(value: unknown): void {
   )
     emit("associate", props.target.id, props.keyframe.frame, selected);
 }
-/** 定位到记录的固定绘制时间，不修改记录帧号。 */
+/** 定位到记录的固定绘制时间，不修改记录帧号；多视角同时切回对象所在视角。 */
 function handleSeek(): void {
+  if (targetCamera.value) emit("selectCamera", targetCamera.value.id);
+  emit("select", props.target.id);
+  if (props.keyframe) emit("seek", props.keyframe.timeMs);
+}
+/** 点击视角标签将主画布切到该对象所属视角并跳转关键帧。 */
+function handleCameraSwitch(): void {
+  if (!targetCamera.value) return;
+  emit("selectCamera", targetCamera.value.id);
   emit("select", props.target.id);
   if (props.keyframe) emit("seek", props.keyframe.timeMs);
 }
@@ -175,7 +224,17 @@ function handleInvalidDraft(attributeId: string, invalid: boolean): void {
         required
         data-field="name"
       >
+        <a-auto-complete
+          v-if="isOpenVocabulary"
+          :value="target.name"
+          :options="lexiconOptions"
+          :disabled="locked"
+          :placeholder="t(`${prefix}.targetNamePlaceholder`)"
+          :aria-label="t(`${prefix}.targetName`)"
+          @update:value="handleName"
+        />
         <a-input
+          v-else
           :value="target.name"
           :disabled="locked"
           :aria-label="t(`${prefix}.targetName`)"
@@ -196,10 +255,17 @@ function handleInvalidDraft(attributeId: string, invalid: boolean): void {
         />
       </a-form-item>
       <a-form-item :label="t(`${prefix}.recordFrame`)">
-        <div class="oar-frame items-center gap-4">
+        <div class="oar-frame items-center gap-6">
           <a-button type="link" class="pd-0" @click="handleSeek">{{
             frameCaption
           }}</a-button>
+          <a-tag
+            v-if="targetCamera"
+            :color="isTargetCameraActive ? 'processing' : 'default'"
+            class="oar-camera-tag m-0 font-xs"
+            @click="handleCameraSwitch"
+            >{{ cameraBadgeLabel }}</a-tag
+          >
         </div>
       </a-form-item>
       <a-form-item :label="t(`${prefix}.associateObject`)">
@@ -255,6 +321,9 @@ function handleInvalidDraft(attributeId: string, invalid: boolean): void {
 }
 .oar-frame {
   white-space: nowrap;
+}
+.oar-camera-tag {
+  cursor: pointer;
 }
 .oar-delete.ant-btn {
   position: absolute;

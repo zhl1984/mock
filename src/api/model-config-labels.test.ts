@@ -40,7 +40,6 @@ describe("模型标签响应兼容", () => {
           key: 1,
           name: summary.modelName,
           labels: [],
-          confidence: "0",
         }),
       ]);
       // API 适配生成新对象，不改写请求返回的原始记录。

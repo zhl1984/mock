@@ -208,17 +208,13 @@ describe("复用已部署多模态聊天服务生成结构", () => {
     );
   });
 
-  it("正文恰好4000个Unicode字符可发送，4001明确失败", async () => {
-    const prompt = "😀".repeat(4000);
+  it("超过4000个Unicode字符的提示词正文也可直接发送给模型服务", async () => {
+    const prompt = "😀".repeat(4001);
     await expect(
       generatePromptStructureWithMultimodal(prompt, 1),
     ).resolves.toMatchObject({ source: "model" });
     const request = transport.request.mock.calls[1]![0];
     expect(request.data.messages[1].content).toBe(prompt);
-    await expect(
-      generatePromptStructureWithMultimodal(prompt + "😀", 1),
-    ).rejects.toThrow(i18n.global.t("promptTemplates.trial.promptTooLong"));
-    expect(transport.request).toHaveBeenCalledTimes(2);
   });
 
   it.each([0, 1.5, NaN])(

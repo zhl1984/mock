@@ -22,7 +22,6 @@ function formatModelAccessTime(value: string | null | undefined): string {
 export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
   return {
     apiKey: model.apiKey ?? "",
-    confidence: model.accuracy === null ? "-" : String(model.accuracy),
     description: model.modelDesc ?? "-",
     endpoint: model.apiEndpoint,
     enabled: model.status === "ENABLED",

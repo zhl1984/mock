@@ -159,7 +159,11 @@ export function validateEpisodeTemplate(
   const issues: QualityIssue[] = [];
   const targetIds = new Set<string>();
   const actions = episode.actions.filter((item) => item.status !== "已跳过");
-  if (template.editorKind === "embodied") {
+  const isOpenVocabulary =
+    episode.embodiedMode === "open-vocabulary" ||
+    template.embodiedMode === "open-vocabulary";
+  // 开放词表模式不绑定闭合动作标签与段内模板属性，由开放语义规则校验动词与 Narration。
+  if (template.editorKind === "embodied" && !isOpenVocabulary) {
     for (const action of actions) {
       const label = template.labels.find(
         (item) => item.scope === "segment" && item.id === action.labelId,

@@ -20,8 +20,13 @@ import {
   runPromptTemplateTrial,
   type PromptTemplateTrial,
 } from "@/api/prompt-template-trial";
+import { resolvePromptSystemVariables } from "./prompt-variables";
 
-const props = defineProps<{ prompt: string; disabled: boolean }>();
+const props = withDefaults(
+  defineProps<{ prompt: string; disabled: boolean; stacked?: boolean }>(),
+  { stacked: false },
+);
+const emit = defineEmits<{ "busy-change": [busy: boolean] }>();
 const { t } = useI18n();
 const sample = ref<{ name: string; url: string }>();
 const preparing = ref(false);
@@ -127,10 +132,15 @@ async function handleRun(): Promise<void> {
   clearResult();
   const current = revision;
   running.value = true;
+  emit("busy-change", true);
+  const prompt = resolvePromptSystemVariables(props.prompt, {
+    imageName: sample.value.name,
+    width: imageSize.value.width,
+    height: imageSize.value.height,
+  });
+  const imageUrl = sample.value.url;
+  const structureRequest = loadStructure(prompt, current);
   try {
-    const prompt = props.prompt;
-    const imageUrl = sample.value.url;
-    void loadStructure(prompt, current);
     const response = await runPromptTemplateTrial(prompt, imageUrl);
     if (current === revision) result.value = response;
   } catch (error) {
@@ -140,7 +150,10 @@ async function handleRun(): Promise<void> {
           ? error.message
           : t("promptTemplates.trial.failed");
   } finally {
+    // Keep the submitted prompt read-only until both requests have settled.
+    await structureRequest;
     running.value = false;
+    emit("busy-change", false);
   }
 }
 
@@ -159,6 +172,7 @@ async function handleCopyOutput(): Promise<void> {
 <template>
   <section
     class="prompt-trial-panel"
+    :class="{ 'prompt-trial-panel--stacked': stacked }"
     :aria-label="t('promptTemplates.trial.sample')"
   >
     <div class="ptp-toolbar items-center gap-8 m-b-8">
@@ -285,6 +299,15 @@ async function handleCopyOutput(): Promise<void> {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   flex: 1 0 0;
   min-height: 110px;
+}
+/* 仅垂直单卡预览布局使用固定高度，避免影响其他模板的左右分栏自适应高度。 */
+.prompt-trial-panel--stacked .ptp-sample-area {
+  flex: none;
+  height: 260px;
+}
+.prompt-trial-panel--stacked .ptp-results {
+  flex: none;
+  min-height: 240px;
 }
 .ptp-output-column {
   display: flex;

@@ -23,6 +23,8 @@ import {
   getProjectDesignRows,
   deleteProjectDesign,
 } from "@/api/project-design";
+import { EMBODIED_OPEN_PROJECT_CODE } from "@/api/project-design-seed";
+import { downloadProjectStandardExport } from "@/api/embodied-annotation-workbench/export-standard";
 import { getAnnotationTypePageApi } from "@/api/development-config";
 import type { ProjectDisplayRow } from "./types";
 import {
@@ -41,6 +43,7 @@ const tableMode = "client";
 const useLocalProjectMock = tableMode === "client";
 
 const loading = ref(false);
+const exportingProjectCode = ref<string | null>(null);
 const keyword = ref("");
 const tableData = ref<ProjectListItem[]>([]);
 const annotationTypeNames = shallowRef(new Map<number, string>());
@@ -201,7 +204,7 @@ const columns = computed<DmTableColumn<ProjectDisplayRow>[]>(() => [
     title: t("projectManagement.table.actions"),
     key: "actions",
     className: "table-actions-cell",
-    width: 180,
+    width: 220,
     fixed: "right",
   },
 ]);
@@ -469,6 +472,37 @@ function handleSaltRecords(record: ProjectListItem) {
   });
 }
 
+/** 仅本地具身智能 Mock 项目展示导出标准 JSON 入口。 */
+function canExportProject(record: ProjectListItem): boolean {
+  return (
+    useLocalProjectMock &&
+    (record.projectCode === EMBODIED_OPEN_PROJECT_CODE ||
+      record.projectCode === "PJLOCAL9008")
+  );
+}
+
+/** 导出本地具身 Mock 项目的完整标准标注 JSON 文件。 */
+async function handleExportProject(record: ProjectListItem) {
+  if (exportingProjectCode.value) return;
+  exportingProjectCode.value = record.projectCode;
+  try {
+    await downloadProjectStandardExport(record.projectCode, record.projectName);
+    message.success(
+      t("projectManagement.feedback.exportSuccess", {
+        file: `${record.projectCode}.annotations.standard.json`,
+      }),
+    );
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("projectManagement.feedback.exportFailed"),
+    );
+  } finally {
+    exportingProjectCode.value = null;
+  }
+}
+
 /** 从当前本地项目列表和统计中移除指定项目。 */
 async function deleteProjectLocally(record: ProjectListItem) {
   const nextTableData = tableData.value.filter(
@@ -622,6 +656,13 @@ onMounted(() => {
                 size="small"
                 @click="handleProjectTasks(record)"
                 >{{ t("projectManagement.actions.task") }}</a-button
+              ><a-button
+                v-if="canExportProject(record)"
+                type="link"
+                size="small"
+                :loading="exportingProjectCode === record.projectCode"
+                @click="handleExportProject(record)"
+                >{{ t("projectManagement.actions.export") }}</a-button
               ><a-button
                 v-if="record.iterationEnabled"
                 type="link"

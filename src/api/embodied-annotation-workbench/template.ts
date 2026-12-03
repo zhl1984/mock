@@ -1,12 +1,70 @@
 import { readMockStorage } from "@/api/mock-storage";
 import { getCreatedProjectDesignDetail } from "@/api/project-design";
+import { EMBODIED_OPEN_PROJECT_CODE } from "@/api/project-design-seed";
 import { i18n } from "@/locales";
 import { getAttributeDefaults } from "./template-values";
 import type {
   EpisodeSnapshot,
   WorkbenchContext,
+  WorkbenchLabel,
   WorkbenchTemplate,
 } from "./types";
+
+/** 开放模式下工作台标配「手部 / 末端执行器」矩形工具 ID。 */
+export const OPEN_EFFECTOR_LABEL_ID = "std-effector";
+/** 开放模式下工作台标配「交互物体」矩形工具 ID。 */
+export const OPEN_OBJECT_LABEL_ID = "std-object";
+
+function buildStandardObjectLabel(
+  id: string,
+  displayName: string,
+  exportName: string,
+  color: string,
+): WorkbenchLabel {
+  return {
+    id,
+    scope: "object",
+    displayName,
+    exportName,
+    color,
+    tool: "rectangle",
+    attributes: [],
+    keypointAttributes: [],
+    constraintMode: "standard",
+    constraints: {
+      length: ["", ""],
+      width: ["", ""],
+      area: ["", ""],
+      points: ["", ""],
+    },
+  };
+}
+
+/** 构造去模板化具身项目使用的内置标配模板（含手/物 2D 框工具，不绑定闭合动作类别）。 */
+export function buildOpenVocabularyTemplate(): WorkbenchTemplate {
+  return {
+    editorKind: "embodied",
+    embodiedMode: "open-vocabulary",
+    name: "具身开放词表与标配手/物框",
+    labels: [
+      buildStandardObjectLabel(
+        OPEN_EFFECTOR_LABEL_ID,
+        "手部 / 末端执行器",
+        "effector",
+        "#52C41A",
+      ),
+      buildStandardObjectLabel(
+        OPEN_OBJECT_LABEL_ID,
+        "交互物体",
+        "interactive_object",
+        "#1677FF",
+      ),
+    ],
+    globalLabels: [],
+    modelMatchingEnabled: false,
+    modelLabelMatches: [],
+  };
+}
 
 export type {
   AttributeValue,
@@ -122,6 +180,12 @@ export async function loadEmbodiedTemplate(
   context: WorkbenchContext,
 ): Promise<WorkbenchTemplate> {
   const project = await getCreatedProjectDesignDetail(context.projectId);
+  if (
+    project?.embodiedMode === "open-vocabulary" ||
+    context.projectId === EMBODIED_OPEN_PROJECT_CODE
+  ) {
+    return buildOpenVocabularyTemplate();
+  }
   const templateId = project?.labelTemplate?.id;
   if (!templateId)
     throw new Error(
@@ -209,6 +273,28 @@ export function normalizeEpisodeTemplate(
   template: WorkbenchTemplate,
 ): EpisodeSnapshot {
   const normalized = structuredClone(snapshot);
+  if (template.embodiedMode === "open-vocabulary") {
+    normalized.episode.embodiedMode = "open-vocabulary";
+    // 开放模式沿用标配手/物框类别，不再依赖闭合段级动作标签迁移。
+    normalized.episode.targets = normalized.episode.targets.map((target) => {
+      const labelId =
+        target.labelId === OPEN_EFFECTOR_LABEL_ID ||
+        target.labelId === OPEN_OBJECT_LABEL_ID
+          ? target.labelId
+          : target.roleKind === "effector"
+            ? OPEN_EFFECTOR_LABEL_ID
+            : OPEN_OBJECT_LABEL_ID;
+      const roleKind =
+        labelId === OPEN_EFFECTOR_LABEL_ID ? "effector" : "object";
+      return {
+        ...target,
+        labelId,
+        roleKind,
+        category: roleKind === "effector" ? "手部 / 末端执行器" : "交互物体",
+      };
+    });
+    return normalized;
+  }
   if (template.editorKind === "embodied") {
     const labels = getSegmentLabels(template);
     normalized.episode.actions = normalized.episode.actions.map((action) => {

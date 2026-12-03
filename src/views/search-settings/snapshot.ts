@@ -5,6 +5,7 @@ import type { SearchParameters } from "./parameters";
 interface SearchSnapshot {
   parameters: SearchParameters;
   annotation: RerankAnnotationSettings;
+  templateName?: string;
   vectorEnabled: boolean;
   rerankEnabled: boolean;
 }
@@ -37,6 +38,7 @@ function isSnapshot(value: unknown): value is SearchSnapshot {
     annotation: a,
     vectorEnabled,
     rerankEnabled,
+    templateName,
   } = value as Partial<SearchSnapshot>;
   const score = (n: unknown) => typeof n === "number" && n >= 0 && n <= 1;
   return Boolean(
@@ -53,6 +55,7 @@ function isSnapshot(value: unknown): value is SearchSnapshot {
       typeof vectorEnabled === "boolean" &&
       typeof rerankEnabled === "boolean" &&
       typeof a.enabled === "boolean" &&
+      (templateName === undefined || typeof templateName === "string") &&
       (a.templateId === undefined || typeof a.templateId === "string"),
   );
 }
@@ -87,6 +90,7 @@ export function writeSnapshot(
 export function makeSnapshot(
   settings: SearchSettings,
   annotation: RerankAnnotationSettings,
+  templateName?: string,
 ): SearchSnapshot {
   return {
     parameters: {
@@ -101,6 +105,7 @@ export function makeSnapshot(
       enabled: annotation.enabled,
       templateId: annotation.templateId,
     },
+    templateName: annotation.templateId ? templateName : undefined,
     vectorEnabled: settings.vectorEnabled !== false,
     rerankEnabled: settings.reranker?.enabled === true,
   };

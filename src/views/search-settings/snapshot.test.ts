@@ -28,6 +28,23 @@ describe("检索配置即时回显", () => {
     ).not.toContain("/private");
   });
 
+  it("保存切换后的模板名称供下次直接回显", () => {
+    const saved = makeSnapshot(
+      {
+        endpoint: "",
+        model: "",
+        connections: [],
+        threshold: 0.55,
+        historyDays: 30,
+      },
+      { enabled: true, templateId: "000008" },
+      "路口描述模板",
+    );
+    writeSnapshot(104, saved);
+    expect(readSnapshot(104).annotation.templateId).toBe("000008");
+    expect(readSnapshot(104).templateName).toBe("路口描述模板");
+  });
+
   it("缓存无法解析时使用默认参数", () => {
     localStorage.setItem("search-settings-display:v1:103", "broken");
     expect(readSnapshot(103).parameters.historyDays).toBe(30);

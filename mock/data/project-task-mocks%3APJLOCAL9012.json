@@ -1,0 +1,68 @@
+[
+  {
+    "id": "project-task-1",
+    "taskName": "多视角开放动作分段标注任务",
+    "type": "annotation",
+    "status": "running",
+    "sampleTotal": 600,
+    "unclaimedSamples": 120,
+    "claimedSamples": 480,
+    "processedSamples": 310,
+    "assigneeName": "林玥"
+  },
+  {
+    "id": "project-task-2",
+    "taskName": "多视角开放动作分段审核任务",
+    "type": "review",
+    "status": "running",
+    "sampleTotal": 600,
+    "unclaimedSamples": 100,
+    "claimedSamples": 500,
+    "processedSamples": 240,
+    "assigneeName": "韩真"
+  },
+  {
+    "id": "project-task-3",
+    "taskName": "双臂协同与手/物2D框标注任务",
+    "type": "annotation",
+    "status": "running",
+    "sampleTotal": 400,
+    "unclaimedSamples": 80,
+    "claimedSamples": 320,
+    "processedSamples": 180,
+    "assigneeName": "林玥"
+  },
+  {
+    "id": "project-task-4",
+    "taskName": "双臂协同与手/物2D框审核任务",
+    "type": "review",
+    "status": "pending",
+    "sampleTotal": 400,
+    "unclaimedSamples": 400,
+    "claimedSamples": 0,
+    "processedSamples": 0,
+    "assigneeName": "未分配"
+  },
+  {
+    "id": "project-task-5",
+    "taskName": "夹爪时序与失败动作清洗标注任务",
+    "type": "annotation",
+    "status": "pending",
+    "sampleTotal": 300,
+    "unclaimedSamples": 300,
+    "claimedSamples": 0,
+    "processedSamples": 0,
+    "assigneeName": "未分配"
+  },
+  {
+    "id": "project-task-6",
+    "taskName": "夹爪时序与失败动作清洗审核任务",
+    "type": "review",
+    "status": "completed",
+    "sampleTotal": 300,
+    "unclaimedSamples": 0,
+    "claimedSamples": 300,
+    "processedSamples": 300,
+    "assigneeName": "韩真"
+  }
+]

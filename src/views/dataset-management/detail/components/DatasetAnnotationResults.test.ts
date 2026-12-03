@@ -14,7 +14,11 @@ let dispose = () => {};
 
 /** 使用真实Ant选择器和折叠组，仅隔离异步业务API。 */
 async function mountResults() {
-  const props = reactive({ datasetId: 12, sampleId: "7" });
+  const props = reactive({
+    datasetId: 12,
+    sampleId: "7",
+    selectedObject: undefined as string | undefined,
+  });
   const selected: Array<DatasetAnnotationResult | null> = [];
   const root = document.createElement("div");
   document.body.append(root);
@@ -26,6 +30,9 @@ async function mountResults() {
           ...props,
           onSelect: (value: DatasetAnnotationResult | null) =>
             selected.push(value),
+          onSelectObject: (id: string) => {
+            props.selectedObject = id;
+          },
         },
         {
           "file-information": () =>
@@ -285,4 +292,60 @@ describe("数据集样本标注分组", () => {
     await nextTick();
     expect(selected.at(-1)).toBeNull();
   });
+
+  it.each([
+    { groupLabel: "标签模板标注", sourceType: "template" as const },
+    { groupLabel: "COCO标注", sourceType: "coco" as const },
+  ])(
+    "$groupLabel 按全局标签、标签组、属性顺序展示，点击对象联动切换属性且不显示评分占位",
+    async ({ groupLabel, sourceType }) => {
+      const tpl = {
+        ...result(`${sourceType}-demo`, "TPL", 1),
+        sourceType,
+      };
+      tpl.result.caption = "天气晴转多云，傍晚商业街出入口固定监控场景。";
+      tpl.result.tags = {};
+      tpl.result.objects = [
+        {
+          id: "obj-female",
+          label: "行人-女性",
+          bbox: [10, 10, 100, 200],
+          geometry: "rectangle",
+          score: null,
+          attributes: { 性别: "女", 上衣颜色: "卡其色" },
+        },
+        {
+          id: "obj-rider",
+          label: "行人-骑手",
+          bbox: [120, 20, 220, 220],
+          geometry: "rectangle",
+          score: null,
+          attributes: { 性别: "男", 上衣颜色: "浅灰色" },
+        },
+      ];
+      api.load.mockResolvedValue([tpl]);
+      const { root } = await mountResults();
+      [...root.querySelectorAll<HTMLElement>(".ant-collapse-header")]
+        .find((node) => node.textContent?.includes(groupLabel))!
+        .click();
+      await vi.waitFor(() =>
+        expect(
+          [...root.querySelectorAll("h3")].map((el) => el.textContent?.trim()),
+        ).toEqual(["全局标签", "标签组", "属性"]),
+      );
+      expect(root.textContent).toContain(
+        "天气晴转多云，傍晚商业街出入口固定监控场景。",
+      );
+      expect(root.textContent).not.toContain("bbox");
+      expect(root.textContent).not.toContain("模型自评");
+      expect(root.textContent).not.toContain("—");
+      expect(root.textContent).toContain("卡其色");
+      root
+        .querySelector<HTMLButtonElement>('[aria-label="选择目标 行人-骑手"]')!
+        .click();
+      await nextTick();
+      expect(root.textContent).toContain("浅灰色");
+      expect(root.textContent).not.toContain("卡其色");
+    },
+  );
 });

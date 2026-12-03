@@ -1,6 +1,44 @@
 {
   "rows": [
     {
+      "projectName": "具身智能多视角开放标注",
+      "projectDesc": "去模板化开放词表动作分段、Ego4D/双臂多视角协同、机械臂夹爪信号与工作台标配手/物 2D 框标注演示。",
+      "projectType": "video-object-tracking",
+      "embodiedMode": "open-vocabulary",
+      "startDate": "2026-12-02",
+      "deadline": "2027-01-15",
+      "annotationTypeId": 1,
+      "sceneId": 0,
+      "sceneName": "具身智能",
+      "ownerUserId": -1,
+      "datasetId": 1002,
+      "dataType": "IMAGE",
+      "batchSize": 50,
+      "dataCount": 600,
+      "annotatorUserIds": [
+        1001
+      ],
+      "qualityUserIds": {
+        "first": [
+          1001
+        ]
+      },
+      "memberNames": {
+        "1001": "林玥"
+      },
+      "preAnnotationEnabled": true,
+      "iterationEnabled": false,
+      "iterationConfig": null,
+      "datasetName": "Ego4D & 双臂遥操作多视角样本集",
+      "qualityPlan": {
+        "name": "默认质检方案",
+        "levelCount": 1
+      },
+      "projectId": 9012,
+      "projectCode": "PJLOCAL9012",
+      "projectStatus": "RUNNING"
+    },
+    {
       "projectId": 9011,
       "projectCode": "PJDEMO-OCC",
       "projectName": "城市道路 OCC 标注",
@@ -404,6 +442,44 @@
   ],
   "createdDetails": [
     {
+      "projectName": "具身智能多视角开放标注",
+      "projectDesc": "去模板化开放词表动作分段、Ego4D/双臂多视角协同、机械臂夹爪信号与工作台标配手/物 2D 框标注演示。",
+      "projectType": "video-object-tracking",
+      "embodiedMode": "open-vocabulary",
+      "startDate": "2026-12-02",
+      "deadline": "2027-01-15",
+      "annotationTypeId": 1,
+      "sceneId": 0,
+      "sceneName": "具身智能",
+      "ownerUserId": -1,
+      "datasetId": 1002,
+      "dataType": "IMAGE",
+      "batchSize": 50,
+      "dataCount": 600,
+      "annotatorUserIds": [
+        1001
+      ],
+      "qualityUserIds": {
+        "first": [
+          1001
+        ]
+      },
+      "memberNames": {
+        "1001": "林玥"
+      },
+      "preAnnotationEnabled": true,
+      "iterationEnabled": false,
+      "iterationConfig": null,
+      "datasetName": "Ego4D & 双臂遥操作多视角样本集",
+      "qualityPlan": {
+        "name": "默认质检方案",
+        "levelCount": 1
+      },
+      "projectId": 9012,
+      "projectCode": "PJLOCAL9012",
+      "projectStatus": "RUNNING"
+    },
+    {
       "projectId": 9011,
       "projectCode": "PJDEMO-OCC",
       "projectName": "城市道路 OCC 标注",
@@ -717,5 +793,5 @@
       "projectStatus": "PROCESSING"
     }
   ],
-  "nextId": 9012
+  "nextId": 9013
 }

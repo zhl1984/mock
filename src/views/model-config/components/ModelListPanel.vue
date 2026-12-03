@@ -210,10 +210,6 @@ function handleModelStatusChange(
               <dd :title="displayText(record.updatedAt)">
                 {{ displayText(record.updatedAt) }}
               </dd>
-              <dt>{{ t("modelConfig.modelList.confidence") }}</dt>
-              <dd :title="displayText(record.confidence)">
-                {{ displayText(record.confidence) }}
-              </dd>
               <dt>{{ t("modelConfig.connectModal.pagePurpose") }}</dt>
               <dd :title="displayText(record.description)">
                 {{ displayText(record.description) }}

@@ -60,6 +60,7 @@ const { t } = useI18n({
   messages: { "zh-CN": { llmImageForm } },
 });
 const llmSettingsRef = ref<InstanceType<typeof LlmImageSettings>>();
+const llmTrialRef = ref<InstanceType<typeof LlmImageSettings>>();
 const llmPromptRef = ref<InstanceType<typeof LlmImageSettings>>();
 // 已有项目回显提示词快照；新建项目留空，避免把范例当成用户输入。
 const llmConfig = ref<LlmImageConfig>(
@@ -119,12 +120,19 @@ const draft = reactive<ProjectFormDraft>(
 const isLlmImage = computed(
   () => draft.basic.projectType === "llm-image-annotation",
 );
+const isCreatingLlmImage = computed(
+  () => props.mode === "create" && isLlmImage.value,
+);
 const plans = shallowRef<ProjectWorkflowRelease[]>([]);
 const planKey = ref<string>();
 const planError = ref("");
 const selectedPlan = computed(() =>
   plans.value.find((plan) => releaseKey(plan) === planKey.value),
 );
+const planPromptConfig = computed(() => ({
+  ...llmConfig.value,
+  ...selectedPlan.value?.generation,
+}));
 const planOptions = computed(() =>
   plans.value.map((plan) => ({
     value: releaseKey(plan),
@@ -200,6 +208,9 @@ async function collectLlmConfig(
         ...llmSettingsRef.value!.getForm(),
         ...llmPromptRef.value!.getPromptSnapshot(),
       };
+  // 新建项目统一使用本次表单的必做试标数量，包括本地试点方案。
+  config.trialEnabled = true;
+  config.trialCount = llmTrialRef.value!.getForm().trialCount;
   const samples: LlmInputSample[] = [];
   const ids = new Set<string>();
   // 数据集类型决定输入方式，忽略旧项目表单中的手动选择。
@@ -392,12 +403,15 @@ async function handleCreate(): Promise<void> {
     : [
         basicRef.value,
         dataRef.value,
-        ...(plan ? [] : [labelTemplateRef.value, qualityPlanRef.value]),
+        ...(plan
+          ? []
+          : [
+              isLlmImage.value ? llmPromptRef.value : labelTemplateRef.value,
+              qualityPlanRef.value,
+            ]),
         membersRef.value,
         ...(isLlmImage.value
-          ? plan
-            ? []
-            : [llmSettingsRef.value, llmPromptRef.value]
+          ? [llmTrialRef.value, ...(plan ? [] : [llmSettingsRef.value])]
           : [iterationRef.value]),
       ];
   try {
@@ -430,7 +444,8 @@ async function handleCreate(): Promise<void> {
     draft.basic = basicRef.value!.getForm();
     draft.dataSource = dataRef.value!.getForm();
     if (!plan) {
-      draft.labelTemplate = labelTemplateRef.value!.getForm();
+      if (!isLlmImage.value)
+        draft.labelTemplate = labelTemplateRef.value!.getForm();
       draft.qualityPlan = qualityPlanRef.value!.getForm();
     }
     draft.members = membersRef.value!.getForm();
@@ -485,7 +500,7 @@ async function handleCreate(): Promise<void> {
           : null,
       ...dataRef.value!.getSnapshot?.(),
       ...(planSnapshot.value ?? {
-        ...labelTemplateRef.value!.getSnapshot?.(),
+        ...labelTemplateRef.value?.getSnapshot?.(),
         ...qualityPlanRef.value!.getSnapshot?.(),
       }),
     });
@@ -558,7 +573,7 @@ async function handleCreate(): Promise<void> {
               />
             </a-form-item>
             <LlmImageSettings
-              v-if="!selectedPlan"
+              v-if="mode === 'view' && !selectedPlan"
               ref="llmPromptRef"
               v-model="llmConfig"
               :mode="mode"
@@ -578,6 +593,25 @@ async function handleCreate(): Promise<void> {
         />
       </ProjectFormSection>
       <ProjectFormSection
+        v-if="isCreatingLlmImage"
+        :title="t('llmImageForm.promptTemplateSection')"
+      >
+        <LlmImageSettings
+          v-if="selectedPlan"
+          :model-value="planPromptConfig"
+          mode="view"
+          section="prompt"
+        />
+        <LlmImageSettings
+          v-else
+          ref="llmPromptRef"
+          v-model="llmConfig"
+          mode="create"
+          section="prompt"
+        />
+      </ProjectFormSection>
+      <ProjectFormSection
+        v-else
         :title="t('projectManagement.createPage.labelTemplate')"
       >
         <ProjectLabelTemplateStep
@@ -614,7 +648,26 @@ async function handleCreate(): Promise<void> {
           :editable="mode === 'view'"
         />
       </ProjectFormSection>
+      <ProjectFormSection
+        v-if="isCreatingLlmImage"
+        :title="t('projectManagement.createPage.iteration')"
+      >
+        <LlmImageSettings
+          ref="llmTrialRef"
+          v-model="llmConfig"
+          mode="create"
+          section="trial"
+        />
+        <LlmImageSettings
+          v-if="!selectedPlan"
+          ref="llmSettingsRef"
+          v-model="llmConfig"
+          mode="create"
+          section="model"
+        />
+      </ProjectFormSection>
       <ProjectIterationStep
+        v-else
         ref="iterationRef"
         :mode="mode"
         :model-value="draft.iteration"

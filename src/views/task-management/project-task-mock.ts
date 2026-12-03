@@ -1,7 +1,10 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getProjectDesignRows } from "@/api/project-design";
 import { taskManagementProjectSeeds } from "@/api/task-management-projects";
-import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
+import {
+  EMBODIED_OPEN_PROJECT_CODE,
+  MEDICAL_PROJECT_CODE,
+} from "@/api/project-design-seed";
 import { getMedicalProjectTaskRows } from "@/api/medical-project-task";
 import { i18n } from "@/locales";
 import { getLlmTaskRows } from "@/api/llm-image-project/task-adapter";
@@ -46,6 +49,14 @@ const embodiedTaskNameKeys: Record<string, string> = {
   "project-task-4": "trajectoryReview",
   "project-task-5": "intentAnnotation",
   "project-task-6": "intentReview",
+};
+const openEmbodiedTaskNameKeys: Record<string, string> = {
+  "project-task-1": "openActionAnnotation",
+  "project-task-2": "openActionReview",
+  "project-task-3": "multiviewObjectAnnotation",
+  "project-task-4": "multiviewObjectReview",
+  "project-task-5": "gripperCleaningAnnotation",
+  "project-task-6": "gripperCleaningReview",
 };
 
 const defaultRows: ProjectTaskRow[] = [
@@ -192,6 +203,9 @@ export async function getProjectTaskMockRows(
   )
     return rows;
   const embodied = project.projectName === "测试具身智能";
+  const openEmbodied =
+    project.projectCode === EMBODIED_OPEN_PROJECT_CODE ||
+    project.projectName === "具身智能多视角开放标注";
   const renamed = rows.map((row) => {
     const index = defaultRows.findIndex((item) => item.id === row.id);
     const original = defaultRows[index];
@@ -199,22 +213,25 @@ export async function getProjectTaskMockRows(
     if (
       !original ||
       original.type !== row.type ||
-      (!embodied && row.taskName !== original.taskName)
+      (!embodied && !openEmbodied && row.taskName !== original.taskName)
     )
       return row;
-    const nameKey = embodiedTaskNameKeys[row.id];
+    const nameKey = openEmbodied
+      ? openEmbodiedTaskNameKeys[row.id]
+      : embodied
+        ? embodiedTaskNameKeys[row.id]
+        : undefined;
     return {
       ...row,
-      taskName:
-        embodied && nameKey
-          ? i18n.global.t(`taskManagement.projectTasks.designNames.${nameKey}`)
-          : i18n.global.t(
-              `taskManagement.projectTasks.designNames.project${row.type === "review" ? "Review" : "Annotation"}`,
-              {
-                projectName: project.projectName,
-                batch: Math.floor(index / 2) + 1,
-              },
-            ),
+      taskName: nameKey
+        ? i18n.global.t(`taskManagement.projectTasks.designNames.${nameKey}`)
+        : i18n.global.t(
+            `taskManagement.projectTasks.designNames.project${row.type === "review" ? "Review" : "Annotation"}`,
+            {
+              projectName: project.projectName,
+              batch: Math.floor(index / 2) + 1,
+            },
+          ),
     };
   });
   // 旧记录和首次样例写入成功才返回；失败由页面反馈且原快照保持不变。

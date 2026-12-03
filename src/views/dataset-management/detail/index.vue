@@ -35,6 +35,7 @@ import {
   LLM_DEMO_DATASET_ID,
   LLM_VIDEO_DEMO_DATASET_ID,
 } from "@/api/llm-image-project/demo-dataset";
+import { MULTI_SOURCE_DEMO_DATASET_ID } from "@/api/multi-source-demo-dataset";
 import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
 import { useDatasetStore } from "@/stores/dataset";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
@@ -174,6 +175,7 @@ const hasSearchSettings = computed(() =>
       (!detail.value?.sourceDatasetId &&
         datasetId.value !== LLM_DEMO_DATASET_ID &&
         datasetId.value !== LLM_VIDEO_DEMO_DATASET_ID &&
+        datasetId.value !== MULTI_SOURCE_DEMO_DATASET_ID &&
         (importDesign.value || (datasetId.value && datasetId.value >= 910001))),
   ),
 );

@@ -321,3 +321,9 @@
 ## 医疗原型工作台（2026-11-04，优先于历史下线约定）
 
 - 医学影像项目“详情”进入项目任务列表，查看进入任务详情；任务详情“进入工作台”和样本卡片同步在新标签页打开独立 `/uitool/medical-annotation`，携带 projectId、taskId、itemId。不再提示建设中，其他项目入口保持。医疗原型采用2D顶部栏、选择和矩形工具、CT层内加载滚动条，无时间轴；详见 `src/views/medical-annotation-workbench/requirements.md`。
+
+## 具身智能多视角开放标注项目与任务流转（v1.0，2026-12-02）
+
+- **项目与任务范围**：新增本地 Mock 项目 `PJLOCAL9012`（「具身智能多视角开放标注」），标识 `embodiedMode: "open-vocabulary"`，保留现有 `PJLOCAL9008`（「测试具身智能」）与 `0008` 闭合模板逻辑不变。
+- **任务流转**：沿用标准项目任务结构（标注任务与审核任务成对，如采集片段开放词表标注任务/审核任务），从标注详情与审核详情的「进入工作台」及样本列表打开 `/uitool/embodied-annotation?projectId=PJLOCAL9012&taskId=...&itemId=...`。
+- **数据隔离**：使用 `project-task-mocks:PJLOCAL9012` 与 `embodied-task-media:PJLOCAL9012:*` 独立持久化，不干扰其他项目测试及既有数据。
