@@ -157,6 +157,11 @@ const tools = computed(() =>
     style: { color: label.labelColor ?? undefined },
   })),
 );
+const activeToolId = ref<number | null>(null);
+// 权限收回时不能继续展示可用工具的激活状态。
+watch(disabled, (value) => {
+  if (value) activeToolId.value = null;
+});
 
 /**
  * 渲染集合只读快照，业务变更集中到数据模型后整体替换。
@@ -176,14 +181,15 @@ function nameError(item: ObjectRecord) {
   return issue ? t(`annotationObjects.${issue}Name`) : undefined;
 }
 /**
- * 每次点击只启用一次矩形绘制，不记录工具激活外观。
+ * 每次点击启用一次矩形绘制，等待场景完成或取消。
  * 场景负责命名、坐标以及当前时间与操作片段归属的校验。
  */
 function handleTool(labelId: number) {
   const labelConfig = labels.value.find((label) => label.labelId === labelId);
   const tool = labelConfig?.toolBinding?.toolCode;
-  // 当前只支持一个绑定工具，使用配置编码，不维护或猜测场景工具枚举。
-  if (!disabled.value && tool && labelConfig)
+  // 当前只支持一个绑定工具，使用配置编码，不猜测场景工具枚举。
+  if (!disabled.value && tool && labelConfig) {
+    activeToolId.value = labelId;
     emit("tool", {
       labelId,
       tool,
@@ -191,6 +197,7 @@ function handleTool(labelId: number) {
       labelName: labelConfig.labelName,
       config: labelConfig,
     });
+  }
 }
 /**
  * 名称输入先保留草稿，失焦验证后才同步场景显示。
@@ -349,6 +356,13 @@ const stopMessages = props.registerMessageHandler?.((event) => {
   // 业务快照只接受场景来源；其他 label 布局不会参与此面板初始化。
   if (event.source !== "scenario") return;
   if (event.type === "ANNOTATIONS_SYNC") {
+    if (
+      event.payload &&
+      typeof event.payload === "object" &&
+      "action" in event.payload &&
+      event.payload.action === "add"
+    )
+      activeToolId.value = null;
     if (data.sync(event.payload)) {
       refresh();
       // 完整快照是场景的处理结果：仍存在的对象也解除等待，允许重试删除。
@@ -359,6 +373,8 @@ const stopMessages = props.registerMessageHandler?.((event) => {
       )
         confirmation?.close();
     }
+  } else if (event.type === "SCENARIO_DRAW_CANCEL") {
+    activeToolId.value = null;
   } else if (event.type === "SCENARIO_STATE_CHANGE") applyState(event.payload);
 });
 /**
@@ -479,6 +495,7 @@ watch(
       active = false;
     });
     revision++;
+    activeToolId.value = null;
     confirmation?.destroy();
     data.reset();
     refresh();
@@ -512,6 +529,8 @@ onBeforeUnmount(() => {
         v-for="tool in tools"
         :key="tool.id"
         :disabled="tool.disabled"
+        :aria-pressed="tool.id === activeToolId"
+        :class="{ 'aop-tool--active': tool.id === activeToolId }"
         @click="handleTool(tool.id)"
         ><BorderOutlined :style="tool.style" />{{ tool.name }}</a-button
       >
@@ -582,6 +601,10 @@ onBeforeUnmount(() => {
 .aop-heading {
   flex-shrink: 0;
   font-weight: 600;
+}
+.aop-tool--active {
+  color: var(--dm-primary);
+  border-color: var(--dm-primary);
 }
 .aop-list {
   width: 100%;

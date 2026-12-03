@@ -22,6 +22,8 @@ SCENARIO_STATE_CHANGE 使用现有 `{ segmentId, segmentList: [{ id, start, end,
 
 ## 交互
 
+- 点击可用对象标签后该按钮保持激活外观，点击其他标签切换激活项；收到场景 `ANNOTATIONS_SYNC` 的 `add` 或 `SCENARIO_DRAW_CANCEL` 后清除激活。切换任务、样本或权限变为只读时清除激活，保留标签原有绘制事件和参数。
+
 - 卡片帧号为可点击的定位入口，发送 `PLATFORM_FRAME_LOCATE { frameId }` 给场景，由场景跳转到对应的 1 基帧号。定位不修改标注、不触发保存，质检和只读模式仍可使用；未知或非正整数帧号不提供定位。scenario.js 显式分支交给 onFrameLocate，测试 Viewer 回显当前位置并同步面板，实际播放器 seek 由场景实现。
 
 - 名称必填，全样本所有帧去首尾空白后精确比较唯一；失焦及提交校验，非法草稿不发送名称更新。切标签不改名称、帧时间和绘制数据，仅清空 trackId 和全部标签属性值（保留帧时间和绘制数据），不填旧配置默认值。
