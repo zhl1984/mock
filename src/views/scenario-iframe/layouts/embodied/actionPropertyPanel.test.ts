@@ -170,7 +170,7 @@ async function settle() {
   await nextTick();
 }
 
-it.each(["1", "11", ""])(
+it.each(["1", ""])(
   "非法结束位置 %s 不经属性编辑泄漏，提交报错，回车修正后同步",
   async (invalid) => {
     shared.load.mockResolvedValue({
@@ -247,6 +247,50 @@ it.each(["1", "11", ""])(
     ).toEqual({ valid: true });
   },
 );
+
+it("手动输入限制精度并在失焦时补零和限制视频时长", async () => {
+  shared.load.mockResolvedValue({ labels: [] });
+  let receive: ((event: ScenarioMessage<string>) => void) | undefined;
+  const sync = vi.fn();
+  const root = document.createElement("div");
+  const panelProps = {
+    onSync: sync,
+    registerMessageHandler: (handler: NonNullable<typeof receive>) => {
+      receive = handler;
+      return () => {};
+    },
+  };
+  app = createApp(ActionPropertyPanel, panelProps).use(i18n);
+  app.mount(root);
+  await settle();
+  receive?.({
+    source: "scenario",
+    type: "SCENARIO_VIDEO_METADATA",
+    payload: { duration: 10, totalFrameCount: 241, avgFps: 24 },
+  } as ScenarioMessage<string>);
+  receive?.({
+    source: "actions",
+    type: "PLATFORM_PROPERTY_FORM_SYNC",
+    payload: { labelId: null, start: 0, end: 1, status: "pending", values: {} },
+  } as ScenarioMessage<string>);
+  await nextTick();
+  const input = root.querySelectorAll<HTMLInputElement>("input")[1]!;
+  input.value = "5.12345";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(input.value).toBe("5.123");
+  input.value = "5.12";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new FocusEvent("blur"));
+  await settle();
+  expect(input.value).toBe("5.120");
+  expect(sync).toHaveBeenLastCalledWith(expect.objectContaining({ end: 5.12 }));
+  input.value = "11";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new FocusEvent("blur"));
+  await settle();
+  expect(input.value).toBe("10.000");
+  expect(sync).toHaveBeenLastCalledWith(expect.objectContaining({ end: 10 }));
+});
 
 it("帧模式只编辑结束帧，定位换算为精确秒数，切回时间不改写数据", async () => {
   shared.load.mockResolvedValue({
