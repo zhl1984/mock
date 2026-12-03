@@ -90,6 +90,31 @@ const locateLabel = computed(() =>
       : "actionProperty.currentEnd",
   ),
 );
+/** 在控件读取输入前截去多余小数，兼容键盘输入和粘贴。 */
+function handleEndTextInput(event: Event) {
+  if (frameMode.value || !(event.target instanceof HTMLInputElement)) return;
+  const input = event.target;
+  const limited = input.value.replace(/(\.\d{3})\d+/g, "$1");
+  if (limited !== input.value) {
+    const cursor = input.selectionStart;
+    input.value = limited;
+    if (cursor !== null)
+      input.setSelectionRange(
+        Math.min(cursor, limited.length),
+        Math.min(cursor, limited.length),
+      );
+  }
+}
+/** 秒数仅格式化显示，不改写定位或帧换算得到的精确值。 */
+function formatEnd(
+  value: number | string | undefined,
+  info: { userTyping: boolean; input: string },
+) {
+  if (info.userTyping) return info.input;
+  if (value === undefined || value === "") return "";
+  const [whole, fraction = ""] = String(value).split(".");
+  return `${whole}.${fraction.slice(0, 3).padEnd(3, "0")}`;
+}
 /** 仅在输入边界换算帧号；表单与中继始终持有秒数。 */
 function handleEndInput(value: number | string | null) {
   if (inputDisabled.value) return;
@@ -534,11 +559,16 @@ onBeforeUnmount(() => {
                 required
                 :validate-status="timeError ? 'error' : undefined"
               >
-                <div class="app-time-control">
+                <div
+                  class="app-time-control"
+                  @input.capture="handleEndTextInput"
+                >
                   <a-input-number
                     :value="endValue"
                     :disabled="inputDisabled"
                     :step="frameMode ? 1 : 0.1"
+                    :max="frameMode ? undefined : video?.duration"
+                    :formatter="frameMode ? undefined : formatEnd"
                     @change="handleEndInput"
                     @blur="handleTimeBlur"
                     @press-enter="handleTimeBlur"
