@@ -168,6 +168,33 @@ const state = {
   segmentList: [{ id: "segment", start: 0, end: 1 }],
 };
 
+it("工具激活随新增和取消消息清除，其他同步不影响激活", async () => {
+  const panel = await mountPanel();
+  const button = panel.host.querySelector<HTMLButtonElement>("[aria-pressed]")!;
+  button.click();
+  await nextTick();
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(panel.tool).toHaveBeenCalledOnce();
+  panel.send("ANNOTATIONS_SYNC", { action: "update", annotation: objects[0] });
+  await nextTick();
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  panel.send("ANNOTATIONS_SYNC", {
+    action: "add",
+    annotation: { annotationId: "new", annotation: objects[0] },
+  });
+  await nextTick();
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  button.click();
+  await nextTick();
+  panel.send("SCENARIO_DRAW_CANCEL", {});
+  await nextTick();
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  button.click();
+  shared.route.query.mode = "readonly";
+  await nextTick();
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+});
+
 /** 新增五个对象后空闲和重复场景回显都必须收敛，不能形成重算/回发循环。 */
 it("settles after adding four visible objects and one later object", async () => {
   shared.query.mockResolvedValueOnce({ FRAME: [] });
