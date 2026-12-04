@@ -1304,6 +1304,8 @@ export default {
     },
     editModal: {
       title: "编辑模型",
+      testConnection: "测试连接",
+      testConnectionUnavailable: "连接测试接口尚未提供",
       description:
         "编辑模型时仅可修改模型用途、API 密钥和自迭代配置，已保存的模型输出标签不可直接修改，但可继续新增标签。",
       viewTitle: "模型详情",

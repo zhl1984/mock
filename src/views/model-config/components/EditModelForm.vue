@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { reactive, ref, watch } from "vue";
+import { ApiOutlined } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance } from "ant-design-vue";
 
@@ -24,6 +25,7 @@ const props = defineProps<{
 }>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
+const showConnectionUnavailable = ref(false);
 const form = reactive<EditModelForm>({
   apiKey: "",
   designerIds: [],
@@ -35,6 +37,7 @@ const form = reactive<EditModelForm>({
 
 /** 使用详情同名字段回填表单，不从标签或协议字段猜测关联设计器。 */
 function applyModel(model: ModelRecord): void {
+  showConnectionUnavailable.value = false;
   Object.assign(form, {
     apiKey: model.apiKey,
     designerIds: [...model.designerIds],
@@ -53,6 +56,19 @@ watch(
   },
   { immediate: true },
 );
+
+/** 地址变化后清除针对旧地址的测试提示。 */
+watch(
+  () => form.endpoint,
+  () => {
+    showConnectionUnavailable.value = false;
+  },
+);
+
+/** 在真实测试接口可用前明确告知当前无法测试。 */
+function handleTestConnection(): void {
+  showConnectionUnavailable.value = true;
+}
 
 /** 修改模式校验关联设计器后返回独立表单副本。 */
 async function submit(): Promise<EditModelSubmission> {
@@ -92,7 +108,7 @@ defineExpose({ submit });
         "
         class="secondary-form-field"
       >
-        <a-input v-model:value="form.name" size="large" />
+        <a-input v-model:value="form.name" disabled />
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.endpoint')"
@@ -107,19 +123,42 @@ defineExpose({ submit });
                 },
               ]
         "
-        class="secondary-form-field"
+        class="secondary-form-field--double"
       >
-        <a-input v-model:value="form.endpoint" size="large" />
+        <div class="emf-endpoint">
+          <div class="emf-endpoint-row">
+            <a-input v-model:value="form.endpoint" />
+            <a-tooltip
+              v-if="!props.readonly"
+              :title="t('modelConfig.editModal.testConnection')"
+            >
+              <a-button
+                class="icon-btn"
+                :aria-label="t('modelConfig.editModal.testConnection')"
+                @click="handleTestConnection"
+              >
+                <template #icon><ApiOutlined /></template>
+              </a-button>
+            </a-tooltip>
+          </div>
+          <div
+            v-if="showConnectionUnavailable && !props.readonly"
+            class="emf-test-message"
+            role="status"
+          >
+            {{ t("modelConfig.editModal.testConnectionUnavailable") }}
+          </div>
+        </div>
       </a-form-item>
       <a-form-item
         :label="t('modelConfig.connectModal.apiKey')"
-        class="secondary-form-field"
+        class="secondary-form-field--double"
       >
         <a-input-password
           v-model:value="form.apiKey"
           :placeholder="t('modelConfig.connectModal.apiKeyPlaceholder')"
           autocomplete="new-password"
-          size="large"
+          disabled
         />
       </a-form-item>
       <a-form-item
@@ -157,7 +196,7 @@ defineExpose({ submit });
       >
         <a-textarea
           v-model:value="form.purpose"
-          :rows="2"
+          :rows="1"
           :placeholder="t('modelConfig.connectModal.purposePlaceholder')"
         />
       </a-form-item>
@@ -169,5 +208,18 @@ defineExpose({ submit });
 .edit-model-form,
 .emf-form {
   width: 100%;
+}
+.emf-endpoint-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.emf-endpoint-row .ant-input {
+  flex: 1;
+  min-width: 0;
+}
+.emf-test-message {
+  margin-top: 4px;
+  color: var(--dm-text-3);
 }
 </style>
