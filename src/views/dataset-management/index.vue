@@ -118,7 +118,8 @@ const columns = computed<DmTableColumn<DatasetDisplayRow>[]>(() => [
   {
     title: t("datasetManagement.columns.samples"),
     dataIndex: "itemCount",
-    align: "right",
+    align: "left",
+    sorter: true,
     key: "itemCount",
     width: 120,
   },

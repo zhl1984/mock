@@ -221,6 +221,10 @@ export interface TaskListQuery {
   status?: TaskWorkStatus;
   /** 按任务类型筛选（前端业务枚举，API 层转换为后端编码）。 */
   taskType?: TaskWorkType;
+  /** 当前业务排序字段，由 API 层转换为后端字段。 */
+  sortField?: string;
+  /** true 为升序，false 为降序。 */
+  ascSort?: boolean;
   /**
    * 是否由后端按当前用户计算并返回操作权限：任务管理入口传 true，
    * 响应携带 permissions；项目管理入口不传，响应不含该字段（前端按状态兜底）。
@@ -332,6 +336,16 @@ export async function getTaskListApi(
   const response = await http.get<ApiResponse<TaskListPageDto>>("/task", {
     params: {
       projectCode: query.projectCode,
+      // 样本总数在业务模型中为 sampleCount，后端字段为 sampleTotal。
+      ...(query.sortField
+        ? {
+            sortField:
+              query.sortField === "sampleCount"
+                ? "sampleTotal"
+                : query.sortField,
+            ascSort: query.ascSort === true,
+          }
+        : {}),
       pageNo: query.pageNo,
       pageSize: query.pageSize,
       // 服务端搜索与筛选：前端业务枚举在此转换为后端协议编码。
@@ -407,7 +421,8 @@ export interface ParticipatingProjectQuery {
   projectTypeCategory?: ProjectTypeCategory | ProjectTypeCategory[];
   pageNo: number;
   pageSize: number;
-  sortField?: "deadline";
+  /** Sort field from the active table column. */
+  sortField?: string;
   ascSort?: boolean;
 }
 /** 任务管理项目列表分页结果；仅保留页面消费的字段，后端回显的 pageNo/pageSize 不外发。 */
