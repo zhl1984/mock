@@ -52,22 +52,22 @@ const sampleScrollArea = ref<HTMLElement | null>(null);
 const loadFailed = ref(false);
 const previewOpen = ref(false);
 const previewIndex = ref(0);
-/** Keep navigation limited to valid images on the currently loaded page. */
-const previewSamples = computed(() =>
-  samples.value.filter((sample) => resolveSampleImageUrl(sample.imagePath)),
-);
-const previewImages = computed(() =>
-  previewSamples.value.map((sample) => {
-    const original = resolveSampleImageUrl(sample.imagePath);
-    return {
+/** Only the clicked sample supplies preview resources; keep an array for future multi-image samples. */
+const previewSample = ref<DatasetSample>();
+const previewImages = computed(() => {
+  const sample = previewSample.value;
+  if (!sample) return [];
+  const original = resolveSampleImageUrl(sample.imagePath);
+  if (!original) return [];
+  return [
+    {
       thumbnail: resolveSampleImageUrl(sample.thumbnailPath) || original,
       src: original,
       original,
       name: sample.name?.trim() || undefined,
-    };
-  }),
-);
-
+    },
+  ];
+});
 /** 数据集切换或页面卸载后，使用请求标识丢弃过期响应。 */
 let sampleRequestId = 0;
 
@@ -223,10 +223,11 @@ function formatSamplePaginationTotal(
 
 /** Open the clicked image inside the current page's full-screen gallery. */
 function handleSampleClick(sample: DatasetSample): void {
-  const index = previewSamples.value.findIndex((item) => item.id === sample.id);
+  const url = resolveSampleImageUrl(sample.imagePath);
   // Empty original URLs cannot be previewed, even when a thumbnail exists.
-  if (index < 0) return;
-  previewIndex.value = index;
+  if (!url) return;
+  previewSample.value = sample;
+  previewIndex.value = 0;
   previewOpen.value = true;
 }
 /** 返回数据集列表页。 */

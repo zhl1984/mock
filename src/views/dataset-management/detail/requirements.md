@@ -106,4 +106,4 @@
 
 ## 全屏图片预览接入
 
-样本卡片点击使用 ImagePreviewOverlay 替换旧弹窗，展示当前页所有具有有效 imagePath 的样本；点击项为初始索引，支持当前页内切换。缩略图使用 thumbnailPath，展示图及原图使用 imagePath。关闭通过 visible 双向绑定。
+样本卡片点击使用 ImagePreviewOverlay 替换旧弹窗，仅展示点击样本自己的图片，仍传入数组，目前数组只包含该样本的一张图片，初始索引为 0；不在不同样本之间切换，后续可扩展为单个样本的多图。缩略图使用 thumbnailPath，展示图及原图使用 imagePath。关闭通过 visible 双向绑定。
