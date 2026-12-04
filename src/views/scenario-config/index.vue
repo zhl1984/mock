@@ -65,7 +65,8 @@ const columns = computed<DmTableColumn<Scenario>[]>(() => [
     dataIndex: key,
     key,
     width: 120,
-    align: "right" as const,
+    align: "left" as const,
+    sorter: true,
   })),
   {
     title: t("scenarioConfig.table.description"),

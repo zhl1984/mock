@@ -233,7 +233,7 @@ const columns = computed<DmTableColumn<ScenarioTask>[]>(() => [
     key: "samples",
     dataIndex: "samples",
     // 样本数是数量，表头和单元格右对齐，便于纵向比较。
-    align: "right",
+    align: "left",
     sorter: true,
     customCell: () => ({ class: "st-samples-cell" }),
     customHeaderCell: () => ({ class: "st-samples-header" }),
