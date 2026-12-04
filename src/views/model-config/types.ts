@@ -17,6 +17,7 @@ export interface ModelRecord {
   endpoint: string;
   key: number;
   labels: ModelLabelRecord[];
+  modelEnabled: boolean | null;
   name: string;
   protocol: string;
   selfIterationEnabled: boolean;

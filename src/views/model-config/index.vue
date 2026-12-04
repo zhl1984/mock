@@ -5,8 +5,10 @@ import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
 import type { ModelRecord } from "@/views/model-config/types";
-import type { DmTableQuery } from "@/components/Table/types";
-import { deleteModelConfigApi, getModelConfigPageApi } from "@/api/model-config";
+import {
+  deleteModelConfigApi,
+  getModelConfigPageApi,
+} from "@/api/model-config";
 import { mapModelRecord } from "./record";
 
 const { t } = useI18n();
@@ -22,7 +24,6 @@ const total = ref(0);
 const searchInput = ref("");
 const keyword = ref("");
 const selectedSelfIterationEnabled = ref<boolean>();
-const accessTimeSortOrder = ref<"ascend" | "descend">();
 
 /** 按当前分页参数加载模型列表，失败时显示空状态。 */
 async function loadModels(): Promise<void> {
@@ -37,12 +38,6 @@ async function loadModels(): Promise<void> {
         : {
             selfIterationEnabled: selectedSelfIterationEnabled.value,
           }),
-      ...(accessTimeSortOrder.value
-        ? {
-            sortField: "createdAt" as const,
-            ascSort: accessTimeSortOrder.value === "ascend",
-          }
-        : {}),
     });
     modelRecords.value = result.list.map(mapModelRecord);
     total.value = result.total;
@@ -130,28 +125,19 @@ async function handleDeleteModel(model: ModelRecord): Promise<void> {
   }
 }
 
-/** 响应模型列表的过滤、排序和分页变化，并按需刷新服务端数据。 */
-function handleTableQuery(query: DmTableQuery): void {
-  const filterValue = Array.isArray(query.filters.selfIterationEnabled)
-    ? query.filters.selfIterationEnabled[0]
-    : query.filters.selfIterationEnabled;
-  // 表格枚举值使用字符串传递，接口参数在页面层还原为布尔值。
-  const nextEnabled =
-    filterValue === "true" ? true : filterValue === "false" ? false : undefined;
-  const nextSortOrder =
-    query.sorter?.field === "updatedAt" ? query.sorter.order : undefined;
-  const filterChanged = nextEnabled !== selectedSelfIterationEnabled.value;
-  const sortChanged = nextSortOrder !== accessTimeSortOrder.value;
-  const nextPage = query.pagination.current ?? 1;
-  const nextPageSize = query.pagination.pageSize ?? pageSize.value;
-  const pageChanged =
-    nextPage !== pageNo.value || nextPageSize !== pageSize.value;
-  selectedSelfIterationEnabled.value = nextEnabled;
-  accessTimeSortOrder.value = nextSortOrder;
-  pageNo.value = filterChanged || sortChanged ? 1 : nextPage;
-  pageSize.value = nextPageSize;
-  // 筛选和排序由服务端作用于完整结果集，条件变化时重新查询第一页。
-  if (filterChanged || sortChanged || pageChanged) void loadModels();
+/** 自迭代筛选作用于服务端完整结果集，切换时回到第一页。 */
+function handleIterationFilter(value: string): void {
+  selectedSelfIterationEnabled.value =
+    value === "all" ? undefined : value === "true";
+  pageNo.value = 1;
+  void loadModels();
+}
+
+/** 保留当前搜索和筛选条件，按所选页码加载列表。 */
+function handlePageChange(page: number, size: number): void {
+  pageNo.value = size === pageSize.value ? page : 1;
+  pageSize.value = size;
+  void loadModels();
 }
 </script>
 
@@ -171,7 +157,8 @@ function handleTableQuery(query: DmTableQuery): void {
         @view="handleViewModel"
         @create="handleCreateModel"
         @delete="handleDeleteModel"
-        @query-change="handleTableQuery"
+        @filter-change="handleIterationFilter"
+        @page-change="handlePageChange"
         @search="handleSearchModel"
         @update:search-value="handleSearchInput"
       />

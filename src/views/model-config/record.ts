@@ -42,6 +42,12 @@ export function mapModelRecord(model: ModelConfigRecord): ModelRecord {
       platformLabelName: label.platformLabelName ?? DEFAULT_EMPTY_TEXT,
     })),
     name: model.modelName,
+    modelEnabled:
+      model.status === "ENABLED"
+        ? true
+        : model.status === "DISABLED"
+          ? false
+          : null,
     protocol:
       model.apiProtocol === "HTTP_JSON" ? "HTTP JSON" : model.apiProtocol,
     selfIterationEnabled: model.selfIterationEnabled,

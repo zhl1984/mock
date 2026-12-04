@@ -1335,6 +1335,9 @@ export default {
         unsupported: "未开启",
       },
       filter: {
+        all: "全部自迭代状态",
+        enabled: "开启",
+        disabled: "关闭",
         supported: "已开启",
         unsupported: "未开启",
       },
@@ -1344,6 +1347,8 @@ export default {
       confidence: "平均置信度",
       accessTime: "接入时间",
       selfIterationStatus: "自迭代状态",
+      modelStatus: "状态",
+      statusUnavailable: "暂不支持修改模型状态",
       description: "描述",
       actions: "操作",
       outputLabels: "模型输出标签",
