@@ -1,4 +1,4 @@
-# 数清标注平台 AI 开发约定
+﻿# 数清标注平台 AI 开发约定
 
 本文件供参与本仓库开发的 AI 编程工具阅读。开始修改前，先阅读本文件和 `README.md`，并遵循以下规则。
 
@@ -43,7 +43,7 @@
 
 - 表格（包括 `appTable`/Table）开发与修改必须先阅读 [`src/components/Table/requirements.md`](./src/components/Table/requirements.md) 和 [`docs/requirements/styles/table-actions.md`](./docs/requirements/styles/table-actions.md)，以其中规范为准。
 - 新增、编辑、查看二级表单页不在正文重复展示页面标题；表单控件使用 `size="middle"`，Textarea 初始 rows 1，页脚操作按钮使用 `size="large"`，最小宽度为 `90px`。
-- 表单弹窗及二级表单页开发与修改必须先阅读 [`docs/requirements/form-modal-guidelines.md`](./docs/requirements/form-modal-guidelines.md)，以其中规范为准。
+- 新增或修改任何表单（包括查询表单、表单弹窗及新增、编辑、查看二级表单页）前，必须先阅读并遵循 [`docs/requirements/form-ui-guidelines.md`](./docs/requirements/form-ui-guidelines.md)，按其中对应场景的布局、字体、颜色、尺寸、状态和验收规则开发；必填 `*` 标识统一放在 Label 文字左侧，并与实际校验规则保持一致。通用表单 UI 规则仅在该文件统一维护。
 
 ## 需求文档前置
 
