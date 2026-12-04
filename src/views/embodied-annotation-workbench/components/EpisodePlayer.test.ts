@@ -428,7 +428,6 @@ async function mountTimeline(
   const unit = ref<"seconds" | "frames">("frames");
   const locked = ref(false);
   const onSelect = vi.fn();
-  const onBoundary = vi.fn();
   const onTarget = vi.fn();
   const container = mountHarness(() =>
     h("div", [
@@ -445,7 +444,6 @@ async function mountTimeline(
         locked: locked.value,
         unit: unit.value,
         onSelect,
-        onBoundary,
         onTarget,
         onSeek: (ms: number) => {
           currentMs.value = ms;
@@ -471,7 +469,7 @@ async function mountTimeline(
     ]),
   );
   await nextTick();
-  return { container, currentMs, unit, locked, onSelect, onBoundary, onTarget };
+  return { container, currentMs, unit, locked, onSelect, onTarget };
 }
 
 describe("同步时间轴公开交互", () => {
@@ -580,10 +578,13 @@ describe("同步时间轴公开交互", () => {
       await nextTick();
     }
     expect(currentMs.value).toBeCloseTo(33.3333333);
+    expect(head.getAttribute("aria-valuetext")).toBe("1f · 00:00.033");
     head.dispatchEvent(
       new KeyboardEvent("keydown", { key: "End", bubbles: true }),
     );
     expect(currentMs.value).toBe(8986);
+    await nextTick();
+    expect(head.getAttribute("aria-valuetext")).toBe("269f · 00:08.986");
     expect(global).not.toHaveBeenCalled();
     window.removeEventListener("keydown", global);
   });
@@ -688,18 +689,12 @@ describe("同步时间轴公开交互", () => {
     expect(currentMs.value).toBe(2000);
   });
 
-  it("帧模式能缩至 50%，秒模式最小 100%；边界事件受锁定保护", async () => {
-    const { container, locked, onBoundary } = await mountTimeline();
+  it("帧模式能缩至 50%，秒模式最小 100%", async () => {
+    const { container } = await mountTimeline();
     await click(container, "缩小时间轴");
     await click(container, "缩小时间轴");
     expect(container.querySelector("output")?.textContent).toBe("50%");
     await click(container, "秒级");
     expect(container.querySelector("output")?.textContent).toBe("100%");
-    await click(container, "设为起点");
-    expect(onBoundary).toHaveBeenCalledWith("startMs");
-    locked.value = true;
-    await nextTick();
-    await click(container, "设为终点");
-    expect(onBoundary).toHaveBeenCalledOnce();
   });
 });

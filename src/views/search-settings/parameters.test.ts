@@ -11,7 +11,7 @@ const settings = {
 };
 const draft = {
   threshold: 0.7,
-  historyDays: 60,
+  historyDays: 30,
   suppress: true,
   rerankThreshold: 0.8,
   rerankLimit: 20 as const,
@@ -20,7 +20,7 @@ const draft = {
 it("applies valid parameters and rejects empty or out of range enabled parameters", () => {
   expect(applySearchParameters(settings, draft)).toMatchObject({
     threshold: 0.7,
-    historyDays: 60,
+    historyDays: 30,
     suppress: true,
     rerankLimit: 20,
     reranker: { threshold: 0.8 },
@@ -31,6 +31,22 @@ it("applies valid parameters and rejects empty or out of range enabled parameter
   expect(
     applySearchParameters(settings, { ...draft, rerankThreshold: null }),
   ).toBeNull();
+});
+
+it.each([0, 31, 1.5])("拒绝保存非法历史保留期 %s", (historyDays) => {
+  expect(applySearchParameters(settings, { ...draft, historyDays })).toBeNull();
+});
+
+it("重排相关度支持 1.00，拒绝超出范围并按两位小数保存", () => {
+  expect(
+    applySearchParameters(settings, { ...draft, rerankThreshold: 1 }),
+  ).toMatchObject({ reranker: { threshold: 1 } });
+  expect(
+    applySearchParameters(settings, { ...draft, rerankThreshold: 1.01 }),
+  ).toBeNull();
+  expect(
+    applySearchParameters(settings, { ...draft, rerankThreshold: 0.567 }),
+  ).toMatchObject({ reranker: { threshold: 0.57 } });
 });
 
 it("preserves disabled values and ignores stale invalid drafts for those models", () => {

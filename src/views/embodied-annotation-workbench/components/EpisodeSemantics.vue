@@ -10,6 +10,7 @@ import type {
   WorkbenchTemplate,
 } from "@/api/embodied-annotation-workbench/template";
 import TemplateAttributes from "./TemplateAttributes.vue";
+import CustomAttributesEditor from "./CustomAttributesEditor.vue";
 
 /**
  * 左侧与兼容编辑器共用整段表单，数据始终由父层草稿拥有。
@@ -141,10 +142,16 @@ function fieldError(field: string): string | undefined {
     ? scopedIssues.value.find((issue) => issue.field === field)?.message
     : undefined;
 }
+/** 更新整段 Episode 级别的自由扩展自定义属性。 */
+function handleCustomAttributes(
+  value: Record<string, string> | undefined,
+): void {
+  if (!props.locked) emit("episode", { customAttributes: value });
+}
 </script>
 
 <template>
-  <div class="episode-semantics font-base">
+  <div class="episode-semantics font-sm">
     <a-form layout="vertical" class="es-form">
       <template v-if="isOpenVocabulary">
         <a-form-item :label="t(`${prefix}.environment`)">
@@ -226,9 +233,16 @@ function fieldError(field: string): string | undefined {
           @invalid-draft="group.invalidDraft"
         />
       </section>
-      <p v-if="!template" class="es-muted m-0">
+      <p v-if="!template" class="es-muted m-0 font-xs">
         {{ t(`${prefix}.templateUnavailable`) }}
       </p>
+      <CustomAttributesEditor
+        class="m-t-8 m-b-16"
+        scope="episode"
+        :model-value="episode.customAttributes"
+        :locked="locked"
+        @update:model-value="handleCustomAttributes"
+      />
     </a-form>
   </div>
 </template>

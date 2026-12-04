@@ -36,6 +36,14 @@ const props = defineProps<{
   seeded: boolean;
 }>();
 const { tr } = useText();
+// 这三个标签使用简短占位文案，搜索范围由资源列表保持原有规则。
+const searchPlaceholder = computed(() =>
+  tr(
+    ["assets", "projects", "tasks"].includes(props.module)
+      ? "searchByName"
+      : "search",
+  ),
+);
 const route = useRoute(),
   router = useRouter();
 const formOpen = ref(false),
@@ -256,8 +264,8 @@ watch(
           <a-space :size="8" wrap>
             <a-input
               v-model:value="query"
-              :placeholder="tr('search')"
-              :aria-label="tr('search')"
+              :placeholder="searchPlaceholder"
+              :aria-label="searchPlaceholder"
               class="management-list-search wrp-search"
               size="large"
               allow-clear
@@ -328,7 +336,7 @@ watch(
                 v-model:value="query"
                 class="management-list-search wrp-search"
                 size="large"
-                :placeholder="tr('search')"
+                :placeholder="searchPlaceholder"
                 allow-clear
                 ><template #prefix><SearchOutlined /></template
               ></a-input>

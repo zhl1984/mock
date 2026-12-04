@@ -90,13 +90,14 @@ function handleTab(value: "annotations" | "sample" | "issues") {
         }}</a-button>
       </div>
     </section>
-    <div class="ws-tabs items-center gap-16 pd-x-16" role="tablist">
+    <div class="ws-tabs items-center gap-16 pd-x-16 font-md" role="tablist">
       <button
         role="tab"
         :aria-selected="tab === 'annotations'"
         @click="handleTab('annotations')"
       >
-        {{ t(prefix + "segmentTab") }} <span>{{ episode.actions.length }}</span>
+        {{ t(prefix + "segmentTab") }}
+        <span class="font-xs">{{ episode.actions.length }}</span>
       </button>
       <button
         role="tab"
@@ -111,7 +112,8 @@ function handleTab(value: "annotations" | "sample" | "issues") {
         :aria-selected="tab === 'issues'"
         @click="handleTab('issues')"
       >
-        {{ t(prefix + "issuesTab") }} <span>{{ errorCount }}</span>
+        {{ t(prefix + "issuesTab") }}
+        <span class="font-xs">{{ errorCount }}</span>
       </button>
     </div>
     <div class="ws-results flex-1 pd-8">
@@ -120,7 +122,7 @@ function handleTab(value: "annotations" | "sample" | "issues") {
       </div>
       <template v-else-if="tab === 'issues'">
         <div class="pd-8">
-          <strong class="font-lg">{{
+          <strong class="font-base">{{
             t(prefix + "pendingCount", { count: errorCount })
           }}</strong>
           <p class="font-xs ws-muted m-t-6">
@@ -141,7 +143,7 @@ function handleTab(value: "annotations" | "sample" | "issues") {
             >{{
               t(prefix + (issue.level === "error" ? "blocking" : "warning"))
             }}</span
-          ><strong class="m-t-6 font-base">{{ issue.message }}</strong>
+          ><strong class="m-t-6 font-sm">{{ issue.message }}</strong>
         </button>
         <p v-if="!issues.length" class="pd-12 ws-completed">
           {{ t(prefix + "passed") }}
@@ -167,7 +169,7 @@ function handleTab(value: "annotations" | "sample" | "issues") {
       </template>
       <template v-else>
         <div class="flex-between pd-x-8 pd-y-6 ws-muted font-xs">
-          <span>{{ t(prefix + "segmentTab") }}</span>
+          <span class="font-base">{{ t(prefix + "segmentTab") }}</span>
           <a-button
             v-if="isOpenVocabulary && hasSkipped"
             type="link"
@@ -200,19 +202,19 @@ function handleTab(value: "annotations" | "sample" | "issues") {
                 <a-tag
                   v-if="row.isAi"
                   color="processing"
-                  class="ws-inline-tag m-0 font-xxs"
+                  class="ws-inline-tag m-0 font-xs"
                   >{{ t(prefix + "aiBadge") }}</a-tag
                 ><a-tag
                   v-else-if="row.isFailed"
                   color="error"
-                  class="ws-inline-tag m-0 font-xxs"
+                  class="ws-inline-tag m-0 font-xs"
                   >{{ t(prefix + "failedBadge") }}</a-tag
                 ><a-tag
                   v-else-if="row.isSkip"
-                  class="ws-inline-tag m-0 font-xxs"
+                  class="ws-inline-tag m-0 font-xs"
                   >{{ t(prefix + "skipBadge") }}</a-tag
                 ></strong
-              ><span class="font-xxs ws-muted"
+              ><span class="font-xs ws-muted"
                 >{{ (row.startMs / 1000).toFixed(3) }} –
                 {{ (row.endMs / 1000).toFixed(3) }} s</span
               ></span
@@ -288,9 +290,6 @@ function handleTab(value: "annotations" | "sample" | "issues") {
   bottom: -1px;
   height: 2px;
   background: var(--dm-primary);
-}
-.ws-tabs span {
-  font-size: 0.12rem;
 }
 .ws-results {
   overflow: auto;

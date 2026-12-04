@@ -9,7 +9,7 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   CommentOutlined,
-  DownloadOutlined,
+  SendOutlined,
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
 import { formatWorkbenchElapsedTime } from "@/views/image-annotation-workbench/time";
@@ -85,7 +85,6 @@ const {
   handleLocate,
   handleConfirm,
   handleSave,
-  handleExport,
   handleCheck,
   handleSubmit,
   handleSample,
@@ -167,11 +166,13 @@ const toolbarPaths = {
   undo: "M9 5 4 10l5 5M4 10h9a6 6 0 0 1 0 12",
   redo: "m15 5 5 5-5 5m5-5h-9a6 6 0 0 0 0 12",
   save: "M5 3h12l4 4v14H3V3h2m2 0v6h10V3M7 21v-8h10v8",
-  submit: "M7 17 17 7M7 7h10v10",
   help: "M9.2 8.5a3 3 0 1 1 5 2.2c-1.5 1-2.2 1.3-2.2 3M12 17h.01",
   theme:
     "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
 };
+const submitText = computed(() =>
+  t(locked.value ? "embodiedWorkbench.submitted" : "embodiedWorkbench.submit"),
+);
 const workspace = ref<HTMLElement | null>(null);
 const center = ref<HTMLElement | null>(null);
 const centerWidth = ref<number>();
@@ -252,18 +253,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="embodied-annotation-workbench font-base flex-column">
+  <main class="embodied-annotation-workbench font-sm flex-column">
     <template v-if="episode && !loadError">
       <header class="ew-toolbar items-center gap-8 pd-x-16">
         <div class="ew-episode flex-1 items-center gap-12">
-          <strong>{{ episode.id }}</strong>
+          <strong class="font-md">{{ episode.id }}</strong>
           <span
-            class="ew-mode items-center gap-6 font-sm"
+            class="ew-mode items-center gap-6 font-xs"
             :class="{ 'ew-mode--review': isReviewMode }"
             ><i />{{ modeText }}</span
           >
           <time
-            class="ew-elapsed font-base"
+            class="ew-elapsed font-xs"
             :aria-label="t(prefix + 'review.elapsed')"
             >{{ elapsedText }}</time
           >
@@ -333,34 +334,16 @@ onBeforeUnmount(() => {
               >
                 <path :d="toolbarPaths.save" /></svg></template></a-button
         ></a-tooltip>
-        <a-tooltip
+        <a-button
           v-if="!isReviewMode"
-          :title="
-            t(
-              locked
-                ? 'embodiedWorkbench.submitted'
-                : 'embodiedWorkbench.submit',
-            )
-          "
-          ><a-button
-            type="primary"
-            :disabled="locked || !template"
-            :aria-label="
-              t(
-                locked
-                  ? 'embodiedWorkbench.submitted'
-                  : 'embodiedWorkbench.submit',
-              )
-            "
-            @click="handleCheck"
-            ><template #icon
-              ><svg
-                class="ew-toolbar-icon"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path :d="toolbarPaths.submit" /></svg></template></a-button
-        ></a-tooltip>
+          type="primary"
+          :disabled="locked || !template"
+          :aria-label="submitText"
+          @click="handleCheck"
+        >
+          <template #icon><SendOutlined aria-hidden="true" /></template>
+          {{ submitText }}
+        </a-button>
         <template v-else>
           <a-tooltip :title="t(prefix + 'review.reject')"
             ><a-button
@@ -377,14 +360,6 @@ onBeforeUnmount(() => {
               ><template #icon><CheckCircleOutlined /></template></a-button
           ></a-tooltip>
         </template>
-        <a-tooltip :title="t(prefix + 'exportStandard')">
-          <a-button
-            :aria-label="t(prefix + 'exportStandard')"
-            @click="handleExport"
-          >
-            <template #icon><DownloadOutlined /></template>
-          </a-button>
-        </a-tooltip>
         <div class="ew-settings items-center gap-8 pd-l-12 m-l-4">
           <a-tooltip :title="t(prefix + 'shortcuts')">
             <a-button
@@ -591,7 +566,6 @@ onBeforeUnmount(() => {
           @unit="handleUnit"
           @add="handleAdd()"
           @split="handleSplit"
-          @boundary="handleBoundary"
           @target="handleTargetSelect"
           @update="handleTimelineUpdate"
           @fill-gap="handleFillGap"
@@ -809,6 +783,18 @@ onBeforeUnmount(() => {
 }
 .ew-settings {
   border-left: 1px solid var(--dm-border-2);
+}
+/* 表单和播放器使用同一正文字号，不改变控件高度及图标尺寸。 */
+.embodied-annotation-workbench :deep(.ant-input),
+.embodied-annotation-workbench :deep(.ant-input-number-input),
+.embodied-annotation-workbench :deep(.ant-select-selector),
+.embodied-annotation-workbench :deep(.ant-form-item-label > label),
+.embodied-annotation-workbench :deep(.ant-checkbox-wrapper),
+.embodied-annotation-workbench :deep(.ant-radio-wrapper) {
+  font-size: 0.13rem;
+}
+.embodied-annotation-workbench :deep(.ant-form-item-explain) {
+  font-size: 0.12rem;
 }
 .ew-workspace {
   display: grid;

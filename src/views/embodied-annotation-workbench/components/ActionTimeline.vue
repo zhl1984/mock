@@ -11,8 +11,6 @@ import { useI18n } from "vue-i18n";
 import {
   ClockCircleOutlined,
   TableOutlined,
-  VerticalRightOutlined,
-  VerticalLeftOutlined,
   LeftOutlined,
   MinusOutlined,
   PlusOutlined,
@@ -61,7 +59,6 @@ const emit = defineEmits<{
   unit: [value: "seconds" | "frames"];
   add: [];
   split: [];
-  boundary: [field: "startMs" | "endMs"];
   target: [id: string];
   update: [id: string, patch: Partial<ActionSegment>];
   fillGap: [gap: TimelineGap];
@@ -74,6 +71,7 @@ const { t } = useI18n();
 const key = "embodiedWorkbench.nextUi.timeline.";
 const scroll = ref<HTMLElement | null>(null);
 const viewportWidth = ref(650);
+const scrollLeft = ref(0);
 const zoom = ref(100);
 const panning = ref(false);
 const scrubbing = ref(false);
@@ -192,10 +190,21 @@ const emptyCaption = computed(() =>
   t(`${key}${current.value ? "emptyTargets" : "selectAction"}`),
 );
 const playheadStyle = computed(() => positionStyle(props.currentMs));
+const playheadCaption = computed(
+  () =>
+    `${t(`${key}frameTick`, { value: currentFrame.value })} · ${formatTime(props.currentMs)}`,
+);
+// 为播放头标记和完整读数在当前可视区内预留空间。
+const playheadOnLeft = computed(() => {
+  const visibleEnd = scrollLeft.value + viewportWidth.value - labelWidth;
+  const ratio = Math.max(0, Math.min(1, props.currentMs / axisDuration.value));
+  const position = ratio * axisWidth.value;
+  return visibleEnd - position < 126;
+});
 const ticks = computed(() => {
   const end = frameMode.value ? lastFrame.value : props.durationMs;
   const fps = Math.max(1, Math.round(props.fps));
-  const step = frameMode.value ? Math.max(1, Math.round(fps / 5)) : 2000;
+  const step = frameMode.value ? Math.max(1, Math.round(fps / 5)) : 1000;
   const values = Array.from(
     { length: Math.ceil(end / step) },
     (_, index) => index * step,
@@ -239,7 +248,6 @@ const segments = computed(() =>
         "at-segment",
         {
           "at-segment--selected": action.id === props.actionId,
-          "at-segment--confirmed": action.status === "已完成",
           "at-segment--ai": action.source === "ai",
           "at-segment--failed": action.qualityStatus === "failed",
           "at-segment--skip":
@@ -464,13 +472,6 @@ function handleFrame(direction: number) {
   );
 }
 /**
- * field 仅表示设定起点或终点，当前时间和单位的规则由父级统一处理。
- * 无当前动作或提交锁定时不发送修改，浏览操作仍保持可用。
- */
-function handleBoundary(field: "startMs" | "endMs") {
-  if (!editDisabled.value) emit("boundary", field);
-}
-/**
  * 只请求创建下一片段；ID、结束后 1ms 和冲突检查由草稿模型负责。
  * 锁定后保留浏览与缩放，但不能从工具栏入口创建标注。
  */
@@ -688,7 +689,7 @@ function handlePointerDown(event: PointerEvent) {
     }
   }
   if (target instanceof Element && target.closest(".at-playhead")) {
-    const track = target.closest<HTMLElement>("[data-seek-track]");
+    const track = target.closest<HTMLElement>("[data-seek-track], .at-ruler");
     if (!track || !scroll.value) return;
     event.preventDefault();
     event.stopPropagation();
@@ -778,6 +779,11 @@ function handleKeyboard(event: KeyboardEvent) {
 /** 测量真实滚动宽度，使秒级 100% 正好填满可用区域。 */
 function measureViewport() {
   if (scroll.value?.clientWidth) viewportWidth.value = scroll.value.clientWidth;
+  handleScroll();
+}
+/** 横移后用可视区右边界确定播放头标签的展开方向。 */
+function handleScroll() {
+  scrollLeft.value = scroll.value?.scrollLeft ?? 0;
 }
 // 样本切换不沿用上一份图集错误状态，缺少图集时仍保留逐帧定位。
 watch(thumbnailsSource, () => {
@@ -908,22 +914,6 @@ onBeforeUnmount(() => {
               ><template #icon><StepForwardOutlined /></template
             ></a-button>
           </a-tooltip>
-          <a-tooltip :title="t(`${key}setStart`)">
-            <a-button
-              :disabled="editDisabled"
-              :aria-label="t(`${key}setStart`)"
-              @click="handleBoundary('startMs')"
-              ><template #icon><VerticalRightOutlined /></template
-            ></a-button>
-          </a-tooltip>
-          <a-tooltip :title="t(`${key}setEnd`)">
-            <a-button
-              :disabled="editDisabled"
-              :aria-label="t(`${key}setEnd`)"
-              @click="handleBoundary('endMs')"
-              ><template #icon><VerticalLeftOutlined /></template
-            ></a-button>
-          </a-tooltip>
           <a-tooltip :title="t(`${key}split`)">
             <a-button
               :disabled="editDisabled"
@@ -977,6 +967,7 @@ onBeforeUnmount(() => {
       tabindex="0"
       role="region"
       :aria-label="t(`${key}scroll`)"
+      @scroll.passive="handleScroll"
       @keydown="handleKeyboard"
       @pointerdown.capture="handlePointerDown"
       @pointermove="handlePointerMove"
@@ -994,10 +985,21 @@ onBeforeUnmount(() => {
               :style="tick.style"
               >{{ tick.label }}</span
             >
+            <div
+              class="at-playhead at-playhead--ruler"
+              :style="playheadStyle"
+              aria-hidden="true"
+            >
+              <span
+                class="at-playhead-caption"
+                :class="{ 'at-playhead-caption--left': playheadOnLeft }"
+                >{{ playheadCaption }}</span
+              >
+            </div>
           </div>
         </div>
         <div v-if="hasGripper" class="at-row at-row--gripper">
-          <div class="at-label font-xs" :title="t(`${key}gripperTrack`)">
+          <div class="at-label font-sm" :title="t(`${key}gripperTrack`)">
             <span>{{ t(`${key}gripperTrack`) }}</span>
             <span
               v-if="currentGripperReading"
@@ -1044,8 +1046,9 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div :class="actionRowClass">
-          <div class="at-label font-xs">
-            {{ t(`${key}actions`) }}<span>{{ actions.length }}</span>
+          <div class="at-label font-sm">
+            {{ t(`${key}actions`)
+            }}<span class="font-xs">{{ actions.length }}</span>
           </div>
           <div class="at-track" data-seek-track>
             <div
@@ -1141,13 +1144,13 @@ onBeforeUnmount(() => {
               :aria-valuemin="0"
               :aria-valuemax="durationMs"
               :aria-valuenow="currentMs"
-              :aria-valuetext="formatTime(currentMs)"
+              :aria-valuetext="playheadCaption"
               @keydown="handlePlayheadKeyboard"
             />
           </div>
         </div>
         <div v-for="row in targetRows" :key="row.id" class="at-row">
-          <div class="at-label font-xs" :title="row.title">{{ row.title }}</div>
+          <div class="at-label font-sm" :title="row.title">{{ row.title }}</div>
           <div class="at-track" data-seek-track>
             <button
               v-for="marker in row.markers"
@@ -1166,7 +1169,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div v-if="!targetRows.length" class="at-row">
-          <div class="at-label font-xs">{{ t(`${key}objects`) }}</div>
+          <div class="at-label font-sm">{{ t(`${key}objects`) }}</div>
           <div class="at-track" data-seek-track>
             <span class="at-empty font-xs">{{ emptyCaption }}</span
             ><i class="at-playhead" :style="playheadStyle" />
@@ -1238,7 +1241,7 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--dm-border-2);
 }
 .at-row--ruler {
-  min-height: 34px;
+  min-height: 50px;
 }
 .at-row--filmstrip {
   min-height: 72px;
@@ -1266,7 +1269,7 @@ onBeforeUnmount(() => {
 }
 .at-tick {
   position: absolute;
-  top: 8px;
+  top: 24px;
   transform: translateX(-50%);
   white-space: nowrap;
 }
@@ -1368,6 +1371,7 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 .at-row--filmstrip .at-cell--selected {
+  background: rgb(22 119 255 / 18%);
   box-shadow: inset 0 3px 0 var(--dm-primary);
 }
 .at-row--filmstrip .at-cell--conflict {
@@ -1387,20 +1391,15 @@ onBeforeUnmount(() => {
   height: 32px;
   min-width: 1px;
   padding-inline: 6px;
-  border: 1px solid var(--dm-primary-border);
+  border: 1px solid var(--dm-border-2);
   border-radius: 4px;
-  background: var(--dm-primary-bg);
-  color: var(--dm-primary);
+  background: var(--dm-fill-3);
+  color: var(--dm-text-2);
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-}
-.at-segment--confirmed {
-  background: var(--dm-fill-3);
-  border-color: var(--dm-border-2);
-  color: var(--dm-text-2);
 }
 .at-segment--selected {
   border: 2px solid var(--dm-primary);
@@ -1412,13 +1411,12 @@ onBeforeUnmount(() => {
   border-style: dashed;
 }
 .at-segment--failed {
-  border-color: var(--dm-error);
-  background: var(--dm-error-bg);
-  color: var(--dm-error);
+  box-shadow: inset 0 -2px 0 var(--dm-error);
 }
 .at-segment--skip {
   border-style: dotted;
-  opacity: 0.65;
+}
+.at-segment--skip:not(.at-segment--selected) {
   color: var(--dm-text-3);
 }
 .at-segment-text {
@@ -1496,15 +1494,16 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: #13c2c2;
 }
-/* 稀疏关键帧采用菱形，不能误读成连续对象跟踪条。 */
+/* 稀疏关键帧和图例共用圆形，不表示连续跟踪。 */
 .at-keyframe {
   position: absolute;
   top: 18px;
   width: 12px;
   height: 12px;
   padding: 0;
-  transform: translateX(-50%) rotate(45deg);
+  transform: translateX(-50%);
   border: 1px solid var(--dm-bg-container);
+  border-radius: 50%;
   background: var(--dm-success);
   cursor: pointer;
   z-index: 2;
@@ -1529,6 +1528,35 @@ onBeforeUnmount(() => {
   width: 2px;
   transform: translateX(-50%);
   background: var(--dm-primary);
+}
+.at-playhead--ruler::before {
+  top: 10px;
+}
+.at-playhead--ruler::after {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top-color: var(--dm-primary);
+  content: "";
+}
+.at-playhead-caption {
+  position: absolute;
+  top: 2px;
+  left: 100%;
+  padding-inline: 5px;
+  line-height: 18px;
+  border-radius: 3px;
+  background: var(--dm-primary);
+  color: var(--dm-text-bg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.at-playhead-caption--left {
+  right: 100%;
+  left: auto;
 }
 .at-playhead:focus-visible {
   outline: 1px solid var(--dm-primary);

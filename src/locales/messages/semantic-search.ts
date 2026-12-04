@@ -61,7 +61,7 @@ export default {
   searchConfiguration: "检索配置",
   vectorSearch: "向量检索",
   searchConfigurationInvalid:
-    "相似度和相关度须在 0 到 1 之间，历史保留期须为 1 到 3650 天的整数",
+    "相似度和相关度须在 0 到 1 之间，历史保留期须为 1 到 30 天的整数",
   scenePromptSaveFailed: "场景已保存，提示词保存失败，请重试",
   scenePromptLabel: "提示词",
   scenePromptLink: "关联提示词",

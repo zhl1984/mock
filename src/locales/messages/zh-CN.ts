@@ -1559,7 +1559,7 @@ export default {
       searchPlaceholder: "搜索模型名称",
       iterationFilterPlaceholder: "自迭代状态",
       iterationOptions: {
-        all: "全部自迭代状态",
+        all: "SALT状态",
         enabled: "开启",
         disabled: "关闭",
       },
@@ -1571,7 +1571,7 @@ export default {
       updatedAt: "2026-07-30 18:32",
       currentVersion: "当前版本",
       accessTime: "接入时间",
-      selfIterationStatus: "自迭代状态",
+      selfIterationStatus: "SALT自主学习",
       serviceState: "状态",
       actions: "操作",
       outputLabels: "模型输出标签",

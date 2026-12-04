@@ -1,5 +1,7 @@
 import type { SearchSettings } from "@/api/semantic-search";
 
+export const MAX_HISTORY_DAYS = 30;
+
 export interface SearchParameters {
   threshold: number | null;
   historyDays: number | null;
@@ -23,7 +25,7 @@ export function applySearchParameters(
       historyDays === null ||
       !Number.isSafeInteger(historyDays) ||
       historyDays < 1 ||
-      historyDays > 3650
+      historyDays > MAX_HISTORY_DAYS
     )
       return null;
     next.threshold = threshold;
@@ -32,7 +34,12 @@ export function applySearchParameters(
   }
   if (settings.reranker?.enabled) {
     if (!validScore(draft.rerankThreshold)) return null;
-    next.reranker = { ...settings.reranker, threshold: draft.rerankThreshold };
+    // Keep the saved score at the same precision as the form.
+    next.reranker = {
+      ...settings.reranker,
+      threshold:
+        Math.round((draft.rerankThreshold + Number.EPSILON) * 100) / 100,
+    };
     next.rerankLimit = draft.rerankLimit;
   }
   return next;

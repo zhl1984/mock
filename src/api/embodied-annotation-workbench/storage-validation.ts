@@ -35,6 +35,13 @@ function option(value: unknown, options: readonly string[]): boolean {
 function attributes(value: unknown): boolean {
   return record(value) && Object.values(value).every(isAttributeValue);
 }
+/** 自定义扩展属性仅接受字符串键值对，防止非法类型写入草稿快照。 */
+function customAttributes(value: unknown): boolean {
+  return (
+    record(value) &&
+    Object.values(value).every((item) => typeof item === "string")
+  );
+}
 /** 迁移新增的定位字段保持可选，但存在时必须是可用的字符串。 */
 function optionalStrings(
   value: Record<string, unknown>,
@@ -102,6 +109,8 @@ function action(value: unknown): boolean {
       option(value.qualityStatus, ["valid", "failed", "skip"])) &&
     (value.source === undefined || option(value.source, ["manual", "ai"])) &&
     (value.attributes === undefined || attributes(value.attributes)) &&
+    (value.customAttributes === undefined ||
+      customAttributes(value.customAttributes)) &&
     numbers(value, ["startMs", "endMs"]) &&
     option(value.actor, actorOptions) &&
     option(value.phase, phaseOptions) &&
@@ -162,6 +171,8 @@ function target(value: unknown): boolean {
       option(value.roleKind, ["effector", "object"])) &&
     (value.source === undefined || option(value.source, ["manual", "ai"])) &&
     (value.attributes === undefined || attributes(value.attributes)) &&
+    (value.customAttributes === undefined ||
+      customAttributes(value.customAttributes)) &&
     option(value.state, targetStateOptions) &&
     numbers(value, ["occlusion"]) &&
     typeof value.truncated === "boolean" &&
@@ -209,6 +220,8 @@ export function isEpisodeSnapshot(value: unknown): value is EpisodeSnapshot {
     (episode.globalAttributes === undefined ||
       (record(episode.globalAttributes) &&
         Object.values(episode.globalAttributes).every(attributes))) &&
+    (episode.customAttributes === undefined ||
+      customAttributes(episode.customAttributes)) &&
     option(episode.saveState, [
       "已保存",
       "正在保存",

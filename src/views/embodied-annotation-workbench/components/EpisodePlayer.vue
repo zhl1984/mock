@@ -458,6 +458,10 @@ function handleSpeed(value: unknown) {
     if (element) element.playbackRate = value;
   }
 }
+/** 全屏时弹层必须留在视频窗口内，普通模式沿用页面弹层。 */
+function getSpeedPopupContainer() {
+  return fullscreen.value && visual.value ? visual.value : document.body;
+}
 /** 循环状态属于播放器，不修改动作数据或撤销历史。 */
 function handleLoop() {
   loop.value = !loop.value;
@@ -661,11 +665,11 @@ onBeforeUnmount(() => {
     >
       <div ref="visual" class="ep-visual">
         <div class="ep-heading items-center gap-12 font-xs">
-          <strong>{{ headingLabel }}</strong>
+          <strong class="font-base">{{ headingLabel }}</strong>
           <a-tag
             v-if="hasMultiview || openVocabulary"
             color="processing"
-            class="m-0 font-xxs"
+            class="m-0 font-xs"
           >
             {{ t(`${key}mainViewTag`) }}
           </a-tag>
@@ -828,6 +832,10 @@ onBeforeUnmount(() => {
               <a-select
                 :value="speed"
                 :options="speeds"
+                :show-arrow="false"
+                :get-popup-container="getSpeedPopupContainer"
+                placement="topRight"
+                popup-class-name="embodied-episode-speed-popup"
                 class="ep-speed"
                 :aria-label="t(`${key}speed`)"
                 @change="handleSpeed"
@@ -867,7 +875,7 @@ onBeforeUnmount(() => {
               muted
               playsinline
             />
-            <span class="ep-subview-caption font-xxs">{{ camera.label }}</span>
+            <span class="ep-subview-caption font-sm">{{ camera.label }}</span>
           </button>
         </template>
         <template v-else>
@@ -876,8 +884,8 @@ onBeforeUnmount(() => {
             :key="slot.id"
             class="ep-subview-card ep-subview-card--empty flex-column"
           >
-            <span class="ep-subview-caption font-xxs">{{ slot.label }}</span>
-            <span class="ep-subview-empty font-xxs">{{
+            <span class="ep-subview-caption font-sm">{{ slot.label }}</span>
+            <span class="ep-subview-empty font-xs">{{
               t(`${key}emptySideHint`)
             }}</span>
           </div>
@@ -954,6 +962,8 @@ onBeforeUnmount(() => {
 }
 /* 三个图像层共用同一绝对坐标系，避免容器比例变化带来框偏移。 */
 .ep-visual {
+  --ep-control-bg: rgb(0 0 0 / 60%);
+  --ep-control-active-bg: rgb(0 0 0 / 82%);
   position: relative;
   flex: 0 0 auto;
   width: 100%;
@@ -1118,7 +1128,7 @@ onBeforeUnmount(() => {
   height: 32px;
   padding: 0;
   color: #fff;
-  background: transparent;
+  background: var(--ep-control-bg);
   border-color: transparent;
   box-shadow: none;
   display: inline-flex;
@@ -1134,7 +1144,11 @@ onBeforeUnmount(() => {
 .ep-controls :deep(.ant-btn:focus-visible:not(:disabled)),
 .ep-quick-actions :deep(.ant-btn:hover:not(:disabled)),
 .ep-quick-actions :deep(.ant-btn:focus-visible:not(:disabled)) {
-  background: rgb(255 255 255 / 18%);
+  background: var(--ep-control-active-bg);
+}
+.ep-controls :deep(.ant-btn[aria-pressed="true"]),
+.ep-quick-actions :deep(.ant-btn[aria-pressed="true"]) {
+  border-color: rgb(255 255 255 / 45%);
 }
 .ep-controls :deep(.ant-btn:disabled),
 .ep-quick-actions :deep(.ant-btn:disabled) {
@@ -1153,18 +1167,53 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 2px #fff;
 }
 .ep-speed {
-  min-width: 84px;
-  width: 84px;
-  flex: 0 0 84px;
+  width: 56px;
+  flex: 0 0 56px;
+  text-align: center;
 }
 .ep-speed :deep(.ant-select-selector) {
-  background: transparent;
+  background: var(--ep-control-bg);
   color: #fff;
   border-color: transparent;
   box-shadow: none;
+  padding-inline: 4px;
 }
-.ep-speed :deep(.ant-select-arrow) {
+/* Ant Select adds a border on hover and a shadow when the trigger gains focus. */
+.ep-controls .ep-options .ep-speed.ant-select:hover :deep(.ant-select-selector),
+.ep-controls
+  .ep-options
+  .ep-speed.ant-select-focused
+  :deep(.ant-select-selector),
+.ep-controls .ep-options .ep-speed.ant-select-open :deep(.ant-select-selector) {
+  background: var(--ep-control-active-bg);
+  border-color: transparent;
+  box-shadow: none;
+}
+.ep-speed:has(:focus-visible) :deep(.ant-select-selector) {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.ep-speed.ant-select-open :deep(.ant-select-selection-item) {
+  color: inherit;
+}
+:global(.embodied-episode-speed-popup.ant-select-dropdown) {
+  background: rgb(0 0 0 / 82%);
+  text-shadow: none;
+}
+:global(.embodied-episode-speed-popup .ant-select-item-option) {
   color: #fff;
+  padding-inline: 4px;
+  text-align: center;
+}
+:global(.embodied-episode-speed-popup .ant-select-item-option-active) {
+  background: rgb(255 255 255 / 15%);
+}
+:global(
+  .embodied-episode-speed-popup.ant-select-dropdown
+    .ant-select-item-option-selected:not(.ant-select-item-option-disabled)
+) {
+  color: var(--dm-link-hover);
+  background: transparent;
 }
 /* 窄视频把居中播放键单独成行，时间、倍速和辅助按钮不互相遮挡。 */
 @container (max-width: 620px) {

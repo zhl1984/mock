@@ -8,6 +8,7 @@ import {
   buildStandardEmbodiedExport,
 } from "./export-standard";
 import { embodiedEpisodeMock } from "./seed";
+import { isEpisodeSnapshot } from "./storage-validation";
 import type { EmbodiedVideoSample, WorkbenchTemplate } from "./types";
 
 describe("通用标准具身标注 JSON 导出转换", () => {
@@ -145,5 +146,49 @@ describe("通用标准具身标注 JSON 导出转换", () => {
     expect(projectExport.tasks[0]!.episodes[0]!.format).toBe(
       "embodied-annotation-standard-v1",
     );
+  });
+
+  it("自定义属性通过存储校验并合并导出至片段、轨迹与整段标准扩展槽位", () => {
+    const sample: EmbodiedVideoSample = {
+      itemId: "project-sample-1",
+      mediaId: "open-aloha-cups",
+      url: "media/embodied-annotation/aloha-multiview/cam_high.mp4",
+      durationMs: 8000,
+      fps: 50,
+      width: 640,
+      height: 480,
+    };
+    const episode = buildOpenVocabularyEpisode("自定义扩展属性", sample, 0);
+    episode.customAttributes = {
+      光照条件: "室内柔和光源",
+      "": "空白键应被忽略",
+      空值字段: "   ",
+    };
+    episode.actions[0]!.customAttributes = {
+      力度: "轻柔",
+      接触状态: "稳固接触",
+    };
+    episode.targets[0]!.customAttributes = {
+      材质: "塑料",
+      抓取部位: "杯身中部",
+    };
+
+    expect(isEpisodeSnapshot({ episode, savedAt: null })).toBe(true);
+
+    const exported = buildStandardEmbodiedExport(
+      episode,
+      buildOpenVocabularyTemplate(),
+    );
+    expect(exported.episode.global_annotations).toEqual({
+      custom_attributes: { 光照条件: "室内柔和光源" },
+    });
+    expect(exported.segments[0]!.attributes).toEqual({
+      力度: "轻柔",
+      接触状态: "稳固接触",
+    });
+    expect(exported.tracks[0]!.attributes).toEqual({
+      材质: "塑料",
+      抓取部位: "杯身中部",
+    });
   });
 });

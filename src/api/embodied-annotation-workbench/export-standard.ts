@@ -194,6 +194,30 @@ function parseResolution(episode: EmbodiedEpisode): {
   return { width: 0, height: 0 };
 }
 
+/** 清理自定义键值属性，忽略空属性名与空值，保证标准导出只包含有效补充字段。 */
+function exportCustomAttributes(
+  values: Record<string, string> | undefined,
+): Record<string, unknown> | undefined {
+  if (!values) return undefined;
+  const result: Record<string, unknown> = {};
+  for (const [rawKey, rawValue] of Object.entries(values)) {
+    const key = rawKey.trim();
+    const val = typeof rawValue === "string" ? rawValue.trim() : "";
+    if (!key || !val) continue;
+    result[key] = val;
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
+/** 合并模板导出属性与用户自定义扩展属性。 */
+function mergeExportAttributes(
+  templateAttrs: Record<string, unknown> | undefined,
+  customAttrs: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!templateAttrs && !customAttrs) return undefined;
+  return { ...templateAttrs, ...customAttrs };
+}
+
 /** 按模板属性定义转换字段名与枚举选项导出名，兼容 SOP 与开放模式。 */
 function exportAttributes(
   values: AttributeValues | undefined,
@@ -301,7 +325,10 @@ function buildSegments(
           .filter((id): id is string => Boolean(id)),
       ),
     ];
-    const attrs = exportAttributes(action.attributes, labelSchema);
+    const attrs = mergeExportAttributes(
+      exportAttributes(action.attributes, labelSchema),
+      exportCustomAttributes(action.customAttributes),
+    );
     const segment: StandardActionSegment = {
       segment_id: action.id,
       code: action.code,
@@ -349,7 +376,10 @@ function buildTracks(
           ? "effector"
           : "interactive_object";
     const categoryExportName = labelSchema?.exportName || fallbackCategory;
-    const attrs = exportAttributes(target.attributes, labelSchema);
+    const attrs = mergeExportAttributes(
+      exportAttributes(target.attributes, labelSchema),
+      exportCustomAttributes(target.customAttributes),
+    );
     return {
       track_id: target.trackId || target.id,
       role: target.roleKind ?? categoryExportName,
@@ -398,6 +428,10 @@ export function buildStandardEmbodiedExport(
     const key = schema?.exportName || labelId;
     const exported = exportAttributes(values, schema);
     if (exported) globalAnnotations[key] = exported;
+  }
+  const customGlobal = exportCustomAttributes(episode.customAttributes);
+  if (customGlobal) {
+    globalAnnotations.custom_attributes = customGlobal;
   }
 
   return {
@@ -453,7 +487,7 @@ export function buildStandardEmbodiedExport(
   };
 }
 
-/** 共用 JSON 文件下载辅助，避免页面或不同导出入口重复构造 Blob 与链接触发逻辑。 */
+/** 在项目管理中下载生成的标注交付文件。 */
 function triggerJsonDownload(filename: string, payload: unknown): void {
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: "application/json;charset=utf-8",
@@ -466,17 +500,6 @@ function triggerJsonDownload(filename: string, payload: unknown): void {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
-}
-
-/** 触发浏览器下载当前样本的通用标准具身标注 JSON 文件。 */
-export function downloadStandardEmbodiedExport(
-  episode: EmbodiedEpisode,
-  template: WorkbenchTemplate | null,
-  context?: Partial<WorkbenchContext>,
-): StandardEmbodiedExport {
-  const payload = buildStandardEmbodiedExport(episode, template, context);
-  triggerJsonDownload(`${episode.id}.standard.json`, payload);
-  return payload;
 }
 
 /** 读取指定具身 Mock 项目下全部标注任务与样本快照，组装项目级标准导出数据。 */

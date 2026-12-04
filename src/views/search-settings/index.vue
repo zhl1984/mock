@@ -18,7 +18,11 @@ import { useUserStore } from "@/stores/user";
 import { readSnapshot, writeSnapshot, makeSnapshot } from "./snapshot";
 import { useSearchText } from "@/views/semantic-search/useText";
 import { useSearchSettingsAccess } from "./useSearchSettingsAccess";
-import { applySearchParameters, type SearchParameters } from "./parameters";
+import {
+  applySearchParameters,
+  MAX_HISTORY_DAYS,
+  type SearchParameters,
+} from "./parameters";
 
 const { tr } = useSearchText();
 const { admin, role, permissions } = useSearchSettingsAccess();
@@ -225,7 +229,7 @@ async function save() {
             class="sset-number"
             size="large"
             :min="1"
-            :max="3650"
+            :max="MAX_HISTORY_DAYS"
             :precision="0"
             :disabled="vectorDisabled"
             :aria-label="tr('retention')"

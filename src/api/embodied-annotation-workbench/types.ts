@@ -146,6 +146,8 @@ export type TargetObject = {
   source?: "manual" | "ai";
   /** 属性可缺失，不能为旧快照自动填写未配置的答案。 */
   attributes?: AttributeValues;
+  /** 开放模式下用户自由补充的对象级自定义属性。 */
+  customAttributes?: Record<string, string>;
   trackId: string;
   category: string;
   name: string;
@@ -190,6 +192,8 @@ export type ActionSegment = {
   /** 动作类别和答案由当前绑定模板驱动，旧样本载入时迁移。 */
   labelId?: string;
   attributes?: AttributeValues;
+  /** 开放模式下用户自由补充的片段级自定义属性。 */
+  customAttributes?: Record<string, string>;
   /** 开放词表原子动词与自由自然语言描述（Narration）。 */
   verb?: string;
   narration?: string;
@@ -285,6 +289,8 @@ export type EmbodiedEpisode = {
   taskNote?: string;
   /** 第一层键为全局标签 ID，第二层键为属性 ID。 */
   globalAttributes?: Record<string, AttributeValues>;
+  /** 开放模式下用户自由补充的整段级自定义属性。 */
+  customAttributes?: Record<string, string>;
 };
 
 /** URL 中明确携带的工作台归属，所有快照按这三个 ID 隔离。 */

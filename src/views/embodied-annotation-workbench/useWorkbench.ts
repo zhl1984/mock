@@ -19,7 +19,6 @@ import {
   getEmbodiedTask,
   type EmbodiedTask,
 } from "@/api/embodied-annotation-workbench";
-import { downloadStandardEmbodiedExport } from "@/api/embodied-annotation-workbench/export-standard";
 import {
   runAiPreCutInference,
   snapTimelineGaps,
@@ -681,20 +680,6 @@ export function useWorkbench() {
     else message.error(draft.error.value || t("embodiedWorkbench.saveFailed"));
     return saved;
   }
-  /** 导出通用标准具身标注 JSON 文件，供下游算法/交付校验使用。 */
-  function handleExport(): void {
-    if (!episode.value) return;
-    downloadStandardEmbodiedExport(
-      episode.value,
-      template.value,
-      context.value,
-    );
-    message.success(
-      t(prefix + "exportedStandard", {
-        file: `${episode.value.id}.standard.json`,
-      }),
-    );
-  }
   /** 全局检查保留错误定位，全部必要条件通过才进入预览。 */
   function handleCheck(): void {
     if (isReviewMode.value) return;
@@ -896,7 +881,6 @@ export function useWorkbench() {
     handleLocate,
     handleConfirm,
     handleSave,
-    handleExport,
     handleInspectorView,
     handleCheck,
     handleSubmit,

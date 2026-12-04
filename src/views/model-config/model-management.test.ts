@@ -424,7 +424,7 @@ describe("model management list", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("描述");
     expect(text).not.toContain("模型用途");
-    expect(text).toContain("自迭代状态");
+    expect(text).toContain("SALT自主学习");
     expect(text).toContain("接入时间");
     expect(text).not.toContain("平均置信度");
     expect(
@@ -462,6 +462,7 @@ describe("model management list", () => {
     const container = mount(ModelManagement);
     await flushUi();
 
+    expect(container.textContent).toContain("SALT状态");
     await filterEnabledModels(container);
 
     expect(getModelConfigPageApi).toHaveBeenLastCalledWith({
