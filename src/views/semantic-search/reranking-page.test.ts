@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import type { RerankTask, SearchSnapshot } from "@/api/semantic-search/types";
 const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
+  roleCode: "",
   search: vi.fn(),
   start: vi.fn(),
   poll: vi.fn(),
@@ -21,7 +23,7 @@ vi.mock("@/api/semantic-search/annotation", async (importOriginal) => ({
   >()),
   annotateSearchImage: mocks.annotation,
 }));
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/api/prompt-templates", () => ({
   getRerankAnnotationSettings: async () => ({
     enabled: !!mocks.scenePrompt,
@@ -31,7 +33,10 @@ vi.mock("@/api/prompt-templates", () => ({
   resolveRerankAnnotationPrompt: () => mocks.scenePrompt || null,
 }));
 vi.mock("@/stores/user", () => ({
-  useUserStore: () => ({ user: { id: "u" }, menus: [] }),
+  useUserStore: () => ({
+    user: { id: "u", roleCode: mocks.roleCode },
+    menus: [],
+  }),
 }));
 vi.mock("./useRecommendations", async () => {
   const { ref } = await import("vue");
@@ -130,6 +135,7 @@ const snapshot: SearchSnapshot = {
 let dispose = () => {};
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.roleCode = "";
   mocks.annotationEnabled = false;
   mocks.scenePrompt = "";
   mocks.annotation.mockReset();
@@ -149,6 +155,34 @@ afterEach(() => {
   dispose();
   document.body.innerHTML = "";
 });
+
+it.each([
+  ["R0", true],
+  ["R1", false],
+] as const)("显示检索配置入口并按角色 %s 处理点击", async (role, allowed) => {
+  mocks.roleCode = role;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const app = createApp(Page).use(Antd).use(i18n);
+  app.mount(container);
+  dispose = () => app.unmount();
+
+  const button = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="检索配置"]',
+  );
+  expect(button).not.toBeNull();
+  button?.click();
+
+  if (allowed) {
+    expect(mocks.push).toHaveBeenCalledWith({ name: "search-settings" });
+  } else {
+    expect(mocks.push).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("仅管理员可维护检索配置"),
+    );
+  }
+});
+
 it("manual rerank shows real scan and progress, locks selection and supports pause/continue", async () => {
   let resolveSearch!: (value: SearchSnapshot) => void;
   const searchPromise = new Promise<SearchSnapshot>((resolve) => {

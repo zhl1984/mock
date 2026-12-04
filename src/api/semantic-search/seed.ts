@@ -58,7 +58,7 @@ export const initialSearchState: SearchState = {
     endpoint: "https://u619798-8bf2-18068a78.westb.seetacloud.com/api",
     model: "Qwen3-VL-Embedding-2B · 9f2f7e7",
     threshold: 0.6,
-    historyDays: 30,
+    historyDays: 7,
     connections: [
       {
         id: "connection-1",

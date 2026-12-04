@@ -35,8 +35,6 @@ export default {
     "更换后将清空当前动作的原属性答案，时间范围和对象关联保持不变。",
   restoreSaved: "恢复暂存",
   restored: "已恢复最近一次暂存",
-  exportStandard: "导出标准标注 JSON",
-  exportedStandard: "已导出标准格式标注 {file}",
   theme: "切换深浅主题",
   shortcuts: "快捷键",
   shortcutTitle: "工作台快捷键",

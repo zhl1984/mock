@@ -14,9 +14,9 @@ type Merchant = number | string;
 const defaults: SearchSnapshot = {
   parameters: {
     threshold: 0.55,
-    historyDays: 30,
+    historyDays: 7,
     suppress: false,
-    rerankThreshold: 0.6,
+    rerankThreshold: 0.5,
     rerankLimit: 20,
   },
   annotation: { enabled: false },

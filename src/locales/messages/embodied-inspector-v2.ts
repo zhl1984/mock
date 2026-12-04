@@ -137,5 +137,12 @@ export default {
     readonly: "只读",
     jsonPlaceholder: "请输入 JSON",
     invalidJson: "JSON 格式无效",
+    customTitle: "自定义属性",
+    customAdd: "添加属性",
+    customKeyPlaceholder: "属性名",
+    customValuePlaceholder: "属性值",
+    customRemove: "删除属性",
+    customEmpty: "暂无自定义属性，可点击快捷标签或「添加属性」补充。",
+    customDuplicateKey: "存在重复属性名",
   },
 };

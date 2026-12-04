@@ -37,6 +37,7 @@ import {
 import TemplateAttributes from "./TemplateAttributes.vue";
 import EpisodeSemantics from "./EpisodeSemantics.vue";
 import ObjectAnnotationRecord from "./ObjectAnnotationRecord.vue";
+import CustomAttributesEditor from "./CustomAttributesEditor.vue";
 import { getObjectRecordFrames } from "@/api/embodied-annotation-workbench/object-records";
 
 const props = withDefaults(
@@ -404,6 +405,13 @@ function handleFailReason(value: unknown): void {
   if (props.locked || !props.action || typeof value !== "string") return;
   emit("action", { failReason: value });
 }
+/** 更新当前操作片段的自由扩展自定义属性。 */
+function handleSegmentCustomAttributes(
+  value: Record<string, string> | undefined,
+): void {
+  if (!props.locked && props.action)
+    emit("action", { customAttributes: value });
+}
 /** 共享整段表单沿用属性事件契约，父层负责修改样本。 */
 function handleGlobalAttribute(
   scope: "global",
@@ -486,7 +494,7 @@ function handleRemove(): void {
 </script>
 
 <template>
-  <aside class="workbench-inspector flex-column font-base">
+  <aside class="workbench-inspector flex-column font-sm">
     <header class="wi-header flex-column gap-8 pd-x-20 pd-t-8">
       <a-tabs
         v-if="view !== 'sample'"
@@ -505,12 +513,12 @@ function handleRemove(): void {
       <div v-if="!reviewOpen && view !== 'target'" class="flex-between gap-12">
         <div class="wi-heading flex-1 items-center flex-wrap gap-8">
           <h2 class="wi-title font-md m-0">{{ title }}</h2>
-          <span v-if="view === 'sample'" class="wi-muted font-base">{{
+          <span v-if="view === 'sample'" class="wi-muted font-xs">{{
             scope
           }}</span>
           <a-tag
             :color="locked || confirmed ? 'success' : 'warning'"
-            class="m-0 font-base"
+            class="m-0 font-xs"
             >{{ status }}</a-tag
           >
           <a-tag
@@ -610,15 +618,15 @@ function handleRemove(): void {
                 {{ label.displayName }}
               </a-button>
             </div>
-            <p v-if="!objectLabels.length" class="wi-muted m-b-0">
+            <p v-if="!objectLabels.length" class="wi-muted m-b-0 font-xs">
               {{ t(`${prefix}.selectCategoryHint`) }}
             </p>
           </section>
           <div class="m-b-16" data-field="targetIds">
             <div class="flex-between gap-8 m-b-6">
-              <strong
+              <strong class="font-base"
                 >{{ t(`${prefix}.annotationResults`) }}
-                <span class="wi-muted font-base">{{
+                <span class="wi-muted font-xs">{{
                   t(`${prefix}.objectCount`, {
                     count: objectRecords.length,
                   })
@@ -650,7 +658,7 @@ function handleRemove(): void {
             />
             <p
               v-if="!objectRecords.length"
-              class="wi-empty wi-muted pd-12 m-0 m-b-6"
+              class="wi-empty wi-muted pd-12 m-0 m-b-6 font-xs"
             >
               {{ t(`${prefix}.noObjects`) }}
             </p>
@@ -883,6 +891,13 @@ function handleRemove(): void {
                     @update:value="handleActionText('description', $event)"
                 /></a-form-item>
               </template>
+              <CustomAttributesEditor
+                class="m-t-8 m-b-12"
+                scope="segment"
+                :model-value="action.customAttributes"
+                :locked="locked"
+                @update:model-value="handleSegmentCustomAttributes"
+              />
             </section>
           </template>
         </a-form>
@@ -946,6 +961,9 @@ function handleRemove(): void {
 /* 页签只控制右侧编辑区，内容由既有标注视图呈现。 */
 .wi-tabs :deep(.ant-tabs-nav) {
   margin-bottom: 0;
+}
+.wi-tabs :deep(.ant-tabs-tab) {
+  font-size: 0.16rem;
 }
 .wi-tabs :deep(.ant-tabs-content-holder) {
   display: none;

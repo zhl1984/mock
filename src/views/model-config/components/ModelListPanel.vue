@@ -61,7 +61,7 @@ function handleSearchInputChange(event: Event): void {
   searchKeyword.value = "";
   emit("search", "");
 }
-/** 「全部自迭代状态」沿用原接口的不限状态查询。 */
+/** 默认项沿用原接口的不限状态查询。 */
 function handleIterationFilter(value: SelectValue): void {
   if (typeof value !== "string") return;
   emit(
@@ -322,7 +322,6 @@ function handleModelStatusChange(
 .mlp-card {
   position: relative;
   min-width: 0;
-  min-height: var(--dm-management-card-min-height);
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
   cursor: pointer;

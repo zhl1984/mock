@@ -11,6 +11,7 @@ import type {
   WorkbenchTemplate,
 } from "@/api/embodied-annotation-workbench/types";
 import TemplateAttributes from "./TemplateAttributes.vue";
+import CustomAttributesEditor from "./CustomAttributesEditor.vue";
 
 const props = defineProps<{
   target: TargetObject;
@@ -198,6 +199,13 @@ function handleInvalidDraft(attributeId: string, invalid: boolean): void {
     invalid,
   );
 }
+/** 更新当前画面对象的自由扩展自定义属性。 */
+function handleCustomAttributes(
+  value: Record<string, string> | undefined,
+): void {
+  if (!props.locked)
+    emit("target", { customAttributes: value }, props.target.id);
+}
 </script>
 
 <template>
@@ -291,6 +299,13 @@ function handleInvalidDraft(attributeId: string, invalid: boolean): void {
         :show-validation="showValidation"
         @update="handleAttribute"
         @invalid-draft="handleInvalidDraft"
+      />
+      <CustomAttributesEditor
+        class="m-t-8"
+        scope="target"
+        :model-value="target.customAttributes"
+        :locked="locked"
+        @update:model-value="handleCustomAttributes"
       />
     </a-form>
   </section>

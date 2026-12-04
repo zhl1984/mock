@@ -384,6 +384,15 @@ async function openHistory() {
     message.error(tr("loadFailed"));
   }
 }
+
+/** 检索配置入口始终可见，只有获授权的账号才能进入配置页。 */
+function handleOpenSearchSettings() {
+  if (!canConfigureSearch.value) {
+    message.warning(tr("forbidden"));
+    return;
+  }
+  void router.push({ name: "search-settings" });
+}
 /** 回看恢复当时条件、结果与模型版本，不沿用临时勾选。 */
 function restoreHistory(item: SearchSnapshot) {
   reranking.reset();
@@ -482,14 +491,11 @@ watch(
                 @click="router.push('/semantic-candidates')"
                 ><InboxOutlined /></a-button
             ></a-tooltip>
-            <a-tooltip
-              v-if="canConfigureSearch"
-              :title="tr('searchConfiguration')"
-            >
+            <a-tooltip :title="tr('searchConfiguration')">
               <a-button
                 class="ssp-icon-button"
                 :aria-label="tr('searchConfiguration')"
-                @click="router.push({ name: 'search-settings' })"
+                @click="handleOpenSearchSettings"
               >
                 <template #icon><SettingOutlined /></template>
               </a-button>

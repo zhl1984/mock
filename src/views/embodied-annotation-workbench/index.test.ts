@@ -199,6 +199,9 @@ describe("具身智能完整工作台", () => {
     ).toMatch(/\d{2}:\d{2}/);
     expect(container.querySelector('button[aria-label="暂存"]')).toBeNull();
     expect(container.querySelector('button[aria-label="提交"]')).toBeNull();
+    expect(
+      container.querySelector('button[aria-label="导出标准标注 JSON"]'),
+    ).toBeNull();
     expect(container.querySelector('button[aria-label="撤销"]')).toBeNull();
     expect(container.querySelector(".wi-footer")).toBeNull();
     const projectId = String(router.currentRoute.value.query.projectId);
@@ -805,6 +808,12 @@ describe("具身智能完整工作台", () => {
   });
   it("0008完整标注点击提交预览后实际保存并锁定", async () => {
     const { container, router } = await mountPage(true, true);
+    expect(
+      container.querySelector('button[aria-label="提交"]')?.textContent?.trim(),
+    ).toBe("提交");
+    expect(
+      container.querySelector('button[aria-label="导出标准标注 JSON"]'),
+    ).toBeNull();
     click(container, "提交");
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain("检查已通过，预览本次标注"),

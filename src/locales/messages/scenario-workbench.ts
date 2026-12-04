@@ -45,6 +45,7 @@ export default {
   projectList: "项目列表",
   taskList: "任务列表",
   search: "搜索名称、类型或关联资源",
+  searchByName: "搜索名称",
   all: "全部状态",
   allTypes: "全部类型",
   allSensors: "全部传感器",
