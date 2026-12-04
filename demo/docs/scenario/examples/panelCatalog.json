@@ -1172,7 +1172,7 @@
       {
         "type": "PLATFORM_ANNOTATION_SYNC",
         "target": "scenario",
-        "payload": "{ annotationId, name, labelName }",
+        "payload": "{ action: 'update', annotationId, annotation }",
         "event": "sync"
       },
       {
