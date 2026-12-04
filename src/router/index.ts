@@ -37,6 +37,34 @@ const developmentConfigComponent = () =>
   import("@/views/development-config/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
+  {
+    path: "/scenario-search",
+    name: "scenario-search",
+    component: () => import("@/views/scenario-search/index.vue"),
+    children: [
+      {
+        path: "config",
+        name: "scenario-search-config",
+        component: () => import("@/views/scenario-search/config/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          permissionKeys: ["scenario-search"],
+          titleKey: "scenarioSearch.config",
+        },
+      },
+    ],
+    meta: {
+      layout: "main",
+      menu: true,
+      developing: false,
+      requiresAuth: true,
+      titleKey: "scenarioSearch.title",
+      groupKey: "navigation.groups.production",
+      icon: FolderOpenOutlined,
+    },
+  },
   // 工作台展示个人工作概览，边距与项目总览一致，权限按 workbench 匹配。
   {
     path: "/workbench",

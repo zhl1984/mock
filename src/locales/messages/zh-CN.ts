@@ -1,7 +1,9 @@
 import labelTemplate from "./label-template";
+import scenarioSearch from "./scenario-search";
 import scenarioRoad from "./scenario-road";
 import scenarioWorkbench from "./scenario-workbench";
 export default {
+  scenarioSearch,
   labelTemplate,
   scenarioRoad,
   scenarioWorkbench,
