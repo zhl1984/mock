@@ -109,7 +109,7 @@ mr-validate:
     - yarn install --immutable
     - yarn type-check
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI|UI_Mock)$/'
 
 # 打包与类型检查独立执行，类型失败时仍能暴露生产构建问题。
 mr-build:
@@ -149,13 +149,13 @@ validate-release-ci:
         fail "检测到旧 BRANCH_ROLE 分支专用标记"
       fi
       case "$BRANCH" in
-        dev|test|master|main|UI|unknown) ;;
+        dev|test|master|main|UI|UI_Mock|unknown) ;;
         */*) ;;  # candidate/review 等含斜杠分支放行
         *) fail "未知分支：$BRANCH" ;;
       esac
       echo "validate-release-ci OK: unified three-environment configuration"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^(dev|test|master|main|UI|UI_Mock)$/'
       when: on_success
     - if: '$CI_COMMIT_BRANCH =~ /^(dev|test|master|main)$/'
       when: on_success
@@ -519,6 +519,9 @@ build-review-management:
       when: on_success
     - if: '$CI_COMMIT_BRANCH == "UI" && $CI_REGISTRY_IMAGE'
       when: on_success
+    # UI_Mock 预览分支：与 UI 同样构建 review 镜像，部署到 35 独立的 ui-env-mock
+    - if: '$CI_COMMIT_BRANCH == "UI_Mock" && $CI_REGISTRY_IMAGE'
+      when: on_success
     - when: never
 
 deploy-review-management:
@@ -564,6 +567,31 @@ deploy-review-management-ui:
     - when: never
   environment:
     name: review/$CI_COMMIT_REF_SLUG
+
+# UI_Mock 预览环境（fe-management 的 UI_Mock 分支推送即发）：35 本机部署到独立的 ui-env-mock
+# （deploy-review-ui.sh ui-mock 更新镜像→重建→8391 健康检查），与上方 UI 平行环境物理隔离。
+# 入口: http://zjyui2.sc.dev.whdei.com:8190/（34 nginx 按 Host 转发到 35:8391）。
+# 注意：分支上有开放的 MR 时，workflow 规则不会为 push 建流水线，此时不会自动发布。
+deploy-review-management-ui-mock:
+  stage: deploy
+  tags:
+    - deploy-35
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - build-review-management
+  resource_group: review-deploy
+  script:
+    - |
+      set -eu
+      sudo -n /data/xtreme1/ops/ci-deploy/deploy-review-ui.sh ui-mock management "$CI_REGISTRY_IMAGE:review-$IMAGE_TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "UI_Mock" && $CI_REGISTRY_IMAGE'
+      when: on_success
+    - when: never
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    url: http://zjyui2.sc.dev.whdei.com:8190/
 
 
 # =============================================================================
@@ -659,7 +687,7 @@ build-candidate-management:
     DOCKERFILE: "Dockerfile"
     BUILD_CONTEXT: "."
   rules:
-    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV =~ /^(dev|test)$/ && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI|UI_Mock)$/'
       when: on_success
     - when: never
 
@@ -685,7 +713,7 @@ deploy-candidate-dev-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "dev" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "dev" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI|UI_Mock)$/'
       when: on_success
     - when: never
   environment:
@@ -713,7 +741,7 @@ deploy-candidate-test-management:
     paths:
       - deploy-evidence/
   rules:
-    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "test" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI)$/'
+    - if: '$CI_PIPELINE_SOURCE =~ /^(web|api)$/ && $DEPLOY_ENV == "test" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH !~ /^(dev|test|master|main|UI|UI_Mock)$/'
       when: on_success
     - when: never
   environment:
