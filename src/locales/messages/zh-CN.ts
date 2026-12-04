@@ -1284,6 +1284,7 @@ export default {
       projectType: "关联设计器",
       requiredProjectType: "请选择关联设计器",
       saltLearning: "SALT 自学习",
+      saltAutonomousLearning: "SALT自主学习",
       modelDescription: "描述",
       supportsIteration: "是否支持自迭代",
       enableIteration: "是否开启自迭代",

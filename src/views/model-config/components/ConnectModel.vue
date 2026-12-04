@@ -103,8 +103,8 @@ defineExpose({ submit });
         <DmProjectTypeSelector v-model="form.designerIds" multiple />
       </a-form-item>
       <a-form-item
-        :label="t('modelConfig.connectModal.saltLearning')"
-        class="secondary-form-field"
+        :label="t('modelConfig.connectModal.saltAutonomousLearning')"
+        class="secondary-form-field cmf-salt"
         ><a-switch v-model:checked="form.supportsIteration"
       /></a-form-item>
       <a-form-item
@@ -127,5 +127,16 @@ defineExpose({ submit });
 }
 .cmf-form {
   width: 100%;
+}
+.cmf-form .cmf-salt :deep(.ant-form-item-row) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.cmf-form .cmf-salt :deep(.ant-form-item-label),
+.cmf-form .cmf-salt :deep(.ant-form-item-control) {
+  flex: 0 1 auto;
+  width: auto;
+  padding: 0;
 }
 </style>
