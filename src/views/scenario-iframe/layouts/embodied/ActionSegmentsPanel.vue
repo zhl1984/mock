@@ -48,7 +48,7 @@ const rows = computed(() =>
     key: item.id === null ? `draft:${index}` : `${typeof item.id}:${item.id}`,
     id: item.id,
     // 需求变更，固定展示 A两位数序号
-    idTitle: `A${String(index).padStart(2, "0")}`,
+    idTitle: `A${String(index + 1).padStart(2, "0")}`,
     name:
       item.labelId === null
         ? t("actionSegments.unselected")
