@@ -96,7 +96,7 @@ const propertyIntent = {
 2. 面板自行查询 FRAME，通过 `PLATFORM_STATE_CHANGE` 发送 `{ annotations: FRAME数组 }` 给场景，数组内容原样保留；场景发送当前片段 state。
 3. 点击对象标签发出一次 `PLATFORM_ANNOTATION_TOOL_CLICK { labelId, tool }`，tool 直接取该标签 `toolBinding.toolCode`。当前仅支持一个矩形工具绑定；未配置时按钮禁用。按钮保持激活直到收到场景 `ANNOTATIONS_SYNC` 的 `add`，或场景向 `annotations` 发送 `SCENARIO_DRAW_CANCEL`。场景负责启用工具、绘图、生成唯一名称，并在拒绝或取消绘制时发送取消消息。
 4. 场景使用 `syncAnnotations({ action, annotation: 对象 })` 发送单个对象的增删改。面板按对象 id 更新，保留本地尚未保存的业务属性。
-5. 名称/标签修改发 `PLATFORM_ANNOTATION_SYNC { annotationId, name, labelName }`，场景更新框旁文案。属性和 track 不立即回传，收集时一起组装。
+5. 名称、标签或关联修改发 `PLATFORM_ANNOTATION_SYNC { action: "update", annotationId, annotation }`，场景根据标注身份更新名称、标签、颜色及 trackId，不覆盖几何。关联变更逐条发送 trackId 实际变化的对象（包括根和被重定向的成员）；属性独立编辑并在收集时组装。
 6. 删除二次确认后发 `ANNOTATION_REMOVE { annotationIds }`，场景删除后发送 `{ action: "delete", annotation: { id } }`。
 
 业务对象包含 `annotations: []`，当前一对象一绘图；绘图只能归属一个对象。卡片按对象而非框渲染，文案修改/删除会覆盖其全部子标注。本次不定义多个绘图的后端几何格式；frontObject 由场景提供，面板不解析、不改坐标。

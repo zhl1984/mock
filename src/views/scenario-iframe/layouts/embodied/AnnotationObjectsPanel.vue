@@ -253,6 +253,10 @@ function handleLabel(key: string, labelId: number) {
  */
 function handleRelation(key: string, target: string | null) {
   if (disabled.value) return;
+  // 根和后续成员也可能改变轨迹，需比较整个对象集合。
+  const previousTracks = new Map(
+    items.value.map((item) => [item.key, item.trackId]),
+  );
   if (!data.associate(key, target)) {
     relationErrors.value = {
       ...relationErrors.value,
@@ -262,6 +266,21 @@ function handleRelation(key: string, target: string | null) {
   }
   delete relationErrors.value[key];
   refresh();
+  // 仅发送轨迹补丁，不携带未失焦的名称草稿或旧几何。
+  for (const item of items.value) {
+    if (
+      previousTracks.has(item.key) &&
+      previousTracks.get(item.key) !== item.trackId
+    ) {
+      for (const annotation of item.annotations) {
+        emit("sync", {
+          action: "update",
+          annotationId: annotation.id,
+          annotation: { trackId: item.trackId },
+        });
+      }
+    }
+  }
 }
 /**
  * 动态属性按字段合并，不允许属性表单覆写保留元信息。
