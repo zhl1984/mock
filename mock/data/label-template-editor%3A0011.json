@@ -1,7 +1,573 @@
 {
-  "name": "q'we",
-  "labels": [],
+  "name": "BEV车道线标注",
+  "labels": [
+    {
+      "id": "lane-line",
+      "displayName": "车道线",
+      "exportName": "车道线",
+      "color": "#ffff00",
+      "tool": "line",
+      "attributes": [
+        {
+          "id": "lane-line-category",
+          "displayName": "类别",
+          "exportName": "类别",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "lane-line-category-1",
+              "displayName": "机动车道线",
+              "exportName": "机动车道线",
+              "value": "机动车道线",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-category-2",
+              "displayName": "自行车道线",
+              "exportName": "自行车道线",
+              "value": "自行车道线",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-category-3",
+              "displayName": "共有线",
+              "exportName": "共有线",
+              "value": "共有线",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "lane-line-direction",
+          "displayName": "方向",
+          "exportName": "方向",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "lane-line-direction-1",
+              "displayName": "正向",
+              "exportName": "正向",
+              "value": "正向",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-direction-2",
+              "displayName": "逆向",
+              "exportName": "逆向",
+              "value": "逆向",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-direction-3",
+              "displayName": "双向分割线",
+              "exportName": "双向分割线",
+              "value": "双向分割线",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "lane-line-clarity",
+          "displayName": "清晰度",
+          "exportName": "清晰度",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "lane-line-clarity-1",
+              "displayName": "清晰",
+              "exportName": "清晰",
+              "value": "清晰",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-clarity-2",
+              "displayName": "少部分不清晰",
+              "exportName": "少部分不清晰",
+              "value": "少部分不清晰",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-clarity-3",
+              "displayName": "大部分不清晰",
+              "exportName": "大部分不清晰",
+              "value": "大部分不清晰",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "lane-line-kind",
+          "displayName": "类型",
+          "exportName": "类型",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "lane-line-kind-1",
+              "displayName": "常规",
+              "exportName": "常规",
+              "value": "常规",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-kind-2",
+              "displayName": "潮汐",
+              "exportName": "潮汐",
+              "value": "潮汐",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-kind-3",
+              "displayName": "锯齿线",
+              "exportName": "锯齿线",
+              "value": "锯齿线",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "lane-line-pattern",
+          "displayName": "形状",
+          "exportName": "形状",
+          "type": "enum",
+          "lineOptionKind": "style",
+          "lineOptionEnabled": true,
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "lane-line-pattern-1",
+              "displayName": "实线",
+              "exportName": "solid",
+              "value": "solid",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-pattern-2",
+              "displayName": "虚线",
+              "exportName": "dashed",
+              "value": "dashed",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-pattern-3",
+              "displayName": "粗虚线",
+              "exportName": "dashed",
+              "value": "dashed",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-pattern-4",
+              "displayName": "粗实线",
+              "exportName": "solid",
+              "value": "solid",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "lane-line-color",
+          "displayName": "颜色",
+          "exportName": "颜色",
+          "type": "enum",
+          "lineOptionKind": "color",
+          "lineOptionEnabled": true,
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "lane-line-color-1",
+              "displayName": "白色",
+              "exportName": "#ffffff",
+              "value": "#ffffff",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-color-2",
+              "displayName": "黄色",
+              "exportName": "#ffff00",
+              "value": "#ffff00",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-color-3",
+              "displayName": "其他",
+              "exportName": "#ffff00",
+              "value": "#ffff00",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "lane-line-slowdown",
+          "displayName": "减速区",
+          "exportName": "减速区",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "lane-line-slowdown-1",
+              "displayName": "否",
+              "exportName": "否",
+              "value": "否",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-slowdown-2",
+              "displayName": "横向",
+              "exportName": "横向",
+              "value": "横向",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-slowdown-3",
+              "displayName": "鱼骨",
+              "exportName": "鱼骨",
+              "value": "鱼骨",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "lane-line-channelization",
+          "displayName": "导流区",
+          "exportName": "导流区",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "lane-line-channelization-1",
+              "displayName": "否",
+              "exportName": "否",
+              "value": "否",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "lane-line-channelization-2",
+              "displayName": "是",
+              "exportName": "是",
+              "value": "是",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "arrow",
+      "displayName": "箭头",
+      "exportName": "箭头",
+      "color": "#0000e4",
+      "tool": "rectangle",
+      "keypointsEnabled": true,
+      "attributes": [
+        {
+          "id": "arrow-kind",
+          "displayName": "类型",
+          "exportName": "类型",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": true,
+          "children": [
+            {
+              "id": "arrow-kind-1",
+              "displayName": "直行",
+              "exportName": "直行",
+              "value": "直行",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "arrow-kind-2",
+              "displayName": "左转",
+              "exportName": "左转",
+              "value": "左转",
+              "description": "",
+              "isDefault": true
+            },
+            {
+              "id": "arrow-kind-3",
+              "displayName": "右转",
+              "exportName": "右转",
+              "value": "右转",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "arrow-kind-4",
+              "displayName": "掉头",
+              "exportName": "掉头",
+              "value": "掉头",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "arrow-kind-5",
+              "displayName": "并入左道",
+              "exportName": "并入左道",
+              "value": "并入左道",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "arrow-kind-6",
+              "displayName": "并入右道",
+              "exportName": "并入右道",
+              "value": "并入右道",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "arrow-kind-7",
+              "displayName": "禁止标识符",
+              "exportName": "禁止标识符",
+              "value": "禁止标识符",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "curbside",
+      "displayName": "路缘线",
+      "exportName": "路缘线",
+      "color": "#ce18e4",
+      "tool": "line",
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "stop-line",
+      "displayName": "停止线",
+      "exportName": "停止线",
+      "color": "#ff0004",
+      "tool": "straight-line",
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "crosswalk",
+      "displayName": "斑马线",
+      "exportName": "斑马线",
+      "color": "#00ee04",
+      "tool": "polygon",
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "waiting-area",
+      "displayName": "待转区域",
+      "exportName": "待转区域",
+      "color": "#09fff4",
+      "tool": "line",
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "crossing-block",
+      "displayName": "跨越车道路口",
+      "exportName": "跨越车道路口",
+      "color": "#7dd2fe",
+      "tool": "polygon",
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "water-horse",
+      "displayName": "水马",
+      "exportName": "水马",
+      "color": "#49bdee",
+      "tool": "rectangle",
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "bump",
+      "displayName": "减速丘",
+      "exportName": "减速丘",
+      "color": "#bb5205",
+      "tool": "rectangle",
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "no-parking-area",
+      "displayName": "禁停区域",
+      "exportName": "禁停区域",
+      "color": "#478af5",
+      "tool": "polygon",
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    }
+  ],
+  "derivedLabels": [
+    {
+      "id": "center-line",
+      "displayName": "中心线",
+      "exportName": "中心线",
+      "color": "#ff4d4f",
+      "tool": "derived-center",
+      "derivation": {
+        "sourceLabelIds": ["lane-line", "curbside", "waiting-area"],
+        "singleSideDistance": 40
+      },
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "guide-line",
+      "displayName": "引导线",
+      "exportName": "引导线",
+      "color": "#9254de",
+      "tool": "derived-connection",
+      "derivation": {
+        "sourceLabelIds": ["center-line"],
+        "singleSideDistance": 30
+      },
+      "attributes": [],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    }
+  ],
   "globalLabels": [],
-  "modelMatchingEnabled": true,
+  "modelMatchingEnabled": false,
   "modelLabelMatches": []
 }

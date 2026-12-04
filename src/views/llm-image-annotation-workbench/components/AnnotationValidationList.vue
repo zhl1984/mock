@@ -14,7 +14,7 @@ const filteredIssues = computed(() => {
   return props.issues.filter(
     (issue) =>
       !keyword ||
-      `${issue.objectName} ${t(`imageAnnotationValidation.types.${issue.type}`)}`
+      `${issue.objectName} ${issue.fieldName ?? ""} ${t(`imageAnnotationValidation.types.${issue.type}`)}`
         .toLowerCase()
         .includes(keyword),
   );
@@ -42,7 +42,11 @@ const filteredIssues = computed(() => {
           }}</span>
         </div>
         <p class="avl-message font-sm">
-          {{ t(`imageAnnotationValidation.types.${issue.type}`) }}
+          {{
+            issue.fieldName
+              ? t("imageAnnotationValidation.requiredField", { field: issue.fieldName })
+              : t(`imageAnnotationValidation.types.${issue.type}`)
+          }}
         </p>
       </article>
     </template>

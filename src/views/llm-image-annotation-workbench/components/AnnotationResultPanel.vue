@@ -48,6 +48,7 @@ const props = defineProps<{
   currentReviewer?: string;
   storageBusy?: boolean;
   showValidation?: boolean;
+  showTrackId?: boolean;
   validationIssues?: ImageValidationIssue[];
   selectedResultId?: string;
   showAttributeSync?: boolean;
@@ -387,6 +388,7 @@ defineExpose({ focusResult, openComments, toggleObjectDetail });
         :quality-comment="props.qualityComment"
         :storage-busy="props.storageBusy"
         :required-object-name="props.showValidation"
+        :show-track-id="showTrackId"
         :show-attribute-sync="props.showAttributeSync"
         :attribute-sync-disabled="props.attributeSyncDisabled"
         @attribute-sync="emit('attributeSync')"

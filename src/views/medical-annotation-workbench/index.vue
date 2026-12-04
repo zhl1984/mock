@@ -50,7 +50,10 @@ import {
 } from "./windowing";
 
 import { useWorkbenchLayout } from "@/views/image-annotation-workbench/useWorkbenchLayout";
-import { validateAnnotationObjectNames } from "@/views/image-annotation-workbench/validation";
+import {
+  validateAnnotationIdentity,
+  validateAnnotationObjectNames,
+} from "@/views/image-annotation-workbench/validation";
 
 import AnnotationWorkbenchSettings from "@/views/image-annotation-workbench/components/AnnotationWorkbenchSettings.vue";
 import { createAnnotationDisplaySettings } from "@/views/image-annotation-workbench/displaySettings";
@@ -90,9 +93,10 @@ const { style: layoutStyle, startResize } = useWorkbenchLayout(
   () => canvasColumn.value,
   () => resultPanelOpen.value,
 );
-const validationIssues = computed(() =>
-  validateAnnotationObjectNames(annotations.value),
-);
+const validationIssues = computed(() => [
+  ...validateAnnotationObjectNames(annotations.value),
+  ...validateAnnotationIdentity(annotations.value),
+]);
 const activeTool = ref<"move" | "rectangle" | "measurement" | "window">("move");
 const continuousAnnotation = ref(false);
 const measurementTool = ref<MedicalMeasurementTool>("length");

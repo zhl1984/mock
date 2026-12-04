@@ -22,6 +22,7 @@ import {
 } from "@/views/image-annotation-workbench/annotationAttributes";
 import utils from "@/utils";
 import { isMaskData } from "@/views/image-annotation-workbench/mask";
+import { isGuideHandleScales } from "@/views/image-annotation-workbench/guideLine";
 import { readMockStorage, writeMockStorage } from "./mock-storage";
 
 // 本工作台按用户要求自动暂存到浏览器；版本前缀避免迁移旧 mock 记录。
@@ -85,6 +86,82 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function isChoiceAttributes(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    !Array.isArray(value) &&
+    Object.values(value).every(
+      (option) =>
+        typeof option === "string" ||
+        (Array.isArray(option) &&
+          option.every((item) => typeof item === "string")),
+    )
+  );
+}
+
+function isSubLineList(value: unknown, points: unknown): boolean {
+  if (!Array.isArray(value) || value.length < 2 || !Array.isArray(points))
+    return false;
+  let previous = 0;
+  for (const segment of value) {
+    if (
+      !isRecord(segment) ||
+      typeof segment.endIndex !== "number" ||
+      !Number.isInteger(segment.endIndex) ||
+      segment.endIndex <= previous ||
+      segment.endIndex >= points.length ||
+      !isChoiceAttributes(segment.choiceAttributes)
+    )
+      return false;
+    previous = segment.endIndex;
+  }
+  return previous === points.length - 1;
+}
+
+/** 截取范围沿基线方向保存为两个不同的弧长比例。 */
+function isLineRange(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every(
+      (position) => typeof position === "number" && Number.isFinite(position),
+    ) &&
+    value[0] >= 0 &&
+    value[0] < value[1] &&
+    value[1] <= 1
+  );
+}
+
+/** 自动更新需要两个不同的基线 ID 和有效图片比例。 */
+function isCenterLineSource(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.boundaryIds) &&
+    value.boundaryIds.length === 2 &&
+    value.boundaryIds.every((id) => typeof id === "string" && id.length > 0) &&
+    value.boundaryIds[0] !== value.boundaryIds[1] &&
+    typeof value.imageAspectRatio === "number" &&
+    Number.isFinite(value.imageAspectRatio) &&
+    value.imageAspectRatio > 0
+  );
+}
+
+/** 单边中心线保存独立的像素尺寸及偏移配置。 */
+function isSingleCenterLineSource(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.boundaryId === "string" &&
+    value.boundaryId.length > 0 &&
+    [value.imageWidth, value.imageHeight].every(
+      (size) => typeof size === "number" && Number.isFinite(size) && size > 0,
+    ) &&
+    (value.side === "left" || value.side === "right") &&
+    typeof value.distance === "number" &&
+    Number.isFinite(value.distance) &&
+    value.distance >= 0
+  );
+}
+
 /** 校验图形基础字段及可选坐标，避免损坏数据进入画布。 */
 function isResult(value: unknown): value is ImageAnnotationResult {
   if (!isRecord(value)) return false;
@@ -138,6 +215,33 @@ function isResult(value: unknown): value is ImageAnnotationResult {
     ["labelName", "customText1", "customText2", "customRadio"].every(
       (key) => value[key] === undefined || typeof value[key] === "string",
     ) &&
+    (value.choiceAttributes === undefined ||
+      isChoiceAttributes(value.choiceAttributes)) &&
+    (value.subLines === undefined ||
+      (value.shape === "line" &&
+        isSubLineList(value.subLines, value.points))) &&
+    (value.centerLineSource === undefined ||
+      (value.shape === "line" &&
+        isRecord(value.centerLineSource) &&
+        isCenterLineSource(value.centerLineSource) &&
+        (value.centerLineSource.ranges === undefined ||
+          (Array.isArray(value.centerLineSource.ranges) &&
+            value.centerLineSource.ranges.length === 2 &&
+            value.centerLineSource.ranges.every(isLineRange))))) &&
+    (value.singleCenterLineSource === undefined ||
+      (value.shape === "line" &&
+        isRecord(value.singleCenterLineSource) &&
+        isSingleCenterLineSource(value.singleCenterLineSource) &&
+        (value.singleCenterLineSource.range === undefined ||
+          isLineRange(value.singleCenterLineSource.range)))) &&
+    (value.guideLineSource === undefined ||
+      (value.shape === "line" &&
+        Array.isArray(value.points) &&
+        value.points.length === 4 &&
+        isRecord(value.guideLineSource) &&
+        isCenterLineSource(value.guideLineSource) &&
+        (value.guideLineSource.handleScales === undefined ||
+          isGuideHandleScales(value.guideLineSource.handleScales)))) &&
     (value.isGlobalTag === undefined ||
       typeof value.isGlobalTag === "boolean") &&
     (value.shape === undefined ||
@@ -152,6 +256,21 @@ function isResult(value: unknown): value is ImageAnnotationResult {
       ].includes(String(value.shape))) &&
     (value.points === undefined ||
       (Array.isArray(value.points) && value.points.every(point))) &&
+    (value.rotation === undefined ||
+      (value.shape === "rectangle" && Number.isFinite(value.rotation))) &&
+    (value.rectangleKeypoints === undefined ||
+      (value.shape === "rectangle" &&
+        Array.isArray(value.rectangleKeypoints) &&
+        value.rectangleKeypoints.every(
+          (item) =>
+            isRecord(item) &&
+            typeof item.x === "number" &&
+            typeof item.y === "number" &&
+            item.x >= 0 &&
+            item.x <= 1 &&
+            item.y >= 0 &&
+            item.y <= 1,
+        ))) &&
     // 可选字段兼容旧骨骼；拒绝损坏状态，避免保存后静默丢失点信息。
     (value.skeletonPointStates === undefined ||
       (isRecord(value.skeletonPointStates) &&
@@ -348,8 +467,10 @@ export async function readLaneLineAnnotationMock(
   sampleId: string,
 ): Promise<ImageAnnotationSnapshot> {
   return (
-    (await readMockStorage(`lane-line-annotation-v1:${sampleId}`, isSnapshot)) ??
-    { results: [], comments: [], status: "draft" }
+    (await readMockStorage(
+      `lane-line-annotation-v1:${sampleId}`,
+      isSnapshot,
+    )) ?? { results: [], comments: [], status: "draft" }
   );
 }
 

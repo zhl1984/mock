@@ -38,6 +38,7 @@ const props = defineProps<{
   labelOptions: string[];
   light?: boolean;
   isGlobalTag?: boolean;
+  showTrackId?: boolean;
   isQualityMode?: boolean;
   showQualityCommentAction?: boolean;
   qualityComment?: {
@@ -340,11 +341,28 @@ function handleHeaderPointerDown(event: PointerEvent): void {
       </button>
     </header>
     <div class="adp-form">
+      <label v-if="showTrackId && !isGlobalTag" class="adp-field">
+        <span
+          >{{ t("imageAnnotationSettings.fields.trackId")
+          }}<span class="adp-required" aria-hidden="true"> *</span></span
+        >
+        <a-input
+          :value="result.id"
+          readonly
+          aria-required="true"
+          :aria-invalid="!result.id?.trim()"
+          :title="result.id"
+        />
+      </label>
       <label class="adp-field"
-        ><span>标签</span
+        ><span
+          >{{ t("imageAnnotationSettings.fields.label")
+          }}<span class="adp-required" aria-hidden="true"> *</span></span
         ><a-select
           :popup-class-name="labelDropdownClass"
           :value="props.isGlobalTag ? '全局标签' : label"
+          aria-required="true"
+          :aria-invalid="!props.isGlobalTag && !label?.trim()"
           :disabled="props.isGlobalTag || props.isQualityMode"
           @change="handleLabelChange"
           ><a-select-option
@@ -713,7 +731,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   color: var(--iaw-text-secondary, #b7c4d7);
   font-size: 12px;
 }
@@ -742,7 +760,7 @@ function handleHeaderPointerDown(event: PointerEvent): void {
   resize: vertical;
 }
 .adp-fieldset {
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   padding: 0;
   border: 0;
   color: var(--iaw-text-secondary, #b7c4d7);

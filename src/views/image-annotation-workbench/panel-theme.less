@@ -21,3 +21,63 @@
   --iaw-item-border: #d9d9d9;
   --arp-action-color: var(--iaw-light-text-muted, #595959);
 }
+.annotation-group-control() {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  margin-left: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--iaw-text-muted, #8798b1);
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.annotation-group-toggle() {
+  .annotation-group-control();
+  &:hover {
+    color: var(--iaw-text-hover, #eef4ff);
+  }
+}
+
+.annotation-result-item() {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  padding: 0 9px;
+  border: 1px solid var(--iaw-item-border, #1d2f49);
+  border-radius: 3px;
+  background: var(--iaw-input-bg, #111c2d);
+  color: var(--iaw-text-secondary, #b7c4d7);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: normal;
+  text-align: left;
+}
+
+.annotation-result-name() {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annotation-result-eye() {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--arp-action-color, var(--iaw-text-muted, #8798b1));
+
+  &:hover {
+    background: rgb(127 150 175 / 12%);
+  }
+}

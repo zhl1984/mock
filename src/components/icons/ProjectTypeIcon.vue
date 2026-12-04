@@ -26,6 +26,7 @@ const iconPaths: Record<string, string> = {
     "M10 3l7 4v4M3 7l7-4M3 7v8l7 4M3 7l7 4 7-4M10 11v8M17 13a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM17 15v2l2 1",
   "point-cloud-large":
     "M3 8V3h5M16 3h5v5M3 16v5h5M21 16v5h-5M7 7v.1M12 6v.1M17 7v.1M6 12v.1M10 10v.1M14 10v.1M18 12v.1M7 17v.1M10 14v.1M14 14v.1M17 17v.1M12 18v.1",
+  "bev-lane-line": "M8 3 4 21M16 3l4 18M12 3v3m0 4v4m0 4v3",
   // 文本：摘要、对话、改写、层级梳理、实体、解析、问答和答案评选。
   "text-summary": "M5 3h10l4 4v14H5V3ZM15 3v4h4M8 10h8M8 13h8M8 16h5",
   "text-multi-turn-dialogue":

@@ -6,6 +6,7 @@ import { useI18n } from "vue-i18n";
 import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
 import {
   cloneLabelDisplaySelection,
+  COMMON_LABEL_FIELDS,
   DEFAULT_LABEL_DISPLAY_FIELDS,
   DEFAULT_COMMON_LABEL_FIELDS,
   getLabelDisplayFields,
@@ -20,6 +21,7 @@ const props = defineProps<{
   selection?: LabelDisplaySelection;
   showAttributeNames?: boolean;
   commonFields?: LabelDisplayField[];
+  showTrackId?: boolean;
 }>();
 const emit = defineEmits<{
   cancel: [];
@@ -38,6 +40,9 @@ const tabs = computed(() => [
   ...IMAGE_ANNOTATION_LABELS.map((label) => ({ key: label, name: label })),
 ]);
 const draft = ref<LabelDisplaySelection>({});
+const commonOptions = computed(() =>
+  COMMON_LABEL_FIELDS.filter((field) => field !== "trackId" || props.showTrackId),
+);
 const fields = computed(() =>
   getLabelDisplayFields(selectedLabel.value).filter(
     (field) => !DEFAULT_LABEL_DISPLAY_FIELDS.includes(field),
@@ -146,7 +151,7 @@ function handleConfirm(): void {
             t("imageAnnotationSettings.showAttributeNames")
           }}</Checkbox>
           <Checkbox
-            v-for="field in DEFAULT_LABEL_DISPLAY_FIELDS"
+            v-for="field in commonOptions"
             :key="field"
             :checked="draftCommonFields.includes(field)"
             @change="handleCommonFieldToggle(field)"

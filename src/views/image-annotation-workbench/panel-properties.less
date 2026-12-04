@@ -1,4 +1,33 @@
 @import "./panel-theme.less";
+
+.annotation-detail-panel .adp-baseline-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  .arp-result--reference {
+    .annotation-result-item();
+    padding-right: 5px;
+    cursor: default;
+  }
+
+  .arp-result--reference:last-child {
+    margin-bottom: 0;
+  }
+
+  .arp-result-name {
+    .annotation-result-name();
+  }
+
+  .arp-visible {
+    .annotation-result-eye();
+    position: static;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+}
 // body 浮层仅以专属类限定，避免改变工具栏或管理端的其他下拉菜单。
 .iaw-property-select-dropdown.ant-select-dropdown {
   --adp-menu-bg: #111c2d;
@@ -102,6 +131,26 @@
 .annotation-detail-panel .adp-form::-webkit-scrollbar {
   display: none;
 }
+
+.annotation-detail-panel .adp-choice-section + .adp-choice-section {
+  margin-top: 8px;
+}
+.annotation-detail-panel .adp-choice-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--iaw-text-secondary, #b7c4d7);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.annotation-detail-panel .adp-choice-heading:has(+ .adp-fieldset) {
+  margin-bottom: 6px;
+}
+.annotation-detail-panel .adp-choice-toggle {
+  .annotation-group-toggle();
+}
 .annotation-detail-panel .adp-quality-comment-divider {
   height: 1px;
   margin: 0 0 14px;
@@ -122,7 +171,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   color: var(--iaw-text-secondary, #b7c4d7);
   font-size: 12px;
 }
@@ -155,6 +204,40 @@
 .annotation-detail-panel .adp-field .ant-select-selection-search {
   inset-inline: 11px;
 }
+// 标签类型与相邻输入框共用外框尺寸，箭头固定在字段右侧。
+.annotation-detail-panel .adp-field .adp-label-select {
+  position: relative;
+  min-width: 0;
+
+  .ant-select-selector {
+    position: relative;
+    display: flex;
+    width: 100%;
+    padding-inline-end: 28px;
+    border: 1px solid var(--iaw-control-border, #2a405d);
+  }
+  .ant-select-selection-search {
+    position: absolute;
+    inset-inline-end: 28px;
+  }
+  .ant-select-selection-item {
+    overflow: hidden;
+    margin-inline-end: 0;
+    padding-inline-end: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ant-select-arrow {
+    position: absolute;
+    top: 50%;
+    inset-inline-end: 11px;
+    display: flex;
+    height: 12px;
+    align-items: center;
+    margin-top: -6px;
+    pointer-events: none;
+  }
+}
 .annotation-detail-panel .adp-field .ant-input-number {
   width: 100%;
 }
@@ -185,7 +268,7 @@
 }
 .annotation-detail-panel .adp-fieldset {
   min-inline-size: 0;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   padding: 0;
   border: 0;
   color: var(--iaw-text-secondary, #b7c4d7);

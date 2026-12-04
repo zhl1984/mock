@@ -30,6 +30,11 @@ export type LabelEditorItem = {
   exportName: string;
   color: string;
   tool?: string;
+  keypointsEnabled?: boolean;
+  derivation?: {
+    sourceLabelIds: string[];
+    singleSideDistance: number;
+  };
   /** 骨骼点模板配置；旧标签缺失时保持兼容，不自动写入空配置。 */
   skeleton?: import("./skeleton-model").SkeletonConfig;
   exampleImageName?: string;
@@ -63,6 +68,7 @@ export type LabelTemplateEditorData = {
   editorKind?: "embodied";
   name: string;
   labels: LabelEditorItem[];
+  derivedLabels?: LabelEditorItem[];
   globalLabels: LabelEditorItem[];
   modelMatchingEnabled: boolean;
   modelLabelMatches: LabelModelMatch[];
@@ -190,7 +196,11 @@ function normalizeEditorData(
   data: LabelTemplateEditorData,
 ): LabelTemplateEditorData {
   const cloned = cloneEditorData(data);
-  [...cloned.labels, ...cloned.globalLabels].forEach((item) => {
+  [
+    ...cloned.labels,
+    ...cloned.globalLabels,
+    ...(cloned.derivedLabels ?? []),
+  ].forEach((item) => {
     item.constraints.points ??= ["", ""];
     [...item.attributes, ...item.keypointAttributes].forEach((attribute) => {
       const legacyType = String(attribute.type);

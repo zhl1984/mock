@@ -33,6 +33,7 @@ import {
 } from "@/api/image-annotation-assistance";
 import { createAnnotationDisplaySettings } from "./displaySettings";
 import { validateAnnotationObjectNames } from "./validation";
+import { validateAnnotationIdentity } from "@/views/image-annotation-workbench/validation";
 
 import { useAnnotationFrames } from "./useAnnotationFrames";
 import { useAnnotationSequence } from "./useAnnotationSequence";
@@ -93,15 +94,16 @@ const {
 } = sequence;
 
 // 统一检查全样本而非仅当前帧，隐藏对象和其他帧的空名称也会拦截提交。
-const validationIssues = computed(() =>
-  validateAnnotationObjectNames([
+const validationIssues = computed(() => {
+  const results = [
     ...sequence.sequence.value.globals,
     ...sequence.sequence.value.tracks.flatMap((track) => [
       ...Object.values(track.keyframes),
       ...Object.values(track.interpolated),
     ]),
-  ]),
-);
+  ];
+  return [...validateAnnotationObjectNames(results), ...validateAnnotationIdentity(results)];
+});
 const storageLoadFailed = ref(false);
 // 初始化完成前不暴露普通演示结果或可操作状态。
 const storageBusy = ref(true);
@@ -1142,6 +1144,7 @@ async function handleLlmTaskPass(): Promise<void> {
           <AnnotationCanvas
             ref="annotationCanvas"
             :key="sampleId"
+            :show-track-id="timelineVisible"
             :show-labels="showCanvasLabels"
             :show-measurement="showMeasurement"
             :display-settings="displaySettings"
@@ -1180,6 +1183,7 @@ async function handleLlmTaskPass(): Promise<void> {
         <AnnotationResultPanel
           ref="resultPanel"
           show-validation
+          :show-track-id="timelineVisible"
           :validation-issues="validationIssues"
           :light="isLightTheme"
           :canvas-element="annotationCanvas?.element"

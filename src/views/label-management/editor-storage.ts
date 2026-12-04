@@ -14,7 +14,8 @@ export function isEditorData(value: unknown): value is LabelTemplateEditorData {
     typeof data.name === "string" &&
     Array.isArray(data.labels) &&
     Array.isArray(data.globalLabels) &&
-    [...data.labels, ...data.globalLabels].every(
+    (data.derivedLabels === undefined || Array.isArray(data.derivedLabels)) &&
+    [...data.labels, ...data.globalLabels, ...(data.derivedLabels ?? [])].every(
       (item) => item?.skeleton === undefined || isSkeletonConfig(item.skeleton),
     ) &&
     (data.labelRuleBindings === undefined ||

@@ -10,7 +10,7 @@
             @close="onClose"
             ><template #title-actions>
                 <button
-                    v-if="!isQcMode && canEdit()"
+                    v-if="TState.isSeriesFrame && TState.config.showTimeline && !isQcMode && canEdit()"
                     type="button"
                     class="adp-sync-button"
                     :title="$$('sync-title')"
@@ -40,15 +40,23 @@
         <div class="adp-form" ref="container">
             <div class="attr-section">
                 <label v-if="TState.isSeriesFrame && TState.config.showTimeline" class="adp-field">
-                    <span>{{ $$('property-track-id') }}</span>
-                    <a-input :value="state.trackId || '-'" readonly :title="state.trackId" />
+                    <span>{{ $$('property-track-id') }}<span class="adp-required" aria-hidden="true"> *</span></span>
+                    <a-input
+                        :value="state.trackId || '-'"
+                        readonly
+                        aria-required="true"
+                        :aria-invalid="!state.trackId.trim()"
+                        :title="state.trackId"
+                    />
                 </label>
                 <label class="adp-field">
-                    <span>{{ $$('property-label') }}</span>
+                    <span>{{ $$('property-label') }}<span class="adp-required" aria-hidden="true"> *</span></span>
                     <a-select
                         :value="state.classType"
                         :disabled="!canEdit()"
                         :options="labelOptions"
+                        aria-required="true"
+                        :aria-invalid="!editor.getClassType(state.classType)"
                         show-search
                         option-filter-prop="label"
                         dropdown-class-name="iaw-property-select-dropdown font-base"

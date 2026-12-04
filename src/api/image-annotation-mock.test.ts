@@ -24,6 +24,41 @@ beforeEach(async () => {
 });
 
 describe("图像标注 mock 会话", () => {
+  it("车道线保存和重新加载保留原线及子线属性", async () => {
+    const result = {
+      id: "lane-1",
+      label: "Lane(车道线)",
+      order: 1,
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 20,
+      visible: true,
+      isAiSuggestion: false,
+      shape: "line" as const,
+      points: [
+        { x: 10, y: 10 },
+        { x: 20, y: 15 },
+        { x: 30, y: 30 },
+      ],
+      choiceAttributes: { category: "机动车道线" },
+      subLines: [
+        { endIndex: 1, choiceAttributes: { color: "白色" } },
+        { endIndex: 2, choiceAttributes: { color: "黄色" } },
+      ],
+    };
+    await mockApi.saveLaneLineAnnotationMock("sub-line-roundtrip", {
+      results: [result],
+      comments: [],
+      status: "draft",
+    });
+    vi.resetModules();
+    mockApi = await import("./image-annotation-mock");
+    const restored =
+      await mockApi.readLaneLineAnnotationMock("sub-line-roundtrip");
+    expect(restored.results).toEqual([result]);
+  });
+
   it.each(["", "   ", "自定义名称"])(
     "保存和模块刷新保留全局对象名称草稿 %j",
     async (labelName) => {

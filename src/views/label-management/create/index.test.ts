@@ -168,14 +168,22 @@ describe("label template create page", () => {
     await nextTick();
     expect(container.textContent).toContain("请选择数据类型");
     expect(push).not.toHaveBeenCalled();
-    // 必须选中当前分类的具体类型后才能创建。
-    container.querySelector<HTMLButtonElement>("[data-template-type]")!.click();
+    // 在点云中选择 BEV 类型后，模板应保存对应的分类与类型。
+    const bevCard = container.querySelector<HTMLButtonElement>(
+      '[data-template-type="bev-lane-line"]',
+    );
+    expect(bevCard?.textContent).toContain("BEV车道线");
+    expect(bevCard?.textContent).toContain(
+      "支持BEV视角车道线、中心线标注，支持建立上下游拓扑关系",
+    );
+    bevCard!.click();
     button(container, "确认").click();
     await nextTick();
     await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
-    expect((await getLabelTemplateMocks()).at(-1)?.category).toBe(
-      "point-cloud",
-    );
+    expect((await getLabelTemplateMocks()).at(-1)).toMatchObject({
+      category: "point-cloud",
+      dataType: "bev-lane-line",
+    });
   });
 
   it("cancels without saving and starts clean on re-entry", async () => {

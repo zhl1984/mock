@@ -17,8 +17,8 @@ export const DEFAULT_LABEL_DISPLAY_FIELDS: LabelDisplayField[] = [
 // 可配置的通用字段与默认勾选分开，默认只显示对象名称。
 export const DEFAULT_COMMON_LABEL_FIELDS: LabelDisplayField[] = ["labelName"];
 export const COMMON_LABEL_FIELDS: LabelDisplayField[] = [
-  ...DEFAULT_LABEL_DISPLAY_FIELDS,
   "trackId",
+  ...DEFAULT_LABEL_DISPLAY_FIELDS,
 ];
 
 /** 与当前对象属性表单的标签条件对应，不展示其他类别的自定义属性。 */
@@ -50,7 +50,7 @@ export function getLabelDisplayItems(
 ): Array<{ field: LabelDisplayField; text: string }> {
   const selected = selection?.[result.label] ?? DEFAULT_LABEL_DISPLAY_FIELDS;
   const fields = getLabelDisplayFields(result.label);
-  if (showTrackId && !result.isGlobalTag) fields.splice(2, 0, "trackId");
+  if (showTrackId && !result.isGlobalTag) fields.unshift("trackId");
   return (
     fields
       // 通用配置管理对象类型、名称和已有跨帧 ID。

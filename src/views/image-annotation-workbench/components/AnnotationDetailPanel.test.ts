@@ -4,7 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 
 import AnnotationDetailPanel from "./AnnotationDetailPanel.vue";
-import type { ImageAnnotationResult } from "../types";
+import type { AnnotationChoiceField, ImageAnnotationResult } from "../types";
+import {
+  LANE_LINE_CHOICE_FIELDS,
+  LANE_LINE_LABELS,
+} from "@/views/lane-line-designer/labels";
+import { applyChoiceAttributes } from "../choiceAttributes";
+import { validateAnnotationChoiceFields } from "../validation";
 
 const mountedApps: Array<() => void> = [];
 
@@ -25,6 +31,7 @@ function mountPanel(
     storageBusy?: boolean;
     readonly?: boolean;
   },
+  choiceFields?: readonly AnnotationChoiceField[],
 ) {
   const currentResult = ref(result);
   const onUpdate = vi.fn((patch: Partial<ImageAnnotationResult>) => {
@@ -38,6 +45,7 @@ function mountPanel(
   const app = createApp(() =>
     h(AnnotationDetailPanel, {
       result: currentResult.value,
+      choiceFields,
       labelOptions: ["小轿车", "公交车", "卡车", "行人", "摩托车"],
       isGlobalTag: qualityOptions?.globalTag,
       requiredObjectName: qualityOptions?.requiredObjectName,
@@ -81,6 +89,212 @@ function createResult(label: string): ImageAnnotationResult {
 }
 
 describe("AnnotationDetailPanel attributes", () => {
+  it("箭头类型可复选，水马类型为单选，减速丘没有类型字段", async () => {
+    const [arrow, waterHorse, bump] = LANE_LINE_LABELS.rectangle;
+    expect([arrow?.label, waterHorse?.label, bump?.label]).toEqual([
+      "Arrow(箭头)",
+      "water_horse(水马)",
+      "bump(减速丘)",
+    ]);
+    const arrowLabel = arrow!.label;
+    const { container, currentResult } = mountPanel(
+      createResult(arrowLabel),
+      undefined,
+      LANE_LINE_CHOICE_FIELDS[arrowLabel],
+    );
+    const arrowOptions = container.querySelectorAll<HTMLInputElement>(
+      'input[type="checkbox"]',
+    );
+    expect(Array.from(arrowOptions, (input) => input.value)).toEqual([
+      "直行",
+      "左转",
+      "右转",
+      "掉头",
+      "并入左道",
+      "并入右道",
+      "禁止标识符",
+    ]);
+    expect(Array.from(arrowOptions).some((input) => input.checked)).toBe(false);
+    arrowOptions[0]!.click();
+    await nextTick();
+    arrowOptions[1]!.click();
+    await nextTick();
+    expect(currentResult.value.choiceAttributes?.kind).toEqual([
+      "直行",
+      "左转",
+    ]);
+    const validate = () =>
+      validateAnnotationChoiceFields(
+        [currentResult.value],
+        LANE_LINE_CHOICE_FIELDS,
+      );
+    expect(validate()).toEqual([]);
+    arrowOptions[0]!.click();
+    await nextTick();
+    arrowOptions[1]!.click();
+    await nextTick();
+    expect(validate()).toMatchObject([{ fieldName: "类型" }]);
+
+    const waterLabel = waterHorse!.label;
+    const water = mountPanel(
+      createResult(waterLabel),
+      undefined,
+      LANE_LINE_CHOICE_FIELDS[waterLabel],
+    );
+    const radioOptions = water.container.querySelectorAll<HTMLInputElement>(
+      'input[type="radio"]',
+    );
+    expect(Array.from(radioOptions, (input) => input.value)).toEqual([
+      "防撞桶",
+      "塑料水马",
+      "水泥水马",
+    ]);
+    expect(Array.from(radioOptions).some((input) => input.checked)).toBe(false);
+    radioOptions[0]!.click();
+    await nextTick();
+    radioOptions[2]!.click();
+    await nextTick();
+    expect(water.currentResult.value.choiceAttributes?.kind).toBe("水泥水马");
+    expect(
+      Array.from(radioOptions).filter((input) => input.checked),
+    ).toHaveLength(1);
+    const speedBump = mountPanel(createResult(bump!.label), undefined, []);
+    expect(speedBump.container.querySelector("fieldset")).toBeNull();
+  });
+
+  it("分割后原线字段和两段子线属性独立编辑", async () => {
+    const label = LANE_LINE_LABELS.line[0]!.label;
+    const result = applyChoiceAttributes(
+      {
+        ...createResult(label),
+        shape: "line" as const,
+        choiceAttributes: { category: "机动车道线", color: "其他" },
+        subLines: [
+          { endIndex: 1, choiceAttributes: { color: "白色" } },
+          { endIndex: 2, choiceAttributes: { color: "黄色" } },
+        ],
+      },
+      LANE_LINE_CHOICE_FIELDS,
+    );
+    const { container, currentResult } = mountPanel(
+      result,
+      undefined,
+      LANE_LINE_CHOICE_FIELDS[label],
+    );
+    expect(result.choiceAttributes).not.toHaveProperty("color");
+    expect(container.querySelector('[aria-label="类别"]')).not.toBeNull();
+    expect(container.textContent).not.toMatch(/原线属性|子线属性/);
+    expect(container.querySelectorAll('[aria-label="颜色"]')).toHaveLength(2);
+    const first = container.querySelector('[aria-label="子线1"]')!;
+    first
+      .querySelector<HTMLInputElement>(
+        '[aria-label="颜色"] input[value="其他"]',
+      )!
+      .click();
+    await nextTick();
+    expect(
+      currentResult.value.subLines?.map(
+        (segment) => segment.choiceAttributes.color,
+      ),
+    ).toEqual(["其他", "黄色"]);
+    const collapse = first.querySelector<HTMLButtonElement>(
+      '[aria-label="子线1折叠"]',
+    )!;
+    expect(collapse.getAttribute("aria-expanded")).toBe("true");
+    collapse.click();
+    await nextTick();
+    expect(collapse.getAttribute("aria-expanded")).toBe("false");
+    expect(first.querySelector('[aria-label="颜色"]')).toBeNull();
+    expect(
+      container.querySelector('[aria-label="子线2"] [aria-label="颜色"]'),
+    ).not.toBeNull();
+    collapse.click();
+    await nextTick();
+    expect(
+      first.querySelector<HTMLInputElement>(
+        '[aria-label="颜色"] input[value="其他"]',
+      )?.checked,
+    ).toBe(true);
+    expect(
+      validateAnnotationChoiceFields(
+        [currentResult.value],
+        LANE_LINE_CHOICE_FIELDS,
+      ),
+    ).toEqual([]);
+  });
+
+  it("车道线必填项仅保留配置的默认值，单选后解除字段异常", async () => {
+    const [lane, curb, waiting] = LANE_LINE_LABELS.line.map(
+      ({ label }) => label,
+    );
+    expect([lane, curb, waiting]).toEqual([
+      "Lane(车道线)",
+      "Curbside(路缘线)",
+      "Cross waiting lines(待转区域线)",
+    ]);
+    const label = lane!;
+    const legacy = { ...createResult(label), occlusion: "无遮挡" as const };
+    const result = applyChoiceAttributes<ImageAnnotationResult>(
+      legacy,
+      LANE_LINE_CHOICE_FIELDS,
+    );
+    const { container, currentResult } = mountPanel(
+      result,
+      undefined,
+      LANE_LINE_CHOICE_FIELDS[label],
+    );
+    expect(result.occlusion).toBeUndefined();
+    expect(container.textContent).not.toContain("遮挡程度");
+    expect(container.querySelectorAll("[aria-required=true]")).toHaveLength(9);
+    expect(
+      container.querySelectorAll('[aria-label="类别"] input:checked'),
+    ).toHaveLength(0);
+    expect(
+      container.querySelectorAll('[aria-label="颜色"] input:checked'),
+    ).toHaveLength(0);
+    expect(result.choiceAttributes).toEqual({
+      direction: "单向分割线",
+      clarity: "清晰",
+      kind: "常规",
+      pattern: "实线",
+      slowdown: "否",
+      channelization: "否",
+    });
+    expect(
+      validateAnnotationChoiceFields([result], LANE_LINE_CHOICE_FIELDS),
+    ).toMatchObject([{ fieldName: "类别" }, { fieldName: "颜色" }]);
+    const category = container.querySelectorAll<HTMLInputElement>(
+      '[aria-label="类别"] input',
+    );
+    category[0]!.click();
+    await nextTick();
+    category[1]!.click();
+    await nextTick();
+    expect(currentResult.value.choiceAttributes?.category).toBe("自行车道线");
+    expect(
+      container.querySelectorAll('[aria-label="类别"] input:checked'),
+    ).toHaveLength(1);
+    container
+      .querySelector<HTMLInputElement>(
+        '[aria-label="颜色"] input[value="其他"]',
+      )!
+      .click();
+    await nextTick();
+    expect(
+      validateAnnotationChoiceFields(
+        [currentResult.value],
+        LANE_LINE_CHOICE_FIELDS,
+      ),
+    ).toEqual([]);
+    const reset = applyChoiceAttributes(
+      { ...createResult(waiting!), choiceAttributes: undefined },
+      LANE_LINE_CHOICE_FIELDS,
+    );
+    expect(
+      validateAnnotationChoiceFields([reset], LANE_LINE_CHOICE_FIELDS),
+    ).toMatchObject([{ fieldName: "类型" }]);
+  });
+
   it("已提交样本只读所有对象属性，且不显示审核输入", async () => {
     const { container, onUpdate } = mountPanel(createResult("小轿车"), {
       qualityMode: false,

@@ -9,6 +9,7 @@ const props = defineProps<{
   open: boolean;
   light: boolean;
   medical?: boolean;
+  laneLine?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
@@ -35,6 +36,13 @@ const groups: Group[] = [
       { id: "move", keys: [["Ctrl/⌘", "Shift", "↑↓←→"]] },
       { id: "undo", keys: [["Ctrl/⌘", "Z"]] },
       { id: "redo", keys: [["Ctrl/⌘", "Shift", "Z"]] },
+    ],
+  },
+  {
+    id: "laneLine",
+    shortcuts: [
+      { id: "reversePolyline", keys: [["Shift", "clickPolyline"]] },
+      { id: "insertVertex", keys: [["doubleClickSelectedEdge"]] },
     ],
   },
   {
@@ -70,7 +78,10 @@ const groups: Group[] = [
 
 /** 鼠标动作翻译为中文，标准按键名保留键帽惯用写法。 */
 function keyLabel(key: string): string {
-  return key === "wheel" || key === "rightClick"
+  return key === "wheel" ||
+    key === "rightClick" ||
+    key === "clickPolyline" ||
+    key === "doubleClickSelectedEdge"
     ? t(`imageAnnotationHelp.keys.${key}`)
     : key;
 }
@@ -126,11 +137,18 @@ const visibleGroups = computed(() => {
   supported.add("zoom");
   supported.add("slice");
   return (props.medical ? medicalGroups : groups)
+    .filter((group) => props.laneLine || group.id !== "laneLine")
+    .filter((group) => !props.laneLine || group.id !== "tools")
     .map((group) => ({
       id: group.id,
       title: t(`imageAnnotationHelp.groups.${group.id}`),
       shortcuts: group.shortcuts
         .filter((shortcut) => !props.medical || supported.has(shortcut.id))
+        .filter(
+          (shortcut) =>
+            !props.laneLine ||
+            (shortcut.id !== "move" && shortcut.id !== "measure"),
+        )
         .map((shortcut) => ({
           ...shortcut,
           label:

@@ -18,7 +18,11 @@ import {
   type ImageValidationIssue,
   validateAnnotationObjectNames,
 } from "../validation";
-import type { ImageAnnotationComment, ImageAnnotationResult } from "../types";
+import type {
+  AnnotationChoiceField,
+  ImageAnnotationComment,
+  ImageAnnotationResult,
+} from "../types";
 import { createInitialImageAnnotationComments } from "../mock-data";
 import AnnotationDetailPanel from "./AnnotationDetailPanel.vue";
 import AnnotationObjectToolIcon from "./AnnotationObjectToolIcon.vue";
@@ -50,6 +54,7 @@ const props = defineProps<{
   light?: boolean;
   results: ImageAnnotationResult[];
   labelOptions?: string[];
+  choiceFields?: readonly AnnotationChoiceField[];
   existingResultNames?: string[];
   comments?: ImageAnnotationComment[];
   isQualityMode?: boolean;
@@ -267,6 +272,19 @@ const groupedResults = computed(() =>
 const selectedResult = computed(() =>
   props.results.find((result) => result.id === props.selectedResultId),
 );
+// 顺序沿用派生线保存的来源顺序，隐藏的基线也保留在属性面板中。
+const baselines = computed(() => {
+  const result = selectedResult.value;
+  const single = result?.singleCenterLineSource;
+  const ids = single
+    ? [single.boundaryId]
+    : ((result?.centerLineSource ?? result?.guideLineSource)?.boundaryIds ??
+      []);
+  return ids.flatMap((id) => {
+    const baseline = props.results.find((item) => item.id === id);
+    return baseline ? [baseline] : [];
+  });
+});
 // 医疗传入自身标签；2D默认选项保持原样。
 const labelOptions = computed(
   () => props.labelOptions ?? IMAGE_ANNOTATION_LABELS,
@@ -498,7 +516,9 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
         <AnnotationDetailPanel
           :light="props.light"
           :result="selectedResult"
+          :baselines="baselines"
           :label-options="labelOptions"
+          :choice-fields="choiceFields"
           :is-global-tag="selectedResult.isGlobalTag"
           :is-quality-mode="props.isQualityMode"
           :readonly="props.readonly"
@@ -516,6 +536,7 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
           @quality-comment-update="handleQualityCommentUpdate"
           @quality-comment-save="handleQualityCommentSave"
           @update="handleResultUpdate"
+          @baseline-visibility-change="emit('visibilityChange', $event)"
         >
           <template v-if="$slots.attributes" #attributes="slotProps">
             <slot name="attributes" v-bind="slotProps" />
@@ -549,7 +570,9 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
             <AnnotationDetailPanel
               :light="light"
               :result="selectedResult"
+              :baselines="baselines"
               :label-options="labelOptions"
+              :choice-fields="choiceFields"
               :is-global-tag="selectedResult.isGlobalTag"
               :is-quality-mode="isQualityMode"
               :readonly="readonly"
@@ -566,6 +589,7 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
               @quality-comment-update="handleQualityCommentUpdate"
               @quality-comment-save="handleQualityCommentSave"
               @update="handleResultUpdate"
+              @baseline-visibility-change="emit('visibilityChange', $event)"
             >
               <template #header-actions>
                 <AnnotationPanelModeButton
