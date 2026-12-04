@@ -111,6 +111,18 @@ def create_app(service):
     def generation_info():
         """Expose the bridge identity without publishing its internal unauthenticated port."""
         return ok({'model':generation_defaults()['model'],'protocol':'platform-recommendations'})
+    @app.post(PREFIX+'/generation/v1/chat/completions')
+    async def generation_complete(request:Request):
+        """Proxy bounded VLM completions to the local Qwen3-VL-2B-Instruct worker."""
+        raw=bytearray()
+        async for chunk in request.stream():
+            if len(raw)+len(chunk)>MULTIMODAL_MAX_BODY: raise ValueError('生成请求过大')
+            raw.extend(chunk)
+        try: value=json.loads(raw)
+        except (ValueError,UnicodeDecodeError) as exc: raise ValueError('生成请求必须为有效JSON') from exc
+        config=service.repo.state()['settings'].get('generation',generation_defaults())
+        from starlette.concurrency import run_in_threadpool
+        return ok(await run_in_threadpool(service.recommender.generator.chat_complete,config,value))
     @app.get(PREFIX+'/reranker')
     def reranker_info():
         """Report real worker readiness; no model call is made by merely opening a page."""

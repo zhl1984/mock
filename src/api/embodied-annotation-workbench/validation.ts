@@ -22,9 +22,14 @@ export function parseTime(value: string): number | null {
  */
 export function validateEpisode(episode: EmbodiedEpisode): QualityIssue[] {
   const issues: QualityIssue[] = [];
+  const isOpenVocabulary = episode.embodiedMode === "open-vocabulary";
   const actions = episode.actions
     .filter((action) => action.status !== "已跳过")
     .sort((a, b) => a.startMs - b.startMs);
+  /** 开放模式下保留“无效静止”片段的时间轴防重叠检查，但跳过语义填写校验。 */
+  const timelineActions = isOpenVocabulary
+    ? [...episode.actions].sort((a, b) => a.startMs - b.startMs)
+    : actions;
   /**
    * 规则结果携带稳定对象与字段 ID，界面无需解析提示文本定位。
    * 常规文案继续复用既有国际化键，保持旧调用方错误展示一致。
@@ -55,7 +60,7 @@ export function validateEpisode(episode: EmbodiedEpisode): QualityIssue[] {
     });
   }
   if (!actions.length) add("episode-empty", "empty", "", { field: "actions" });
-  actions.forEach((action, index) => {
+  timelineActions.forEach((action, index) => {
     /** 同一动作的常规字段问题使用相同定位约定。 */
     function addAction(
       rule: string,
@@ -70,7 +75,26 @@ export function validateEpisode(episode: EmbodiedEpisode): QualityIssue[] {
         level,
       );
     }
-    if (!action.label.trim()) addAction("label", "label");
+    const isSkipped =
+      action.status === "已跳过" || action.qualityStatus === "skip";
+    if (!isSkipped) {
+      if (isOpenVocabulary) {
+        if (!(action.verb ?? action.label).trim()) addAction("label", "verb");
+        if (!(action.narration ?? action.description).trim())
+          addAction("description", "narration");
+        if (
+          action.qualityStatus === "failed" &&
+          !(action.failReason ?? "").trim()
+        )
+          addAction("failReason", "failReason");
+      } else {
+        if (!action.label.trim()) addAction("label", "label");
+        if (!action.labelId && action.result === "无法判断")
+          addAction("result", "result");
+        if (!action.labelId && !action.description.trim())
+          addAction("description", "description");
+      }
+    }
     // 非有限数与逆序区间均阻止提交，不依赖播放器自行修正输入。
     if (
       !Number.isFinite(action.startMs) ||
@@ -80,20 +104,20 @@ export function validateEpisode(episode: EmbodiedEpisode): QualityIssue[] {
       addAction("range", "startMs");
     if (action.startMs < 0 || action.endMs > episode.durationMs)
       addAction("bounds", action.startMs < 0 ? "startMs" : "endMs");
-    if (!action.labelId && action.result === "无法判断")
-      addAction("result", "result");
-    if (!action.labelId && !action.description.trim())
-      addAction("description", "description");
     // 不要求目标数量，但任何已关联目标都必须存在且有明确关键帧。
-    action.targetIds.forEach((id) => {
-      if (!episode.targets.find((target) => target.id === id)?.keyframes.length)
-        add(`${action.id}-${id}-keyframe`, "keyframe", action.code, {
-          actionId: action.id,
-          targetId: id,
-          field: "keyframes",
-        });
-    });
-    const previous = actions[index - 1];
+    if (!isSkipped) {
+      action.targetIds.forEach((id) => {
+        if (
+          !episode.targets.find((target) => target.id === id)?.keyframes.length
+        )
+          add(`${action.id}-${id}-keyframe`, "keyframe", action.code, {
+            actionId: action.id,
+            targetId: id,
+            field: "keyframes",
+          });
+      });
+    }
+    const previous = timelineActions[index - 1];
     if (previous && action.startMs < previous.endMs)
       add(`${action.id}-overlap`, "overlap", action.code, {
         actionId: action.id,
@@ -114,13 +138,19 @@ export function validateEpisode(episode: EmbodiedEpisode): QualityIssue[] {
         "warning",
       );
   });
-  // 没有关联片段的已建对象也不能以空关键帧通过提交。
+  // 没有关联片段的已建对象也不能以空关键帧通过提交；开放模式还要求显式命名。
   for (const target of episode.targets) {
+    if (isOpenVocabulary && !target.name.trim()) {
+      add(`${target.id}-name`, "targetName", target.trackId || target.id, {
+        targetId: target.id,
+        field: "name",
+      });
+    }
     if (
       !target.keyframes.length &&
       !issues.some((issue) => issue.targetId === target.id)
     )
-      add(`${target.id}-keyframe`, "keyframe", target.name, {
+      add(`${target.id}-keyframe`, "keyframe", target.name || target.trackId, {
         targetId: target.id,
         field: "keyframes",
       });

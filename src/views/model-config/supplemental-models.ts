@@ -48,7 +48,6 @@ export async function loadSupplementalModels(
         status: "notReady",
         version: "",
         updatedAt: "-",
-        confidence: "-",
       });
     }
   }

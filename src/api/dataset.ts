@@ -9,6 +9,7 @@ import http from "@/api/http";
 import { getDatasetCatalog } from "@/api/dataset-catalog";
 import { i18n } from "@/locales";
 import { getEmbodiedVideoSamples } from "./embodied-video-dataset";
+import { getMultiSourceDemoSamples } from "./multi-source-demo-dataset";
 
 export type DatasetStatus = "SUCCESS" | "FAILED";
 export type DatasetImportStatus = "WAITING_UPLOAD" | "RUNNING" | DatasetStatus;
@@ -327,6 +328,12 @@ export async function getDatasetSamplesApi(
     return getLlmVideoDesignSamples(page, pageSize);
   const videoSample = getEmbodiedVideoSamples(params.datasetId, page, pageSize);
   if (videoSample) return videoSample;
+  const multiSourceSample = getMultiSourceDemoSamples(
+    params.datasetId,
+    page,
+    pageSize,
+  );
+  if (multiSourceSample) return multiSourceSample;
   // 引用副本只读取冻结的样本URL，不请求后端不存在的副本主键。
   if (params.datasetId >= 10_000_000_000_000) {
     const copy = (await getDatasetCatalog()).copies.find(

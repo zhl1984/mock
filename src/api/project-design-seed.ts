@@ -29,6 +29,8 @@ export const laneLineProjectDesignSeed: ProjectDetailDisplay = {
 };
 
 export const MEDICAL_PROJECT_CODE = "PJ202610210001";
+/** 去模板化开放词表具身多视角演示项目编码，与 9008 SOP 项目独立并行。 */
+export const EMBODIED_OPEN_PROJECT_CODE = "PJLOCAL9012";
 
 /** 独立医疗样例与道路项目隔离，完整配置用于编辑页及任务入口回显。 */
 export const medicalProjectDesignSeed: ProjectDetailDisplay = {
@@ -99,6 +101,43 @@ export const embodiedProjectDesignSeed: ProjectDetailDisplay = {
   projectStatus: "PROCESSING",
 };
 
+/** 开放词表具身多视角 + 机械臂夹爪 + 标配手/物 2D 框一期演示项目，不绑定闭合标签模板。 */
+export const embodiedOpenProjectDesignSeed: ProjectDetailDisplay = {
+  projectName: "具身智能多视角开放标注",
+  projectDesc:
+    "去模板化开放词表动作分段、Ego4D/双臂多视角协同、机械臂夹爪信号与工作台标配手/物 2D 框标注演示。",
+  projectType: "video-object-tracking",
+  embodiedMode: "open-vocabulary",
+  startDate: "2026-12-02",
+  deadline: "2027-01-15",
+  annotationTypeId: 1,
+  sceneId: 0,
+  sceneName: "具身智能",
+  ownerUserId: -1,
+  datasetId: 1002,
+  dataType: "IMAGE",
+  batchSize: 50,
+  dataCount: 600,
+  annotatorUserIds: [1001],
+  qualityUserIds: {
+    first: [1001],
+  },
+  memberNames: {
+    "1001": "林玥",
+  },
+  preAnnotationEnabled: true,
+  iterationEnabled: false,
+  iterationConfig: null,
+  datasetName: "Ego4D & 双臂遥操作多视角样本集",
+  qualityPlan: {
+    name: "默认质检方案",
+    levelCount: 1,
+  },
+  projectId: 9012,
+  projectCode: EMBODIED_OPEN_PROJECT_CODE,
+  projectStatus: "RUNNING",
+};
+
 /**
  * 首次访问项目管理的设计种子，来自原页面样例。
  * 编号与 project-detail-mock 中的历史详情保持对应。
@@ -106,6 +145,7 @@ export const embodiedProjectDesignSeed: ProjectDetailDisplay = {
  * 仅无存储记录时使用；删除后的空集合不重新加载这些样例。
  */
 export const projectDesignSeeds: ProjectListItem[] = [
+  embodiedOpenProjectDesignSeed,
   embodiedProjectDesignSeed,
   medicalProjectDesignSeed,
   {

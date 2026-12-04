@@ -3,6 +3,7 @@ export default {
   retryInitialization: "重试初始化任务",
   prompt: "提示词",
   promptTemplate: "提示词模板",
+  promptTemplateSection: "3. 提示词模板",
   promptTemplateRequired: "请选择提示词模板",
   promptTemplatesUnavailable: "提示词模板加载失败，请重试",
   previewRequired: "请为当前提示词模板生成结构预览后再提交",

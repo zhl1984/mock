@@ -34,6 +34,11 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const prefix = "embodiedWorkbench.nextUi.inspector";
+const isOpenVocabulary = computed(
+  () =>
+    props.episode.embodiedMode === "open-vocabulary" ||
+    props.template?.embodiedMode === "open-vocabulary",
+);
 const isEmbodied = computed(() => props.template?.editorKind === "embodied");
 // 片段和对象错误有各自定位入口，整段表单只消费样本级问题。
 const scopedIssues = computed(() =>
@@ -47,6 +52,11 @@ const outcomes = computed(() =>
     label: t(`${prefix}.options.${value}`),
   })),
 );
+const ratingOptions = computed(() => [
+  { value: "A", label: t(`${prefix}.ratingA`) },
+  { value: "B", label: t(`${prefix}.ratingB`) },
+  { value: "C", label: t(`${prefix}.ratingC`) },
+]);
 // 全局属性按标签和属性ID隔离，不随当前选中的片段或对象改变。
 const groups = computed(
   () =>
@@ -78,10 +88,16 @@ const groups = computed(
  * 更新同一份样本草稿，使暂存和撤销仍由原有工作台负责。
  */
 function handleText(
-  field: "taskDescription" | "taskNote",
+  field: "taskDescription" | "taskNote" | "environment",
   value: string,
 ): void {
   if (!props.locked) emit("episode", { [field]: value });
+}
+/** 开放模式下记录整段可用性评级，辅助训练筛选。 */
+function handleRating(value: unknown): void {
+  if (!props.locked && (value === "A" || value === "B" || value === "C")) {
+    emit("episode", { episodeRating: value });
+  }
 }
 /**
  * 旧整段结果仅接收已定义值，未选择时不自动写入默认结果。
@@ -130,7 +146,28 @@ function fieldError(field: string): string | undefined {
 <template>
   <div class="episode-semantics font-base">
     <a-form layout="vertical" class="es-form">
-      <template v-if="!isEmbodied">
+      <template v-if="isOpenVocabulary">
+        <a-form-item :label="t(`${prefix}.environment`)">
+          <a-input
+            :disabled="locked"
+            :value="episode.environment || ''"
+            :placeholder="t(`${prefix}.environmentPlaceholder`)"
+            :aria-label="t(`${prefix}.environment`)"
+            @update:value="handleText('environment', $event)"
+          />
+        </a-form-item>
+        <a-form-item :label="t(`${prefix}.episodeRating`)">
+          <a-select
+            :disabled="locked"
+            :value="episode.episodeRating"
+            :options="ratingOptions"
+            :placeholder="t(`${prefix}.selectOutcome`)"
+            :aria-label="t(`${prefix}.episodeRating`)"
+            @change="handleRating"
+          />
+        </a-form-item>
+      </template>
+      <template v-if="!isEmbodied || isOpenVocabulary">
         <a-form-item
           :label="t(`${prefix}.taskDescription`)"
           data-field="taskDescription"

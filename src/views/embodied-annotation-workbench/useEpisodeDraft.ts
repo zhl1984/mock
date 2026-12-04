@@ -132,23 +132,39 @@ export function useEpisodeDraft(readOnly: () => boolean = () => false) {
     return `A${String(max + 1).padStart(2, "0")}`;
   }
 
-  /** 使用兼容普通 HTTP 的标识新增片段，视频末尾自动留出有效范围。 */
-  function addAction(atMs: number): string {
+  /** 使用兼容普通 HTTP 的标识新增片段，支持显式指定终点以直接填补空白间隙。 */
+  function addAction(atMs: number, customEndMs?: number): string {
     const id = `action-${utils.createUUID()}`;
     change((episode) => {
       const startMs = Math.max(
         0,
         Math.min(episode.durationMs - 1, Math.round(atMs)),
       );
+      const endMs =
+        customEndMs !== undefined && Number.isFinite(customEndMs)
+          ? Math.max(
+              startMs + 1,
+              Math.min(episode.durationMs, Math.round(customEndMs)),
+            )
+          : Math.min(episode.durationMs, startMs + 800);
+      const isOpen = episode.embodiedMode === "open-vocabulary";
       episode.actions.push({
         id,
         code: nextCode(episode),
         label: "",
+        ...(isOpen
+          ? {
+              verb: "",
+              narration: "",
+              qualityStatus: "valid" as const,
+              source: "manual" as const,
+            }
+          : {}),
         actor: "未知",
         phase: "接近",
         startMs,
-        endMs: Math.min(episode.durationMs, startMs + 800),
-        result: "无法判断",
+        endMs,
+        result: isOpen ? "成功" : "无法判断",
         description: "",
         observableFact: "",
         targetIds: [],

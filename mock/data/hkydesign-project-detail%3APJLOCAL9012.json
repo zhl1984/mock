@@ -1,0 +1,16 @@
+{
+  "startDate": "2026-12-02",
+  "deadline": "2027-01-15",
+  "projectDesc": "去模板化，Ego4D/双臂多视角协同、机械臂夹爪信号与工作台标配手/物 2D 框标注演示。",
+  "annotatorUserIds": [
+    1001
+  ],
+  "qualityUserIds": {
+    "first": [
+      1001
+    ]
+  },
+  "memberNames": {
+    "1001": "林玥"
+  }
+}

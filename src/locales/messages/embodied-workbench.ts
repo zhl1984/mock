@@ -163,6 +163,8 @@ export default {
     result: "{code} 需要填写动作结果。",
     target: "{code} 尚未关联目标对象。",
     description: "{code} 缺少动作描述。",
+    failReason: "{code} 标记为失败动作时需说明失败原因。",
+    targetName: "目标「{code}」尚未命名。",
     keyframe: "{code} 的目标缺少有效关键帧。",
     overlap: "{code} 与前一动作的时间区间存在重叠。",
     gap: "{code} 与前一动作之间存在空白区间。",

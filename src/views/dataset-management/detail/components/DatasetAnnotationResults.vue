@@ -67,6 +67,13 @@ const visibleSections = computed(() => {
     objects: Boolean(result?.objects.length),
   };
 });
+/** 标签模板标注与 COCO 标注统一采用「全局标签 → 标签组 → 对象属性」卡片布局。 */
+const resultMode = computed<"default" | "template">(() =>
+  selected.value?.sourceType === "template" ||
+  selected.value?.sourceType === "coco"
+    ? "template"
+    : "default",
+);
 const sourceLabel = computed(() =>
   t(
     activeGroup.value === "llm" || activeGroup.value === "template"
@@ -252,6 +259,8 @@ onBeforeUnmount(() => {
                 visibleSections.tags ||
                 visibleSections.objects
               "
+              variant="card"
+              :mode="resultMode"
               :result="selected.result"
               :show-caption="visibleSections.caption"
               :show-tags="visibleSections.tags"

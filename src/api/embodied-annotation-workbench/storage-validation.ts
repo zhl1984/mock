@@ -72,12 +72,35 @@ function event(value: unknown): boolean {
     (value.actor === undefined || option(value.actor, actorOptions))
   );
 }
+function cameraView(value: unknown): boolean {
+  return (
+    record(value) &&
+    strings(value, ["id", "label", "url"]) &&
+    option(value.role, ["head", "left_wrist", "right_wrist", "third_person"]) &&
+    (value.viewportCrop === undefined ||
+      option(value.viewportCrop, ["full", "left_wrist", "right_wrist"]))
+  );
+}
+function gripperPoint(value: unknown): boolean {
+  return (
+    record(value) &&
+    numbers(value, ["timeMs", "left", "right"]) &&
+    Number(value.timeMs) >= 0 &&
+    Number(value.left) >= 0 &&
+    Number(value.left) <= 1 &&
+    Number(value.right) >= 0 &&
+    Number(value.right) <= 1
+  );
+}
 /** 动作恢复前确保所有面板将读取的字段及嵌套集合完整。 */
 function action(value: unknown): boolean {
   return (
     record(value) &&
     strings(value, ["id", "code", "label", "description", "observableFact"]) &&
-    optionalStrings(value, ["labelId"]) &&
+    optionalStrings(value, ["labelId", "verb", "narration", "failReason"]) &&
+    (value.qualityStatus === undefined ||
+      option(value.qualityStatus, ["valid", "failed", "skip"])) &&
+    (value.source === undefined || option(value.source, ["manual", "ai"])) &&
     (value.attributes === undefined || attributes(value.attributes)) &&
     numbers(value, ["startMs", "endMs"]) &&
     option(value.actor, actorOptions) &&
@@ -134,7 +157,10 @@ function target(value: unknown): boolean {
   return (
     record(value) &&
     strings(value, ["id", "trackId", "category", "name"]) &&
-    optionalStrings(value, ["labelId"]) &&
+    optionalStrings(value, ["labelId", "cameraId"]) &&
+    (value.roleKind === undefined ||
+      option(value.roleKind, ["effector", "object"])) &&
+    (value.source === undefined || option(value.source, ["manual", "ai"])) &&
     (value.attributes === undefined || attributes(value.attributes)) &&
     option(value.state, targetStateOptions) &&
     numbers(value, ["occlusion"]) &&
@@ -168,7 +194,16 @@ export function isEpisodeSnapshot(value: unknown): value is EpisodeSnapshot {
     Number(episode.fps) > 0 &&
     episode.scene === "具身智能" &&
     episode.source === "第一视角 RGB 视频" &&
-    optionalStrings(episode, ["taskNote"]) &&
+    optionalStrings(episode, ["taskNote", "environment"]) &&
+    (episode.embodiedMode === undefined ||
+      option(episode.embodiedMode, ["sop", "open-vocabulary"])) &&
+    (episode.episodeRating === undefined ||
+      option(episode.episodeRating, ["A", "B", "C"])) &&
+    (episode.cameras === undefined || list(episode.cameras, cameraView)) &&
+    (episode.gripperSeries === undefined ||
+      list(episode.gripperSeries, gripperPoint)) &&
+    (episode.objectLexicon === undefined ||
+      list(episode.objectLexicon, (word) => typeof word === "string")) &&
     (episode.taskOutcome === undefined ||
       option(episode.taskOutcome, ["已完成", "未完成", "无法判断"])) &&
     (episode.globalAttributes === undefined ||

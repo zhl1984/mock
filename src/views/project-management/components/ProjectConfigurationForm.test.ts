@@ -67,50 +67,28 @@ function clickButton(container: HTMLElement, name: string) {
 }
 
 describe("大模型创建表单协作", () => {
-  it("类型卡片原位显示提示词，试标在预标注之后且不展示输入方式与SALT", async () => {
+  it("只为大模型图像标注在第三区选提示词，并在第六区要求试标", async () => {
     const container = await mountForm();
+    expect(container.textContent).toContain("3. 标签模板");
+    expect(container.querySelector('[aria-label="模型预标注"]')).not.toBeNull();
     clickButton(container, "大模型");
     await nextTick();
     clickButton(container, "图像标注");
     await nextTick();
-    await nextTick();
-    expect(container.querySelectorAll(".llm-image-settings")).toHaveLength(3);
+    const sections = container.querySelectorAll(".project-form-section");
+    expect(sections[2]?.textContent).toContain("3. 提示词模板");
     expect(
-      container.querySelector<HTMLTextAreaElement>("textarea")?.value,
-    ).toBe("");
-    expect(container.textContent).toContain("试标数量");
-    const text = container.textContent ?? "";
-    expect(text).not.toContain("输入方式");
-    expect(text).not.toContain("抽帧间隔");
-    expect(text).not.toContain("SALT自主学习");
-    expect(text).not.toContain("按数据集顺序取前");
-    expect(text.indexOf("开启试标")).toBeGreaterThan(
-      text.indexOf("模型预标注"),
-    );
-    expect(text.indexOf("开启试标")).toBeGreaterThan(
-      text.indexOf("5. 团队成员"),
-    );
-    const preAnnotation = container.querySelector<HTMLButtonElement>(
-      '[aria-label="模型预标注"]',
-    );
-    expect(preAnnotation?.getAttribute("aria-checked")).toBe("true");
-    const trial = [
-      ...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
-    ].find((input) =>
-      input.closest("label")?.textContent?.includes("开启试标"),
-    )!;
-    trial.click();
-    await nextTick();
-    await nextTick();
-    expect(container.textContent).not.toContain("试标数量");
-    trial.click();
-    await nextTick();
-    await nextTick();
-    expect(container.textContent).toContain("试标数量");
+      sections[2]?.querySelector('[aria-label="提示词模板"]'),
+    ).not.toBeNull();
+    expect(sections[0]?.querySelector('[aria-label="提示词模板"]')).toBeNull();
+    expect(container.textContent).not.toContain("3. 标签模板");
+    expect(sections[5]?.textContent).toContain("6. 模型服务");
+    expect(sections[5]?.textContent).not.toContain("开启试标");
+    expect(sections[5]?.textContent).not.toContain("模型预标注");
     expect(
-      container.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
-        ?.textContent,
-    ).toContain("图像标注");
+      sections[5]?.querySelector<HTMLInputElement>('[aria-label="试标数量"]')
+        ?.value,
+    ).toBe("10");
   });
 
   it("详情按固定模型和提示词快照回显大模型类型", async () => {

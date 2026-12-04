@@ -27,6 +27,8 @@ import {
   getProjectDesignRows,
   deleteProjectDesign,
 } from "@/api/project-design";
+import { EMBODIED_OPEN_PROJECT_CODE } from "@/api/project-design-seed";
+import { downloadProjectStandardExport } from "@/api/embodied-annotation-workbench/export-standard";
 import { getAnnotationTypePageApi } from "@/api/development-config";
 import type { ProjectDisplayRow } from "./types";
 import {
@@ -45,6 +47,7 @@ const tableMode = "client";
 const useLocalProjectMock = tableMode === "client";
 
 const loading = ref(false);
+const exportingProjectCode = ref<string | null>(null);
 const exportModalOpen = ref(false);
 const exportTarget = shallowRef<ProjectListItem>();
 const keyword = ref("");
@@ -479,26 +482,35 @@ function handleSaltRecords(record: ProjectListItem) {
   });
 }
 
-/** 打开当前项目的格式配置，不影响列表选择和已有项目操作。 */
-function handleExportProject(record: ProjectListItem) {
-  exportTarget.value = record;
-  exportModalOpen.value = true;
+/** 仅本地具身智能 Mock 项目展示导出标准 JSON 入口。 */
+function canExportProject(record: ProjectListItem): boolean {
+  return (
+    useLocalProjectMock &&
+    (record.projectCode === EMBODIED_OPEN_PROJECT_CODE ||
+      record.projectCode === "PJLOCAL9008")
+  );
 }
 
-/** 反馈当前项目的配置确认结果，实际文件导出接口待接入。 */
-function handleConfirmExport(format: ProjectExportFormat) {
-  if (!exportTarget.value) return;
-  const formatKeys: Record<ProjectExportFormat, string> = {
-    COCO: "coco",
-    PASCAL_VOC: "voc",
-    YOLO: "yolo",
-  };
-  message.info(
-    t("projectManagement.export.configured", {
-      format: t(`projectManagement.export.formats.${formatKeys[format]}`),
-    }),
-  );
-  exportTarget.value = undefined;
+/** 导出本地具身 Mock 项目的完整标准标注 JSON 文件。 */
+async function handleExportProject(record: ProjectListItem) {
+  if (exportingProjectCode.value) return;
+  exportingProjectCode.value = record.projectCode;
+  try {
+    await downloadProjectStandardExport(record.projectCode, record.projectName);
+    message.success(
+      t("projectManagement.feedback.exportSuccess", {
+        file: `${record.projectCode}.annotations.standard.json`,
+      }),
+    );
+  } catch (error) {
+    message.error(
+      error instanceof Error
+        ? error.message
+        : t("projectManagement.feedback.exportFailed"),
+    );
+  } finally {
+    exportingProjectCode.value = null;
+  }
 }
 
 /** 从当前本地项目列表和统计中移除指定项目。 */
@@ -656,6 +668,13 @@ onMounted(() => {
                 size="small"
                 @click="handleProjectTasks(record)"
                 >{{ t("projectManagement.actions.task") }}</a-button
+              ><a-button
+                v-if="canExportProject(record)"
+                type="link"
+                size="small"
+                :loading="exportingProjectCode === record.projectCode"
+                @click="handleExportProject(record)"
+                >{{ t("projectManagement.actions.export") }}</a-button
               ><a-button
                 v-if="record.iterationEnabled"
                 type="link"

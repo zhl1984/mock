@@ -60,9 +60,6 @@ const templateOptions = computed(() =>
 const selectedTemplate = computed(() =>
   templates.value.find(({ id }) => id === templateId.value),
 );
-const promptText = computed(() =>
-  disabled.value ? form.prompt : (selectedTemplate.value?.prompt ?? ""),
-);
 const templatesLoading = ref(false);
 const templatesFailed = ref(false);
 let templateRequest: Promise<void> | undefined;
@@ -117,7 +114,7 @@ function handleLoadSystemConfig(): void {
   systemRequest = readSystemConfig();
 }
 
-/** 系统配置可用后再校验用户输入；关闭试标不检查已隐藏的数量草稿。 */
+/** 校验当前分区，创建项目时试标数量必须为正整数。 */
 async function validate(): Promise<void> {
   error.value = "";
   if (disabled.value) return;
@@ -131,11 +128,8 @@ async function validate(): Promise<void> {
     await systemRequest;
     if (!systemReady.value || systemError.value)
       error.value = t("llmImageForm.systemUnavailable");
-    else if (
-      form.trialEnabled &&
-      (!Number.isSafeInteger(form.trialCount) || form.trialCount < 1)
-    )
-      error.value = t("llmImageForm.trialRequired");
+  } else if (!Number.isSafeInteger(form.trialCount) || form.trialCount < 1) {
+    error.value = t("llmImageForm.trialRequired");
   }
   if (error.value) throw new Error(error.value);
 }
@@ -187,6 +181,7 @@ defineExpose({ validate, getForm, getPromptSnapshot });
         <a-select
           v-if="!disabled"
           v-model:value="templateId"
+          class="lis-template-select"
           :options="templateOptions"
           :loading="templatesLoading"
           :placeholder="t('llmImageForm.promptTemplateRequired')"
@@ -208,9 +203,9 @@ defineExpose({ validate, getForm, getPromptSnapshot });
           }}</a-button>
         </div>
         <a-textarea
-          v-if="disabled || selectedTemplate"
-          :class="{ 'mt-8': !disabled || form.promptTemplate }"
-          :value="promptText"
+          v-if="disabled"
+          :class="{ 'mt-8': form.promptTemplate }"
+          :value="form.prompt"
           readonly
           :aria-label="t('llmImageForm.prompt')"
           :auto-size="{ minRows: 8, maxRows: 18 }"
@@ -219,10 +214,13 @@ defineExpose({ validate, getForm, getPromptSnapshot });
     </div>
     <a-form-item v-else-if="section === 'trial'">
       <div class="lis-trial-row flex flex-wrap items-center gap-16">
-        <a-checkbox v-model:checked="form.trialEnabled" :disabled="disabled">{{
-          t("llmImageForm.trial")
-        }}</a-checkbox>
-        <template v-if="form.trialEnabled">
+        <a-checkbox
+          v-if="disabled"
+          v-model:checked="form.trialEnabled"
+          disabled
+          >{{ t("llmImageForm.trial") }}</a-checkbox
+        >
+        <template v-if="!disabled || form.trialEnabled">
           <label
             for="llm-trial-count"
             class="lis-count-label flex items-center gap-4"
@@ -236,7 +234,7 @@ defineExpose({ validate, getForm, getPromptSnapshot });
             :aria-label="t('llmImageForm.trialCount')"
             aria-required="true"
             :min="1"
-            :precision="0"
+            :precision="disabled ? 0 : undefined"
             :disabled="disabled"
           />
         </template>
@@ -273,6 +271,9 @@ defineExpose({ validate, getForm, getPromptSnapshot });
   flex: 0 1 816px;
   min-width: 0;
   max-width: 100%;
+}
+.lis-prompt .lis-template-select {
+  width: min(400px, 100%);
 }
 .lis-trial-row {
   width: 100%;

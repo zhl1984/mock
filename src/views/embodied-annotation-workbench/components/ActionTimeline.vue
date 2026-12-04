@@ -20,10 +20,16 @@ import {
   ScissorOutlined,
   StepBackwardOutlined,
   StepForwardOutlined,
+  ThunderboltOutlined,
 } from "@ant-design/icons-vue";
+import {
+  detectTimelineGaps,
+  type TimelineGap,
+} from "@/api/embodied-annotation-workbench/ai-segmentation";
 import type {
   ActionSegment,
   EmbodiedVideo,
+  GripperSamplePoint,
   TargetObject,
 } from "@/api/embodied-annotation-workbench/types";
 import { formatTime } from "@/api/embodied-annotation-workbench/validation";
@@ -38,6 +44,10 @@ const props = defineProps<{
   actions: ActionSegment[];
   thumbnailAtlas?: EmbodiedVideo["thumbnailAtlas"] | null;
   targets?: TargetObject[];
+  gripperSeries?: GripperSamplePoint[];
+  openVocabulary?: boolean;
+  aiLoading?: boolean;
+  aiProgressText?: string;
   actionId?: string;
   currentMs: number;
   durationMs: number;
@@ -54,6 +64,9 @@ const emit = defineEmits<{
   boundary: [field: "startMs" | "endMs"];
   target: [id: string];
   update: [id: string, patch: Partial<ActionSegment>];
+  fillGap: [gap: TimelineGap];
+  aiPreCut: [];
+  snapGaps: [];
   copy: [];
   remove: [];
 }>();
@@ -64,6 +77,12 @@ const viewportWidth = ref(650);
 const zoom = ref(100);
 const panning = ref(false);
 const scrubbing = ref(false);
+const dragResize = ref<{
+  id: string;
+  field: "startMs" | "endMs";
+  startMs: number;
+  endMs: number;
+} | null>(null);
 const thumbnailsFailed = ref(false);
 // 默认图集仅用于旧调用；任务未提供匹配图集时显式传null，不能借用其他视频画面。
 const atlas = computed(() =>
@@ -86,6 +105,16 @@ let observer: ResizeObserver | undefined;
 let pan: { x: number; left: number } | null = null;
 let suppressClick = false;
 let scrub: { track: HTMLElement; pointerId: number } | null = null;
+let resizeSession: {
+  id: string;
+  field: "startMs" | "endMs";
+  track: HTMLElement;
+  pointerId: number;
+  minStart: number;
+  maxEnd: number;
+  fixedStart: number;
+  fixedEnd: number;
+} | null = null;
 const labelWidth = 126;
 const frameMode = computed(() => props.unit === "frames");
 const minimumZoom = computed(() => (frameMode.value ? 50 : 100));
@@ -192,29 +221,109 @@ const ticks = computed(() => {
 // 非法边界的条宽裁剪为零，数据本身保留给父级校验和人工修复。
 // 片段长短不决定文本长度，完整名称在可访问标签和提示中保留。
 const segments = computed(() =>
-  props.actions.map((action) => ({
-    id: action.id,
-    label: action.label || action.code,
-    className: [
-      "at-segment",
-      {
-        "at-segment--selected": action.id === props.actionId,
-        "at-segment--confirmed": action.status === "已完成",
+  props.actions.map((action) => {
+    const activePreview =
+      dragResize.value?.id === action.id ? dragResize.value : null;
+    const startMs = activePreview ? activePreview.startMs : action.startMs;
+    const endMs = activePreview ? activePreview.endMs : action.endMs;
+    const displayLabel = props.openVocabulary
+      ? action.verb || action.label || action.code
+      : action.label || action.code;
+    return {
+      id: action.id,
+      label: displayLabel,
+      ai: action.source === "ai",
+      failed: action.qualityStatus === "failed",
+      skip: action.qualityStatus === "skip" || action.status === "已跳过",
+      className: [
+        "at-segment",
+        {
+          "at-segment--selected": action.id === props.actionId,
+          "at-segment--confirmed": action.status === "已完成",
+          "at-segment--ai": action.source === "ai",
+          "at-segment--failed": action.qualityStatus === "failed",
+          "at-segment--skip":
+            action.qualityStatus === "skip" || action.status === "已跳过",
+        },
+      ],
+      selected: action.id === props.actionId,
+      title: t(`${key}segment`, {
+        id: action.code,
+        label: displayLabel,
+        start: formatTime(startMs),
+        end: formatTime(endMs),
+      }),
+      style: {
+        ...positionStyle(startMs),
+        width: `${(Math.max(0, Math.min(props.durationMs, endMs) - Math.max(0, startMs)) / axisDuration.value) * 100}%`,
       },
-    ],
-    selected: action.id === props.actionId,
-    title: t(`${key}segment`, {
-      id: action.code,
-      label: action.label,
-      start: formatTime(action.startMs),
-      end: formatTime(action.endMs),
-    }),
-    style: {
-      ...positionStyle(action.startMs),
-      width: `${(Math.max(0, Math.min(props.durationMs, action.endMs) - Math.max(0, action.startMs)) / axisDuration.value) * 100}%`,
-    },
-  })),
+    };
+  }),
 );
+/** 未覆盖时间空白块（仅秒级开放/多动作视图渲染），便于直接点选补全间隙。 */
+const timelineGaps = computed(() => {
+  if (!props.openVocabulary || frameMode.value || !props.actions.length) {
+    return [];
+  }
+  return detectTimelineGaps(props.actions, props.durationMs, 150).map(
+    (gap) => ({
+      ...gap,
+      style: {
+        ...positionStyle(gap.startMs),
+        width: `${((gap.endMs - gap.startMs) / axisDuration.value) * 100}%`,
+      },
+      label: t(`${key}gapLabel`, {
+        duration: ((gap.endMs - gap.startMs) / 1000).toFixed(1),
+      }),
+      title: t(`${key}fillGap`, {
+        start: formatTime(gap.startMs),
+        end: formatTime(gap.endMs),
+      }),
+    }),
+  );
+});
+const hasGripper = computed(() => (props.gripperSeries?.length ?? 0) > 1);
+/** 线性插值当前时刻左右夹爪开合度，供轨道标签实时显示。 */
+const currentGripperReading = computed(() => {
+  const series = props.gripperSeries;
+  if (!series || !series.length) return null;
+  const ms = props.currentMs;
+  const sorted = [...series].sort((a, b) => a.timeMs - b.timeMs);
+  if (ms <= sorted[0]!.timeMs) return sorted[0]!;
+  if (ms >= sorted[sorted.length - 1]!.timeMs)
+    return sorted[sorted.length - 1]!;
+  for (let i = 1; i < sorted.length; i += 1) {
+    const prev = sorted[i - 1]!;
+    const curr = sorted[i]!;
+    if (ms <= curr.timeMs) {
+      const span = Math.max(1, curr.timeMs - prev.timeMs);
+      const ratio = (ms - prev.timeMs) / span;
+      return {
+        timeMs: ms,
+        left: prev.left + (curr.left - prev.left) * ratio,
+        right: prev.right + (curr.right - prev.right) * ratio,
+      };
+    }
+  }
+  return sorted[sorted.length - 1]!;
+});
+const gripperSvgPaths = computed(() => {
+  const series = props.gripperSeries;
+  if (!series || series.length < 2) return { left: "", right: "" };
+  const sorted = [...series].sort((a, b) => a.timeMs - b.timeMs);
+  const toPoint = (timeMs: number, val: number) => {
+    const x = Math.max(
+      0,
+      Math.min(1000, (timeMs / Math.max(1, axisDuration.value)) * 1000),
+    );
+    const y = Math.max(3, Math.min(33, 33 - val * 28));
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  };
+  return {
+    left: sorted.map((p) => toPoint(p.timeMs, p.left)).join(" "),
+    right: sorted.map((p) => toPoint(p.timeMs, p.right)).join(" "),
+  };
+});
 // 每个源帧独立判断所属动作，连续格不以动作数量替代实际帧数。
 // 边界采用左闭右开，首尾相接的动作不会重复拥有同一帧。
 // 重叠时优先当前片段但保留冲突提示；空白帧也可明确定位。
@@ -314,6 +423,10 @@ function handleUnit(unit: "seconds" | "frames") {
  */
 function handleSelect(id: string) {
   if (!suppressClick) emit("select", id);
+}
+function handleFillGap(gap: TimelineGap) {
+  if (!suppressClick && !props.locked)
+    emit("fillGap", { startMs: gap.startMs, endMs: gap.endMs });
 }
 /**
  * cell.ms 是该源帧的真实起始毫秒，不读取四舍五入后的展示文本。
@@ -488,6 +601,25 @@ function handlePlayheadKeyboard(event: KeyboardEvent): void {
  * 保存手势初始 scrollLeft，以整个手势位移计算，不累加每次事件误差。
  * 指针捕获允许拖到视口外结束；合成 click 要在手势后继续忽略。
  */
+function computeResizedBoundary(event: PointerEvent): number | null {
+  if (!resizeSession) return null;
+  const rect = resizeSession.track.getBoundingClientRect();
+  if (!rect.width) return null;
+  const raw = Math.round(
+    ((event.clientX - rect.left) / rect.width) * axisDuration.value,
+  );
+  const clamped = Math.max(
+    resizeSession.minStart,
+    Math.min(resizeSession.maxEnd, raw),
+  );
+  // 靠近相邻动作边缘或首尾 80ms 内自动磁性贴合，减少零碎毫秒间隙。
+  if (Math.abs(clamped - resizeSession.minStart) <= 80)
+    return resizeSession.minStart;
+  if (Math.abs(clamped - resizeSession.maxEnd) <= 80)
+    return resizeSession.maxEnd;
+  return clamped;
+}
+
 function handlePointerDown(event: PointerEvent) {
   if (event.button !== 0) return;
   suppressClick = false;
@@ -501,6 +633,60 @@ function handlePointerDown(event: PointerEvent) {
     return;
   }
   const target = event.target;
+  if (target instanceof Element) {
+    const handle = target.closest<HTMLElement>("[data-resize-id]");
+    if (handle && !props.locked && !frameMode.value && scroll.value) {
+      const id = handle.dataset.resizeId ?? "";
+      const field =
+        handle.dataset.resizeField === "endMs" ? "endMs" : "startMs";
+      const action = props.actions.find((item) => item.id === id);
+      const track = handle.closest<HTMLElement>("[data-seek-track]");
+      if (action && track) {
+        event.preventDefault();
+        event.stopPropagation();
+        const others = props.actions
+          .filter((item) => item.id !== id)
+          .sort((a, b) => a.startMs - b.startMs);
+        const minGap = 100;
+        const prevNeighbor = [...others]
+          .reverse()
+          .find((item) => item.endMs <= action.startMs + 2);
+        const nextNeighbor = others.find(
+          (item) => item.startMs >= action.endMs - 2,
+        );
+        const minStart =
+          field === "startMs"
+            ? Math.max(0, prevNeighbor ? prevNeighbor.endMs + 1 : 0)
+            : Math.min(props.durationMs, action.startMs + minGap);
+        const maxEnd =
+          field === "endMs"
+            ? Math.min(
+                props.durationMs,
+                nextNeighbor ? nextNeighbor.startMs - 1 : props.durationMs,
+              )
+            : Math.max(0, action.endMs - minGap);
+        resizeSession = {
+          id,
+          field,
+          track,
+          pointerId: event.pointerId,
+          minStart,
+          maxEnd,
+          fixedStart: action.startMs,
+          fixedEnd: action.endMs,
+        };
+        dragResize.value = {
+          id,
+          field,
+          startMs: action.startMs,
+          endMs: action.endMs,
+        };
+        suppressClick = true;
+        scroll.value.setPointerCapture?.(event.pointerId);
+        return;
+      }
+    }
+  }
   if (target instanceof Element && target.closest(".at-playhead")) {
     const track = target.closest<HTMLElement>("[data-seek-track]");
     if (!track || !scroll.value) return;
@@ -520,6 +706,17 @@ function handlePointerDown(event: PointerEvent) {
  * 将目标位置裁剪到原生滚动范围，避免窄内容产生负位置。
  */
 function handlePointerMove(event: PointerEvent) {
+  if (resizeSession && event.pointerId === resizeSession.pointerId) {
+    const value = computeResizedBoundary(event);
+    if (value !== null && dragResize.value) {
+      dragResize.value = {
+        ...dragResize.value,
+        [resizeSession.field]: value,
+      };
+      emit("seek", value);
+    }
+    return;
+  }
   if (scrub) {
     seekPlayhead(event);
     return;
@@ -538,6 +735,26 @@ function handlePointerMove(event: PointerEvent) {
  * 不立即清除 suppressClick，浏览器可能在 pointerup 后再生成 click。
  */
 function handlePointerEnd(event: PointerEvent) {
+  if (resizeSession && event.pointerId === resizeSession.pointerId) {
+    if (event.type === "pointerup" && dragResize.value) {
+      const next = dragResize.value;
+      if (
+        next.endMs > next.startMs &&
+        (next.startMs !== resizeSession.fixedStart ||
+          next.endMs !== resizeSession.fixedEnd)
+      ) {
+        emit("update", next.id, {
+          startMs: next.startMs,
+          endMs: next.endMs,
+        });
+      }
+    }
+    resizeSession = null;
+    dragResize.value = null;
+    if (scroll.value?.hasPointerCapture?.(event.pointerId))
+      scroll.value.releasePointerCapture(event.pointerId);
+    return;
+  }
   if (scrub && event.pointerId !== scrub.pointerId) return;
   if (scrub && event.type === "pointerup") seekPlayhead(event);
   scrub = null;
@@ -611,10 +828,43 @@ onBeforeUnmount(() => {
         >
           <template #icon><PlusOutlined /></template>{{ t(`${key}add`) }}
         </a-button>
+        <a-button
+          v-if="openVocabulary"
+          type="primary"
+          ghost
+          size="small"
+          :loading="aiLoading"
+          :disabled="locked || aiLoading"
+          :aria-label="t(`${key}aiPreCut`)"
+          @click="emit('aiPreCut')"
+        >
+          <template #icon><ThunderboltOutlined /></template
+          >{{ t(`${key}aiPreCut`) }}
+        </a-button>
+        <a-button
+          v-if="openVocabulary"
+          size="small"
+          :disabled="locked || aiLoading || !actions.length"
+          :aria-label="t(`${key}snapGaps`)"
+          @click="emit('snapGaps')"
+        >
+          {{ t(`${key}snapGaps`) }}
+        </a-button>
+        <a-tag
+          v-if="aiLoading && aiProgressText"
+          color="processing"
+          class="m-0 font-xs"
+          aria-live="polite"
+        >
+          {{ aiProgressText }}
+        </a-tag>
       </div>
       <span class="at-legend items-center gap-8 font-xs">
         <i class="at-action-dot" />{{ t(`${key}actions`)
         }}<i class="at-object-dot" />{{ t(`${key}legend`) }}
+        <template v-if="hasGripper">
+          <i class="at-gripper-dot" />{{ t(`${key}gripperLegend`) }}
+        </template>
       </span>
       <div class="at-tools items-center gap-8">
         <div
@@ -746,6 +996,53 @@ onBeforeUnmount(() => {
             >
           </div>
         </div>
+        <div v-if="hasGripper" class="at-row at-row--gripper">
+          <div class="at-label font-xs" :title="t(`${key}gripperTrack`)">
+            <span>{{ t(`${key}gripperTrack`) }}</span>
+            <span
+              v-if="currentGripperReading"
+              class="at-gripper-readout font-xxs"
+            >
+              L:{{ currentGripperReading.left.toFixed(2) }}
+            </span>
+          </div>
+          <div class="at-track at-track--gripper" data-seek-track>
+            <div class="at-gripper-card">
+              <svg
+                class="at-gripper-svg"
+                viewBox="0 0 1000 36"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <line
+                  x1="0"
+                  y1="18"
+                  x2="1000"
+                  y2="18"
+                  stroke="var(--dm-border-2)"
+                  stroke-dasharray="3 3"
+                  stroke-width="1"
+                />
+                <polyline
+                  v-if="gripperSvgPaths.left"
+                  fill="none"
+                  stroke="#13c2c2"
+                  stroke-width="2"
+                  :points="gripperSvgPaths.left"
+                />
+                <polyline
+                  v-if="gripperSvgPaths.right"
+                  fill="none"
+                  stroke="var(--dm-warning)"
+                  stroke-dasharray="4 2"
+                  stroke-width="1.6"
+                  :points="gripperSvgPaths.right"
+                />
+              </svg>
+            </div>
+            <i class="at-playhead" :style="playheadStyle" />
+          </div>
+        </div>
         <div :class="actionRowClass">
           <div class="at-label font-xs">
             {{ t(`${key}actions`) }}<span>{{ actions.length }}</span>
@@ -772,8 +1069,11 @@ onBeforeUnmount(() => {
             </div>
             <span
               v-if="frameMode && (!atlas || thumbnailsFailed)"
-              class="at-thumbnail-error font-xs"
-              role="alert"
+              :class="[
+                'at-thumbnail-error font-xs',
+                { 'at-thumbnail-error--muted': !atlas },
+              ]"
+              :role="thumbnailsFailed ? 'alert' : undefined"
               >{{
                 t(`${key}${atlas ? "thumbnailsFailed" : "noThumbnails"}`)
               }}</span
@@ -790,8 +1090,21 @@ onBeforeUnmount(() => {
                 @click="handleCell(cell)"
               />
             </div>
-            <template v-else
-              ><button
+            <template v-else>
+              <button
+                v-for="gap in timelineGaps"
+                :key="`gap-${gap.startMs}-${gap.endMs}`"
+                type="button"
+                class="at-gap font-xxs"
+                :style="gap.style"
+                :title="gap.title"
+                :aria-label="gap.title"
+                :disabled="locked"
+                @click="handleFillGap(gap)"
+              >
+                + {{ gap.label }}
+              </button>
+              <button
                 v-for="segment in segments"
                 :key="segment.id"
                 type="button"
@@ -802,9 +1115,23 @@ onBeforeUnmount(() => {
                 :aria-pressed="segment.selected"
                 @click="handleSelect(segment.id)"
               >
-                {{ segment.label }}
-              </button></template
-            >
+                <span
+                  v-if="!locked"
+                  class="at-handle at-handle--start"
+                  :data-resize-id="segment.id"
+                  data-resize-field="startMs"
+                  :title="t(`${key}resizeStart`)"
+                />
+                <span class="at-segment-text">{{ segment.label }}</span>
+                <span
+                  v-if="!locked"
+                  class="at-handle at-handle--end"
+                  :data-resize-id="segment.id"
+                  data-resize-field="endMs"
+                  :title="t(`${key}resizeEnd`)"
+                />
+              </button>
+            </template>
             <div
               class="at-playhead"
               :style="playheadStyle"
@@ -995,6 +1322,9 @@ onBeforeUnmount(() => {
   top: 20px;
   color: var(--dm-error);
 }
+.at-thumbnail-error--muted {
+  color: var(--dm-text-3);
+}
 .at-cell {
   flex: 0 0 var(--at-frame-width);
   width: var(--at-frame-width);
@@ -1077,6 +1407,94 @@ onBeforeUnmount(() => {
   background: var(--dm-primary-bg);
   color: var(--dm-primary);
   z-index: 1;
+}
+.at-segment--ai {
+  border-style: dashed;
+}
+.at-segment--failed {
+  border-color: var(--dm-error);
+  background: var(--dm-error-bg);
+  color: var(--dm-error);
+}
+.at-segment--skip {
+  border-style: dotted;
+  opacity: 0.65;
+  color: var(--dm-text-3);
+}
+.at-segment-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.at-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+.at-handle--start {
+  left: 0;
+}
+.at-handle--end {
+  right: 0;
+}
+.at-handle:hover {
+  background: var(--dm-primary-border);
+}
+.at-gap {
+  position: absolute;
+  top: 10px;
+  height: 28px;
+  padding-inline: 4px;
+  border: 1px dashed var(--dm-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dm-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.at-gap:hover:not(:disabled) {
+  border-color: var(--dm-primary);
+  color: var(--dm-primary);
+  background: var(--dm-primary-bg);
+}
+.at-row--gripper {
+  min-height: 44px;
+}
+.at-track--gripper {
+  background: var(--dm-bg-container);
+  padding: 4px 0;
+}
+.at-gripper-card {
+  position: relative;
+  height: 100%;
+  min-height: 36px;
+  border: 1px solid var(--dm-border-2);
+  border-radius: 6px;
+  background: var(--dm-bg-container);
+  overflow: hidden;
+}
+.at-gripper-readout {
+  margin-left: auto;
+  color: var(--dm-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.at-gripper-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.at-gripper-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #13c2c2;
 }
 /* 稀疏关键帧采用菱形，不能误读成连续对象跟踪条。 */
 .at-keyframe {

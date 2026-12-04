@@ -19,6 +19,7 @@ import {
 } from "@/api/dataset-catalog";
 import { getDatasetListApi, type Dataset } from "@/api/dataset";
 import { getEmbodiedVideoDataset } from "@/api/embodied-video-dataset";
+import { getMultiSourceDemoDataset } from "@/api/multi-source-demo-dataset";
 
 export type DatasetLoadStatus = "uninitialized" | "loading" | "initialized";
 
@@ -41,6 +42,7 @@ export const useDatasetStore = defineStore("dataset", () => {
   /** 每个来源独立更新，按既有优先级合并，保留副本和身份信息。 */
   function publishDatasets(): void {
     const demos = [
+      getMultiSourceDemoDataset(),
       getLlmDesignDataset(),
       getLlmVideoDesignDataset(),
       getEmbodiedVideoDataset(),

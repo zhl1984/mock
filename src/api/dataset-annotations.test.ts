@@ -11,6 +11,11 @@ import {
   getLlmDesignSamples,
   getLlmVideoDesignSamples,
 } from "./llm-image-project/demo-dataset";
+import {
+  MULTI_SOURCE_DEMO_DATASET_ID,
+  MULTI_SOURCE_DEMO_SAMPLE_ID,
+  getMultiSourceDemoSamples,
+} from "./multi-source-demo-dataset";
 vi.mock("./llm-image-project", () => ({
   getLlmPublishedResults: vi.fn(async () => []),
 }));
@@ -58,5 +63,29 @@ describe("数据集样本多来源标注API", () => {
     expect(
       (await getDatasetAnnotationResults(920011, "9200100"))[0]?.result,
     ).toEqual(original);
+  });
+  it("单样本 2D 多来源演示数据集返回标签模板、COCO 与大模型三类独立标注", async () => {
+    const samplePage = getMultiSourceDemoSamples(
+      MULTI_SOURCE_DEMO_DATASET_ID,
+      1,
+      20,
+    );
+    expect(samplePage?.total).toBe(1);
+    expect(samplePage?.list[0]?.id).toBe(MULTI_SOURCE_DEMO_SAMPLE_ID);
+    const records = await getDatasetAnnotationResults(
+      MULTI_SOURCE_DEMO_DATASET_ID,
+      String(MULTI_SOURCE_DEMO_SAMPLE_ID),
+    );
+    expect(records.map((item) => item.sourceType)).toEqual([
+      "template",
+      "coco",
+      "llm",
+    ]);
+    expect(records.every((item) => item.result.objects.length > 0)).toBe(true);
+    expect(
+      records.every(
+        (item) => item.sample.imageUrl === samplePage?.list[0]?.imagePath,
+      ),
+    ).toBe(true);
   });
 });

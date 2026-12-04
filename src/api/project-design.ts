@@ -3,6 +3,7 @@ import { getLlmProjectStatusMap } from "@/api/llm-image-project/project-status";
 import {
   projectDesignSeeds,
   embodiedProjectDesignSeed,
+  embodiedOpenProjectDesignSeed,
 } from "@/api/project-design-seed";
 import type { ProjectListItem } from "@/api/project";
 import type { ProjectDetailDisplay } from "@/views/project-management/types";
@@ -58,6 +59,9 @@ function isCreatedDetail(value: unknown): value is ProjectDetailDisplay {
           (name) => typeof name === "string",
         ))) &&
     (detail.startDate === undefined || typeof detail.startDate === "string") &&
+    (detail.embodiedMode === undefined ||
+      detail.embodiedMode === "sop" ||
+      detail.embodiedMode === "open-vocabulary") &&
     (detail.projectType === undefined ||
       typeof detail.projectType === "string") &&
     (detail.datasetName === undefined ||
@@ -118,8 +122,11 @@ async function readSnapshot(): Promise<ProjectDesignSnapshot> {
   const snapshot = structuredClone(
     (await readMockStorage(STORAGE_KEY, isSnapshot)) ?? {
       rows: projectDesignSeeds,
-      createdDetails: [embodiedProjectDesignSeed],
-      nextId: 9010,
+      createdDetails: [
+        embodiedOpenProjectDesignSeed,
+        embodiedProjectDesignSeed,
+      ],
+      nextId: 9013,
     },
   );
   // Upgrade the original demo identity only; preserve deletions and user edits.

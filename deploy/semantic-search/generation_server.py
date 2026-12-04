@@ -35,24 +35,24 @@ def validate_request(payload):
         elif item.get('type') == 'image_url':
             image_url = item.get('image_url')
             url = image_url.get('url', '') if isinstance(image_url, dict) else ''
-            if not isinstance(url, str) or not url.startswith('data:image/jpeg;base64,') or len(url) > 2_000_000:
+            if not isinstance(url, str) or not url.startswith(('data:image/jpeg;base64,', 'data:image/png;base64,')) or len(url) > 4_000_000:
                 raise ValueError('仅接受有限大小的内联图片')
             try:
                 raw = base64.b64decode(url.split(',', 1)[1], validate=True)
                 with Image.open(io.BytesIO(raw)) as source:
-                    if source.width * source.height > 384 * 384:
-                        raise ValueError('推荐图片尺寸超限')
+                    if source.width * source.height > 1_048_576:
+                        raise ValueError('图片尺寸超过1048576像素限制')
                     source.verify()
             except (OSError, ValueError) as exc:
-                raise ValueError('推荐图片无效') from exc
-            output.append({'type': 'image', 'image': url, 'min_pixels': 4096, 'max_pixels': 147456})
+                raise ValueError('图片无效或尺寸超限') from exc
+            output.append({'type': 'image', 'image': url, 'min_pixels': 56 * 56, 'max_pixels': 768 * 768})
         else:
             raise ValueError('不支持的生成内容')
     if not any(item['type'] == 'text' for item in output):
         raise ValueError('生成请求缺少文字提示')
     tokens = payload.get('max_tokens', 384)
     temperature = payload.get('temperature', 0.7)
-    if type(tokens) is not int or not 1 <= tokens <= 384 or type(temperature) not in (int, float) or not 0 <= temperature <= 1:
+    if type(tokens) is not int or not 1 <= tokens <= 1024 or type(temperature) not in (int, float) or not 0 <= temperature <= 1:
         raise ValueError('生成参数无效')
     return [{'role': 'user', 'content': output}], tokens, temperature
 

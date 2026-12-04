@@ -18,7 +18,52 @@ export default {
   invalidType: "提示词模板类型无效",
   basicInfo: "基本信息",
   prompt: "提示词正文",
+  promptContent: "提示词内容",
   description: "描述",
+  editor: {
+    placeholderHint: "含变量占位（使用 {'{var}'}）",
+    summary: "{chars} 字符 · {vars} 个变量",
+    lines: "{count} 行",
+    insertVariable: "插入系统变量：",
+    placeholder:
+      "请输入提示词正文，支持使用 {'{image}'}、{'{image_width}'}、{'{image_height}'}、{'{schema}'} 等系统变量",
+  },
+  variables: {
+    title: "变量定义",
+    count: "{count} 个变量",
+    typeLabel: "类型",
+    categoryLabel: "类别",
+    categorySystem: "系统变量",
+    descriptionLabel: "描述",
+    exampleLabel: "示例",
+    referenced: "已在正文中引用",
+    unreferenced: "未引用",
+    insertAction: "插入正文",
+    expandSchema: "展开完整 Schema",
+    collapseSchema: "收起 Schema",
+    copySchema: "复制 Schema",
+    schemaCopied: "Schema 已复制",
+    items: {
+      image: {
+        description: "运行时注入当前待标注图像（名称与多模态图像输入）",
+        example: "road_sample_001.jpg",
+      },
+      imageWidth: {
+        description: "运行时注入送模图像实际像素宽度（28px 网格对齐后）",
+        example: "768",
+      },
+      imageHeight: {
+        description: "运行时注入送模图像实际像素高度（28px 网格对齐后）",
+        example: "432",
+      },
+      schema: {
+        description:
+          "当前 2D 工作台输出字段、目标类别、坐标约束、对象与环境/道路属性及枚举",
+        summary:
+          "包含 objects（5 类目标 + 遮挡/车牌/车门/口罩/头盔）、tags（9 项环境与道路属性）与 caption",
+      },
+    },
+  },
   createdAt: "创建时间",
   createdBy: "创建人",
   actions: "操作",

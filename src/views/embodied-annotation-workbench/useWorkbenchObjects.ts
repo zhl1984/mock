@@ -15,6 +15,10 @@ import type {
   AttributeValue,
   WorkbenchTemplate,
 } from "@/api/embodied-annotation-workbench/template";
+import {
+  OPEN_EFFECTOR_LABEL_ID,
+  OPEN_OBJECT_LABEL_ID,
+} from "@/api/embodied-annotation-workbench/template";
 import { getAttributeDefaults } from "@/api/embodied-annotation-workbench/template-values";
 import type { useEpisodeDraft } from "./useEpisodeDraft";
 
@@ -24,9 +28,11 @@ interface ObjectContext {
   template: Ref<WorkbenchTemplate | null>;
   actionId: Ref<string | undefined>;
   targetId: Ref<string | undefined>;
+  activeCameraId?: Ref<string>;
   currentMs: Ref<number>;
   view: Ref<"segment" | "target" | "sample">;
   seek: (ms: number) => void;
+  onSelectCamera?: (cameraId: string) => void;
 }
 /** 管理片段内多对象引用、模板标签及当前帧空间标注。 */
 export function useWorkbenchObjects(context: ObjectContext) {
@@ -36,9 +42,11 @@ export function useWorkbenchObjects(context: ObjectContext) {
     template,
     actionId,
     targetId,
+    activeCameraId,
     currentMs,
     view,
     seek,
+    onSelectCamera,
   } = context;
   const { t } = useI18n();
   const prefix = "embodiedWorkbench.nextUi.";
@@ -77,7 +85,18 @@ export function useWorkbenchObjects(context: ObjectContext) {
         action.status = "编辑中";
     });
   }
-  /** 进入对象属性时保留父片段，禁止从无关联上下文打开对象。 */
+  /** 切换到目标所属相机，确保多视角选中与补绘框操作不会错落到其它画布。 */
+  function syncTargetCamera(id: string): void {
+    const target = episode.value?.targets.find((item) => item.id === id);
+    if (
+      target?.cameraId &&
+      episode.value?.cameras?.some((camera) => camera.id === target.cameraId) &&
+      activeCameraId?.value !== target.cameraId
+    ) {
+      onSelectCamera?.(target.cameraId);
+    }
+  }
+  /** 进入对象属性时保留父片段，禁止从无关联上下文打开对象；多视角同步切换到对象所属视角。 */
   function handleTargetSelect(id: string): void {
     if (
       !episode.value?.actions
@@ -85,6 +104,7 @@ export function useWorkbenchObjects(context: ObjectContext) {
         ?.targetIds.includes(id)
     )
       return;
+    syncTargetCamera(id);
     targetId.value = id;
     view.value = "target";
     draft.endGroup();
@@ -168,12 +188,13 @@ export function useWorkbenchObjects(context: ObjectContext) {
     if (targetId.value === id) targetId.value = undefined;
     // 解除引用后保留对象页签，结果列表由当前片段引用刷新。
   }
-  /** 为已有对象补当前帧位置，与新建身份入口明确分开。 */
+  /** 为已有对象补当前帧位置，与新建身份入口明确分开；跨视角时先切回对象原视角。 */
   function handleDrawTarget(id: string): void {
     const action = episode.value?.actions.find(
       (item) => item.id === actionId.value,
     );
     if (!action?.targetIds.includes(id) || draft.locked.value) return;
+    syncTargetCamera(id);
     drawing.value = true;
     drawingParent.value = action.id;
     drawingTarget.value = id;
@@ -218,6 +239,14 @@ export function useWorkbenchObjects(context: ObjectContext) {
           name: `${label.displayName} ${number}`,
           category: label.displayName,
           labelId: label.id,
+          cameraId:
+            activeCameraId?.value || episodeValue.cameras?.[0]?.id || undefined,
+          roleKind:
+            label.id === OPEN_EFFECTOR_LABEL_ID
+              ? "effector"
+              : label.id === OPEN_OBJECT_LABEL_ID
+                ? "object"
+                : undefined,
           attributes: getAttributeDefaults(label),
           state: "未知",
           occlusion: 0,
@@ -293,6 +322,12 @@ export function useWorkbenchObjects(context: ObjectContext) {
           const row = item.targets.find((object) => object.id === target.id)!;
           row.labelId = label.id;
           row.category = label.displayName;
+          row.roleKind =
+            label.id === OPEN_EFFECTOR_LABEL_ID
+              ? "effector"
+              : label.id === OPEN_OBJECT_LABEL_ID
+                ? "object"
+                : row.roleKind;
           row.attributes = getAttributeDefaults(label);
           invalidate(item, row.id);
         });

@@ -87,9 +87,6 @@ export async function generatePromptStructureWithMultimodal(
   if (!prompt.trim()) throw new Error(t("previewFailed"));
   if (!Number.isSafeInteger(version) || version < 1)
     throw new Error(t("previewModelConfigInvalid"));
-  // 与模板试跑采用同一正文校验，不计平台指令或传输编码。
-  if (Array.from(prompt).length > 4000)
-    throw new Error(i18n.global.t("promptTemplates.trial.promptTooLong"));
   // 专用4318启动器注入同源代理地址，避免远端CORS不允许该预览来源。
   const transport = import.meta.env.VITE_LLM_PREVIEW_API_BASE
     ? { baseURL: import.meta.env.VITE_LLM_PREVIEW_API_BASE }

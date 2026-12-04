@@ -173,7 +173,10 @@ describe("ProjectManagement", () => {
     expect(infoMessage).not.toHaveBeenCalled();
     expect(routerResolve).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
-    expect(routerPush).toHaveBeenCalledWith({ name: "project-management-tasks", params: { id: "PJ202610210001" } });
+    expect(routerPush).toHaveBeenCalledWith({
+      name: "project-management-tasks",
+      params: { id: "PJ202610210001" },
+    });
 
     // 道路项目“详情”仍打开任务列表，不受医疗入口变更影响。
     const roadActions = actions[codes.indexOf("PJ202609230001")]!;
@@ -411,24 +414,81 @@ describe("ProjectManagement", () => {
     );
     await nextTick();
 
-    const actionButtons = [
-      ...container.querySelectorAll<HTMLButtonElement>(".table-actions button"),
+    const codes = container
+      .querySelector(".project-codes")!
+      .textContent!.split(",");
+    const roadActions =
+      container.querySelectorAll(".cell-actions")[
+        codes.indexOf("PJ202609230001")
+      ]!;
+    const roadButtons = [
+      ...roadActions.querySelectorAll<HTMLButtonElement>("button"),
     ];
     expect(
-      actionButtons.slice(6, 9).map((button) => button.textContent?.trim()),
+      roadButtons.slice(0, 3).map((button) => button.textContent?.trim()),
     ).toEqual(["编辑", "详情", "记录"]);
 
-    actionButtons[6]?.click();
+    roadButtons[0]?.click();
     expect(routerPush).toHaveBeenCalledWith({
       name: "project-detail",
       params: { id: "PJ202609230001" },
     });
 
-    actionButtons[7]?.click();
+    roadButtons[1]?.click();
     expect(routerPush).toHaveBeenLastCalledWith({
       name: "project-management-tasks",
       params: { id: "PJ202609230001" },
     });
+  });
+
+  it("具身 Mock 项目操作列展示导出文字按钮并导出标准 JSON 文件", async () => {
+    const createObjectUrl = vi.fn(() => "blob:mock-export");
+    const revokeObjectUrl = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: createObjectUrl,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      value: revokeObjectUrl,
+    });
+    const linkClick = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+
+    const container = document.createElement("div");
+    const app = createApp(ProjectManagement);
+    app.use(i18n);
+    app.mount(container);
+    mountedApps.push(() => app.unmount());
+    await nextTick();
+    await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(container.querySelector(".project-codes")?.textContent).toContain(
+        "PJLOCAL9012",
+      ),
+    );
+    await nextTick();
+
+    const codes = container
+      .querySelector(".project-codes")!
+      .textContent!.split(",");
+    const openActions =
+      container.querySelectorAll(".cell-actions")[
+        codes.indexOf("PJLOCAL9012")
+      ]!;
+    const exportBtn = [
+      ...openActions.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((button) => button.textContent?.trim() === "导出");
+    expect(exportBtn).toBeDefined();
+
+    exportBtn!.click();
+    await vi.waitFor(() => expect(linkClick).toHaveBeenCalledTimes(1));
+    expect(createObjectUrl).toHaveBeenCalledTimes(1);
+    expect(revokeObjectUrl).toHaveBeenCalledWith("blob:mock-export");
+    expect(successMessage).toHaveBeenCalledWith(
+      "已导出项目标准标注 PJLOCAL9012.annotations.standard.json",
+    );
   });
 
   it("SALT 开启的项目显示学习记录入口", async () => {
