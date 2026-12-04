@@ -41,7 +41,6 @@ const emit = defineEmits<{
   error: [error: unknown];
 }>();
 const { t } = useI18n();
-const root = ref<HTMLElement>();
 const viewport = ref<HTMLElement>();
 const images = computed(() =>
   (Array.isArray(props.data) ? props.data : [props.data]).map(normalizeImage),
@@ -123,10 +122,10 @@ function report(error: unknown) {
   emit("error", error);
   message.error(t("imageViewer.failed"));
 }
-/** Original mode persists across navigation; the loader handles resource replacement. */
+/** Toggle original resolution while preserving the selected mode across navigation. */
 function showOriginal() {
   if (!current.value) return;
-  original.value = true;
+  original.value = !original.value;
   fullscreen();
 }
 /** Restore initial fitted size and translation without using browser fullscreen. */
@@ -195,7 +194,7 @@ onBeforeUnmount(() => {});
 <template>
   <section ref="root" class="image-viewer">
     <div class="iv-toolbar">
-      <ATooltip :title="t('imageViewer.rotate')"
+      <ATooltip :z-index="1200" :title="t('imageViewer.rotate')"
         ><AButton
           type="text"
           class="icon-btn"
@@ -205,7 +204,7 @@ onBeforeUnmount(() => {});
           ><RotateRightOutlined /></AButton
       ></ATooltip>
       <span class="iv-divider" />
-      <ATooltip :title="t('imageViewer.zoomOut')"
+      <ATooltip :z-index="1200" :title="t('imageViewer.zoomOut')"
         ><AButton
           type="text"
           class="icon-btn"
@@ -215,7 +214,7 @@ onBeforeUnmount(() => {});
           ><ZoomOutOutlined /></AButton
       ></ATooltip>
       <span class="iv-percent">{{ percent }}</span>
-      <ATooltip :title="t('imageViewer.zoomIn')"
+      <ATooltip :z-index="1200" :title="t('imageViewer.zoomIn')"
         ><AButton
           type="text"
           class="icon-btn"
@@ -225,7 +224,7 @@ onBeforeUnmount(() => {});
           ><ZoomInOutlined /></AButton
       ></ATooltip>
       <span class="iv-divider" />
-      <ATooltip :title="t('imageViewer.fit')"
+      <ATooltip :z-index="1200" :title="t('imageViewer.fit')"
         ><AButton
           type="text"
           class="icon-btn"
@@ -242,7 +241,7 @@ onBeforeUnmount(() => {});
         @click="showOriginal"
         >{{ t("imageViewer.original") }}</AButton
       >
-      <ATooltip :title="t('imageViewer.download')"
+      <ATooltip :z-index="1200" :title="t('imageViewer.download')"
         ><AButton
           type="text"
           class="icon-btn"
