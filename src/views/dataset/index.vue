@@ -6,6 +6,7 @@ import {
   SearchOutlined,
 } from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import {
   getDatasetCatalogMock,
   type DatasetCatalogType,
@@ -13,6 +14,7 @@ import {
 import { filterDatasetCatalog } from "@/views/dataset/utils";
 
 const { t } = useI18n();
+const router = useRouter();
 const datasets = getDatasetCatalogMock();
 const keyword = ref("");
 const selectedType = ref<DatasetCatalogType | "">("");
@@ -54,6 +56,11 @@ const filteredDatasets = computed(() =>
     selectedOwner.value,
   ),
 );
+
+/** 进入独立的模拟导入页面。 */
+function handleImportDataset(): void {
+  void router.push({ name: "dataset-import" });
+}
 </script>
 
 <template>
@@ -76,14 +83,10 @@ const filteredDatasets = computed(() =>
           :options="ownerOptions"
           size="large"
         />
-        <a-tooltip :title="t('datasetCatalog.importUnavailable')">
-          <span>
-            <a-button type="primary" size="large" disabled>
-              <template #icon><PlusOutlined /></template
-              >{{ t("datasetCatalog.import") }}
-            </a-button>
-          </span>
-        </a-tooltip>
+        <a-button type="primary" size="large" @click="handleImportDataset">
+          <template #icon><PlusOutlined /></template
+          >{{ t("datasetCatalog.import") }}
+        </a-button>
       </div>
     </header>
     <div class="dc-body">

@@ -280,6 +280,19 @@ const businessRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/dataset/import",
+    name: "dataset-import",
+    component: () => import("@/views/dataset/import/index.vue"),
+    meta: {
+      layout: "main",
+      menu: false,
+      developing: true,
+      requiresAuth: true,
+      permissionKeys: ["dataset"],
+      titleKey: "datasetCatalog.import",
+    },
+  },
+  {
     path: "/dataset-management",
     name: "dataset-management",
     component: () => import("@/views/dataset-management/index.vue"),

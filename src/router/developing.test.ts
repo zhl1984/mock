@@ -35,10 +35,17 @@ describe("开发环境在建路由与菜单", () => {
     const routes = getRoutes([]);
     const datasetRoute = routes.find((route) => route.name === "dataset");
     expect(datasetRoute?.path).toBe("/dataset");
+    expect(routes.find((route) => route.name === "dataset-import")?.path).toBe(
+      "/dataset/import",
+    );
     const groups = getGroupedMenus([], routes, (key) => key);
+    const developingGroup = groups[groups.length - 1];
     expect(
-      groups.at(-1)?.children.some((item) => item.path === "/dataset"),
+      developingGroup?.children.some((item) => item.path === "/dataset"),
     ).toBe(true);
+    expect(
+      developingGroup?.children.some((item) => item.path === "/dataset/import"),
+    ).toBe(false);
     vi.stubEnv("DEV", false);
     expect(getRoutes([]).some((route) => route.name === "dataset")).toBe(false);
   });

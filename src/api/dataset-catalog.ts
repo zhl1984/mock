@@ -1,3 +1,6 @@
+import { formatDateTime } from "@/utils/format";
+import { v4 as uuidv4 } from "uuid";
+
 /** 数据集目录设计稿使用的 mock 类型，不代表真实接口协议。 */
 export type DatasetCatalogType =
   | "text"
@@ -15,7 +18,34 @@ export interface DatasetCatalogRecord {
   owner: string;
   sampleCount: number;
   updatedAt: string;
+  description?: string;
+  sourceFileName?: string;
+  format?: DatasetCatalogFormat;
 }
+
+/** 导入页设计稿中的格式与目录类型映射，仅用于本地模拟。 */
+export const datasetCatalogFormatTypes = {
+  text: "text",
+  image: "image",
+  coco: "image",
+  pascalVoc: "image",
+  yolo: "image",
+  dicom: "image",
+  audio: "audio",
+  video: "video",
+} as const satisfies Record<string, DatasetCatalogType>;
+
+export type DatasetCatalogFormat = keyof typeof datasetCatalogFormatTypes;
+
+/** 模拟导入仅保存表单元信息，不保留或上传文件。 */
+export interface DatasetCatalogImportInput {
+  name: string;
+  format: DatasetCatalogFormat;
+  description: string;
+  sourceFileName: string;
+}
+
+export const DATASET_CATALOG_PLATFORM_OWNER = "平台自有";
 
 const catalogMock: DatasetCatalogRecord[] = [
   {
@@ -87,4 +117,23 @@ const catalogMock: DatasetCatalogRecord[] = [
 /** 返回独立的目录示例快照，供当前设计页使用，不发起网络请求。 */
 export function getDatasetCatalogMock(): DatasetCatalogRecord[] {
   return catalogMock.map((record) => ({ ...record }));
+}
+
+/** 创建当前会话内的模拟记录，供返回目录时展示。 */
+export function createDatasetCatalogMock(
+  input: DatasetCatalogImportInput,
+): DatasetCatalogRecord {
+  const record: DatasetCatalogRecord = {
+    id: `MOCK-${uuidv4()}`,
+    name: input.name.trim(),
+    type: datasetCatalogFormatTypes[input.format],
+    owner: DATASET_CATALOG_PLATFORM_OWNER,
+    sampleCount: 0,
+    updatedAt: formatDateTime(new Date()),
+    description: input.description.trim(),
+    sourceFileName: input.sourceFileName,
+    format: input.format,
+  };
+  catalogMock.unshift(record);
+  return { ...record };
 }
