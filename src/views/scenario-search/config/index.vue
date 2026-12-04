@@ -178,10 +178,14 @@ async function handleSave() {
   </div>
 </template>
 <style scoped>
+.scenario-search-config h2 {
+  font-weight: 600;
+  color: var(--dm-text);
+}
 .scenario-search-config :deep(.ant-input-number-input),
 .scenario-search-config :deep(.ant-select-selector),
 :global(.ssc-options .ant-select-item) {
-  font-size: 0.16rem;
+  font-size: 0.14rem;
 }
 .scenario-search-config {
   background: var(--dm-bg-container);
