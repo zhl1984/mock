@@ -66,7 +66,7 @@ const columns = computed<DmTableColumn<GroupRow>[]>(() => [
   {
     title: t("groupManagement.columns.memberCount"),
     dataIndex: "memberCount",
-    align: "right",
+    align: "left",
     key: "memberCount",
     width: 140,
     sorter: (a, b) => a.memberCount - b.memberCount,

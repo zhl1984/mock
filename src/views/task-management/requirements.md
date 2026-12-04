@@ -28,7 +28,7 @@
 
 ## 交互规则
 
-- 列表查询、筛选、排序、分页均由服务端作用于完整结果集：`keyword`、`status`、`projectTypeCategory`（值为一级分类中文名：图像/点云/文本/大模型/音视频/数据采集）、`sortField=deadline` + `ascSort`、`pageNo`/`pageSize`；条件变化回到第一页，翻页保留条件。
+- 列表查询、筛选、排序、分页均由服务端作用于完整结果集：`keyword`、`status`、`projectTypeCategory`（值为一级分类中文名：图像/点云/文本/大模型/音视频/数据采集）、`sortField` + `ascSort`、`pageNo`/`pageSize`；条件变化回到第一页，翻页保留条件。
 - 搜索框按回车或清除后触发服务端查询。
 - 类型与状态筛选均使用表格枚举筛选器（`dmFilter`，单选，列上显式 `multiple: false`）：类型候选为六个一级分类，选项值直接作为 `projectTypeCategory` 查询参数值；状态选项与状态标签共用同一套文案，不含「系统处理中」。表格枚举默认多选，确认值是选中值数组；这两列对应的查询参数仍是单个 `status` / `projectTypeCategory`，必须保持单选，否则筛选条件无法写入请求。
 - 行操作「进入项目」：`COMPLETED`（无需继续处理）与 `PENDING`（尚不可进入）状态置灰禁用，其余状态按项目业务编码进入 `/task-management/:id`（`id` 为 `projectCode`）。
@@ -48,7 +48,7 @@
 ## 接口依赖
 
 - `getParticipatingProjectStatisticsApi()`（`src/api/task.ts`）：`GET /task/participating-projects/statistics`，任务管理专用的参与项目状态统计，驱动四张统计卡片；接口处于联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
-- `getParticipatingProjectsApi(query)`（`src/api/task.ts`）：`GET /task/participating-projects`，任务管理专用的参与项目列表，服务端分页查询当前用户参与的项目；查询参数：`keyword`、`status`、`projectTypeCategory`（一级分类中文名）、`sortField=deadline` + `ascSort`、`pageNo`/`pageSize`，行结构含分类名称 `projectTypeCategory`（后端稍后随行返回，联调期缺失由 API 层兜底为 null）、可空的 `dataCount` 与 `deadline`。接口处于联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
+- `getParticipatingProjectsApi(query)`（`src/api/task.ts`）：`GET /task/participating-projects`，任务管理专用的参与项目列表，服务端分页查询当前用户参与的项目；查询参数：`keyword`、`status`、`projectTypeCategory`（一级分类中文名）、`sortField` + `ascSort`、`pageNo`/`pageSize`，行结构含分类名称 `projectTypeCategory`（后端稍后随行返回，联调期缺失由 API 层兜底为 null）、可空的 `dataCount` 与 `deadline`。接口处于联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
 - 项目任务页：`getTaskStatisticsApi(projectCode)`（`GET /task/statistics`）与 `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType?, checkPermissions: true })`（`GET /task`，服务端分页与搜索筛选；本入口携带 `checkPermissions` 获取按用户计算的行级权限），均在 `src/api/task.ts`，联调期已配置 `redirectOnNotFound: false`；后端协议字段由 API 层转换为 `TaskWorkItem` 业务模型。领取接口 `claimTaskApi(taskId)`（`POST /task/{taskId}/claim`，路径参数任务 ID）同在 `src/api/task.ts`，联调期同样配置 `redirectOnNotFound: false`。
 - 任务详情页 `getTaskDetailApi(taskId, query)`（`src/api/task.ts`）：`GET /task/{taskId}` 真实接口，任务基础信息与样本分页由服务端返回，样本状态/AI来源/关键词筛选均在服务端执行；详见 `src/components/TaskDetailView/requirements.md`。
 
@@ -77,3 +77,10 @@
 - 项目状态、自迭代和任务列表类型筛选均使用数组参数，同一字段为任选匹配，字段间组合筛选；API 将数组转换为英文逗号分隔的单个参数值，例如 status=RUNNING,FAILED；单值保持兼容。
 - 清空时不传对应参数，条件变化回到第一页，翻页与排序保留全部选择。自迭代 false 不得丢失。
 - 验收单项、多项、取消一项、重置确定和翻页保留条件。
+
+## Sorting extensibility
+
+- Forward the active sorter field and direction without a deadline-only restriction.
+- Compare both field and direction; reset to page one when either changes.
+- Preserve sorting on pagination and omit both sorting parameters when cleared.
+- Verify deadline and dataCount sorting, switching fields with the same direction, and clearing sorting.
