@@ -84,7 +84,10 @@ it("uses selection when present, filters only scored failures and sorts after co
   const { result, selected } = mount();
   selected.value = ["b"];
   await result.start(0.5);
-  expect(api.start).toHaveBeenCalledWith("u", "s", ["b"], 0.5, null);
+  expect(api.start).toHaveBeenCalledWith("u", "s", ["b"], 0.5, null, {
+    selected: true,
+    snapshotIds: ["a", "b"],
+  });
   expect(result.ids.value).toEqual(["b"]);
   result.restore({
     ...base,

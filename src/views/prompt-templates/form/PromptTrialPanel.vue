@@ -10,6 +10,11 @@ import {
 } from "@ant-design/icons-vue";
 import { parseTrialTargets } from "./trial-targets";
 import PromptTrialTargets from "./PromptTrialTargets.vue";
+import PromptStructurePreview from "@/views/project-management/components/PromptStructurePreview.vue";
+import {
+  getLlmPromptStructurePreview,
+  type PromptStructurePreview as StructureResult,
+} from "@/api/llm-image-project/prompt-preview";
 import {
   preparePromptTrialImage,
   runPromptTemplateTrial,
@@ -22,6 +27,9 @@ const sample = ref<{ name: string; url: string }>();
 const preparing = ref(false);
 const running = ref(false);
 const result = ref<PromptTemplateTrial>();
+const structure = ref<StructureResult>();
+const structureBusy = ref(false);
+const structureError = ref<string>();
 const imageError = ref("");
 const runError = ref("");
 const imageSize = ref({ width: 0, height: 0 });
@@ -33,6 +41,7 @@ const canRun = computed(
     !props.disabled &&
     !preparing.value &&
     !running.value &&
+    !structureBusy.value &&
     !!sample.value &&
     !!props.prompt.trim(),
 );
@@ -43,6 +52,9 @@ let revision = 0;
 function clearResult(): void {
   revision++;
   result.value = undefined;
+  structure.value = undefined;
+  structureBusy.value = false;
+  structureError.value = undefined;
   runError.value = "";
 }
 
@@ -93,6 +105,22 @@ function handleSelect(file: File): false {
   return false;
 }
 
+/** Load the complete prompt structure independently of sample detections. */
+async function loadStructure(prompt: string, current: number): Promise<void> {
+  structureBusy.value = true;
+  try {
+    const response = await getLlmPromptStructurePreview(prompt);
+    if (current === revision) structure.value = response;
+  } catch (error) {
+    if (current === revision) {
+      structureError.value = error instanceof Error ? error.message : "";
+    }
+  } finally {
+    // An older request cannot update a newer trial's loading state.
+    if (current === revision) structureBusy.value = false;
+  }
+}
+
 /** Discard a late response if the draft or sample changed during inference. */
 async function handleRun(): Promise<void> {
   if (!canRun.value || !sample.value) return;
@@ -100,10 +128,10 @@ async function handleRun(): Promise<void> {
   const current = revision;
   running.value = true;
   try {
-    const response = await runPromptTemplateTrial(
-      props.prompt,
-      sample.value.url,
-    );
+    const prompt = props.prompt;
+    const imageUrl = sample.value.url;
+    void loadStructure(prompt, current);
+    const response = await runPromptTemplateTrial(prompt, imageUrl);
     if (current === revision) result.value = response;
   } catch (error) {
     if (current === revision)
@@ -133,10 +161,10 @@ async function handleCopyOutput(): Promise<void> {
     class="prompt-trial-panel"
     :aria-label="t('promptTemplates.trial.sample')"
   >
-    <h2 class="ptp-title font-lg font-bold m-t-0 m-b-16">
-      {{ t("promptTemplates.trial.sample") }}
-    </h2>
-    <div class="ptp-toolbar flex-between items-center gap-8">
+    <div class="ptp-toolbar items-center gap-8 m-b-8">
+      <h2 class="ptp-title font-lg font-bold m-0">
+        {{ t("promptTemplates.trial.sample") }}
+      </h2>
       <span class="font-sm ptp-filename" :title="sample?.name">{{
         sample?.name
       }}</span>
@@ -205,26 +233,37 @@ async function handleCopyOutput(): Promise<void> {
       show-icon
       :message="runError"
     />
-    <div class="ptp-label flex-between items-center font-base font-bold m-t-16">
-      <span>{{ t("promptTemplates.trial.output") }}</span>
-      <a-button
-        v-if="result"
-        type="text"
-        size="small"
-        :title="t('promptTemplates.trial.copyOutput')"
-        :aria-label="t('promptTemplates.trial.copyOutput')"
-        @click="handleCopyOutput"
-      >
-        <template #icon><CopyOutlined /></template>
-      </a-button>
-    </div>
-    <div class="ptp-output-area" aria-live="polite">
-      <a-textarea
-        class="ptp-output-value"
-        :value="result?.output ?? ''"
-        :disabled="!result"
-        readonly
-        :aria-label="t('promptTemplates.trial.output')"
+    <div class="ptp-results gap-12 m-t-16">
+      <div class="ptp-output-column">
+        <div class="ptp-label flex-between items-center font-base font-bold">
+          <span>{{ t("promptTemplates.trial.output") }}</span>
+          <a-button
+            v-if="result"
+            type="text"
+            size="small"
+            :title="t('promptTemplates.trial.copyOutput')"
+            :aria-label="t('promptTemplates.trial.copyOutput')"
+            @click="handleCopyOutput"
+          >
+            <template #icon><CopyOutlined /></template>
+          </a-button>
+        </div>
+        <div class="ptp-output-area" aria-live="polite">
+          <a-textarea
+            class="ptp-output-value"
+            :value="result?.output ?? ''"
+            :disabled="!result"
+            readonly
+            :aria-label="t('promptTemplates.trial.output')"
+          />
+        </div>
+      </div>
+      <PromptStructurePreview
+        :result="structure"
+        :busy="structureBusy"
+        :failed="structureError !== undefined"
+        :error-message="structureError"
+        :stale="false"
       />
     </div>
   </section>
@@ -240,6 +279,18 @@ async function handleCopyOutput(): Promise<void> {
   position: relative;
   flex: 1 0 240px;
 }
+/* Keep long output and expanded fields within their own scrollable column. */
+.ptp-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 0 0;
+  min-height: 110px;
+}
+.ptp-output-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .ptp-output-area {
   position: relative;
   flex: 1 0 0;
@@ -249,18 +300,23 @@ async function handleCopyOutput(): Promise<void> {
   position: absolute;
   inset: 0;
   height: 100%;
-  background: #000;
-  color: #fff;
+  background: var(--dm-bg-container);
+  color: var(--dm-text);
   resize: none;
 }
 .ptp-title {
   line-height: 24px;
 }
 .ptp-toolbar {
-  height: var(--ptf-first-row-height);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  min-height: 24px;
+}
+.ptp-toolbar > :last-child {
+  justify-self: end;
 }
 .ptp-label {
-  min-height: 29px;
+  min-height: 30px;
   line-height: 22px;
   padding-bottom: 5px;
 }
@@ -315,5 +371,6 @@ async function handleCopyOutput(): Promise<void> {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: center;
 }
 </style>

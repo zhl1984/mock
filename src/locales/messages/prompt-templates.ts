@@ -42,6 +42,7 @@ export default {
   forbidden: "没有提示词模板维护权限",
   invalidMerchant: "当前商户身份无效",
   conflict: "模板数据已更新，请重试",
+  idExhausted: "提示词模板编号已用完",
   saved: "提示词模板已保存",
   deleted: "提示词模板已删除",
   deleteTitle: "删除提示词模板",

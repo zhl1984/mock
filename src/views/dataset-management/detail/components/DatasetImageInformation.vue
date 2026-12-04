@@ -46,6 +46,21 @@ const fields = computed(() => [
     label: t("semanticSearch.belongingDataset"),
     value: props.datasetName?.trim() || "--",
   },
+  // 只在派生帧存在真实来源时补充元信息，普通图片保持原字段。
+  ...(props.sample.sourceVideo && props.sample.timestamp !== undefined
+    ? [
+        {
+          label: t("datasetManagement.detail.sourceVideo"),
+          value: props.sample.sourceVideo,
+        },
+        {
+          label: t("datasetManagement.detail.frameTimestamp"),
+          value: t("datasetManagement.detail.frameTimestampValue", {
+            seconds: props.sample.timestamp,
+          }),
+        },
+      ]
+    : []),
 ]);
 </script>
 

@@ -9,6 +9,13 @@ import {
   createSequence,
 } from "./sequence";
 import { useAnnotationSequence } from "./useAnnotationSequence";
+import {
+  removeSubLineVertex,
+  reverseSubLines,
+  toggleSubLineSplit,
+} from "./annotationSubLines";
+import { applyChoiceAttributes } from "./choiceAttributes";
+import { LANE_LINE_CHOICE_FIELDS } from "@/views/lane-line-designer/labels";
 import { encodeMask } from "./mask";
 import { createImageAnnotationTestResults } from "@/test/image-annotation-fixtures";
 import { createInitialImageAnnotationResults } from "./mock-data";
@@ -43,6 +50,243 @@ function rectangle(x = 10): ImageAnnotationResult {
 }
 
 describe("annotation overlay motion paths", () => {
+  it.each([
+    ["left", "deleteResult"],
+    ["right", "deleteTrack"],
+  ] as const)("删除基线 %s（%s）时一并删除所有相关派生线", (id, method) => {
+    const scope = effectScope();
+    try {
+      scope.run(() => {
+        const model = useAnnotationSequence(ref("lane"), ref(1));
+        const line = (id: string): ImageAnnotationResult => ({
+          ...rectangle(),
+          id,
+          shape: "line",
+        });
+        const derived = (
+          id: string,
+          boundaryIds: [string, string],
+        ): ImageAnnotationResult => ({
+          ...line(id),
+          label: "中心线",
+          centerLineSource: { boundaryIds, imageAspectRatio: 1 },
+          visible: id !== "center-2",
+        });
+        const original = [
+          line("left"),
+          line("right"),
+          line("other"),
+          derived("center-1", ["left", "right"]),
+          derived("center-2", ["right", "left"]),
+          derived("independent", [id === "left" ? "right" : "left", "other"]),
+        ];
+        const remainingIds = [
+          id === "left" ? "right" : "left",
+          "other",
+          "independent",
+        ];
+        const ids = () => model.results.value.map((result) => result.id);
+        model.restore(createSequence(original));
+        model.selectedResultId.value = "center-1";
+        expect(model[method](id)).toBe(true);
+        expect(ids()).toEqual(remainingIds);
+        expect(model.selectedResultId.value).toBeUndefined();
+        expect(model.history.value).toHaveLength(1);
+        model.undo();
+        expect(ids()).toEqual(original.map((result) => result.id));
+        model.redo();
+        expect(ids()).toEqual(remainingIds);
+      });
+    } finally {
+      scope.stop();
+    }
+  });
+
+  it("中心线锁定几何，修改基线后重算并共用撤销记录", () => {
+    const scope = effectScope();
+    try {
+      scope.run(() => {
+        const model = useAnnotationSequence(ref("lane"), ref(1));
+        const geometry = (y: number) => ({
+          x: 10,
+          y,
+          width: 10,
+          height: 3,
+          points: [
+            { x: 10, y },
+            { x: 20, y },
+          ],
+        });
+        const left: ImageAnnotationResult = {
+          ...rectangle(),
+          ...geometry(20),
+          id: "left",
+          shape: "line",
+        };
+        const right = { ...left, ...geometry(40), id: "right", order: 2 };
+        const center: ImageAnnotationResult = {
+          ...left,
+          ...geometry(30),
+          id: "center",
+          label: "中心线",
+          centerLineSource: {
+            boundaryIds: ["left", "right"],
+            imageAspectRatio: 1,
+          },
+        };
+        const target: ImageAnnotationResult = {
+          ...center,
+          id: "target",
+          points: [
+            { x: 40, y: 50 },
+            { x: 40, y: 60 },
+          ],
+          centerLineSource: undefined,
+        };
+        const guide: ImageAnnotationResult = {
+          ...center,
+          id: "guide",
+          label: "引导线",
+          centerLineSource: undefined,
+          guideLineSource: {
+            boundaryIds: ["center", "target"],
+            imageAspectRatio: 1,
+          },
+        };
+        model.restore(createSequence([left, right, center, target, guide]));
+        const centerPoints = () =>
+          model.results.value.find(({ id }) => id === center.id)?.points;
+        expect(model.updateGeometry(center.id, geometry(50))).toBe(false);
+        expect(model.updateGeometry(left.id, geometry(30))).toBe(true);
+        expect(centerPoints()).toEqual(geometry(35).points);
+        const guidePoints = model.results.value.find(
+          ({ id }) => id === guide.id,
+        )?.points;
+        expect(guidePoints).toHaveLength(4);
+        expect(guidePoints?.[0]).toEqual({ x: 20, y: 35 });
+        expect(guidePoints?.[1]?.y).toBe(35);
+        expect(guidePoints?.[1]?.x).toBeGreaterThan(20);
+        expect(guidePoints?.[2]?.x).toBe(40);
+        expect(guidePoints?.[2]?.y).toBeLessThan(50);
+        expect(guidePoints?.[3]).toEqual({ x: 40, y: 50 });
+        model.undo();
+        expect(centerPoints()).toEqual(geometry(30).points);
+        model.redo();
+        expect(centerPoints()).toEqual(geometry(35).points);
+        const getGuide = () =>
+          model.results.value.find(({ id }) => id === guide.id)!;
+        expect(model.updateGeometry(guide.id, geometry(50))).toBe(false);
+        expect(getGuide().points).toEqual(guidePoints);
+        expect(
+          model.updateGeometry(guide.id, {
+            ...geometry(50),
+            guideLineSource: {
+              ...guide.guideLineSource!,
+              handleScales: [1.5, 0.5],
+            },
+          }),
+        ).toBe(true);
+        const adjusted = getGuide().points!;
+        expect(adjusted[0]).toEqual(guidePoints![0]);
+        expect(adjusted[3]).toEqual(guidePoints![3]);
+        expect(adjusted[1]!.x - 20).toBeCloseTo(
+          1.5 * (guidePoints![1]!.x - 20),
+        );
+        expect(50 - adjusted[2]!.y).toBeCloseTo(
+          0.5 * (50 - guidePoints![2]!.y),
+        );
+        model.undo();
+        expect(getGuide().points).toEqual(guidePoints);
+        model.redo();
+        expect(
+          model.updateCenterLineRanges(center.id, [
+            [0, 0.5],
+            [0, 0.5],
+          ]),
+        ).toBe(true);
+        expect(centerPoints()).toEqual([
+          { x: 10, y: 35 },
+          { x: 15, y: 35 },
+        ]);
+        expect(
+          model.results.value.find(({ id }) => id === guide.id)?.points?.[0],
+        ).toEqual({ x: 15, y: 35 });
+        expect(getGuide().guideLineSource?.handleScales).toEqual([1.5, 0.5]);
+        expect(getGuide().points?.[1]?.y).toBe(35);
+        expect(getGuide().points?.[2]?.x).toBe(40);
+        model.undo();
+        expect(centerPoints()).toEqual(geometry(35).points);
+        expect(model.deleteResult(left.id)).toBe(true);
+        expect(model.results.value.map(({ id }) => id)).toEqual([
+          "right",
+          "target",
+        ]);
+        model.undo();
+        expect(
+          model.results.value.find(({ id }) => id === guide.id)?.points,
+        ).toEqual(adjusted);
+      });
+    } finally {
+      scope.stop();
+    }
+  });
+
+  it("拆分和反转子线保持单一对象，撤销恢复每段属性", () => {
+    const scope = effectScope();
+    try {
+      scope.run(() => {
+        const model = useAnnotationSequence(ref("lane"), ref(1));
+        const result: ImageAnnotationResult = {
+          ...rectangle(),
+          shape: "line",
+          label: "Lane(车道线)",
+          points: [
+            { x: 10, y: 20 },
+            { x: 15, y: 35 },
+            { x: 20, y: 40 },
+          ],
+          choiceAttributes: { category: "机动车道线", color: "黄色" },
+        };
+        const { x, y, width, height } = result;
+        const geometry = { x, y, width, height };
+        model.restore(createSequence([result]));
+        const split = applyChoiceAttributes(
+          { ...result, ...toggleSubLineSplit(result, 1) },
+          LANE_LINE_CHOICE_FIELDS,
+        );
+        split.subLines![1]!.choiceAttributes.color = "白色";
+        expect(
+          model.updateGeometry(result.id, {
+            ...geometry,
+            choiceAttributes: split.choiceAttributes,
+            subLines: split.subLines,
+          }),
+        ).toBe(true);
+        expect(model.panelResults.value).toHaveLength(1);
+        expect(model.results.value[0]?.choiceAttributes).not.toHaveProperty(
+          "color",
+        );
+        model.updateGeometry(result.id, {
+          ...geometry,
+          points: [...result.points!].reverse(),
+          subLines: reverseSubLines(split.subLines!),
+        });
+        const colors = () =>
+          model.results.value[0]?.subLines?.map(
+            (item) => item.choiceAttributes.color,
+          );
+        expect(colors()).toEqual(["白色", "黄色"]);
+        model.undo();
+        expect(colors()).toEqual(["黄色", "白色"]);
+        const merged = removeSubLineVertex(model.results.value[0]!, 2);
+        expect(merged.subLines).toBeUndefined();
+        expect(merged.choiceAttributes?.color).toBe("黄色");
+      });
+    } finally {
+      scope.stop();
+    }
+  });
+
   it.each([1, 3])(
     "仅删除当前第 %i 帧并保留其他帧、对象和全局标签，列表不补入跨帧选择",
     (deletedFrame) => {

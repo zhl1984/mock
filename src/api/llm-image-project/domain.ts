@@ -7,6 +7,7 @@ import type {
 } from "./types";
 import { previewLlmResult, writeJsonPath } from "./mapping";
 import { llmError, llmText } from "./messages";
+import { resolveImageWorkbench } from "./workbench-binding";
 
 /** 记录业务事实时间，模型生成与人工审核共用可追溯事件列表。 */
 function event(project: LlmImageProject, message: string): void {
@@ -239,27 +240,51 @@ function mockOutput(
   return output;
 }
 
-/** 失败项重试不覆盖成功项；试标门禁未开时不运行普通任务。 */
-export function generatePending(
+/** 同一套待执行条件用于历史项目和已发布工作流。 */
+export function pendingGenerationTasks(
   project: LlmImageProject,
   onlyTaskId?: string,
-): void {
-  for (const task of project.tasks) {
+) {
+  return project.tasks.filter((task) => {
     // 自动放行只处理待执行任务；返修必须由明确的重新提交动作推进。
-    if (task.status === "rework" && !onlyTaskId) continue;
+    if (task.status === "rework" && !onlyTaskId) return false;
     if (
       onlyTaskId &&
       task.id !== onlyTaskId &&
       task.annotationTaskId !== onlyTaskId
     )
-      continue;
-    if (
+      return false;
+    return !(
       (!task.isTrial && !project.gateOpen) ||
       task.status === "published" ||
       task.requiresInspection ||
       (task.status === "review" && task.generation === "ready")
-    )
-      continue;
+    );
+  });
+}
+
+/** 全部样本就绪后进入一级审核，失败保留已生成结果。 */
+export function finishGeneration(task: LlmImageTask) {
+  if (task.samples.some((sample) => sample.status !== "generated")) {
+    task.generation = "failed";
+    if (task.status !== "rework") task.status = "waiting";
+    return;
+  }
+  task.generation = "ready";
+  task.status = "review";
+  task.reviewLevel = 1;
+  task.reviewedSampleIds = [];
+  task.rejectedSampleIds = [];
+  task.completedLevels = [];
+}
+
+/** 历史项目沿用模拟执行，方案项目只能从真实任务入口生成。 */
+export function generatePending(
+  project: LlmImageProject,
+  onlyTaskId?: string,
+): void {
+  if (project.config.workflow) return;
+  for (const task of pendingGenerationTasks(project, onlyTaskId)) {
     task.generation = "running";
     for (let index = 0; index < task.samples.length; index += 1) {
       const sample = task.samples[index]!;
@@ -288,17 +313,7 @@ export function generatePending(
           error instanceof Error ? error.message : llmText("failed");
       }
     }
-    if (task.samples.some((sample) => sample.status !== "generated")) {
-      task.generation = "failed";
-      task.status = "waiting";
-    } else {
-      task.generation = "ready";
-      task.status = "review";
-      task.reviewLevel = 1;
-      task.reviewedSampleIds = [];
-      task.rejectedSampleIds = [];
-      task.completedLevels = [];
-    }
+    finishGeneration(task);
   }
 }
 
@@ -312,8 +327,12 @@ export function reviseSample(
 ): void {
   const task = findLlmTask(project, taskId);
   const review = task.reviewTaskIds.includes(taskId);
-  if (review) activeReview(project, taskId);
-  else if (task.status !== "rework") throw llmError("notEditable");
+  if (review) {
+    activeReview(project, taskId);
+    // Review-only tasks can record a decision but cannot replace a result.
+    if (resolveImageWorkbench(project.config, true).mode === "review-only")
+      throw llmError("notEditable");
+  } else if (task.status !== "rework") throw llmError("notEditable");
   const sample = task.samples.find((item) => item.id === sampleId);
   if (!sample?.result) throw llmError("notReady");
   const mapped = previewLlmResult(

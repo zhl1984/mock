@@ -28,6 +28,10 @@ import {
   type SearchSnapshot,
 } from "@/api/semantic-search";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
+import {
+  getRerankAnnotationSettings,
+  type RerankAnnotationSettings,
+} from "@/api/prompt-templates";
 import { useUserStore } from "@/stores/user";
 import { formatDateTime } from "@/utils/format";
 import { useSearchText } from "./useText";
@@ -53,6 +57,9 @@ const query = reactive<SearchQuery>({
   candidate: "all",
 });
 const snapshot = shallowRef<SearchSnapshot>();
+const rerankAnnotation = shallowRef<RerankAnnotationSettings>({
+  enabled: false,
+});
 const selected = ref<string[]>([]);
 const page = ref(1);
 const pageSize = ref(50);
@@ -103,6 +110,7 @@ const temporaryAnnotations = useTemporaryAnnotations(() => ({
   searchId: snapshot.value?.id,
   taskId: rerankTask.value?.id,
   annotationPromptVersion: rerankTask.value?.annotationPromptVersion,
+  annotationEnabled: rerankAnnotation.value.enabled,
   ids: acceptedIds.value,
   config: store.state?.settings.multimodal,
 }));
@@ -194,6 +202,9 @@ async function handleRerank(): Promise<void> {
     await reranking.start(
       store.state?.settings.reranker?.threshold ?? 0.5,
       store.state?.settings.rerankLimit ?? 50,
+      store.state?.settings.multimodal?.enabled
+        ? rerankAnnotation.value
+        : undefined,
     );
 }
 /** 清除本次结果的门槛，保留系统默认值和已评分结果。 */
@@ -400,6 +411,25 @@ function removeHistory(item: SearchSnapshot) {
   });
 }
 onMounted(load);
+// Load the opt-in separately so template storage never blocks normal search.
+watch(
+  [userId, () => user.user?.merchantId],
+  async ([id], _, onCleanup) => {
+    rerankAnnotation.value = { enabled: false };
+    if (!id) return;
+    let current = true;
+    onCleanup(() => {
+      current = false;
+    });
+    try {
+      const saved = await getRerankAnnotationSettings();
+      if (current) rerankAnnotation.value = saved;
+    } catch (cause) {
+      console.warn("Failed to read rerank annotation settings", cause);
+    }
+  },
+  { immediate: true },
+);
 </script>
 <template>
   <main class="semantic-search-page flex-column gap-16">
@@ -540,6 +570,29 @@ onMounted(load);
           </a-tooltip>
         </div>
         <div v-if="rerankTask" class="ssp-rerank-status m-t-12">
+          <p v-if="rerankTask.workflowVersionId">
+            {{
+              tr("rerankWorkflowRun", {
+                workflow: rerankTask.workflowId ?? "WF-1002",
+                version: rerankTask.workflowVersionId,
+                model: rerankTask.model,
+                revision: rerankTask.revision,
+                input: tr(
+                  rerankTask.inputType === "text"
+                    ? "rerankTextInput"
+                    : "rerankImageInput",
+                ),
+                sent: rerankTask.sent ?? 0,
+                skipped: rerankTask.skipped?.length ?? 0,
+              })
+            }}
+          </p>
+          <details v-if="rerankTask.skipped?.length">
+            <summary>{{ tr("rerankSkippedDetails") }}</summary>
+            <div v-for="item in rerankTask.skipped" :key="item.sampleId">
+              {{ item.sampleId }} · {{ item.reason }}
+            </div>
+          </details>
           <div class="ssp-segmented-progress-row items-center gap-12">
             <div
               class="ssp-segmented-progress"

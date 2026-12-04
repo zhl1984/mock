@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { ConfigProvider, Spin, message } from "ant-design-vue";
-import { CloseCircleOutlined } from "@ant-design/icons-vue";
+import { BranchesOutlined, CloseCircleOutlined } from "@ant-design/icons-vue";
+import { hasDerivedGeometry } from "./centerLine";
 import "@/styles/components/designer-modal.less";
 import { i18n } from "@/locales";
 import utils from "@/utils";
@@ -11,6 +12,7 @@ import { useUserStore } from "@/stores/user";
 import { loadAnnotationFrame } from "@/api/image-annotation-workbench";
 
 import AnnotationCanvas from "./components/AnnotationCanvas.vue";
+import LaneLineScenePhotos from "@/views/lane-line-designer/LaneLineScenePhotos.vue";
 import AnnotationResultPanel from "./components/AnnotationResultPanel.vue";
 import AnnotationTimeline from "./components/AnnotationTimeline.vue";
 import AnnotationWorkbenchHeader from "./components/AnnotationWorkbenchHeader.vue";
@@ -24,7 +26,15 @@ import {
   type ImageAnnotationAssistanceRequest,
 } from "@/api/image-annotation-assistance";
 import { createAnnotationDisplaySettings } from "./displaySettings";
-import { validateAnnotationObjectNames } from "./validation";
+import {
+  validateAnnotationChoiceFields,
+  validateAnnotationObjectNames,
+  validateAnnotationIdentity,
+} from "./validation";
+import {
+  applyChoiceAttributes,
+  applySequenceChoiceAttributes,
+} from "./choiceAttributes";
 import {
   IMAGE_ANNOTATION_SAMPLES,
   IMAGE_ANNOTATION_TIMELINE,
@@ -38,6 +48,7 @@ import { provideAnnotationLabelColors } from "./useAnnotationLabelColors";
 import { createSequence } from "./sequence";
 import type {
   AnnotationSample,
+  AnnotationChoiceFields,
   AnnotationToolLabels,
   ImageAnnotationGeometry,
   ImageAnnotationResult,
@@ -58,7 +69,9 @@ import {
 
 const props = defineProps<{
   laneLineSamples?: readonly AnnotationSample[];
+  laneLineScenePhotos?: Readonly<Record<string, readonly string[]>>;
   toolLabels?: AnnotationToolLabels;
+  choiceFields?: AnnotationChoiceFields;
 }>();
 const route = useRoute();
 const router = useRouter();
@@ -76,7 +89,14 @@ const annotationSamples = computed(
   () => props.laneLineSamples ?? IMAGE_ANNOTATION_SAMPLES,
 );
 const totalFrames = isLaneLine ? 1 : IMAGE_ANNOTATION_TIMELINE.totalFrames;
-const laneTools = new Set<string>(["move", "rectangle", "line", "polygon"]);
+const laneTools = new Set<string>([
+  "move",
+  "rectangle",
+  "straight-line",
+  "derived-object",
+  "line",
+  "polygon",
+]);
 const laneDrafts = new Map<string, ImageAnnotationSnapshot>();
 const initialResults = isLaneLine ? () => [] : createInitialImageAnnotationResults;
 const initialComments = isLaneLine ? () => [] : createInitialImageAnnotationComments;
@@ -118,6 +138,8 @@ const currentSample = computed(
     annotationSamples.value[0]!,
 );
 const sampleId = computed(() => currentSample.value.id);
+const scenePhotos = computed(() => props.laneLineScenePhotos?.[sampleId.value]);
+const scenePhotosOpen = ref(false);
 const {
   currentFrame,
   autoLoad,
@@ -154,20 +176,38 @@ const resultLabelOptions = computed(() => {
   const result = selectedResult.value;
   if (!props.toolLabels || !result) return undefined;
   const shape = result.shape ?? "rectangle";
+  const straightLineLabels = props.toolLabels["straight-line"];
+  if (shape === "line") {
+    const matchingLabels = [straightLineLabels, props.toolLabels["derived-object"]]
+      .find((labels) => labels?.some(({ label }) => label === result.label));
+    if (matchingLabels) return matchingLabels.map(({ label }) => label);
+  }
   return shape === "line" || shape === "rectangle" || shape === "polygon"
     ? props.toolLabels[shape].map(({ label }) => label)
     : undefined;
 });
 const comments = ref(initialComments());
 // 统一检查全样本而非仅当前帧，隐藏对象和其他帧的空名称也会拦截提交。
-const validationIssues = computed(() =>
-  validateAnnotationObjectNames([
+const validationIssues = computed(() => {
+  const allResults = [
     ...sequence.sequence.value.globals,
     ...sequence.sequence.value.tracks.flatMap((track) => [
       ...Object.values(track.keyframes),
       ...Object.values(track.interpolated),
     ]),
-  ]),
+  ];
+  const issues = [
+    ...validateAnnotationObjectNames(allResults),
+    ...validateAnnotationIdentity(allResults),
+  ];
+  if (props.choiceFields)
+    issues.push(...validateAnnotationChoiceFields(allResults, props.choiceFields));
+  return issues;
+});
+const selectedChoiceFields = computed(() =>
+  props.choiceFields
+    ? (props.choiceFields[selectedResult.value?.label ?? ""] ?? [])
+    : undefined,
 );
 // 批注删除态按样本全部帧判断，不受当前帧投影及对象可见性影响。
 const existingCommentTargetNames = computed(() => [
@@ -427,7 +467,11 @@ function handleCreateResult(
     storageBusy.value
   )
     return;
-  const createdResult = sequence.createResult(result);
+  const createdResult = sequence.createResult(
+    props.choiceFields
+      ? applyChoiceAttributes(result, props.choiceFields)
+      : result,
+  );
   if (!createdResult) {
     message.warning(i18n.global.t("imageAnnotationTimeline.incompatible"));
     return;
@@ -548,6 +592,35 @@ function handleTrackDelete(resultId: string): void {
 function handleResultUpdate(patch: Partial<ImageAnnotationResult>): void {
   if (!selectedResultId.value || !canEditAnnotations.value || storageBusy.value)
     return;
+  const current = results.value.find(
+    (result) => result.id === selectedResultId.value,
+  );
+  if (patch.singleCenterLineSource && current && isLaneLine) {
+    if (!editingDisabled.value &&
+      sequence.updateSingleCenterLine(current.id, patch.singleCenterLineSource))
+      isSaved.value = false;
+    return;
+  }
+  // 车道线工具只有单帧，类型切换和属性重置写入同一条撤销记录。
+  if (props.choiceFields && current) {
+    if (editingDisabled.value) return;
+    const label = hasDerivedGeometry(current) ? current.label : (patch.label ?? current.label);
+    const sameLabel = label === current.label;
+    const normalized = applyChoiceAttributes(
+      {
+        label,
+        labelName: patch.labelName ?? current.labelName,
+        choiceAttributes: sameLabel
+          ? (patch.choiceAttributes ?? current.choiceAttributes)
+          : undefined,
+        subLines: sameLabel ? (patch.subLines ?? current.subLines) : undefined,
+      },
+      props.choiceFields,
+    );
+    sequence.updateResult(current.id, normalized);
+    isSaved.value = false;
+    return;
+  }
   if (sequence.updateFrameAttributes(selectedResultId.value, patch))
     isSaved.value = false;
 }
@@ -623,7 +696,28 @@ function handleGeometryUpdate(
     failed.value
   )
     return;
+  if (props.choiceFields && "subLines" in geometry) {
+    const current = results.value.find((result) => result.id === id);
+    if (!current) return;
+    const normalized = applyChoiceAttributes(
+      { ...current, ...geometry },
+      props.choiceFields,
+    );
+    geometry = {
+      ...geometry,
+      subLines: normalized.subLines,
+      choiceAttributes: normalized.choiceAttributes,
+    };
+  }
   if (sequence.updateGeometry(id, geometry)) isSaved.value = false;
+}
+
+/** 保存三角滑块调整后的基线范围。 */
+function handleCenterLineRangeChange(
+  ...args: Parameters<typeof sequence.updateCenterLineRanges>
+): void {
+  if (editingDisabled.value || !isLaneLine) return;
+  if (sequence.updateCenterLineRanges(...args)) isSaved.value = false;
 }
 
 /** 使用最近快照撤回一次编辑，空历史时不执行任何变化。 */
@@ -653,7 +747,11 @@ async function loadCurrentSample(): Promise<void> {
   try {
     const id = sampleId.value;
     const snapshot = await readSampleSnapshot(id);
-    sequence.restore(snapshot.sequence ?? createSequence(snapshot.results));
+    const loaded = snapshot.sequence ?? createSequence(snapshot.results);
+    const fields = props.choiceFields;
+    sequence.restore(
+      fields ? applySequenceChoiceAttributes(loaded, fields) : loaded,
+    );
     comments.value = snapshot.comments;
     savedSnapshot.value = snapshot;
     storageLoadFailed.value = false;
@@ -758,7 +856,14 @@ async function handleSave(): Promise<void> {
 async function handleSubmit(): Promise<void> {
   if (editingDisabled.value || aiRunning.value) return;
   if (validationIssues.value.length) {
-    message.error(t("imageAnnotationValidation.submitFailed"));
+    if (props.choiceFields) resultPanel.value?.openValidation?.();
+    message.error(
+      t(
+        props.choiceFields
+          ? "imageAnnotationValidation.submitAttributesMissing"
+          : "imageAnnotationValidation.submitFailed",
+      ),
+    );
     return;
   }
 
@@ -912,6 +1017,8 @@ async function handleAiRun(
 
 /** 绘制工具再次点击时重开配置；其余工具继续沿用启用及取消规则。 */
 function handleToolChange(tool: ImageAnnotationTool): void {
+  if ((tool === "straight-line" || tool === "derived-object") && !isLaneLine)
+    return;
   if (isLaneLine && !laneTools.has(tool)) return;
   if (tool !== "move" && annotationReadonly.value) return;
   if (
@@ -919,6 +1026,8 @@ function handleToolChange(tool: ImageAnnotationTool): void {
     tool !== "rectangle" &&
     tool !== "polygon" &&
     tool !== "line" &&
+    tool !== "straight-line" &&
+    tool !== "derived-object" &&
     tool !== "cuboid" &&
     tool !== "mask" &&
     tool !== "point" &&
@@ -930,6 +1039,8 @@ function handleToolChange(tool: ImageAnnotationTool): void {
     (tool === "rectangle" ||
       tool === "polygon" ||
       tool === "line" ||
+      tool === "straight-line" ||
+      tool === "derived-object" ||
       tool === "cuboid" ||
       tool === "mask" ||
       tool === "point" ||
@@ -942,8 +1053,10 @@ function handleToolChange(tool: ImageAnnotationTool): void {
   activeTool.value = activeTool.value === tool ? null : tool;
 }
 
-/** 拖放仅启用当前开放的移动、矩形和多边形工具。 */
+/** 拖放仅启用当前工作台开放的工具。 */
 function handleToolDrop(tool: ImageAnnotationTool): void {
+  if ((tool === "straight-line" || tool === "derived-object") && !isLaneLine)
+    return;
   if (isLaneLine && !laneTools.has(tool)) return;
   if (tool !== "move" && annotationReadonly.value) return;
   if (tool === "move") clearObjectSelection();
@@ -952,6 +1065,8 @@ function handleToolDrop(tool: ImageAnnotationTool): void {
     tool === "rectangle" ||
     tool === "polygon" ||
     tool === "line" ||
+    tool === "straight-line" ||
+    tool === "derived-object" ||
     tool === "cuboid" ||
     tool === "mask" ||
     tool === "point" ||
@@ -990,7 +1105,11 @@ function handleClipboardShortcut(event: KeyboardEvent): void {
     if (!current) return;
     copiedObject.value = utils.cloneDeep(current);
     event.preventDefault();
-  } else if (key === "v" && copiedObject.value) {
+  } else if (
+    key === "v" &&
+    copiedObject.value &&
+    !hasDerivedGeometry(copiedObject.value)
+  ) {
     event.preventDefault();
     annotationCanvas.value?.startPaste(copiedObject.value);
   }
@@ -1000,7 +1119,11 @@ function handleClipboardShortcut(event: KeyboardEvent): void {
 function handlePasteResult(result: ImageAnnotationResult): void {
   if (!clipboardEnabled.value) return;
   if (isLaneLine && !laneTools.has(result.shape ?? "rectangle")) return;
-  const created = sequence.pasteResult(result);
+  const created = sequence.pasteResult(
+    props.choiceFields
+      ? applyChoiceAttributes(result, props.choiceFields)
+      : result,
+  );
   if (!created) return;
   isSaved.value = false;
   handleCanvasResultSelect(created.id);
@@ -1349,6 +1472,7 @@ function handleToolDragStart(
     tool !== "rectangle" &&
     tool !== "polygon" &&
     tool !== "line" &&
+    tool !== "straight-line" &&
     tool !== "cuboid" &&
     tool !== "mask"
   ) {
@@ -1387,6 +1511,7 @@ function handleToolDragStart(
         :total-samples="totalSamples"
         :sample-name="currentSample.name"
         :is-light-theme="isLightTheme"
+        :lane-line="isLaneLine"
         @sample-move="handleSampleMove"
         @sample-commit="handleSampleInputCommit"
         @undo="handleUndo"
@@ -1453,6 +1578,22 @@ function handleToolDragStart(
               type="button"
               :disabled="isSubmitted"
               draggable="true"
+              :title="t('laneLineProject.straightLineTool')"
+              :aria-label="t('laneLineProject.straightLineTool')"
+              :class="{ 'iaw-tool--active': activeTool === 'straight-line' }"
+              @click="handleToolChange('straight-line')"
+              @dragstart="handleToolDragStart($event, 'straight-line')"
+            >
+              <span
+                class="iaw-tool-icon iaw-tool-icon--straight-line"
+                aria-hidden="true"
+              />
+            </button>
+            <button
+              v-if="isLaneLine"
+              type="button"
+              :disabled="isSubmitted"
+              draggable="true"
               :title="t('laneLineProject.polylineTool') + '（4）'"
               :aria-label="t('laneLineProject.polylineTool')"
               :class="{ 'iaw-tool--active': activeTool === 'line' }"
@@ -1475,6 +1616,20 @@ function handleToolDragStart(
                 class="iaw-tool-icon iaw-tool-icon--polygon"
                 aria-hidden="true"
               />
+            </button>
+            <button
+              v-if="isLaneLine"
+              type="button"
+              :disabled="isSubmitted"
+              draggable="true"
+              :title="t('laneLineProject.createDerivedObject')"
+              :aria-label="t('laneLineProject.createDerivedObject')"
+              :aria-pressed="activeTool === 'derived-object'"
+              :class="{ 'iaw-tool--active': activeTool === 'derived-object' }"
+              @click="handleToolChange('derived-object')"
+              @dragstart="handleToolDragStart($event, 'derived-object')"
+            >
+              <BranchesOutlined class="font-lg" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -1606,6 +1761,9 @@ function handleToolDragStart(
             :selected-result-id="selectedResultId"
             :readonly="editingDisabled"
             :result-panel-open="isResultPanelOpen"
+            :scene-photos-open="
+              scenePhotos?.length ? scenePhotosOpen : undefined
+            "
             @show-labels-change="showCanvasLabels = $event"
             @only-selected-change="handleOnlySelectedChange"
             @show-annotations-change="handleShowAnnotationsChange"
@@ -1614,6 +1772,7 @@ function handleToolDragStart(
             @paste="handlePasteResult"
             @select="handleCanvasResultSelect"
             @transform="handleGeometryUpdate"
+            @center-line-range-change="handleCenterLineRangeChange"
             @mask-delete="handleResultDelete"
             @mask-error="
               message.warning(
@@ -1621,7 +1780,17 @@ function handleToolDragStart(
               )
             "
             @tool-drop="handleToolDrop"
-          />
+            @toggle-scene-photos="scenePhotosOpen = !scenePhotosOpen"
+          >
+            <template #overlay>
+              <LaneLineScenePhotos
+                v-if="scenePhotosOpen && scenePhotos?.length"
+                :photos="scenePhotos"
+                :light="isLightTheme"
+                @close="scenePhotosOpen = false"
+              />
+            </template>
+          </AnnotationCanvas>
           <AnnotationTimeline
             v-if="timelineVisible"
             :key="currentSample.id"
@@ -1656,6 +1825,7 @@ function handleToolDragStart(
         <AnnotationResultPanel
           ref="resultPanel"
           :label-options="resultLabelOptions"
+          :choice-fields="selectedChoiceFields"
           dockable
           resizable
           show-validation
@@ -1671,7 +1841,7 @@ function handleToolDragStart(
           :current-reviewer="currentReviewer"
           :storage-busy="storageBusy"
           :selected-result-id="selectedResultId"
-          show-attribute-sync
+          :show-attribute-sync="timelineVisible"
           :show-track-id="showTrackId"
           :attribute-sync-disabled="attributeSyncDisabled"
           :quality-comment="{

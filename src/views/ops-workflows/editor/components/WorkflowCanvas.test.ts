@@ -3,40 +3,35 @@ import { createI18n } from "vue-i18n";
 import { expect, it } from "vitest";
 import type { WorkflowGraph } from "@/api/ops-workflows";
 import opsCanvas from "@/locales/messages/ops-canvas";
+import opsDriving from "@/locales/messages/ops-driving";
 import Canvas from "./WorkflowCanvas.vue";
 import { connect, socket, specFor } from "./canvas-model";
 const graph: WorkflowGraph = {
-  nodes: ["UNETLoader", "ModelSamplingAuraFlow", "KSampler", "CLIPLoader"].map(
+  nodes: ["DrivingSource", "DatasetFilter", "DrivingPair", "DrivingAI"].map(
     (type, i) => ({ id: String(i), type, x: i * 330, y: 0, params: {} }),
   ),
   links: [
-    { from: "0", output: "MODEL", to: "1", input: "model" },
-    { from: "1", output: "MODEL", to: "2", input: "model" },
+    { from: "0", output: "SAMPLES", to: "1", input: "SAMPLES" },
+    { from: "1", output: "SAMPLES", to: "2", input: "SAMPLES" },
   ],
 };
 it("replaces only the target input and rejects incompatible ports", () => {
-  const link = { from: "0", output: "MODEL", to: "2", input: "model" };
+  const link = { from: "0", output: "SAMPLES", to: "2", input: "SAMPLES" };
   expect(connect(graph, link)?.links).toEqual([graph.links[0], link]);
   expect(
-    connect(graph, { ...link, from: "3", output: "CLIP" }),
+    connect(graph, { ...link, from: "3", output: "DRAFTS" }),
   ).toBeUndefined();
-  expect(connect(graph, { ...link, input: "positive" })).toBeUndefined();
+  expect(connect(graph, { ...link, input: "REWORK" })).toBeUndefined();
   expect(connect(graph, { ...link, from: "2" })).toBeUndefined();
   expect(graph.links[1].from).toBe("1");
 });
-it("provides sockets and editable widgets for the default workflow and checkpoint variant", () => {
-  for (const [type, key] of [
-    ["CLIPLoader", "clip_name"],
-    ["VAELoader", "vae_name"],
-    ["UNETLoader", "unet_name"],
-    ["EmptySD3LatentImage", "width"],
-    ["ModelSamplingAuraFlow", "shift"],
-    ["CheckpointLoaderSimple", "ckpt_name"],
-  ]) {
-    expect(specFor(type).defaults).toHaveProperty(key);
-  }
-  expect(socket(graph.nodes[1], "model", false)).toEqual({ x: 339, y: 50 });
-  expect(socket(graph.nodes[1], "MODEL", true)).toEqual({ x: 571, y: 50 });
+it("anchors the input and output sockets on opposite edges", () => {
+  expect(specFor("DatasetFilter").defaults).toHaveProperty("deduplicate");
+  expect(socket(graph.nodes[1], "SAMPLES", false)).toEqual({ x: 339, y: 50 });
+  expect(socket(graph.nodes[1], "SAMPLES", true)).toEqual({ x: 571, y: 50 });
+  const wide = { ...graph.nodes[1]!, width: 420 };
+  expect(socket(wide, "SAMPLES", false)).toEqual({ x: 339, y: 50 });
+  expect(socket(wide, "SAMPLES", true)).toEqual({ x: 741, y: 50 });
 });
 it("updates the parent graph through search, numeric edits, keyboard movement and deletion", async () => {
   const model = ref<WorkflowGraph>({ nodes: [], links: [] });
@@ -56,7 +51,7 @@ it("updates the parent graph through search, numeric edits, keyboard movement an
       createI18n({
         legacy: false,
         locale: "zh",
-        messages: { zh: { opsCanvas } },
+        messages: { zh: { opsCanvas, opsDriving } },
       }),
     )
     .mount(root);
@@ -64,7 +59,7 @@ it("updates the parent graph through search, numeric edits, keyboard movement an
     root.querySelector("button")!.click();
     await nextTick();
     const search = root.querySelector("input")!;
-    search.value = "AuraFlow";
+    search.value = "传感器配对";
     search.dispatchEvent(new Event("input"));
     await nextTick();
     search.dispatchEvent(
@@ -72,12 +67,12 @@ it("updates the parent graph through search, numeric edits, keyboard movement an
     );
     await nextTick();
     const node = model.value.nodes[0];
-    expect(node.type).toBe("ModelSamplingAuraFlow");
+    expect(node.type).toBe("DrivingPair");
     const field = root.querySelector<HTMLInputElement>("input[type=number]")!;
     field.value = "3";
     field.dispatchEvent(new Event("change"));
     await nextTick();
-    expect(model.value.nodes[0].params.shift).toBe(3);
+    expect(model.value.nodes[0].params.tolerance).toBe(3);
     const handle = root.querySelector("article button")!;
     handle.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
@@ -89,6 +84,29 @@ it("updates the parent graph through search, numeric edits, keyboard movement an
     );
     await nextTick();
     expect(model.value.nodes).toHaveLength(0);
+
+    const apiButton = Array.from(root.querySelectorAll("button")).find(
+      (button) => button.textContent?.includes("接口节点"),
+    )!;
+    apiButton.click();
+    await nextTick();
+    const apiSearch = root.querySelector<HTMLInputElement>(
+      'input[aria-label="搜索接口名称、模块、方法或路径"]',
+    )!;
+    apiSearch.value = "GET /api/datasets/{datasetId}/items";
+    apiSearch.dispatchEvent(new Event("input"));
+    await nextTick();
+    apiSearch.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    await nextTick();
+    expect(model.value.nodes[0].params.documentedApi).toBe(
+      "GET /api/datasets/{datasetId}/items",
+    );
+    expect(model.value.nodes[0].custom?.name).toBe("分页查询当前可见的样本");
+    expect(JSON.parse(model.value.nodes[0].custom!.parameters)).toEqual({
+      datasetId: "",
+    });
   } finally {
     app.unmount();
     root.remove();

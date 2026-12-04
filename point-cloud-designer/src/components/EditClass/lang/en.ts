@@ -32,7 +32,7 @@ const en = {
     'no-data': 'No Data',
     'cuboid-title': 'Cuboid',
     'object-properties-title': 'Object Properties',
-    'property-label': 'Label',
+    'property-label': 'Label Type',
     'property-object-name': 'Object Name',
     'property-track-id': 'Track ID',
     'property-custom-1': 'Custom Property 1',

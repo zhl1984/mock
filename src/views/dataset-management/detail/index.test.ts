@@ -7,6 +7,7 @@ import type { DatasetReferenceCopy } from "@/api/dataset-catalog";
 import type { Dataset } from "@/api/dataset";
 import type { SearchDataset } from "@/api/semantic-search";
 import type { ImportDesignRecord } from "@/api/dataset-import-design";
+import { getEmbodiedVideoDataset } from "@/api/embodied-video-dataset";
 import {
   getLlmDesignDataset,
   getLlmVideoDesignDataset,
@@ -28,6 +29,13 @@ const mocks = vi.hoisted(() => ({
   readAnnotationSettings: vi.fn(),
   saveAnnotationSettings: vi.fn(),
   startAnnotation: vi.fn(),
+  readVideoSettings: vi.fn(),
+  saveVideoSettings: vi.fn(),
+}));
+vi.mock("@/api/embodied-video-dataset", async (original) => ({
+  ...(await original<typeof import("@/api/embodied-video-dataset")>()),
+  getEmbodiedVideoSettings: mocks.readVideoSettings,
+  saveEmbodiedVideoSettings: mocks.saveVideoSettings,
 }));
 vi.mock("@/api/prompt-templates", async (original) => ({
   ...(await original<typeof import("@/api/prompt-templates")>()),
@@ -38,7 +46,8 @@ vi.mock("@/api/prompt-templates", async (original) => ({
   submitDatasetAnnotation: mocks.startAnnotation,
 }));
 const route = reactive({
-  params: { id: "920001" },
+  name: "dataset-detail",
+  params: { id: "920001", videoId: undefined as string | undefined },
   fullPath: "/dataset-management/920001",
   meta: { title: undefined as string | undefined },
 });
@@ -92,7 +101,7 @@ import { publishedResult } from "./result-test-fixtures";
 import DatasetSearchSettings from "../components/DatasetSearchSettings.vue";
 let dispose = () => {};
 /** 挂载真实Ant卡片和检索组件，覆盖合并后保存、加载及分页协作。 */
-async function mountPage() {
+async function mountPage(expected = "详情数据集") {
   const container = document.createElement("div");
   document.body.append(container);
   const app = createApp(Page);
@@ -103,11 +112,13 @@ async function mountPage() {
     app.unmount();
     container.remove();
   };
-  await vi.waitFor(() => expect(container.textContent).toContain("详情数据集"));
+  await vi.waitFor(() => expect(container.textContent).toContain(expected));
   await nextTick();
   return container;
 }
 beforeEach(() => {
+  mocks.readVideoSettings.mockReset().mockResolvedValue(null);
+  mocks.saveVideoSettings.mockReset();
   mocks.readAnnotationSettings
     .mockReset()
     .mockResolvedValue({ enabled: false });
@@ -115,6 +126,9 @@ beforeEach(() => {
   mocks.startAnnotation.mockReset().mockResolvedValue(undefined);
   mocks.published.mockReset().mockResolvedValue([]);
   route.params.id = "920001";
+  route.params.videoId = undefined;
+  route.fullPath = "/dataset-management/920001";
+  route.name = "dataset-detail";
   route.meta.title = undefined;
   datasetState.datasets = [
     {
@@ -185,6 +199,171 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 describe("数据集详情信息合并", () => {
+  it("打开视频样本时展示播放进度与文件信息，不展示空标注或图片工具", async () => {
+    mocks.samples.mockResolvedValueOnce({
+      list: [
+        {
+          id: 1,
+          name: "first.mp4",
+          filePath: "video/first.mp4",
+          videoUrl: "/first.mp4",
+        },
+        { id: 2, name: "second.mp4", videoUrl: "/second.mp4" },
+      ],
+      total: 2,
+    });
+    const page = await mountPage("second.mp4");
+    page
+      .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    const dialog = await vi.waitFor(() => {
+      const preview = document.querySelector<HTMLElement>(
+        '[role="dialog"][aria-label="视频详情"]',
+      );
+      expect(preview).not.toBeNull();
+      return preview!;
+    });
+    expect(dialog.textContent).toContain("video/first.mp4");
+    expect(dialog.textContent).not.toContain("大模型标注");
+    const video = dialog.querySelector("video")!;
+    expect(video.controls).toBe(false);
+    const seek = dialog.querySelector<HTMLInputElement>(
+      'input[aria-label="播放进度"]',
+    )!;
+    Object.defineProperty(video, "duration", { value: 10 });
+    video.dispatchEvent(new Event("loadedmetadata"));
+    await nextTick();
+    expect(seek.disabled).toBe(false);
+    seek.value = "4";
+    seek.dispatchEvent(new Event("input"));
+    seek.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    expect(video.currentTime).toBe(4);
+    expect(dialog.querySelector("video")).toBe(video);
+    dialog
+      .querySelector<HTMLButtonElement>('button[aria-current="false"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(dialog.querySelector("video")?.getAttribute("src")).toBe(
+        "/second.mp4",
+      ),
+    );
+    dialog.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await nextTick();
+    expect(dialog.isConnected).toBe(false);
+  });
+
+  it("视频示例按帧统计处理进度，不调用真实向量接口", async () => {
+    route.params.id = "920021";
+    route.fullPath = "/dataset-management/920021";
+    datasetState.datasets = [getEmbodiedVideoDataset()];
+    mocks.readAnnotationSettings.mockResolvedValue({
+      enabled: true,
+      templateId: "roads",
+    });
+    mocks.startAnnotation.mockResolvedValueOnce({
+      total: 50,
+      retry: false,
+      submittedAt: new Date().toISOString(),
+      templateId: "roads",
+    });
+    mocks.saveVideoSettings.mockResolvedValueOnce({
+      vectorStartedAt: Date.now() - 3000,
+    });
+    const page = await mountPage("具身智能视频抽帧（示例）");
+    const basic = page.querySelector('[aria-label="基本信息"]')!;
+    const processing = page.querySelector('[aria-label="数据处理"]')!;
+    expect(basic.textContent).toContain("视频");
+    expect(processing.textContent?.match(/0 \/ 50/g)).toHaveLength(2);
+    const generate = processing.querySelector<HTMLButtonElement>(
+      '[aria-label="开始生成向量"]',
+    )!;
+    await vi.waitFor(() => expect(generate.disabled).toBe(false));
+    generate.click();
+    await vi.waitFor(() => expect(processing.textContent).toContain("50 / 50"));
+    expect(
+      processing.querySelector<HTMLButtonElement>('[aria-label="开始生成向量"]')
+        ?.disabled,
+    ).toBe(true);
+    expect(mocks.saveVideoSettings).toHaveBeenCalledWith({
+      vectorStartedAt: expect.any(Number),
+    });
+    expect(mocks.build).not.toHaveBeenCalled();
+    processing
+      .querySelector<HTMLButtonElement>('[aria-label="开始多模态标注"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(mocks.startAnnotation).toHaveBeenCalledWith(
+        920021,
+        50,
+        expect.any(Function),
+      ),
+    );
+  });
+
+  it("帧数打开独立图库，保留分页与 2D 图片详情", async () => {
+    route.params.id = "920021";
+    route.fullPath = "/dataset-management/920021";
+    mocks.samples.mockResolvedValueOnce({
+      list: [
+        {
+          id: 9200210,
+          name: "ego-retail-item-grasping.mp4",
+          imagePath: "/cover.jpg",
+          videoUrl: "/video.mp4",
+          frameCount: 50,
+        },
+      ],
+      total: 1,
+    });
+    const page = await mountPage("50f");
+    page
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label^="查看 ego-retail"]',
+      )!
+      .click();
+    expect(mocks.routerPush).toHaveBeenCalledWith({
+      name: "dataset-video-frames",
+      params: { id: 920021, videoId: 9200210 },
+    });
+    expect(document.querySelector("video")).toBeNull();
+    route.name = "dataset-video-frames";
+    route.params.videoId = "9200210";
+    route.fullPath = "/dataset-management/920021/videos/9200210/frames";
+    await vi.waitFor(() => expect(page.textContent).toContain("frame-020.jpg"));
+    expect(mocks.breadcrumb).toHaveBeenCalledTimes(2);
+    expect(mocks.breadcrumb.mock.lastCall?.[0]()).toEqual([
+      { path: "/dataset-management", title: "数据集管理" },
+      { path: "/dataset-management/920021", title: "数据集详情" },
+      { path: route.fullPath, title: "抽帧列表" },
+    ]);
+    expect(page.textContent).toContain("共 50 条");
+    expect(page.textContent).not.toContain("基本信息");
+    page
+      .querySelector<HTMLButtonElement>('button[aria-label="样本 1"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("图片详情"),
+    );
+    const dialog = document.querySelector('[role="dialog"]')!;
+    [...dialog.querySelectorAll<HTMLElement>(".ant-collapse-header")]
+      .find((header) => header.textContent?.trim() === "文件信息")!
+      .click();
+    await vi.waitFor(() => expect(dialog.textContent).toContain("来源视频"));
+    expect(mocks.samples).toHaveBeenCalledTimes(1);
+    route.name = "dataset-detail";
+    route.params.videoId = undefined;
+    route.fullPath = "/dataset-management/920021";
+    await nextTick();
+    expect(mocks.breadcrumb).toHaveBeenCalledTimes(3);
+    expect(mocks.breadcrumb.mock.lastCall?.[0]()).toEqual([
+      { path: "/dataset-management", title: "数据集管理" },
+      { path: route.fullPath, title: "数据集详情" },
+    ]);
+  });
   it("样本当前正式来源的画布与侧栏同步切换，隐藏叠加及切图保留原文件信息", async () => {
     mocks.samples.mockResolvedValueOnce({
       list: [
@@ -616,7 +795,11 @@ describe("数据集详情信息合并", () => {
     });
     start.click();
     await vi.waitFor(() => expect(page.textContent).toContain("标注中"));
-    expect(mocks.startAnnotation).toHaveBeenCalledWith(920001, 11);
+    expect(mocks.startAnnotation).toHaveBeenCalledWith(
+      920001,
+      11,
+      expect.any(Function),
+    );
     await vi.waitFor(() => expect(page.textContent).toContain("10 / 11失败"), {
       timeout: 3000,
     });

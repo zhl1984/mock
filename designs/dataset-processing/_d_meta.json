@@ -1,0 +1,23 @@
+{
+  "type": "design",
+  "designSystems": [],
+  "primaryDesignSystem": null,
+  "assets": {
+    "index": {
+      "versions": [
+        {
+          "path": "index.html",
+          "createdAt": "2026-11-24T08:42:49.999Z",
+          "status": "needs-review"
+        },
+        {
+          "path": "layout-v2.html",
+          "createdAt": "2026-11-24T08:54:55.813Z",
+          "status": "needs-review"
+        }
+      ]
+    }
+  },
+  "createdAt": "2026-11-24T08:42:49.999Z",
+  "updatedAt": "2026-11-24T09:04:00.293Z"
+}

@@ -5,6 +5,7 @@ import { createPinia } from "pinia";
 import Antd, { message } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
+import { LANE_LINE_CHOICE_FIELDS, LANE_LINE_LABELS } from "@/views/lane-line-designer/labels";
 let annotationMock: typeof import("@/api/image-annotation-mock");
 let Workbench: (typeof import("./index.vue"))["default"];
 /** 读取当前模块会话，页面重载后跟随新的 API 实例。 */
@@ -75,7 +76,7 @@ vi.mock("./components/AnnotationTimeline.vue", () => ({
 }));
 vi.mock("./components/AnnotationResultPanel.vue", () => ({
   default: {
-    props: ["selectedResultId"],
+    props: ["selectedResultId", "showAttributeSync"],
     emits: [
       "qualityComment",
       "sampleComment",
@@ -94,6 +95,7 @@ vi.mock("./components/AnnotationResultPanel.vue", () => ({
       toggleObjectDetail,
     }),
     template: `<div><slot name="llm-details"/><output aria-label="测试选中对象">{{selectedResultId || '未选中'}}</output>
+      <button v-if="showAttributeSync">测试多帧同步</button>
       <button @click="$emit('sampleComment')">样本批注</button>
       <button @click="$emit('commentSelect', '样本')">定位样本批注</button>
       <button @click="$emit('qualityComment', 'result-1')">批注车辆1</button>
@@ -110,6 +112,8 @@ vi.mock("./components/AnnotationResultPanel.vue", () => ({
       <button @click="$emit('validationSelect', 'global-weather')">定位异常全局标签</button>
       <button @click="$emit('select', 'result-2')">选中第二个车辆对象</button>
       <button @click="$emit('updateResult', {labelName:'已修复名称'})">修复对象名称</button>
+      <button @click="$emit('updateResult', {label:'Cross waiting lines(待转区域线)'})">更改待转区域标签</button>
+      <button @click="$emit('updateResult', {choiceAttributes:{kind:'延长线'}})">选择延长线</button>
       <button @click="$emit('select', 'global-weather')">选中环境标签</button>
       <button @click="$emit('visibilityChange', 'result-1')">切换车辆对象可见性</button>
       <button @click="$emit('groupVisibilityChange', '车辆')">切换车辆类别可见性</button>
@@ -166,10 +170,10 @@ afterEach(() => {
 });
 
 /** 挂载真实工作台，保留页面按钮和 mock API 的保存协作。 */
-function mountPage(): HTMLElement {
+function mountPage(props?: InstanceType<typeof Workbench>["$props"]): HTMLElement {
   const root = document.createElement("div");
   document.body.append(root);
-  const app = createApp(defineComponent({ render: () => h(Workbench) }));
+  const app = createApp(defineComponent({ render: () => h(Workbench, props) }));
   const pinia = createPinia();
   app.use(pinia).use(i18n).use(Antd);
   useUserStore(pinia).user = {
@@ -199,6 +203,47 @@ function click(page: HTMLElement, label: string): void {
 }
 
 describe("图像标注保存操作", () => {
+  it("车道线旧对象可保存默认值，换标签后须补全属性才能提交", async () => {
+    const sampleId = "lane-choice-test";
+    await annotationMock.saveLaneLineAnnotationMock(sampleId, {
+      status: "draft",
+      comments: [],
+      results: [{
+        id: "result-1", label: "Lane(车道线)", order: 1,
+        x: 10, y: 10, width: 20, height: 20, visible: true,
+        isAiSuggestion: false, shape: "line", occlusion: "无遮挡",
+        points: [{ x: 10, y: 10 }, { x: 30, y: 30 }],
+      }],
+    });
+    const page = mountPage({
+      laneLineSamples: [{ id: sampleId, name: "test", imageName: "test", imageUrl: "test.jpg", imageWidth: 100, imageHeight: 100 }],
+      toolLabels: LANE_LINE_LABELS,
+      choiceFields: LANE_LINE_CHOICE_FIELDS,
+    });
+    const waitIdle = () => vi.waitFor(() =>
+      expect(page.querySelector("main")?.getAttribute("aria-busy")).toBe("false"),
+    );
+    await waitIdle();
+    click(page, "保存");
+    await waitIdle();
+    const restored = await annotationMock.readLaneLineAnnotationMock(sampleId);
+    expect(restored.results[0]?.occlusion).toBeUndefined();
+    expect(restored.results[0]?.choiceAttributes).toMatchObject({ direction: "单向分割线", kind: "常规" });
+    click(page, "选中车辆对象");
+    click(page, "更改待转区域标签");
+    await nextTick();
+    click(page, "提交");
+    expect(message.error).toHaveBeenCalledWith("提交失败，请补齐必填属性后再提交");
+    expect((await annotationMock.readLaneLineAnnotationMock(sampleId)).status).toBe("saved");
+    click(page, "选择延长线");
+    await nextTick();
+    click(page, "提交");
+    await waitIdle();
+    const submitted = await annotationMock.readLaneLineAnnotationMock(sampleId);
+    expect(submitted.status).toBe("submitted");
+    expect(submitted.results[0]?.choiceAttributes).toEqual({ kind: "延长线" });
+  });
+
   it.each([true, false])("连续标注为 %s 时绘制保留对象选中且不打开属性", async (enabled) => {
     const page = mountPage();
     await vi.waitFor(() =>
@@ -337,6 +382,27 @@ describe("图像标注保存操作", () => {
       );
     },
   );
+
+  it("多帧同步入口跟随时间轴开关", async () => {
+    const page = mountPage();
+    const syncButton = () =>
+      [...page.querySelectorAll("button")].find(
+        (button) => button.textContent === "测试多帧同步",
+      );
+    expect(syncButton()).toBeUndefined();
+    click(page, "工作台配置");
+    const timeline = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>("#aws-timeline");
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    timeline.click();
+    await nextTick();
+    expect(syncButton()).toBeDefined();
+    timeline.click();
+    await nextTick();
+    expect(syncButton()).toBeUndefined();
+  });
 
   it.each(["image-annotation-workbench", "image-annotation-quality"])(
     "%s 叠帧仅显示选中轨迹，取消选择隐藏，当前帧对象保持完整",

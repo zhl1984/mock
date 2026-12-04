@@ -14,18 +14,21 @@ export function collectPointCloudIssues(editor: Editor): PointCloudIssue[] {
     const issues = new Map<string, PointCloudIssue>();
     editor.state.frames.forEach((frame, frameIndex) => {
         for (const object of editor.dataManager.getFrameObject(frame.id) ?? []) {
-            const data = object.userData;
+            const data = editor.getObjectUserData(object);
+            const classType = editor.getClassType(data);
             // Old records without a name retain their identity fallback; explicit blanks need repair.
-            if (data.trackName === undefined || String(data.trackName).trim()) continue;
-            const trackId = String(data.trackId || object.uuid);
-            if (!issues.has(trackId))
-                issues.set(trackId, {
+            const missingName = data.trackName !== undefined && !String(data.trackName).trim();
+            const trackId = String(data.trackId ?? '');
+            if (classType && trackId.trim() && !missingName) continue;
+            const key = trackId.trim() ? trackId : object.uuid;
+            if (!issues.has(key))
+                issues.set(key, {
                     id: object.uuid,
                     trackId,
                     frameIndex,
                     name:
-                        editor.getClassType(data.classType)?.label ||
-                        editor.getClassType(data.classType)?.name ||
+                        classType?.label ||
+                        classType?.name ||
                         editor.bindLocale(locale)('unnamed'),
                 });
         }
@@ -87,9 +90,9 @@ export function usePointCloudValidation(openAttributes: () => void) {
     /** A cross-frame issue resolves after frame loading and never selects an object in the wrong frame. */
     async function selectIssue(issue: PointCloudIssue): Promise<void> {
         if (issue.frameIndex !== editor.state.frameIndex) await editor.loadFrame(issue.frameIndex);
-        const object = editor.pc
-            .getAnnotate3D()
-            .find((item) => item.userData.trackId === issue.trackId);
+        const objects = editor.pc.getAnnotate3D();
+        const object = objects.find((item) => item.uuid === issue.id) ??
+            objects.find((item) => issue.trackId.trim() && item.userData.trackId === issue.trackId);
         if (!object) return;
         editor.pc.selectObject([object]);
         editor.viewManager.showClassView(issue.trackId);

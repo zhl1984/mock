@@ -1,4 +1,5 @@
 import { cuboidVertices } from "./cuboid";
+import { rotatedRectangleCorners } from "./rectangleGeometry";
 import {
   computed,
   onBeforeUnmount,
@@ -15,6 +16,7 @@ import type { ImageAnnotationPoint, ImageAnnotationResult } from "./types";
 export function positionPastedResult(
   source: ImageAnnotationResult,
   point: ImageAnnotationPoint,
+  aspect = 1,
 ): ImageAnnotationResult | undefined {
   const result = utils.cloneDeep(source);
   const points = result.points?.length
@@ -24,7 +26,11 @@ export function positionPastedResult(
         { x: result.x + result.width, y: result.y + result.height },
       ];
   // 立体框的前后两面共同参与边界约束，不能只裁切正面。
-  const extent = result.shape === "cuboid" ? cuboidVertices(result) : points;
+  const extent = result.rotation
+    ? rotatedRectangleCorners(result, aspect)
+    : result.shape === "cuboid"
+      ? cuboidVertices(result)
+      : points;
   const left = Math.min(...extent.map((p) => p.x));
   const top = Math.min(...extent.map((p) => p.y));
   const right = Math.max(...extent.map((p) => p.x));
@@ -106,10 +112,14 @@ export function useAnnotationPaste(
       pointer.x <= bounds.right &&
       pointer.y >= bounds.top &&
       pointer.y <= bounds.bottom
-        ? positionPastedResult(source.value, {
-            x: ((pointer.x - bounds.left) * 100) / bounds.width,
-            y: ((pointer.y - bounds.top) * 100) / bounds.height,
-          })
+        ? positionPastedResult(
+            source.value,
+            {
+              x: ((pointer.x - bounds.left) * 100) / bounds.width,
+              y: ((pointer.y - bounds.top) * 100) / bounds.height,
+            },
+            bounds.width / bounds.height,
+          )
         : undefined;
   }
 

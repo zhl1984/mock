@@ -10,6 +10,9 @@ import { migrateIterations } from "./iterations.mjs";
 async function render(options = {}) {
   const root = new URL("./", import.meta.url);
   const manifest = JSON.parse(await readFile(new URL("manifest.json", root)));
+  const login = options.splitLogin
+    ? await readFile(new URL("documents/login.md", root), "utf8")
+    : null;
   const bundle = await build({
     entryPoints: [fileURLToPath(new URL("app.mjs", root))],
     bundle: true,
@@ -48,11 +51,13 @@ async function render(options = {}) {
         return {
           ok: true,
           json: async () => ({
-            content: migrateIterations(
-              "# " +
-                id +
-                " PRD\n\n## 功能说明\n\n示例正文\n\n- 【v0.9 新增】新版内容\n",
-            ),
+            content:
+              (id === "login" && login) ||
+              migrateIterations(
+                "# " +
+                  id +
+                  " PRD\n\n## 功能说明\n\n示例正文\n\n- 【v0.9 新增】新版内容\n",
+              ),
             version: "v0",
           }),
         };
@@ -254,6 +259,34 @@ test("目录分隔线可调宽，收起恢复和切换章节保持宽度，不�
         d.querySelector("#directory-panel").style.width.replace("px", ""),
       ) <= 324,
     );
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("登录试点切换独立正文，保留修订入口且不写文件", async () => {
+  const { dom, saves } = await render({ splitLogin: true });
+  const d = dom.window.document;
+  try {
+    const picker = d.querySelector("#iteration-select");
+    const article = d.querySelector("#document");
+    const headings = () =>
+      [...article.querySelectorAll("h2")].map((node) => node.textContent);
+    const expected = ["一、功能说明", "二、交互逻辑", "三、规则与限制"];
+    assert.equal(picker.value, "v0.9");
+    assert.deepEqual(headings(), expected);
+    assert.match(article.textContent, /多商户登录与切换/);
+    assert.doesNotMatch(article.textContent, /切换登录方式/);
+    picker.value = "v0.8";
+    picker.dispatchEvent(new dom.window.Event("change"));
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    assert.deepEqual(headings(), expected);
+    assert.match(article.textContent, /切换登录方式/);
+    assert.doesNotMatch(article.textContent, /多商户登录与切换/);
+    d.querySelector("#revision-entry").click();
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    assert.equal(d.querySelector("#revisions").hidden, false);
+    assert.equal(saves.length, 0);
   } finally {
     dom.window.close();
   }

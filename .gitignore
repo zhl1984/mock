@@ -12,3 +12,7 @@ dist
 
 # Platform dataset design imports may contain local files.
 /mock/data/platform-dataset-catalog-v1.json
+/mock/data/rerank-workflow-evidence.json
+/mock/data/rerank-validation-dataset-v1.json
+/mock/data/rerank-validation-model-v1.json
+/mock/data/rerank-validation-annotation-v1*.json

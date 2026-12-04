@@ -33,7 +33,7 @@ const zh: ILocale = {
     'no-data': '无数据',
     'cuboid-title': '立体框',
     'object-properties-title': '对象属性',
-    'property-label': '标签',
+    'property-label': '标签类型',
     'property-object-name': '对象名称',
     'property-track-id': '追踪ID',
     'property-custom-1': '自定义属性1',

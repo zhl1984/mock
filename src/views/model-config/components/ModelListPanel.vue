@@ -17,6 +17,7 @@ const props = defineProps<{
   models: ModelRecord[];
   pageNo: number;
   pageSize: number;
+  paginationPending?: boolean;
   pendingModelKey?: ModelRecord["key"];
   selfIterationEnabled?: boolean;
   total: number;
@@ -104,7 +105,11 @@ function handleModelStatusChange(
   model: ModelRecord,
   checked: string | number | boolean,
 ): void {
-  if (typeof checked === "boolean" && checked !== Boolean(model.enabled)) {
+  if (
+    typeof checked === "boolean" &&
+    model.enabled !== undefined &&
+    checked !== model.enabled
+  ) {
     emit("toggleModel", model, checked);
   }
 }
@@ -216,8 +221,10 @@ function handleModelStatusChange(
             </dl>
             <div class="mlp-service-state" @click.stop>
               <span>{{ t("modelConfig.modelList.serviceState") }}</span>
+              <span v-if="record.enabled === undefined">-</span>
               <a-switch
-                :checked="record.enabled ?? false"
+                v-else
+                :checked="record.enabled"
                 :aria-label="t('modelConfig.modelList.serviceState')"
                 :loading="record.key === props.pendingModelKey"
                 :disabled="props.pendingModelKey !== undefined"
@@ -232,7 +239,7 @@ function handleModelStatusChange(
       </div>
     </div>
     <a-pagination
-      v-if="props.total > 0"
+      v-if="!props.paginationPending && props.total > 0"
       class="mlp-pagination"
       :current="props.pageNo"
       :page-size="props.pageSize"

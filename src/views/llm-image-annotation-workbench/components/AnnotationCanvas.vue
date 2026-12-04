@@ -47,6 +47,7 @@ const props = defineProps<{
   results: ImageAnnotationResult[];
   selectedResultId?: string;
   showLabels?: boolean;
+  showTrackId?: boolean;
   showMeasurement?: boolean;
   resultPanelOpen?: boolean;
   frame?: number;
@@ -615,6 +616,7 @@ function resultLabel(result: ImageAnnotationResult): string {
     // 无显示配置的医疗共享画布沿用原有纯值标签。
     props.displaySettings?.showAttributeNames ?? Boolean(props.displaySettings),
     props.displaySettings?.commonLabelFields,
+    props.showTrackId,
   );
 }
 /** 2D每个所选字段独立展示；医疗共享调用保持一条原有文字标签。 */
@@ -627,6 +629,7 @@ function resultLabelItems(result: ImageAnnotationResult) {
     (field) => t(`imageAnnotationSettings.fields.${field}`),
     props.displaySettings.showAttributeNames,
     props.displaySettings.commonLabelFields,
+    props.showTrackId,
   );
 }
 /** 抵消图片缩放及矩形边框内缩，使标签固定尺寸并与对象外边缘对齐。 */
@@ -895,24 +898,6 @@ function handlePointerUp(event: PointerEvent): void {
       shape: "rectangle",
     });
 }
-/** 左键双击恢复2D初始适配视图，标注数据与未完成的逐点草稿保持不变。 */
-function handleDoubleClick(event: MouseEvent): void {
-  // 医疗沿用自身导航；资源未就绪或正在拖拽图形时不改变坐标基准。
-  if (
-    event.button !== 0 ||
-    props.medicalNavigation ||
-    props.loading ||
-    props.loadFailed ||
-    transforming.value ||
-    maskEditing.active.value ||
-    drawingStart.value
-  )
-    return;
-  event.preventDefault();
-  finishPan();
-  zoom.value = 1;
-  panOffset.value = { x: 0, y: 0 };
-}
 /** 滚轮按滚动量调整缩放，并使用标注画布的通用范围。 */
 function handleWheel(event: WheelEvent): void {
   // 医疗序列滚轮只切层，不同时缩放底图；2D继续原缩放行为。
@@ -1138,7 +1123,6 @@ defineExpose({
       @pointercancel="handlePointerCancel"
       @lostpointercapture="handleLostPointerCapture"
       @contextmenu.prevent
-      @dblclick="handleDoubleClick"
       @wheel.prevent="handleWheel"
       @dragover="handleToolDragOver"
       @drop="handleToolDrop"

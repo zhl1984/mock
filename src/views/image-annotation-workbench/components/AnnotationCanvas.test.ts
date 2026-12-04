@@ -9,6 +9,7 @@ vi.mock("@/api/image-annotation-skeleton", () => ({
 }));
 
 import AnnotationCanvas from "./AnnotationCanvas.vue";
+import { sampleGuideLine } from "../guideLine";
 import { LANE_LINE_LABELS } from "@/views/lane-line-designer/labels";
 import { provideAnnotationLabelColors } from "../useAnnotationLabelColors";
 import { i18n } from "@/locales";
@@ -47,6 +48,227 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+it("引导线只标出四个点，两个中间点沿各自切线移动", async () => {
+  const { container, state, pointer, transform, select } =
+    mountEditable(LANE_LINE_LABELS);
+  state.outlineSelection = true;
+  const points = [
+    { x: 10, y: 20 },
+    { x: 40, y: 20 },
+    { x: 60, y: 80 },
+    { x: 90, y: 80 },
+  ];
+  state.results[0] = {
+    ...state.results[0]!,
+    shape: "line",
+    label: "引导线",
+    points,
+    guideLineSource: { boundaryIds: ["a", "b"], imageAspectRatio: 2 },
+  };
+  state.selectedResultId = "";
+  await nextTick();
+  const hit = container.querySelector(".ac-outline-hit")!;
+  const markers = () => [...container.querySelectorAll(".ac-guide-point")];
+  expect(markers()).toHaveLength(0);
+  const originalPath = hit.getAttribute("d");
+  const samples = sampleGuideLine(points);
+  const middle = samples[Math.floor(samples.length / 2)]!;
+  const x = 50 + 2 * middle.x;
+  const y = 30 + middle.y;
+  pointer(hit, "pointerdown", x, y);
+  expect(select).toHaveBeenCalledWith("result-1");
+  pointer(hit, "pointermove", x + 10, y + 10);
+  pointer(hit, "pointerup", x + 10, y + 10);
+  await nextTick();
+  pointer(hit, "dblclick", x, y);
+  await nextTick();
+  expect(container.querySelectorAll(".ac-polygon-vertex")).toHaveLength(0);
+  expect(markers()).toHaveLength(4);
+  expect(markers().every((marker) => !marker.textContent?.trim())).toBe(true);
+  expect(
+    markers().map((marker) => [
+      marker.getAttribute("cx"),
+      marker.getAttribute("cy"),
+    ]),
+  ).toEqual(points.map(({ x, y }) => [`${x}%`, `${y}%`]));
+  expect(transform).not.toHaveBeenCalled();
+  expect(hit.getAttribute("d")).toBe(originalPath);
+  const first = markers()[1]!;
+  pointer(first, "pointerdown", 130, 50);
+  pointer(first, "pointermove", 150, 70);
+  await nextTick();
+  expect(first.getAttribute("cx")).toBe("50%");
+  expect(first.getAttribute("cy")).toBe("20%");
+  expect(transform).not.toHaveBeenCalled();
+  pointer(first, "pointerup", 150, 70);
+  expect(transform).toHaveBeenCalledExactlyOnceWith(
+    "result-1",
+    expect.objectContaining({
+      points: [points[0], { x: 50, y: 20 }, points[2], points[3]],
+    }),
+  );
+  await nextTick();
+  const second = markers()[2]!;
+  pointer(second, "pointerdown", 170, 110);
+  pointer(second, "pointerup", 150, 90);
+  expect(transform).toHaveBeenLastCalledWith(
+    "result-1",
+    expect.objectContaining({
+      points: [points[0], points[1], { x: 50, y: 80 }, points[3]],
+    }),
+  );
+  state.results[0]!.visible = false;
+  await nextTick();
+  expect(markers()).toHaveLength(0);
+});
+
+it.each(["Enter", " "])(
+  "车道线矩形框选后添加关键点，用 %j 完成并旋转",
+  async (key) => {
+    const { container, stage, state, pointer, create, transform } =
+      mountEditable(LANE_LINE_LABELS);
+    state.outlineSelection = true;
+    state.tool = "rectangle";
+    await nextTick();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "拖出矩形",
+    );
+    expect(container.querySelector("#atp-method-label")).toBeNull();
+    pointer(stage, "pointerdown", 90, 50);
+    pointer(stage, "pointermove", 170, 90);
+    pointer(stage, "pointerup", 170, 90);
+    await nextTick();
+    expect(create).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "添加关键点",
+    );
+    pointer(stage, "pointerdown", 220, 80);
+    pointer(stage, "pointerup", 220, 80);
+    pointer(stage, "pointerdown", 110, 60);
+    pointer(stage, "pointerup", 110, 60);
+    await nextTick();
+    expect(container.querySelectorAll(".ac-polygon-vertex")).toHaveLength(1);
+    stage.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    );
+    expect(create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        shape: "rectangle",
+        x: 20,
+        y: 20,
+        width: 40,
+        height: 40,
+        rectangleKeypoints: [{ x: 0.25, y: 0.25 }],
+      }),
+    );
+    state.results[0] = { ...state.results[0]!, ...create.mock.calls[0]![0] };
+    state.tool = "move";
+    state.selectedResultId = "";
+    await nextTick();
+    expect(container.querySelector(".ac-rectangle-keypoint")).toBeNull();
+    state.selectedResultId = "result-1";
+    await nextTick();
+    expect(container.querySelectorAll(".ac-rectangle-keypoint")).toHaveLength(
+      1,
+    );
+    const rotation = container.querySelector(".ac-rotation-handle")!;
+    pointer(rotation, "pointerdown", 130, 40);
+    pointer(rotation, "pointermove", 160, 70);
+    await nextTick();
+    const vertex = container.querySelector(".ac-polygon-vertex")!;
+    expect(Number.parseFloat(vertex.getAttribute("cx")!)).toBeCloseTo(45);
+    expect(Number.parseFloat(vertex.getAttribute("cy")!)).toBeCloseTo(20);
+    expect(transform).not.toHaveBeenCalled();
+    pointer(rotation, "pointerup", 160, 70);
+    expect(transform).toHaveBeenCalledExactlyOnceWith(
+      "result-1",
+      expect.objectContaining({ rotation: 90 }),
+    );
+    state.results[0] = { ...state.results[0]!, rotation: 90 };
+    await nextTick();
+    const hitPath = container.querySelector(".ac-outline-hit")!;
+    expect(
+      container.querySelector(".ac-geometry--rectangle")?.getAttribute("d"),
+    ).toBe(hitPath.getAttribute("d"));
+    const corners = hitPath.getAttribute("d")!.slice(2, -2).split(" ");
+    const handles = [
+      ...container.querySelectorAll(".ac-rectangle-handle"),
+    ].slice(0, 4);
+    expect(
+      handles.map((handle) => [
+        parseFloat(handle.getAttribute("x")!),
+        parseFloat(handle.getAttribute("y")!),
+      ]),
+    ).toEqual(corners.map((point) => point.split(",").map(Number)));
+    transform.mockClear();
+    pointer(hitPath, "pointerdown", 152.5, 55);
+    pointer(hitPath, "pointerup", 162.5, 60);
+    expect(transform).toHaveBeenCalledExactlyOnceWith(
+      "result-1",
+      expect.objectContaining({ x: 25, y: 25, width: 40, height: 40 }),
+    );
+    transform.mockClear();
+    const east = container.querySelector('[data-handle="e"]')!;
+    pointer(east, "pointerdown", 130, 110);
+    pointer(east, "pointerup", 130, 120);
+    const resize = transform.mock.calls[0]![1];
+    expect(resize.width).toBeCloseTo(45);
+    expect(resize.height).toBeCloseTo(40);
+    transform.mockClear();
+    const keypoint = container.querySelector(".ac-rectangle-keypoint")!;
+    pointer(keypoint, "pointerdown", 220, 55);
+    pointer(keypoint, "pointermove", 200, 155);
+    await nextTick();
+    expect(transform).not.toHaveBeenCalled();
+    pointer(keypoint, "pointerup", 200, 155);
+    expect(transform).toHaveBeenCalledExactlyOnceWith(
+      "result-1",
+      expect.objectContaining({
+        x: 20,
+        y: 20,
+        width: 40,
+        height: 40,
+        rotation: 90,
+        rectangleKeypoints: [{ x: 1, y: expect.closeTo(0.75, 10) }],
+      }),
+    );
+  },
+);
+
+it("放大后可拖出宽高不足底图 1% 的车道线矩形", async () => {
+  const { container, stage, state, pointer, viewport, create } =
+    mountEditable(LANE_LINE_LABELS);
+  state.outlineSelection = true;
+  state.tool = "rectangle";
+  await nextTick();
+  vi.mocked(viewport.getBoundingClientRect).mockReturnValue(
+    new DOMRect(-1000, -500, 2000, 1000),
+  );
+  pointer(stage, "pointerdown", 90, 50);
+  pointer(stage, "pointerup", 91, 51);
+  await nextTick();
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(
+    "拖出矩形",
+  );
+  pointer(stage, "pointerdown", 90, 50);
+  pointer(stage, "pointerup", 98, 55);
+  await nextTick();
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(
+    "添加关键点",
+  );
+  expect(create).not.toHaveBeenCalled();
+  stage.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  const result = create.mock.calls[0]![0];
+  expect(result.width).toBeCloseTo(0.4);
+  expect(result.height).toBeCloseTo(0.5);
+});
+
 /** 使用真实受控画布和确定的图像屏幕范围验证坐标，不依赖CSS字符串。 */
 function mountEditable(toolLabels?: typeof LANE_LINE_LABELS) {
   const result: ImageAnnotationResult = {
@@ -78,6 +300,7 @@ function mountEditable(toolLabels?: typeof LANE_LINE_LABELS) {
     medicalNavigation: false,
     wheelNavigation: false,
     wheelZoomAtPointer: false,
+    outlineSelection: false,
   });
   const transform = vi.fn();
   const create = vi.fn();
@@ -312,8 +535,8 @@ describe("AnnotationCanvas", () => {
     for (const [deltaY, expectedZoom] of [
       [-100, 1.1],
       [100, 1],
-      [-10000, 20],
-      [-100, 20],
+      [-10000, 40],
+      [-100, 40],
       [10000, 0.1],
       [100, 0.1],
     ]) {
@@ -338,7 +561,7 @@ describe("AnnotationCanvas", () => {
       zoomIn.click();
       await nextTick();
     }
-    expect(viewport.style.transform).toContain("scale(20)");
+    expect(viewport.style.transform).toContain("scale(40)");
     expect(zoomIn.disabled).toBe(true);
     for (let i = 0; i < 100; i++) {
       zoomOut.click();
@@ -542,6 +765,64 @@ describe("AnnotationCanvas", () => {
       }
     },
   );
+
+  it("直线专用标签在第二个不同落点后自动提交两个顶点", async () => {
+    const { container, state, stage, pointer, create } =
+      mountEditable(LANE_LINE_LABELS);
+    state.tool = "straight-line";
+    await nextTick();
+    const panel = container.querySelector('[aria-label="创建直线"]')!;
+    panel
+      .querySelector(".ant-select-selector")!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    const options = [...document.querySelectorAll(".ant-select-item-option")];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      "Wall(墙)",
+      "Stop line(停止线)",
+    ]);
+    (options[1] as HTMLElement).click();
+    await nextTick();
+
+    pointer(stage, "pointerdown", 70, 40);
+    pointer(stage, "pointerdown", 70, 40);
+    pointer(stage, "pointermove", 110, 40);
+    await nextTick();
+    expect(create).not.toHaveBeenCalled();
+    expect(
+      container.querySelector(".ac-polygon-draft")?.getAttribute("points"),
+    ).toBe("10,10 30,10");
+
+    pointer(stage, "pointerdown", 110, 40);
+    expect(create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        label: "Stop line(停止线)",
+        shape: "line",
+        points: [
+          { x: 10, y: 10 },
+          { x: 30, y: 10 },
+        ],
+      }),
+    );
+    await nextTick();
+    expect(container.querySelector(".ac-polygon-draft")).toBeNull();
+
+    pointer(stage, "pointerdown", 90, 60);
+    expect(create).toHaveBeenCalledTimes(1);
+    pointer(stage, "pointerdown", 130, 60);
+    expect(create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        points: [
+          { x: 20, y: 30 },
+          { x: 40, y: 30 },
+        ],
+      }),
+    );
+    const polylineLabels = LANE_LINE_LABELS.line.map(({ label }) => label);
+    expect(polylineLabels).not.toContain("Wall(墙)");
+    expect(polylineLabels).not.toContain("Stop line(停止线)");
+  });
 
   it.each(["Enter", " "])("线段逐点绘制，%s完成后保持开放折线", async (key) => {
     const { container, state, stage, pointer, create } = mountEditable();
@@ -1256,7 +1537,7 @@ describe("AnnotationCanvas", () => {
     expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1)");
     pointer(stage, "pointermove", 90, -99999, 2);
     await nextTick();
-    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(20)");
+    expect(viewport.style.transform).toBe("translate(0px, 0px) scale(40)");
     pointer(stage, "pointermove", 90, 99999, 2);
     await nextTick();
     expect(viewport.style.transform).toBe("translate(0px, 0px) scale(0.1)");
@@ -1483,11 +1764,20 @@ describe("AnnotationCanvas", () => {
   );
 
   it.each([false, true])(
-    "左键双击将缩放和平移复位，保留标注及选择（审核=%s）",
+    "双击画布保留缩放和平移，自适应按钮复位（审核=%s）",
     async (readonly) => {
-      const { viewport, stage, state, pointer, create, transform, select } =
-        mountEditable();
+      const {
+        container,
+        viewport,
+        stage,
+        state,
+        pointer,
+        create,
+        transform,
+        select,
+      } = mountEditable();
       state.readonly = readonly;
+      state.showViewControls = true;
       await nextTick();
       const initialResults = JSON.parse(JSON.stringify(state.results));
       for (const deltaY of [-700, 300]) {
@@ -1496,12 +1786,18 @@ describe("AnnotationCanvas", () => {
         pointer(stage, "pointermove", 140, 80, 2);
         pointer(stage, "pointerup", 140, 80, 2);
         await nextTick();
-        expect(viewport.style.transform).not.toBe(
-          "translate(0px, 0px) scale(1)",
-        );
-        stage.dispatchEvent(
-          new MouseEvent("dblclick", { bubbles: true, button: 0 }),
-        );
+        const adjustedTransform = viewport.style.transform;
+        expect(adjustedTransform).not.toBe("translate(0px, 0px) scale(1)");
+        for (const button of [0, 2]) {
+          stage.dispatchEvent(
+            new MouseEvent("dblclick", { bubbles: true, button }),
+          );
+          await nextTick();
+          expect(viewport.style.transform).toBe(adjustedTransform);
+        }
+        container
+          .querySelector<HTMLButtonElement>('button[aria-label="自适应画布"]')!
+          .click();
         await nextTick();
         expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1)");
         expect(state.selectedResultId).toBe("result-1");
@@ -1513,36 +1809,291 @@ describe("AnnotationCanvas", () => {
     },
   );
 
-  it("右键双击和医疗导航不复位，连续左键双击可重复复位", async () => {
-    const { viewport, stage, state } = mountEditable();
-    const initialTransform = viewport.style.transform;
+  it.each([false, true])(
+    "双击边缘插点，双击控制点删除并保留最少点数（轮廓选择=%s）",
+    async (outlineSelection) => {
+      const { container, stage, state, viewport, transform, pointer } =
+        mountEditable(outlineSelection ? LANE_LINE_LABELS : undefined);
+      state.outlineSelection = outlineSelection;
+      const points = [
+        { x: 10, y: 10 },
+        { x: 50, y: 10 },
+        { x: 50, y: 50 },
+      ];
+      state.results[0] = { ...state.results[0]!, shape: "line", points };
+      await nextTick();
+      vi.mocked(viewport.getBoundingClientRect).mockReturnValue(
+        new DOMRect(-50, -20, 400, 200),
+      );
+
+      pointer(stage, "dblclick", 70, 51);
+      pointer(stage, "dblclick", 70, 41, 2);
+      expect(transform).not.toHaveBeenCalled();
+      pointer(stage, "dblclick", 70, 1);
+      expect(transform).toHaveBeenCalledExactlyOnceWith(
+        "result-1",
+        expect.objectContaining({
+          points: [points[0], { x: 30, y: 10 }, points[1], points[2]],
+        }),
+      );
+      expect(state.results[0]!.points).toEqual(points);
+
+      const vertex = (index: number) =>
+        container.querySelectorAll(".ac-polygon-vertex")[index]!;
+      pointer(vertex(1), "dblclick", 150, 0);
+      const remaining = [points[0]!, points[2]!];
+      expect(transform).toHaveBeenLastCalledWith(
+        "result-1",
+        expect.objectContaining({ points: remaining }),
+      );
+      state.results[0]!.points = remaining;
+      await nextTick();
+      pointer(vertex(0), "dblclick", -10, 0);
+      expect(transform).toHaveBeenCalledTimes(2);
+
+      state.results[0] = { ...state.results[0]!, shape: "polygon", points };
+      await nextTick();
+      pointer(stage, "dblclick", 70, 40);
+      expect(transform).toHaveBeenLastCalledWith(
+        "result-1",
+        expect.objectContaining({ points: [...points, { x: 30, y: 30 }] }),
+      );
+      pointer(vertex(1), "dblclick", 150, 0);
+      expect(transform).toHaveBeenCalledTimes(3);
+      state.results[0]!.points = [...points, { x: 30, y: 30 }];
+      await nextTick();
+      pointer(vertex(3), "dblclick", 70, 40);
+      expect(transform).toHaveBeenLastCalledWith(
+        "result-1",
+        expect.objectContaining({ points }),
+      );
+
+      state.readonly = true;
+      await nextTick();
+      pointer(stage, "dblclick", 70, 0);
+      expect(transform).toHaveBeenCalledTimes(4);
+    },
+  );
+
+  it("车道线折线沿路径分布方向箭头，转弯后沿下一段指向", async () => {
+    const { container, state, viewport, stage } =
+      mountEditable(LANE_LINE_LABELS);
+    vi.mocked(viewport.getBoundingClientRect).mockReturnValue(
+      new DOMRect(50, 30, 1400, 700),
+    );
+    state.outlineSelection = true;
+    state.results[0] = {
+      ...state.results[0]!,
+      shape: "line",
+      points: [
+        { x: 10, y: 10 },
+        { x: 50, y: 10 },
+        { x: 50, y: 90 },
+      ],
+    };
+    await nextTick();
+
+    const arrowPoints = () =>
+      [...container.querySelectorAll(".ac-polyline-arrow")].map((arrow) =>
+        arrow
+          .getAttribute("points")!
+          .split(" ")
+          .map((point) => point.split(",").map(Number)),
+      );
+    const arrows = arrowPoints();
+    expect(arrows).toHaveLength(5);
+    expect(arrows[0]![1]).toEqual([18, 10]);
+    expect(arrows[0]![0]![0]).toBeLessThan(18);
+    expect(arrows[4]![1]).toEqual([50, 74]);
+    expect(arrows[4]![0]![1]).toBeLessThan(74);
+
+    state.results[0]!.points = [
+      { x: 10, y: 20 },
+      { x: 70, y: 80 },
+    ];
     stage.dispatchEvent(
       new WheelEvent("wheel", { bubbles: true, deltaY: -500 }),
     );
     await nextTick();
-    const zoomedTransform = viewport.style.transform;
-    expect(zoomedTransform).not.toBe(initialTransform);
-    stage.dispatchEvent(
-      new MouseEvent("dblclick", { bubbles: true, button: 2 }),
-    );
-    await nextTick();
-    expect(viewport.style.transform).toBe(zoomedTransform);
-    state.medicalNavigation = true;
-    await nextTick();
-    stage.dispatchEvent(
-      new MouseEvent("dblclick", { bubbles: true, button: 0 }),
-    );
-    await nextTick();
-    expect(viewport.style.transform).toBe(zoomedTransform);
-    state.medicalNavigation = false;
-    await nextTick();
-    for (let count = 0; count < 2; count++) {
-      stage.dispatchEvent(
-        new MouseEvent("dblclick", { bubbles: true, button: 0 }),
-      );
-      await nextTick();
-      expect(viewport.style.transform).toBe("translate(0px, 0px) scale(1)");
+    const diagonalArrows = arrowPoints();
+    expect(diagonalArrows.length).toBeGreaterThan(1);
+    for (const [wing, tip] of diagonalArrows) {
+      expect(tip![1]! - tip![0]!).toBeCloseTo(10);
+      expect(wing![0]!).toBeLessThan(tip![0]!);
     }
+
+    state.results[0]!.label = "Wall(墙)";
+    await nextTick();
+    expect(container.querySelector(".ac-polyline-arrow")).toBeNull();
+  });
+
+  it("Shift 左键反转车道线折线并保留位置，直线及只读对象不反转", async () => {
+    const { container, state, transform, select } =
+      mountEditable(LANE_LINE_LABELS);
+    state.outlineSelection = true;
+    state.selectedResultId = "";
+    const points = [
+      { x: 10, y: 10 },
+      { x: 30, y: 15 },
+      { x: 20, y: 30 },
+    ];
+    state.results[0] = { ...state.results[0]!, shape: "line", points };
+    await nextTick();
+    const shiftClick = () =>
+      container
+        .querySelector(".ac-outline-hit")!
+        .dispatchEvent(
+          new MouseEvent("pointerdown", { bubbles: true, shiftKey: true }),
+        );
+    shiftClick();
+    expect(select).toHaveBeenCalledWith("result-1");
+    expect(transform).toHaveBeenCalledExactlyOnceWith("result-1", {
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 20,
+      points: [...points].reverse(),
+    });
+    expect(state.results[0]!.points).toEqual(points);
+
+    state.readonly = true;
+    await nextTick();
+    shiftClick();
+    state.readonly = false;
+    state.results[0]!.label = "Wall(墙)";
+    await nextTick();
+    shiftClick();
+    expect(transform).toHaveBeenCalledTimes(1);
+  });
+
+  it("Alt 左键分割折线，选中时显示红点，Alt 右键平移", async () => {
+    const { container, state, stage, transform } =
+      mountEditable(LANE_LINE_LABELS);
+    state.outlineSelection = true;
+    const result = {
+      ...state.results[0]!,
+      shape: "line" as const,
+      points: [
+        { x: 10, y: 10 },
+        { x: 20, y: 15 },
+        { x: 30, y: 30 },
+      ],
+      choiceAttributes: { color: "黄色" },
+    };
+    state.results[0] = result;
+    await nextTick();
+    const pressVertex = (index: number, button = 0) =>
+      container.querySelector(`[data-vertex-index="${index}"]`)!.dispatchEvent(
+        new MouseEvent("pointerdown", {
+          bubbles: true,
+          button,
+          altKey: true,
+        }),
+      );
+    pressVertex(0);
+    pressVertex(2);
+    pressVertex(1, 2);
+    expect(stage.setPointerCapture).toHaveBeenCalledOnce();
+    stage.dispatchEvent(
+      new MouseEvent("pointerup", { bubbles: true, button: 2 }),
+    );
+    expect(transform).not.toHaveBeenCalled();
+    pressVertex(1);
+    const subLines = [
+      { endIndex: 1, choiceAttributes: { color: "黄色" } },
+      { endIndex: 2, choiceAttributes: { color: "黄色" } },
+    ];
+    expect(transform).toHaveBeenCalledExactlyOnceWith(
+      result.id,
+      expect.objectContaining({ subLines }),
+    );
+    state.results[0] = { ...result, subLines };
+    await nextTick();
+    expect(
+      container.querySelector('[data-vertex-index="1"]')?.getAttribute("fill"),
+    ).toBe("#ff4d4f");
+    expect(
+      container.querySelector('[data-vertex-index="0"]')?.getAttribute("fill"),
+    ).toBe("#fff");
+    state.selectedResultId = "";
+    await nextTick();
+    expect(container.querySelector(".ac-sub-line-marker")).toBeNull();
+    expect(container.querySelector('[data-vertex-index="1"]')).toBeNull();
+    state.readonly = true;
+    state.selectedResultId = result.id;
+    await nextTick();
+    expect(
+      container.querySelector(".ac-sub-line-marker")?.getAttribute("fill"),
+    ).toBe("#ff4d4f");
+  });
+
+  it("双边完整创建根据两条不同的折线自动生成中心线", async () => {
+    const { container, state, pointer, create, select } =
+      mountEditable(LANE_LINE_LABELS);
+    const first = {
+      ...state.results[0]!,
+      label: "Lane(车道线)",
+      shape: "line" as const,
+      points: [
+        { x: 10, y: 20 },
+        { x: 50, y: 20 },
+      ],
+    };
+    state.results = [
+      first,
+      {
+        ...first,
+        id: "result-2",
+        points: [
+          { x: 50, y: 40 },
+          { x: 20, y: 40 },
+          { x: 10, y: 40 },
+        ],
+      },
+      { ...first, id: "result-3", label: "Wall(墙)" },
+    ];
+    state.outlineSelection = true;
+    state.tool = "derived-object";
+    await nextTick();
+    const status = container.querySelector(".ac-center-line-prompt")!;
+    expect(status.textContent).toContain("请选择第一条边界线");
+    const boundaries = container.querySelectorAll(".ac-outline-hit");
+    expect(boundaries).toHaveLength(2);
+    pointer(boundaries[0]!, "pointerdown");
+    await nextTick();
+    expect(status.textContent).toContain("请选择第二条边界线");
+    pointer(boundaries[0]!, "pointerdown");
+    expect(create).not.toHaveBeenCalled();
+    pointer(boundaries[1]!, "pointerdown");
+    expect(select).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        label: "中心线",
+        shape: "line",
+        points: [
+          { x: 10, y: 30 },
+          { x: 20, y: 30 },
+          { x: 50, y: 30 },
+        ],
+      }),
+    );
+  });
+
+  it("车道线直线双击后仍保留两个端点", async () => {
+    const { stage, state, transform, pointer } =
+      mountEditable(LANE_LINE_LABELS);
+    state.results[0] = {
+      ...state.results[0]!,
+      shape: "line",
+      label: "Wall(墙)",
+      points: [
+        { x: 10, y: 10 },
+        { x: 50, y: 10 },
+      ],
+    };
+    await nextTick();
+    pointer(stage, "dblclick", 110, 40);
+    expect(transform).not.toHaveBeenCalled();
   });
 
   it.each(["move", "rectangle", "polygon", null] as const)(

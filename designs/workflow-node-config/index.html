@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>工作流 · 节点配置与连线</title>
+    <link rel="stylesheet" href="./canvas.css" />
+    <script type="module" src="./standalone.ts"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="heading">
+        <span>运维管理 / 工作流</span>
+        <h1>节点配置与连线</h1>
+      </div>
+    </header>
+    <div class="toolbar">
+      <label for="preset">流程样例</label>
+      <select id="preset"></select>
+      <button id="clear" type="button">空白画布</button>
+      <button id="locate" type="button">回到起点</button>
+      <button id="open-interfaces" type="button">接口节点</button>
+      <button id="refresh-resources" type="button">重新读取资源</button>
+      <span class="prototype" id="resources-status" role="status"
+        >正在读取项目资源</span
+      >
+    </div>
+    <main>
+      <aside id="library" aria-label="节点库"></aside>
+      <section class="workspace" aria-label="编排工作区">
+        <div id="viewport" tabindex="0" aria-label="工作流画布">
+          <div id="board">
+            <svg id="edges" aria-label="节点连线"></svg>
+            <div id="cards"></div>
+          </div>
+        </div>
+        <footer>
+          <span id="status" role="status" aria-live="polite"></span
+          ><button id="cancel" type="button" hidden>取消连线</button>
+        </footer>
+      </section>
+    </main>
+    <dialog id="edge">
+      <form method="dialog">
+        <h2 id="edge-title">连线详情</h2>
+        <p id="edge-desc"></p>
+        <div class="dialog-actions">
+          <button value="cancel">取消</button>
+          <button value="apply" class="accent" id="edge-apply"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="interface-picker" aria-labelledby="interface-title">
+      <h2 id="interface-title">接口节点</h2>
+      <label class="parameter" for="interface-query">搜索接口</label>
+      <input
+        id="interface-query"
+        type="search"
+        placeholder="名称、模块、方法或路径"
+        autofocus
+      />
+      <div id="interface-results"></div>
+      <form method="dialog" class="dialog-actions">
+        <button>关闭</button>
+      </form>
+    </dialog>
+  </body>
+</html>

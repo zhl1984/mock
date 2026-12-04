@@ -2,17 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useUserStore, type CurrentUser } from "@/stores/user";
 import { getRoutes } from "@/router";
+import merchantExamples from "../../mock/data/prompt-templates-v1%3A29.json";
+import localExamples from "../../mock/data/prompt-templates-v1%3Asingle-merchant.json";
 import {
   copyPromptTemplate,
   deletePromptTemplate,
+  listDatasetPromptTemplates,
   getDatasetPromptSettings,
   getDatasetAnnotationProgress,
   getDatasetAnnotationRun,
   getPromptTemplate,
+  getRerankAnnotationSettings,
   listPromptTemplates,
   listProjectPromptTemplates,
   savePromptTemplate,
   saveDatasetPromptSettings,
+  saveRerankAnnotationSettings,
   submitDatasetAnnotation,
 } from "./prompt-templates";
 
@@ -69,6 +74,65 @@ afterEach(() => {
 });
 
 describe("提示词模板库", () => {
+  it("保存二次重排配置、保护已启用的模板并按商户隔离", async () => {
+    const template = await savePromptTemplate(draft);
+    await expect(getRerankAnnotationSettings()).resolves.toEqual({
+      enabled: false,
+    });
+    await expect(
+      saveRerankAnnotationSettings({ enabled: true }),
+    ).rejects.toThrow();
+    const enabled = { enabled: true, templateId: template.id };
+    await saveRerankAnnotationSettings(enabled);
+    await expect(getRerankAnnotationSettings()).resolves.toEqual(enabled);
+    await expect(deletePromptTemplate(template.id)).rejects.toThrow(
+      "二次重排标注",
+    );
+    signIn(41);
+    await expect(getRerankAnnotationSettings()).resolves.toEqual({
+      enabled: false,
+    });
+    signIn(40);
+    const disabled = { ...enabled, enabled: false };
+    await saveRerankAnnotationSettings(disabled);
+    await expect(getRerankAnnotationSettings()).resolves.toEqual(disabled);
+  });
+  it("新建与复制使用六位顺序编号，删除后不复用，按商户独立编号", async () => {
+    const first = await savePromptTemplate(draft);
+    expect(first.id).toBe("000001");
+    const copy = await copyPromptTemplate(first.id);
+    expect(copy.id).toBe("000002");
+    await deletePromptTemplate(copy.id);
+    const next = await savePromptTemplate({ ...draft, name: "第二个模板" });
+    expect(next.id).toBe("000003");
+    signIn(41);
+    expect((await savePromptTemplate(draft)).id).toBe("000001");
+  });
+
+  it("本地设计账号可在模板库、数据集及项目选择器中读取工作流引用的示例模板", async () => {
+    snapshots.set("prompt-templates-v1:29", merchantExamples);
+    snapshots.set("prompt-templates-v1:single-merchant", localExamples);
+    useUserStore().setLocalDesignAdmin();
+    const [projectTemplates, datasetTemplates] = await Promise.all([
+      listProjectPromptTemplates(),
+      listDatasetPromptTemplates(),
+    ]);
+    for (const id of ["000001", "000002"]) {
+      const original = merchantExamples.templates.find(
+        (item) => item.id === id,
+      );
+      expect(original).toBeDefined();
+      expect(await getPromptTemplate(id)).toEqual(original);
+      expect(projectTemplates).toContainEqual(original);
+      expect(datasetTemplates).toContainEqual(original);
+    }
+    expect(datasetTemplates).toContainEqual(
+      expect.objectContaining({ id: "000003", name: "图片中文描述" }),
+    );
+    signIn(40);
+    expect(await listPromptTemplates()).toEqual([]);
+  });
+
   it("拒绝空类型，允许旧模板读取并补选多个类型", async () => {
     snapshots.set("prompt-templates-v1:40", [
       { id: "legacy", name: "旧模板", prompt: "旧正文", description: "" },

@@ -20,6 +20,7 @@ const props = defineProps<{
   modelValue: ProjectMemberForm;
   draft: ProjectFormDraft;
   snapshot?: ProjectDetailDisplay;
+  workflowReviewerCount?: number;
   editable?: boolean;
 }>();
 const { t } = useI18n();
@@ -101,6 +102,7 @@ const memberTree = computed(() => {
 });
 
 const reviewerCount = computed(() => {
+  if (props.workflowReviewerCount != null) return props.workflowReviewerCount;
   // 快照包含空节点及历史分配，不能用当前方案覆盖保存时的审核层级。
   if (props.mode === "view" && props.snapshot)
     return getProjectReviewerCount(props.snapshot);

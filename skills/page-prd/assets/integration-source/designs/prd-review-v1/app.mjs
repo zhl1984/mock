@@ -5,6 +5,8 @@ import {
 } from "./document.mjs";
 import {
   readIterations,
+  readIterationSnapshots,
+  iterationBody,
   updateIterations,
   paintIterations,
   exportIterationMarkdown,
@@ -246,7 +248,7 @@ async function loadPage(id) {
     state.editSession = newEditSession();
     file.reset(id, result.content, result.version);
     $("document").innerHTML = markdownToHtml(
-      readIterations(result.content).body,
+      iterationBody(result.content, state.iteration),
     );
     $("document-scroll").scrollTop = 0;
     updateChrome();
@@ -496,14 +498,14 @@ $("more-toggle").addEventListener("click", () => {
 $("collapse").addEventListener("click", () => setOpen(false));
 $("retry-save").addEventListener("click", () => flush());
 $("source-open").addEventListener("click", () => {
-  $("markdown-source").value = readIterations(file.content).body;
+  $("markdown-source").value = iterationBody(file.content, state.iteration);
   $("source-dialog").showModal();
   $("more-menu").hidden = true;
 });
 $("source-apply").addEventListener("click", () => {
   if (state.review) return;
   const content = $("markdown-source").value;
-  if (content !== readIterations(file.content).body) {
+  if (content !== iterationBody(file.content, state.iteration)) {
     state.editSession ||= newEditSession();
     file.change(updateIterations(file.content, content, state.iteration));
     $("document").innerHTML = markdownToHtml(content);
@@ -543,7 +545,8 @@ function updateIterationChrome() {
     state.revisions || !pages.some((page) => page.id === state.actual);
   $("edit").disabled ||= !data.iterations.length;
   $("source-open").disabled ||= !data.iterations.length;
-  paintIterations($("document"), file.content, state.iteration);
+  if (!readIterationSnapshots(file.content))
+    paintIterations($("document"), file.content, state.iteration);
 }
 
 /** 切迭代先保存，失败保留原选择；编辑归属随后随当前单选变化。 */
@@ -555,6 +558,18 @@ $("iteration-select").addEventListener("change", async (event) => {
   }
   state.iteration = selected;
   state.editSession = newEditSession();
+  // 切换独立版本时替换正文并清理旧正文选区。
+  if (readIterationSnapshots(file.content)) {
+    if ($("source-dialog").open) $("source-dialog").close();
+    range = null;
+    hideFloating();
+    $("document").innerHTML = markdownToHtml(
+      iterationBody(file.content, selected),
+    );
+    $("document-scroll").scrollTop = 0;
+    comments.refresh();
+    paintFigures($("document"), () => !$("prd-panel").hidden);
+  }
   updateIterationChrome();
 });
 
@@ -564,8 +579,9 @@ $("export-html").addEventListener("click", () => {
   const views = data.iterations
     .map((version) => {
       const article = document.createElement("article");
-      article.innerHTML = markdownToHtml(data.body);
-      paintIterations(article, file.content, version);
+      article.innerHTML = markdownToHtml(iterationBody(file.content, version));
+      if (!readIterationSnapshots(file.content))
+        paintIterations(article, file.content, version);
       // 导出不再加载渲染引擎：已有图表复制SVG，未完成渲染则展示可读源码。
       article.querySelectorAll("figure.prd-diagram").forEach((figure) => {
         const rendered = [

@@ -6,7 +6,7 @@ import * as propertyLocale from '../components/EditClass/lang';
 export type CommonLabelField = 'label' | 'objectName' | 'trackId';
 export type CustomLabelField = 'customProperty1' | 'customProperty2' | 'customProperty3';
 export type LabelField = CommonLabelField | CustomLabelField;
-export const COMMON_LABEL_FIELDS: CommonLabelField[] = ['label', 'objectName', 'trackId'];
+export const COMMON_LABEL_FIELDS: CommonLabelField[] = ['trackId', 'label', 'objectName'];
 export const CUSTOM_LABEL_FIELDS: CustomLabelField[] = [
     'customProperty1',
     'customProperty2',
@@ -50,7 +50,7 @@ export function getLabelFieldName(editor: Editor, field: LabelField): string {
     const t = editor.bindLocale(propertyLocale);
     switch (field) {
         case 'label':
-            return editor.state.lang === 'en' ? 'Label Type' : '标签类型';
+            return t('property-label');
         case 'objectName':
             return t('property-object-name');
         case 'trackId':

@@ -42,11 +42,29 @@ describe("dataset display utilities", () => {
     ["nuScenes", "自动驾驶"],
     ["KITTI", "自动驾驶"],
     ["AUDIO_VIDEO", "视频"],
+    ["EMBODIED_VIDEO", "视频"],
     ["future-type", "future-type"],
   ])("displays %s as %s without rewriting source", (value, label) => {
     expect(formatDatasetType(value)).toBe(label);
   });
   const rows = buildDatasetDisplayRows(datasets);
+  it("shows legacy and newly created video datasets under the same filter", () => {
+    const rows = buildDatasetDisplayRows(
+      ["EMBODIED_VIDEO", "VIDEO", "AUDIO_VIDEO"].map((dataType) => ({
+        ...datasets[0]!,
+        dataType,
+      })),
+    );
+    expect(rows.map(({ dataType }) => dataType)).toEqual([
+      "EMBODIED_VIDEO",
+      "VIDEO",
+      "AUDIO_VIDEO",
+    ]);
+    expect(new Set(rows.map(({ dataTypeFilter }) => dataTypeFilter))).toEqual(
+      new Set(["AUDIO_VIDEO"]),
+    );
+    expect(filterDatasetRows(rows, "视频")).toEqual(rows);
+  });
   it("copies backend summaries without synthetic fields", () => {
     expect(rows[0]).toMatchObject(datasets[0]);
     expect(rows[0].descriptionDisplay).toBe("道路采集");

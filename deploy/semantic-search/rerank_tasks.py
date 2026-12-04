@@ -4,6 +4,8 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from reranker import MODEL, REVISION, RerankerGateway, validate_reranker, validate_threshold
+from rerank_workflow import RerankWorkflow
+from workflow_graph import candidate_ids
 
 
 ACTIVE = ('queued', 'running', 'pausing')
@@ -16,6 +18,7 @@ class RerankTaskManager:
         self.service = service
         self.repo = service.repo
         self.gateway = gateway or RerankerGateway(service)
+        self.workflow = RerankWorkflow(self.repo)
         self.stopping = threading.Event()
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix='annotation-rerank')
         self.repo.recover_reranks()
@@ -46,6 +49,13 @@ class RerankTaskManager:
 
     def _config(self, state, task=None, pinned=None):
         """Pin only transport/model identity; default filtering preferences never invalidate scores."""
+        if task and task.get('workflowVersionId'):
+            if not self.workflow.scope:
+                raise ValueError('工作流试点已关闭，原试点任务不能继续执行')
+            # A publish or rollback must never change a previously accepted task.
+            if not pinned or any(pinned.get(key) != task[key] for key in ('workflowVersionId', 'model', 'revision')):
+                raise ValueError('试点任务的模型快照不可用')
+            return pinned
         settings = validate_reranker(state['settings']['reranker'])
         config = {key: settings[key] for key in ('enabled', 'endpoint', 'model')}
         config['endpoint'] = config['endpoint'].rstrip('/')
@@ -57,9 +67,11 @@ class RerankTaskManager:
             raise ValueError('重排模型版本或配置已变化，请恢复原配置或重新启动任务')
         return config
 
-    def start(self, search_id, user, sample_ids, threshold=None, annotation_prompt=None, legacy_prompt=True):
+    def start(self, search_id, user, sample_ids, threshold=None, annotation_prompt=None, legacy_prompt=True, selection_mode='selected'):
         """Create exactly the selected subset of this user's original recall, never a wider scope."""
         validate_threshold(threshold)
+        if selection_mode not in ('selected', 'default'):
+            raise ValueError('重排选择方式无效')
         if not isinstance(sample_ids, list) or not 1 <= len(sample_ids) <= 100 or any(not isinstance(i, str) or not i for i in sample_ids) or len(set(sample_ids)) != len(sample_ids):
             raise ValueError('重排样本必须为1至100个不重复的样本ID')
         task_id = uuid.uuid4().hex
@@ -73,7 +85,10 @@ class RerankTaskManager:
             text = snapshot['query'].get('text')
             if not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000:
                 raise ValueError('请输入1至1000字的重排查询')
-            config = self._config(state)
+            pin = self.workflow.pin(snapshot, sample_ids, selection_mode)
+            config = pin or self._config(state)
+            selected = pin['sampleIds'] if pin else sample_ids
+            rules = pin.get('rules') if pin else None
             # Pin the exact text privately; the task and history expose only a version marker.
             prompt = annotation_prompt
             if legacy_prompt:
@@ -82,10 +97,18 @@ class RerankTaskManager:
                 raise ValueError('场景提示词须为1至3800字的非空内容')
             config['annotationPrompt'] = prompt
             task = {'id': task_id, 'searchId': search_id, 'userId': user, 'status': 'queued',
-                    'sampleIds': sample_ids.copy(), 'results': [], 'failures': [], 'activeSampleId': None,
-                    'completed': 0, 'total': len(sample_ids), 'model': MODEL, 'revision': REVISION,
-                    'threshold': threshold,
+                    'sampleIds': selected.copy(), 'results': [], 'failures': [], 'activeSampleId': None,
+                    'completed': 0, 'total': len(selected), 'model': MODEL, 'revision': REVISION,
+                    'threshold': rules['relevance'] if rules else threshold,
                     'annotationPromptVersion': hashlib.sha256(prompt.encode()).hexdigest() if prompt else None}
+            if pin:
+                skipped = [{'sampleId': sid, 'reason': '缺少已保存的图片中文描述'}
+                           for sid in selected if pin['input'] == 'text' and sid not in pin['captions']]
+                task.update(workflowVersionId=pin['workflowVersionId'], model=pin['model'],
+                            revision=pin['revision'], inputType=pin['input'], sent=0, skipped=skipped,
+                            completed=len(skipped))
+                if rules:
+                    task['workflowId'] = pin['workflowId']
             snapshot['rerank'] = task
             return task, config
         with self.repo.lock:
@@ -95,13 +118,16 @@ class RerankTaskManager:
             previous = snapshot.get('rerank')
             # A search owns one immutable processing scope; repeated POST reuses its cache.
             if previous:
-                if set(previous['sampleIds']) != set(sample_ids):
-                    raise ValueError('本次检索已固定重排范围，请重新检索后选择其他图片')
                 task, pinned = self.repo.rerank_task(previous['id'])
                 if task is None:
                     raise ValueError('重排任务记录不存在，请重新检索')
+                if any(i not in {hit['sampleId'] for hit in snapshot['hits']} for i in sample_ids):
+                    raise ValueError('重排选择不属于本次检索快照')
+                rules = pinned.get('rules') if pinned else None
+                if set(previous['sampleIds']) != set(candidate_ids(snapshot, sample_ids, selection_mode, rules)):
+                    raise ValueError('本次检索已固定重排范围，请重新检索后选择其他图片')
                 self._config(self.repo.state(), task, pinned)
-                if task['threshold'] != threshold:
+                if not rules and task['threshold'] != threshold:
                     return self.threshold(task['id'], user, threshold)
                 return task
             task = self.repo.change_rerank(task_id, create)
@@ -137,7 +163,7 @@ class RerankTaskManager:
             if retry_failed:
                 task['failures'] = []
             task.update(status='queued', activeSampleId=None,
-                        completed=len(task['results']) + len(task['failures']))
+                        completed=len(task['results']) + len(task['failures']) + len(task.get('skipped', [])))
             task.pop('error', None)
             return task, config
         with self.repo.lock:
@@ -173,10 +199,12 @@ class RerankTaskManager:
         except ValueError as exc:
             task.update(status='paused', activeSampleId=None, error=str(exc))
             return task, config
-        finished = {item['sampleId'] for item in task['results'] + task['failures']}
+        finished = {item['sampleId'] for item in task['results'] + task['failures'] + task.get('skipped', [])}
         pending = next((sid for sid in task['sampleIds'] if sid not in finished), None)
         if pending is None:
-            task.update(status='done' if not task['failures'] else 'partial' if task['results'] else 'failed', activeSampleId=None)
+            incomplete = task['failures'] or task.get('skipped')
+            task.update(status='partial' if incomplete and task['results'] else
+                        'failed' if task['failures'] else 'done', activeSampleId=None)
         else:
             task.update(status='running', activeSampleId=pending)
         return task, config
@@ -189,9 +217,11 @@ class RerankTaskManager:
             if task['status'] != 'running' or sid is None:
                 return
             _, config = self.repo.rerank_task(task_id)
+            sent = 0
             try:
                 snapshot = self._snapshot(self.repo.state(), task['searchId'], task['userId'])
                 result = self.gateway.score({'query': snapshot['query']['text'], 'sampleIds': [sid]}, config=config)
+                sent = result.get('sent', 1)
                 if result['model'] != task['model'] or result['revision'] != task['revision']:
                     raise ValueError('重排模型响应版本无效')
                 results, failures = result['results'], result['failures']
@@ -208,7 +238,12 @@ class RerankTaskManager:
                     return current, pinned
                 current['results'].extend(results)
                 current['failures'].extend(failures)
-                current['completed'] = len(current['results']) + len(current['failures'])
+                current['completed'] = len(current['results']) + len(current['failures']) + len(current.get('skipped', []))
+                if sent and current.get('workflowVersionId'):
+                    sent_ids = pinned.setdefault('sentIds', [])
+                    if sid not in sent_ids:
+                        sent_ids.append(sid)
+                    current['sent'] = len(sent_ids)
                 current['activeSampleId'] = None
                 if current['status'] == 'pausing' or self.stopping.is_set():
                     current['status'] = 'paused'

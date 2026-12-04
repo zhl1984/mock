@@ -1,0 +1,80 @@
+{
+  "nodes": [
+    {
+      "id": "candidates",
+      "type": "RerankValidationSource",
+      "x": 35,
+      "y": 100,
+      "width": 320,
+      "params": {
+        "validationDataset": 20261127120000,
+        "validationQuery": "道路上正在行驶或停靠的车辆"
+      }
+    },
+    {
+      "id": "rerank",
+      "type": "RerankValidationModel",
+      "x": 780,
+      "y": 100,
+      "width": 360,
+      "params": {
+        "rerankValidationModel": "Qwen3-VL-Reranker-2B"
+      }
+    },
+    {
+      "id": "ranked",
+      "type": "RerankValidationOutput",
+      "x": 1400,
+      "y": 100,
+      "params": {}
+    },
+    {
+      "id": "caption-prompt",
+      "type": "RerankValidationPrompt",
+      "x": 35,
+      "y": 405,
+      "width": 320,
+      "params": {}
+    },
+    {
+      "id": "captions",
+      "type": "RerankValidationCaption",
+      "x": 420,
+      "y": 405,
+      "width": 280,
+      "params": {}
+    }
+  ],
+  "links": [
+    {
+      "from": "candidates",
+      "output": "SAMPLES",
+      "to": "rerank",
+      "input": "SAMPLES"
+    },
+    {
+      "from": "rerank",
+      "output": "JSON",
+      "to": "ranked",
+      "input": "JSON"
+    },
+    {
+      "from": "candidates",
+      "output": "SAMPLES",
+      "to": "captions",
+      "input": "SAMPLES"
+    },
+    {
+      "from": "caption-prompt",
+      "output": "PROMPT",
+      "to": "captions",
+      "input": "PROMPT"
+    },
+    {
+      "from": "captions",
+      "output": "CAPTIONS",
+      "to": "rerank",
+      "input": "CAPTIONS"
+    }
+  ]
+}

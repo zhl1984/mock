@@ -1,7 +1,10 @@
+import { readDirectories, readRoutes } from "./directory-source";
+import { platformNodes } from "./platform-workflow";
 import type {
   WorkflowGraph,
   WorkflowLink,
   WorkflowNode,
+  WorkflowPort,
 } from "@/api/ops-workflows";
 
 export interface Point {
@@ -9,109 +12,185 @@ export interface Point {
   y: number;
 }
 export const cardWidth = 250;
+export const maxCardWidth = 900;
+
+/** Use the same width for cards, viewport fitting and wire anchors. */
+export function nodeWidth(node: Pick<WorkflowNode, "width">) {
+  return Math.min(maxCardWidth, Math.max(cardWidth, node.width ?? cardWidth));
+}
 export const headerHeight = 38;
 export const portHeight = 24;
 export const colors = {
-  MODEL: "#b69bdd",
-  CLIP: "#e7c575",
-  VAE: "#da847e",
-  CONDITIONING: "#dfaa75",
-  LATENT: "#d99bbc",
-  IMAGE: "#85b4cf",
+  SAMPLES: "#7ab6ef",
+  PAIRED: "#7ab6ef",
+  DRAFTS: "#bb9fe5",
+  SUBMITTED: "#eab778",
+  QC_RESULT: "#79c0ca",
+  APPROVED: "#78cb9d",
+  REWORK: "#f6a575",
+  MAIN_IMAGE: "#85b4cf",
+  VECTOR_RESULT: "#93c7bb",
+  IMAGE_LABELS: "#d99bbc",
+  FILES: "#96b9e2",
+  ISSUES: "#eb827d",
+  JSON: "#b7a6da",
+  PROMPT: "#d8b77e",
+  CAPTIONS: "#d99bbc",
+  WORKFLOW_START: "#dbad74",
+  SEARCH_CONTEXT: "#7ab6ef",
+  RERANK_CANDIDATES: "#7ab6ef",
+  WORKFLOW_RESULT: "#b7a6da",
+  WORKBENCH_DRAFT: "#bb9fe5",
 };
-type Kind = keyof typeof colors;
+export type Kind = keyof typeof colors;
 export interface NodeSpec {
   inputs: Record<string, Kind>;
   outputs: Kind[];
   defaults: Record<string, string | number>;
 }
 
-// Defaults use the same keys as ComfyUI widget values.
-const latent = { width: 512, height: 512, batch_size: 1 };
-export const catalog: Record<string, NodeSpec> = {
-  CheckpointLoaderSimple: {
+/** Production nodes expose typed business artifacts rather than model internals. */
+export const drivingCatalog: Record<string, NodeSpec> = {
+  DrivingSource: {
     inputs: {},
-    outputs: ["MODEL", "CLIP", "VAE"],
-    defaults: { ckpt_name: "" },
-  },
-  CLIPTextEncode: {
-    inputs: { clip: "CLIP" },
-    outputs: ["CONDITIONING"],
-    defaults: { text: "" },
-  },
-  EmptyLatentImage: { inputs: {}, outputs: ["LATENT"], defaults: latent },
-  KSampler: {
-    inputs: {
-      model: "MODEL",
-      positive: "CONDITIONING",
-      negative: "CONDITIONING",
-      latent_image: "LATENT",
-    },
-    outputs: ["LATENT"],
+    outputs: ["SAMPLES"],
     defaults: {
-      seed: 0,
-      control_after_generate: "randomize",
-      steps: 20,
-      cfg: 8,
-      sampler_name: "euler",
-      scheduler: "simple",
-      denoise: 1,
+      project: "",
+      dataset: "",
+      inputVersion: "",
+      scenes: "",
+      count: 20,
     },
   },
-  VAEDecode: {
-    inputs: { samples: "LATENT", vae: "VAE" },
-    outputs: ["IMAGE"],
+  DrivingPair: {
+    inputs: { SAMPLES: "SAMPLES" },
+    outputs: ["PAIRED"],
+    defaults: {
+      sensors: "LiDAR, Camera",
+      tolerance: 20,
+      calibration: "required",
+      missingPolicy: "pause",
+      pairFailures: 0,
+    },
+  },
+  DrivingAI: {
+    inputs: { PAIRED: "PAIRED" },
+    outputs: ["DRAFTS"],
+    defaults: {
+      model: "",
+      classes: "",
+      confidence: 0.72,
+      retryLimit: 3,
+      timeout: 30,
+      aiFailures: 3,
+    },
+  },
+  DrivingHuman: {
+    inputs: { DRAFTS: "DRAFTS", REWORK: "REWORK", IMAGE_DRAFTS: "DRAFTS" },
+    outputs: ["SUBMITTED"],
+    defaults: { team: "", labelTemplate: "", batchSize: 50, sla: 8 },
+  },
+  DrivingQC: {
+    inputs: { SUBMITTED: "SUBMITTED" },
+    outputs: ["QC_RESULT"],
+    defaults: {
+      rules: "",
+      attributes: "",
+      consistency: "required",
+      qcFailures: 5,
+    },
+  },
+  DrivingRoute: {
+    inputs: { QC_RESULT: "QC_RESULT" },
+    outputs: ["APPROVED", "REWORK"],
+    defaults: { gate: "allPassed", reworkTeam: "原修正任务" },
+  },
+  DrivingRelease: {
+    inputs: { APPROVED: "APPROVED" },
+    outputs: [],
+    defaults: {
+      target: "",
+      formats: "KITTI, nuScenes",
+      templateVersion: "v1.0",
+      owner: "",
+    },
+  },
+  DatasetFilter: {
+    inputs: { SAMPLES: "SAMPLES" },
+    outputs: ["SAMPLES"],
+    defaults: {
+      sampleScope: "all",
+      invalidPolicy: "report",
+      deduplicate: "checksum",
+    },
+  },
+  DatasetMainImage: {
+    inputs: { SAMPLES: "SAMPLES", PAIRED: "PAIRED" },
+    outputs: ["MAIN_IMAGE"],
+    defaults: { camera: "CAM_FRONT", invalidPolicy: "report" },
+  },
+  DatasetVector: {
+    inputs: { MAIN_IMAGE: "MAIN_IMAGE" },
+    outputs: ["VECTOR_RESULT"],
+    defaults: {
+      vectorModel: "configuredSearch",
+      batchSize: 16,
+      retryLimit: 2,
+      reprocess: "failedOnly",
+    },
+  },
+  DatasetMultimodal: {
+    inputs: { MAIN_IMAGE: "MAIN_IMAGE" },
+    outputs: ["IMAGE_LABELS"],
+    defaults: {
+      multimodalModel: "configuredVision",
+      promptTemplate: "",
+      resultSchema: "structuredJson",
+      batchSize: 4,
+      retryLimit: 2,
+      reprocess: "failedOnly",
+    },
+  },
+  DatasetWriteback: {
+    inputs: { VECTOR_RESULT: "VECTOR_RESULT", IMAGE_LABELS: "IMAGE_LABELS" },
+    outputs: [],
+    defaults: {
+      writeTarget: "sourceVersion",
+      conflictPolicy: "skipSameVersion",
+      invalidPolicy: "report",
+    },
+  },
+  CustomProcessing: { inputs: {}, outputs: [], defaults: {} },
+  LocalDirectory: { inputs: {}, outputs: [], defaults: {} },
+  RerankValidationSource: {
+    inputs: {},
+    outputs: ["SAMPLES"],
     defaults: {},
   },
-  SaveImage: {
-    inputs: { images: "IMAGE" },
+  RerankValidationModel: {
+    inputs: { SAMPLES: "SAMPLES" },
+    outputs: ["JSON"],
+    defaults: { rerankValidationModel: "Qwen3-VL-Reranker-2B" },
+  },
+  RerankValidationPrompt: {
+    inputs: {},
+    outputs: ["PROMPT"],
+    defaults: {},
+  },
+  RerankValidationCaption: {
+    inputs: { SAMPLES: "SAMPLES", PROMPT: "PROMPT" },
+    outputs: ["CAPTIONS"],
+    defaults: {},
+  },
+  RerankValidationOutput: {
+    inputs: { JSON: "JSON" },
     outputs: [],
-    defaults: { filename_prefix: "ComfyUI" },
-  },
-  CLIPLoader: {
-    inputs: {},
-    outputs: ["CLIP"],
-    defaults: { clip_name: "", type: "stable_diffusion", device: "default" },
-  },
-  VAELoader: { inputs: {}, outputs: ["VAE"], defaults: { vae_name: "" } },
-  UNETLoader: {
-    inputs: {},
-    outputs: ["MODEL"],
-    defaults: { unet_name: "", weight_dtype: "default" },
-  },
-  ModelSamplingAuraFlow: {
-    inputs: { model: "MODEL" },
-    outputs: ["MODEL"],
-    defaults: { shift: 1.73 },
-  },
-  EmptySD3LatentImage: {
-    inputs: {},
-    outputs: ["LATENT"],
-    defaults: { ...latent, width: 1024, height: 1024 },
+    defaults: {},
   },
 };
-export const choices: Record<string, string[]> = {
-  weight_dtype: ["default", "fp8_e4m3fn", "fp8_e4m3fn_fast", "fp8_e5m2"],
-  device: ["default", "cpu"],
-  control_after_generate: ["fixed", "increment", "decrement", "randomize"],
-  scheduler: [
-    "simple",
-    "sgm_uniform",
-    "karras",
-    "exponential",
-    "ddim_uniform",
-    "beta",
-    "normal",
-    "linear_quadratic",
-    "kl_optimal",
-  ],
-  sampler_name:
-    "euler euler_cfg_pp euler_ancestral euler_ancestral_cfg_pp heun heunpp2 exp_heun_2_x0 exp_heun_2_x0_sde dpm_2 dpm_2_ancestral lms dpm_fast dpm_adaptive dpmpp_2s_ancestral dpmpp_2s_ancestral_cfg_pp dpmpp_sde dpmpp_sde_gpu dpmpp_2m dpmpp_2m_cfg_pp dpmpp_2m_sde dpmpp_2m_sde_gpu dpmpp_2m_sde_heun dpmpp_2m_sde_heun_gpu dpmpp_3m_sde dpmpp_3m_sde_gpu ddpm lcm ipndm ipndm_v deis cfgpp_ud10_ab res_multistep res_multistep_cfg_pp res_multistep_ancestral res_multistep_ancestral_cfg_pp gradient_estimation gradient_estimation_cfg_pp er_sde seeds_2 seeds_3 sa_solver sa_solver_pece ddim uni_pc uni_pc_bh2".split(
-      " ",
-    ),
-  type: "stable_diffusion stable_cascade sd3 stable_audio mochi ltxv pixart cosmos lumina2 wan hidream chroma ace omnigen2 qwen_image hunyuan_image flux2 ovis longcat_image cogvideox lens pixeldit ideogram4 boogu krea2 joyimage mage minimax yue2 flux3 moss_image fibo2 pan2".split(
-    " ",
-  ),
+export const catalog: Record<string, NodeSpec> = {
+  ...drivingCatalog,
+  ...platformNodes,
 };
 
 // Unknown node types from saved graphs retain their parameters and position.
@@ -128,11 +207,11 @@ export function fields(node: WorkflowNode) {
 
 // Height mirrors the fixed port rows and variable text widget in the node card.
 export function cardHeight(node: WorkflowNode) {
-  const spec = specFor(node.type);
+  const spec = nodePorts(node);
   return (
     headerHeight +
-    portHeight *
-      Math.max(Object.keys(spec.inputs).length, spec.outputs.length) +
+    portHeight * Math.max(spec.inputs.length, spec.outputs.length) +
+    (isDrivingNode(node.type) ? 72 : 0) +
     Object.keys(fields(node)).reduce(
       (height, key) => height + (key === "text" ? 88 : 30),
       0,
@@ -141,48 +220,128 @@ export function cardHeight(node: WorkflowNode) {
   );
 }
 
-// Each input has one producer. Other consumers of the same output stay connected.
+/** Only the production workflow uses business port labels and fields. */
+export function isDrivingNode(type: string) {
+  return Object.prototype.hasOwnProperty.call(catalog, type);
+}
+
+/** Return port IDs independently of their display names, including directory paths. */
+export function nodePorts(node: WorkflowNode): {
+  inputs: WorkflowPort[];
+  outputs: WorkflowPort[];
+} {
+  if (node.type === "CustomProcessing" && node.custom) {
+    return { inputs: node.custom.inputs, outputs: node.custom.outputs };
+  }
+  if (node.type === "LocalDirectory") {
+    const rows = readDirectories(node.params.directories);
+    const routes = readRoutes(node.params.routes);
+    return {
+      inputs: [],
+      outputs: rows
+        .filter((row) => routes.includes(row.path))
+        .map(({ path }) => ({
+          id: path,
+          name: path === "." ? "" : path,
+          kind: "FILES",
+        })),
+    };
+  }
+  const spec = specFor(node.type);
+  return {
+    inputs: Object.entries(spec.inputs).map(([id, kind]) => ({
+      id,
+      name: "",
+      kind,
+      ...(id === "CAPTIONS" &&
+        node.type === "WorkflowRerank" && {
+          required: node.params.inputType === "text",
+        }),
+    })),
+    outputs: spec.outputs.map((kind) => ({ id: kind, name: "", kind })),
+  };
+}
+
+/** Read a link against live port declarations so changing type can invalidate existing wires. */
+export function isCompatibleLink(graph: WorkflowGraph, link: WorkflowLink) {
+  const source = graph.nodes.find((node) => node.id === link.from);
+  const target = graph.nodes.find((node) => node.id === link.to);
+  if (!source || !target || source === target) return false;
+  // Geometry and label mapping requires a model response, not a list of rerank scores.
+  if (source.type === "WorkflowRerank" && target.type === "WorkflowMapResult")
+    return false;
+  const output = nodePorts(source).outputs.find(
+    (port) => port.id === link.output,
+  );
+  const input = nodePorts(target).inputs.find((port) => port.id === link.input);
+  return !!input && !!output && input.kind === output.kind;
+}
+
+/** Output cards consume a single result, while other cards keep distinct inputs. */
 export function connect(
   graph: WorkflowGraph,
   link: WorkflowLink,
 ): WorkflowGraph | undefined {
-  const source = graph.nodes.find((node) => node.id === link.from);
-  const target = graph.nodes.find((node) => node.id === link.to);
-  if (!source || !target || source.id === target.id) return;
-  const kind = specFor(target.type).inputs[link.input];
-  if (
-    !kind ||
-    kind !== link.output ||
-    !specFor(source.type).outputs.includes(kind)
-  )
-    return;
+  if (!isCompatibleLink(graph, link)) return;
+  const singleResult = graph.nodes.some(
+    ({ id, type }) => id === link.to && type === "WorkflowOutput",
+  );
   return {
     ...graph,
     links: [
       ...graph.links.filter(
-        (old) => old.to !== link.to || old.input !== link.input,
+        (old) =>
+          old.to !== link.to || (!singleResult && old.input !== link.input),
       ),
       link,
     ],
   };
 }
 
-// Endpoints coincide with the socket centers on each side of the card.
+/** Retain a visible endpoint on the node if its connected port was removed. */
 export function socket(
   node: WorkflowNode,
   key: string,
   output: boolean,
+  fallback = false,
 ): Point | undefined {
-  const spec = specFor(node.type);
-  const names: readonly string[] = output
-    ? spec.outputs
-    : Object.keys(spec.inputs);
-  const index = names.indexOf(key);
-  if (index < 0) return;
+  const ports = nodePorts(node);
+  const index = (output ? ports.outputs : ports.inputs).findIndex(
+    (port) => port.id === key,
+  );
+  if (index < 0 && !fallback) return;
   return {
-    x: node.x + (output ? cardWidth - 9 : 9),
-    y: node.y + headerHeight + (index + 0.5) * portHeight,
+    x: node.x + (output ? nodeWidth(node) - 9 : 9),
+    y: node.y + headerHeight + (Math.max(0, index) + 0.5) * portHeight,
   };
+}
+
+/** Drop only retired built-ins; other old or unknown nodes remain visible as drafts. */
+export function removeLegacyNodes(graph: WorkflowGraph): WorkflowGraph {
+  const retired = new Set([
+    "CheckpointLoaderSimple",
+    "CLIPTextEncode",
+    "EmptyLatentImage",
+    "KSampler",
+    "VAEDecode",
+    "SaveImage",
+    "CLIPLoader",
+    "VAELoader",
+    "UNETLoader",
+    "ModelSamplingAuraFlow",
+    "EmptySD3LatentImage",
+  ]);
+  const removed = new Set(
+    graph.nodes.filter((node) => retired.has(node.type)).map((node) => node.id),
+  );
+  return removed.size
+    ? {
+        nodes: graph.nodes.filter((node) => !removed.has(node.id)),
+        links: graph.links.filter(
+          (link) => !removed.has(link.from) && !removed.has(link.to),
+        ),
+      }
+    : graph;
 }
 
 // Control points stay horizontal at the sockets even when a wire runs backwards.

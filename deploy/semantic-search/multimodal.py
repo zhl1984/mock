@@ -43,13 +43,20 @@ def validate_config(config):
 
 
 def validate_request(value):
-    """Accept a single user prompt with at most one decoded inline image; never fetch URLs."""
+    """Accept one user prompt, with an inline image or separate text-only analysis instructions."""
     if not isinstance(value, dict) or value.get('model') != MODEL or value.get('stream', False) is not False:
         raise ValueError('多模态模型或请求模式无效')
     messages = value.get('messages')
-    if not isinstance(messages, list) or len(messages) != 1 or not isinstance(messages[0], dict) or messages[0].get('role') != 'user':
-        raise ValueError('仅接受一条用户图文消息')
-    content = messages[0].get('content')
+    if not isinstance(messages, list) or len(messages) not in (1, 2) or not all(isinstance(message, dict) for message in messages) or messages[-1].get('role') != 'user':
+        raise ValueError('需要一条用户消息')
+    content = messages[-1].get('content')
+    system = []
+    if len(messages) == 2:
+        instruction = messages[0].get('content')
+        # Keep the new message shape bounded and restricted to text analysis.
+        if messages[0].get('role') != 'system' or not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 1024 or not isinstance(content, str):
+            raise ValueError('结构分析仅接受一条不超过1024字的系统指令及一条纯文本用户消息')
+        system.append({'role': 'system', 'content': instruction})
     if isinstance(content, str): content = [{'type': 'text', 'text': content}]
     if not isinstance(content, list) or not 1 <= len(content) <= 2:
         raise ValueError('仅接受文字及最多一张图片')
@@ -58,7 +65,7 @@ def validate_request(value):
         if not isinstance(item, dict): raise ValueError('图文内容格式无效')
         if item.get('type') == 'text':
             text = item.get('text')
-            if not isinstance(text, str) or not 1 <= len(text.strip()) <= 4000:
+            if not isinstance(text, str) or not text.strip() or len(text) > 4000:
                 raise ValueError('请输入1至4000字的提示')
             output.append({'type': 'text', 'text': text})
         elif item.get('type') == 'image_url':
@@ -82,7 +89,7 @@ def validate_request(value):
     tokens, temperature = value.get('max_tokens', 512), value.get('temperature', 0)
     if type(tokens) is not int or not 1 <= tokens <= 4096 or type(temperature) not in (int, float) or not math.isfinite(temperature) or not 0 <= temperature <= 1:
         raise ValueError('多模态生成参数无效')
-    return [{'role': 'user', 'content': output}], tokens, temperature
+    return [*system, {'role': 'user', 'content': output}], tokens, temperature
 
 
 class MultimodalClient:

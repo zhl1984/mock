@@ -8,6 +8,7 @@ import {
 import http from "@/api/http";
 import { getDatasetCatalog } from "@/api/dataset-catalog";
 import { i18n } from "@/locales";
+import { getEmbodiedVideoSamples } from "./embodied-video-dataset";
 
 export type DatasetStatus = "SUCCESS" | "FAILED";
 export type DatasetImportStatus = "WAITING_UPLOAD" | "RUNNING" | DatasetStatus;
@@ -19,6 +20,10 @@ export type DatasetImportPhase =
 
 export type Dataset = {
   id: number;
+  /** 检索服务记录与旧本地样例可能共用编号，详情按来源读取。 */
+  dataSource?: "search";
+  /** 已有向量的样本数，仅检索来源提供。 */
+  vectorCount?: number;
   /** 新建确认后生成的14位业务ID；历史记录继续显示原主键。 */
   datasetCode?: string;
   createdBy?: string | null;
@@ -30,6 +35,8 @@ export type Dataset = {
   autoVector?: boolean;
   name: string;
   dataType: string;
+  /** Recorded by the import API. Legacy datasets may have no format metadata. */
+  dataFormat?: string;
   status: DatasetStatus | null;
   itemCount: number;
   projectReferenceCount: number;
@@ -102,7 +109,7 @@ type DatasetImportRecord = {
 };
 
 type DatasetListItem = {
-  dataset: Dataset;
+  dataset: Omit<Dataset, "createdBy"> & { createdBy?: unknown };
   importRecord: DatasetImportRecord | null;
 };
 
@@ -157,30 +164,47 @@ export async function startDatasetImportApi(
 }
 
 /** 分页查询数据集并返回摘要集合及后端的新鲜度标记。 */
-export async function getDatasetListApi(): Promise<
-  ApiResponse<DatasetListResult | null>
-> {
-  const response = await http.get<ApiResponse<DatasetListResponse>>(
-    "/datasets",
-    {
-      params: { pageNo: 1, pageSize: 10000 },
-    },
-  );
+export async function getDatasetListApi(
+  includeImportFormat = false,
+): Promise<ApiResponse<DatasetListResult | null>> {
+  const datasets = new Map<number, Dataset>();
+  let hasRunningImport = false;
+  let received = 0;
+  let pageSize = 10000;
 
-  // 分页数据整体可能缺失，读取前统一兜底为空集合。
-  const data = response.data.data ?? null;
-  const datasetList =
-    data?.list?.flatMap(({ dataset }) => (dataset ? [dataset] : [])) || [];
-  const successDatasetList = datasetList.filter(
-    (dataset) => dataset.status === "SUCCESS",
-  );
-  return {
-    ...response.data,
-    data: {
-      list: successDatasetList,
-      hasRunningImport: data?.hasRunningImport === true,
-    },
-  };
+  for (let pageNo = 1; ; pageNo++) {
+    const { data: result } = await http.get<ApiResponse<DatasetListResponse>>(
+      "/datasets",
+      { params: { pageNo, pageSize } },
+    );
+    if (String(result.code) !== "0") return { ...result, data: null };
+    const data = result.data;
+    const rows = data?.list ?? [];
+    // 用未过滤的行数判断分页是否结束；中间页可能没有已就绪的数据。
+    received += rows.length;
+    hasRunningImport ||= data?.hasRunningImport === true;
+    for (const { dataset, importRecord } of rows) {
+      if (dataset?.status !== "SUCCESS") continue;
+      datasets.set(dataset.id, {
+        ...dataset,
+        // The platform can return an account ID where the UI expects a name.
+        createdBy:
+          typeof dataset.createdBy === "string" ? dataset.createdBy : null,
+        ...(includeImportFormat && importRecord?.dataFormat
+          ? { dataFormat: importRecord.dataFormat }
+          : {}),
+      });
+    }
+    if (received >= (data?.total ?? received))
+      return {
+        ...result,
+        data: { list: [...datasets.values()], hasRunningImport },
+      };
+    // 页码不前进或提前返回空页时，避免把不完整结果发布给列表。
+    if (!rows.length || data?.pageNo !== pageNo)
+      throw new Error(i18n.global.t("datasetManagement.error.description"));
+    pageSize = data?.pageSize || pageSize;
+  }
 }
 
 /** 详情页样本图库默认每页展示 10 条。 */
@@ -201,10 +225,14 @@ export type DatasetSample = {
   /** 视频标注样本仅在来源明确的派生帧中提供，不从文件名推断。 */
   sourceVideo?: string;
   timestamp?: number;
+  /** 原视频样本可提供独立播放地址及已生成帧数。 */
+  videoUrl?: string;
+  frameCount?: number;
 };
 
 export type DatasetSampleListParams = {
   datasetId: number;
+  dataSource?: Dataset["dataSource"];
   page?: number;
   pageSize?: number;
 };
@@ -279,11 +307,26 @@ export async function getDatasetSamplesApi(
 ): Promise<DatasetSampleListResult> {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? DATASET_SAMPLE_DEFAULT_PAGE_SIZE;
+  // 显式选中的检索记录不可回退到同 ID 的本地图片。
+  if (params.dataSource === "search") {
+    const result = await getSearchDesignSamples(
+      params.datasetId,
+      page,
+      pageSize,
+    );
+    if (!result)
+      throw new Error(
+        i18n.global.t("datasetManagement.error.samplesDescription"),
+      );
+    return result;
+  }
   // 独立设计样例在项目与数据集中使用同一批素材，真实数据集继续原接口。
   if (params.datasetId === LLM_DEMO_DATASET_ID)
     return getLlmDesignSamples(page, pageSize);
   if (params.datasetId === LLM_VIDEO_DEMO_DATASET_ID)
     return getLlmVideoDesignSamples(page, pageSize);
+  const videoSample = getEmbodiedVideoSamples(params.datasetId, page, pageSize);
+  if (videoSample) return videoSample;
   // 引用副本只读取冻结的样本URL，不请求后端不存在的副本主键。
   if (params.datasetId >= 10_000_000_000_000) {
     const copy = (await getDatasetCatalog()).copies.find(

@@ -1,8 +1,70 @@
 /** 归属随正文文件交付；指纹不依赖行号，插入、重排和表格对齐不会改变归属。 */
 const metadata = /^<!-- page-prd-iterations (.*?) -->\n*/;
+const snapshotMarker =
+  /^<!-- page-prd-version ([a-zA-Z0-9][a-zA-Z0-9._-]*) -->$/;
+
+/** 每份独立正文有固定且有序的二级目录，代码中的标题不参与校验。 */
+export function iterationHeadings(body) {
+  const code = requirementUnits(body).filter(({ kind }) => kind === "code");
+  const titles = body
+    .split("\n")
+    .filter(
+      (line, index) =>
+        line.startsWith("## ") &&
+        !code.some(({ start, end }) => start <= index && index < end),
+    );
+  return (
+    titles.join("\n") === "## 一、功能说明\n## 二、交互逻辑\n## 三、规则与限制"
+  );
+}
+
+/** 同一文件内保存独立正文；代码围栏内的标记只作为示例文本。 */
+export function readIterationSnapshots(content) {
+  if (!snapshotMarker.test(content.split(/\r?\n/, 1)[0])) return null;
+  const snapshots = new Map();
+  let version,
+    fence,
+    lines = [];
+  for (const line of content.split(/\r?\n/)) {
+    const marker = !fence && line.match(snapshotMarker);
+    if (marker) {
+      if (version) snapshots.set(version, lines.join("\n").trim());
+      version = marker[1];
+      if (snapshots.has(version)) throw new Error("PRD迭代版本重复");
+      lines = [];
+      continue;
+    }
+    const delimiter = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+    if (delimiter && !fence) fence = delimiter[1];
+    else if (
+      delimiter &&
+      fence &&
+      delimiter[1][0] === fence[0] &&
+      delimiter[1].length >= fence.length &&
+      !delimiter[2].trim()
+    )
+      fence = undefined;
+    lines.push(line);
+  }
+  snapshots.set(version, lines.join("\n").trim());
+  return snapshots;
+}
+
+/** 导出、编辑、阅读统一按独立版本取正文；旧文档保留共享模式。 */
+export function iterationBody(content, selected) {
+  const snapshots = readIterationSnapshots(content);
+  return snapshots
+    ? (snapshots.get(selected || [...snapshots.keys()].at(-1)) ?? "")
+    : readIterations(content).body;
+}
 
 /** 只接受完整元数据，损坏时停止处理，避免静默丢失旧归属。 */
 export function readIterations(content) {
+  const snapshots = readIterationSnapshots(content);
+  if (snapshots) {
+    const iterations = [...snapshots.keys()];
+    return { body: snapshots.get(iterations.at(-1)), iterations, owners: {} };
+  }
   const match = content.match(metadata);
   const data = match ? JSON.parse(match[1]) : { iterations: [], owners: {} };
   if (
@@ -116,6 +178,24 @@ function pack(body, iterations, owners) {
 
 /** 对话明确创建版本时调用；已有版本不会因再次编辑而变成最新。 */
 export function updateIterations(previous, body, selected) {
+  const snapshots = readIterationSnapshots(previous);
+  if (snapshots) {
+    const normalized = body.trim();
+    if (
+      !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(selected) ||
+      readIterationSnapshots(
+        `<!-- page-prd-version ${selected} -->\n\n${normalized}`,
+      ).size !== 1
+    )
+      throw new Error("PRD正文不能包含迭代边界");
+    snapshots.set(selected, normalized);
+    return [...snapshots]
+      .map(
+        ([version, value]) =>
+          `<!-- page-prd-version ${version} -->\n\n${value}\n`,
+      )
+      .join("\n");
+  }
   const old = readIterations(previous);
   if (!selected || selected.includes("-->"))
     throw new Error("请先指定需求迭代");
@@ -241,6 +321,7 @@ export function assignIteration(content, keys, selected) {
 
 /** Markdown不能可靠表达浅色，完整导出时只用粗体突出选中正文。 */
 export function exportIterationMarkdown(content, selected) {
+  if (readIterationSnapshots(content)) return iterationBody(content, selected);
   const data = readIterations(content);
   const chosen = selected || data.iterations.at(-1);
   const lines = data.body.split("\n");

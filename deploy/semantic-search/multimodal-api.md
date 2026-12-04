@@ -10,7 +10,7 @@
 
 连接测试提交 `{ "enabled": true, "endpoint": "<配置地址>", "model": "Qwen2.5-VL-7B-Instruct-AWQ" }`。成功数据包含 `ok/model/revision/elapsedMs`；以英文询问纯红色图片主色并校验实际回答，不以健康检查代替视觉推理。中文纯色问答曾出现误判，质量验收独立于连接测试。
 
-图文调用使用OpenAI风格消息子集，外层沿用平台业务包装，并非任意OpenAI SDK的直接兼容地址。当前仅接受一条user消息，content可为文本，或一段text和一张image_url；图片仅允许内联PNG/JPEG，不下载任意URL。示例：
+图文调用使用OpenAI风格消息子集，外层沿用平台业务包装，并非任意OpenAI SDK的直接兼容地址。普通调用接受一条 user 消息，content 可为文本，或一段 text 和一张 image_url；图片仅允许内联 PNG/JPEG。结构预览可在纯文本 user 消息前加一条纯文本 system 消息（最多 1024 字符）。用户正文独立计 4000 个 Unicode 字符，系统指令不扣减正文额度；完整处理后的输入仍受 4096 token 上限约束。示例：
 
 ```json
 {

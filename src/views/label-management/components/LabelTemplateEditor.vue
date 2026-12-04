@@ -8,10 +8,11 @@ import {
   DeleteOutlined,
   DownloadOutlined,
   DownOutlined,
-  UpOutlined,
+  LeftOutlined,
   GlobalOutlined,
   RobotOutlined,
   TagOutlined,
+  TagsOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons-vue";
 import { message, Modal } from "ant-design-vue";
@@ -35,8 +36,10 @@ import {
 } from "../rule-bindings";
 
 import { checkModelLabelMatchingAuthorizationMock } from "@/api/label-template-editor";
+import { getLabelTemplateMock } from "../mock-data";
 import {
   cloneEditorData,
+  createDefaultLabelAttribute,
   getLabelTemplateEditorData,
   MODEL_OUTPUT_LABEL_OPTIONS,
   saveLabelTemplateEditorData,
@@ -53,8 +56,10 @@ const { t } = useI18n();
 const loadFailed = ref(false);
 const loading = ref(true);
 const saving = ref(false);
-// 仅控制展示；保留表单实例和未保存输入，三个区块互不影响。
+const isBevLaneLine = ref(false);
+// 各区块独立控制展示，保留表单实例和未保存输入。
 const basicExpanded = ref(true);
+const derivationExpanded = ref(true);
 const attributesExpanded = ref(true);
 const skeletonExpanded = ref(true);
 const draft = ref<LabelTemplateEditorData>({
@@ -67,7 +72,23 @@ const draft = ref<LabelTemplateEditorData>({
 /** 文件加载完成后同步标签选择；错误时保留文件并禁用提交。 */
 async function loadDraft(): Promise<void> {
   try {
-    draft.value = await getLabelTemplateEditorData(props.templateId);
+    const [template, editorData] = await Promise.all([
+      getLabelTemplateMock(props.templateId),
+      getLabelTemplateEditorData(props.templateId),
+    ]);
+    isBevLaneLine.value = template?.dataType === "bev-lane-line";
+    // 兼容此前使用通用工具列表保存的 BEV 模板。
+    if (isBevLaneLine.value) {
+      editorData.derivedLabels ??= [];
+      for (const label of editorData.labels) {
+        if (
+          !bevToolOptions.value.some((option) => option.value === label.tool)
+        ) {
+          label.tool = "rectangle";
+        }
+      }
+    }
+    draft.value = editorData;
     const selectedLabel =
       visibleLabels.value.find((item) => item.id === "truck") ??
       visibleLabels.value[0];
@@ -75,6 +96,7 @@ async function loadDraft(): Promise<void> {
       selectedLabel?.id ?? draft.value.globalLabels[0]?.id ?? "";
     lastSelectedIds.label = selectedLabel?.id ?? "";
     lastSelectedIds.global = draft.value.globalLabels[0]?.id ?? "";
+    lastSelectedIds.derived = draft.value.derivedLabels?.[0]?.id ?? "";
     lastSelectedIds.object =
       draft.value.labels.find((item) => item.scope === "object")?.id ?? "";
     expandedAttributeId.value = selectedLabel?.attributes[0]?.id ?? null;
@@ -89,8 +111,12 @@ async function loadDraft(): Promise<void> {
 function handleReload(): void {
   window.location.reload();
 }
-type EditorTab = "label" | "object" | "global" | "model" | "rules";
+type EditorTab = "label" | "object" | "global" | "derived" | "model" | "rules";
 const activeLabelTab = ref<EditorTab>("label");
+const showLabelSidebar = computed(
+  () => !["model", "rules"].includes(activeLabelTab.value),
+);
+const isDerived = computed(() => activeLabelTab.value === "derived");
 const selectedKind = ref<"label" | "global">("label");
 const selectedId = ref(
   draft.value.labels.find((item) => item.id === "truck")?.id ??
@@ -98,16 +124,17 @@ const selectedId = ref(
     draft.value.globalLabels[0]?.id ??
     "",
 );
-const lastSelectedIds = reactive<Record<"label" | "object" | "global", string>>(
-  {
-    object: "",
-    label:
-      draft.value.labels.find((item) => item.id === "truck")?.id ??
-      draft.value.labels[0]?.id ??
-      "",
-    global: draft.value.globalLabels[0]?.id ?? "",
-  },
-);
+const lastSelectedIds = reactive<
+  Record<"label" | "object" | "global" | "derived", string>
+>({
+  object: "",
+  derived: "",
+  label:
+    draft.value.labels.find((item) => item.id === "truck")?.id ??
+    draft.value.labels[0]?.id ??
+    "",
+  global: draft.value.globalLabels[0]?.id ?? "",
+});
 const newLabelKind = ref<"label" | "global" | null>(null);
 const modelMatchingChecking = ref(false);
 const expandedAttributeId = ref<string | null>(
@@ -129,11 +156,21 @@ const toolOptions = [
   { value: "skeleton", label: "骨骼点" },
   { value: "point", label: "点" },
 ];
+const bevToolOptions = computed(() => [
+  { value: "rectangle", label: t("labelManagement.editor.bevTools.rectangle") },
+  { value: "line", label: t("laneLineProject.polyline") },
+  { value: "polygon", label: t("labelManagement.editor.bevTools.polygon") },
+  {
+    value: "straight-line",
+    label: t("labelManagement.editor.bevTools.straightLine"),
+  },
+]);
 const isEmbodied = computed(() => draft.value.editorKind === "embodied");
 const isSegment = computed(
   () => isEmbodied.value && activeLabelTab.value === "label",
 );
 const visibleLabels = computed(() => {
+  if (isDerived.value) return draft.value.derivedLabels ?? [];
   if (!isEmbodied.value) return draft.value.labels;
   const scope = activeLabelTab.value === "object" ? "object" : "segment";
   return draft.value.labels.filter((item) => item.scope === scope);
@@ -168,6 +205,15 @@ const editorTabs = computed(() =>
           label: t("labelManagement.editor.tabs.custom"),
           icon: TagOutlined,
         },
+        ...(isBevLaneLine.value
+          ? [
+              {
+                value: "derived" as const,
+                label: t("labelManagement.editor.derivedTab"),
+                icon: TagsOutlined,
+              },
+            ]
+          : []),
         {
           value: "global" as const,
           label: t("labelManagement.editor.tabs.global"),
@@ -183,7 +229,11 @@ const editorTabs = computed(() =>
           label: t("genericRules.bindings.tab"),
           icon: SafetyCertificateOutlined,
         },
-      ],
+      ].filter(
+        (tab) =>
+          !isBevLaneLine.value ||
+          (tab.value !== "model" && tab.value !== "rules"),
+      ),
 );
 // 作用域决定业务文案和表单，不通过可编辑的标签名称判断用途。
 const editorCopy = computed(() => {
@@ -223,11 +273,24 @@ const showColorField = computed(
     selectedKind.value === "label" &&
     (!isEmbodied.value || activeLabelTab.value === "object"),
 );
-const availableToolOptions = computed(() =>
-  isEmbodied.value
-    ? toolOptions.filter((item) => item.value === "rectangle")
-    : toolOptions,
-);
+const availableToolOptions = computed(() => {
+  if (isDerived.value)
+    return [
+      {
+        value: "derived-center",
+        label: t("labelManagement.editor.derivation.center"),
+      },
+      {
+        value: "derived-connection",
+        label: t("labelManagement.editor.derivation.connection"),
+      },
+    ];
+  if (isBevLaneLine.value) return bevToolOptions.value;
+  if (isEmbodied.value) {
+    return toolOptions.filter((item) => item.value === "rectangle");
+  }
+  return toolOptions;
+});
 const showSkeletonConfig = computed(
   () =>
     !isEmbodied.value &&
@@ -238,10 +301,140 @@ const showSkeletonConfig = computed(
 const selectedItem = computed<LabelEditorItem | undefined>(() => {
   const source =
     selectedKind.value === "label"
-      ? draft.value.labels
+      ? isDerived.value
+        ? (draft.value.derivedLabels ?? [])
+        : draft.value.labels
       : draft.value.globalLabels;
   return source.find((item) => item.id === selectedId.value);
 });
+
+const derivationSources = computed(() => [
+  ...draft.value.labels.filter((label) =>
+    ["line", "straight-line"].includes(label.tool ?? ""),
+  ),
+  ...(draft.value.derivedLabels ?? []),
+]);
+
+/** 基标签候选排除正在配置的派生标签。 */
+function getEligibleSources(labelId?: string): LabelEditorItem[] {
+  return derivationSources.value.filter((label) => label.id !== labelId);
+}
+
+const derivationSourceOptions = computed(() =>
+  getEligibleSources(selectedItem.value?.id).map((label) => ({
+    value: label.id,
+    label: label.displayName,
+  })),
+);
+
+/** 删除或更换源工具后，按稳定ID清理派生关系。 */
+watch(derivationSources, () => {
+  for (const label of draft.value.derivedLabels ?? []) {
+    if (label.derivation) {
+      const sources = getEligibleSources(label.id);
+      label.derivation.sourceLabelIds = label.derivation.sourceLabelIds.filter(
+        (id) => sources.some((source) => source.id === id),
+      );
+    }
+  }
+});
+
+/** 仅保存有效的基标签 ID。 */
+function setDerivationSources(value: unknown): void {
+  const config = selectedItem.value?.derivation;
+  if (!config || !Array.isArray(value)) return;
+  config.sourceLabelIds = getEligibleSources(selectedItem.value?.id)
+    .filter((label) => value.includes(label.id))
+    .map((label) => label.id);
+}
+
+/** 校验至少选择一个有效基标签。 */
+function hasValidDerivationSources(label: LabelEditorItem): boolean {
+  const ids = label.derivation?.sourceLabelIds ?? [];
+  const sources = getEligibleSources(label.id);
+  return (
+    ids.length > 0 &&
+    ids.every((id) => sources.some((source) => source.id === id))
+  );
+}
+
+/** 派生标签和普通标签共用编辑操作，各自的集合独立保存。 */
+function labelCollection(kind: "label" | "global"): LabelEditorItem[] {
+  if (kind === "global") return draft.value.globalLabels;
+  return isDerived.value
+    ? (draft.value.derivedLabels ??= [])
+    : draft.value.labels;
+}
+
+const showLineOptions = computed(
+  () =>
+    isBevLaneLine.value &&
+    selectedKind.value === "label" &&
+    selectedItem.value?.tool === "line",
+);
+const showRectangleKeypoints = computed(
+  () =>
+    isBevLaneLine.value &&
+    selectedKind.value === "label" &&
+    selectedItem.value?.tool === "rectangle",
+);
+const lineOptions = [
+  { kind: "color", name: "Line Color" },
+  { kind: "style", name: "Line Style" },
+] as const;
+type LineOption = (typeof lineOptions)[number];
+const lineOptionStates = computed(() =>
+  lineOptions.map((option) => ({
+    ...option,
+    enabled:
+      selectedItem.value?.attributes.some(
+        (attribute) =>
+          attribute.lineOptionKind === option.kind &&
+          attribute.lineOptionEnabled === true,
+      ) ?? false,
+  })),
+);
+
+/** 保留关闭的系统枚举草稿，重新开启时恢复其选项。 */
+function setLineOption(option: LineOption, enabled: boolean): void {
+  const label = selectedItem.value;
+  if (!label || !showLineOptions.value) return;
+  const existing = label.attributes.find(
+    (attribute) => attribute.lineOptionKind === option.kind,
+  );
+  if (existing) {
+    existing.lineOptionEnabled = enabled;
+    if (enabled) {
+      attributesExpanded.value = true;
+      expandedAttributeId.value = existing.id;
+    } else if (expandedAttributeId.value === existing.id) {
+      expandedAttributeId.value = null;
+    }
+    return;
+  }
+  if (!enabled) return;
+  const id = `line-option-${option.kind}`;
+  label.attributes.push({
+    ...createDefaultLabelAttribute(id),
+    displayName: option.name,
+    exportName: option.name,
+    type: "enum",
+    lineOptionKind: option.kind,
+    lineOptionEnabled: true,
+    children: [
+      {
+        id: `${id}-initial`,
+        displayName: "",
+        exportName: "",
+        value: "",
+        description: "",
+        isDefault: false,
+      },
+    ],
+  });
+  attributesExpanded.value = true;
+  expandedAttributeId.value = id;
+}
 
 /** 为全部自定义标签生成独立映射行，其他标签占用的模型输出保持置灰。 */
 const modelLabelRows = computed(() =>
@@ -373,10 +566,13 @@ function selectItem(kind: "label" | "global", id: string): void {
   selectedKind.value = kind;
   selectedId.value = id;
   lastSelectedIds[
-    isEmbodied.value && activeLabelTab.value === "object" ? "object" : kind
+    isDerived.value
+      ? "derived"
+      : isEmbodied.value && activeLabelTab.value === "object"
+        ? "object"
+        : kind
   ] = id;
-  const source =
-    kind === "label" ? draft.value.labels : draft.value.globalLabels;
+  const source = labelCollection(kind);
   expandedAttributeId.value =
     source.find((item) => item.id === id)?.attributes[0]?.id ?? null;
 }
@@ -384,14 +580,17 @@ function selectItem(kind: "label" | "global", id: string): void {
 /** 按业务作用域切换且保留各组选项；2D模型页签不自动启用匹配。 */
 function switchLabelGroup(tab: EditorTab): void {
   activeLabelTab.value = tab;
-  if (tab === "rules" || tab === "model") {
+  if (!showLabelSidebar.value) {
     newLabelKind.value = null;
     return;
   }
   const kind = tab === "global" ? "global" : "label";
   const source =
     kind === "label" ? visibleLabels.value : draft.value.globalLabels;
-  const previous = lastSelectedIds[tab === "object" ? "object" : kind];
+  const previous =
+    lastSelectedIds[
+      tab === "derived" ? "derived" : tab === "object" ? "object" : kind
+    ];
   const target = source.find((item) => item.id === previous) ?? source[0];
   if (target) selectItem(kind, target.id);
   else {
@@ -407,7 +606,7 @@ function openNewLabel(kind: "label" | "global"): void {
   newLabelKind.value = kind;
   newLabel.displayName = "";
   newLabel.color = "#662af5";
-  newLabel.tool = "rectangle";
+  newLabel.tool = isDerived.value ? "derived-center" : "rectangle";
 }
 
 function closeNewLabel(): void {
@@ -418,8 +617,7 @@ function closeNewLabel(): void {
 function confirmNewLabel(kind: "label" | "global"): void {
   const displayName = newLabel.displayName.trim();
   if (!displayName) return;
-  const source =
-    kind === "label" ? draft.value.labels : draft.value.globalLabels;
+  const source = labelCollection(kind);
   const id = `${kind}-${Date.now()}-${source.length + 1}`;
   source.push({
     id,
@@ -435,6 +633,9 @@ function confirmNewLabel(kind: "label" | "global"): void {
         }
       : {}),
     tool: kind === "label" && !isSegment.value ? newLabel.tool : undefined,
+    ...(isDerived.value
+      ? { derivation: { sourceLabelIds: [], singleSideDistance: 30 } }
+      : {}),
     attributes: [],
     keypointAttributes: [],
     constraintMode: "range",
@@ -445,7 +646,11 @@ function confirmNewLabel(kind: "label" | "global"): void {
       points: ["", ""],
     },
   });
-  if (kind === "label" && draft.value.modelMatchingEnabled) {
+  if (
+    kind === "label" &&
+    !isDerived.value &&
+    draft.value.modelMatchingEnabled
+  ) {
     draft.value.modelLabelMatches.push({ labelId: id, modelLabel: undefined });
   }
   selectItem(kind, id);
@@ -453,8 +658,7 @@ function confirmNewLabel(kind: "label" | "global"): void {
 }
 
 function copyItem(kind: "label" | "global", item: LabelEditorItem): void {
-  const source =
-    kind === "label" ? draft.value.labels : draft.value.globalLabels;
+  const source = labelCollection(kind);
   const baseId = `${item.id}-copy`;
   let id = baseId;
   let suffix = 2;
@@ -472,10 +676,14 @@ function copyItem(kind: "label" | "global", item: LabelEditorItem): void {
     }).labels[0],
     id,
   });
-  if (kind === "label" && draft.value.modelMatchingEnabled) {
+  if (
+    kind === "label" &&
+    !isDerived.value &&
+    draft.value.modelMatchingEnabled
+  ) {
     draft.value.modelLabelMatches.push({ labelId: id, modelLabel: undefined });
   }
-  if (kind === "label" && draft.value.labelRuleBindings) {
+  if (kind === "label" && !isDerived.value && draft.value.labelRuleBindings) {
     draft.value.labelRuleBindings = copyLabelRuleBinding(
       draft.value.labelRuleBindings,
       item.id,
@@ -487,12 +695,11 @@ function copyItem(kind: "label" | "global", item: LabelEditorItem): void {
 
 /** 执行标签删除并选中同组内的相邻项。 */
 function removeItem(kind: "label" | "global", id: string): void {
-  const source =
-    kind === "label" ? draft.value.labels : draft.value.globalLabels;
+  const source = labelCollection(kind);
   const index = source.findIndex((item) => item.id === id);
   if (index < 0) return;
   source.splice(index, 1);
-  if (kind === "label") {
+  if (kind === "label" && !isDerived.value) {
     deleteModelLabelMatch(id);
     if (draft.value.labelRuleBindings)
       draft.value.labelRuleBindings = draft.value.labelRuleBindings.filter(
@@ -501,7 +708,7 @@ function removeItem(kind: "label" | "global", id: string): void {
   }
   if (selectedKind.value === kind && selectedId.value === id) {
     // 具身分组清空后保留本组空态，不能选中别组的动作或对象。
-    if (isEmbodied.value) {
+    if (isEmbodied.value || isDerived.value) {
       const fallback = sidebarItems.value[0];
       if (fallback) selectItem(kind, fallback.id);
       else {
@@ -527,6 +734,7 @@ function removeItem(kind: "label" | "global", id: string): void {
 function deleteItem(kind: "label" | "global", id: string): void {
   const hasMatch =
     kind === "label" &&
+    !isDerived.value &&
     draft.value.modelLabelMatches.some(
       (match) => match.labelId === id && Boolean(match.modelLabel),
     );
@@ -618,11 +826,39 @@ function hasDuplicateModelLabelMatches(): boolean {
 /** 验证后保存完整编辑数据；失败保留草稿，不发出关闭或成功通知。 */
 async function save(): Promise<void> {
   if (loading.value || loadFailed.value || saving.value) return;
-  if (hasDuplicateModelLabelMatches()) {
+  if (isBevLaneLine.value) {
+    const invalid = draft.value.derivedLabels?.find((label) => {
+      const config = label.derivation;
+      return (
+        !config ||
+        !hasValidDerivationSources(label) ||
+        (label.tool === "derived-center" &&
+          (!Number.isFinite(config.singleSideDistance) ||
+            config.singleSideDistance < 0))
+      );
+    });
+    if (invalid) {
+      switchLabelGroup("derived");
+      selectItem("label", invalid.id);
+      derivationExpanded.value = true;
+      message.error(
+        t(
+          hasValidDerivationSources(invalid)
+            ? "labelManagement.editor.derivation.invalidDistance"
+            : "labelManagement.editor.derivation.invalidSources",
+        ),
+      );
+      return;
+    }
+  }
+  if (!isBevLaneLine.value && hasDuplicateModelLabelMatches()) {
     message.error(t("labelManagement.editor.modelMatching.duplicate"));
     return;
   }
-  if (hasDuplicateAttributeMatches(draft.value.modelLabelMatches)) {
+  if (
+    !isBevLaneLine.value &&
+    hasDuplicateAttributeMatches(draft.value.modelLabelMatches)
+  ) {
     message.error(t("labelManagement.editor.modelMatching.duplicateAttribute"));
     activeLabelTab.value = "model";
     return;
@@ -632,6 +868,7 @@ async function save(): Promise<void> {
     // 规则可能在编辑期间被删除，保存前复查当前列表；不清除用户原ID。
     const bindings = draft.value.labelRuleBindings ?? [];
     if (
+      !isBevLaneLine.value &&
       bindings.some((binding) => binding.enabled) &&
       !validEnabledBindings(bindings, await loadBindingRules())
     ) {
@@ -708,15 +945,10 @@ async function save(): Promise<void> {
     <div
       class="label-editor-workspace"
       :class="{
-        'label-editor-workspace--model': ['model', 'rules'].includes(
-          activeLabelTab,
-        ),
+        'label-editor-workspace--model': !showLabelSidebar,
       }"
     >
-      <aside
-        v-if="activeLabelTab !== 'model' && activeLabelTab !== 'rules'"
-        class="label-editor-sidebar"
-      >
+      <aside v-if="showLabelSidebar" class="label-editor-sidebar">
         <section
           data-editor-section="label-groups"
           class="label-editor-tree-section label-editor-sidebar-section"
@@ -1000,7 +1232,7 @@ async function save(): Promise<void> {
                 @click="basicExpanded = !basicExpanded"
               >
                 <template #icon
-                  ><UpOutlined v-if="basicExpanded" /><DownOutlined v-else
+                  ><DownOutlined v-if="basicExpanded" /><LeftOutlined v-else
                 /></template>
               </a-button>
             </div>
@@ -1008,6 +1240,10 @@ async function save(): Promise<void> {
               v-show="basicExpanded"
               id="label-editor-basic-content"
               class="label-editor-basic-grid label-editor-basic-grid--aligned"
+              :class="{
+                'label-editor-basic-grid--tool-options':
+                  showLineOptions || showRectangleKeypoints,
+              }"
             >
               <label>
                 <span><b>*</b> {{ editorCopy.name }}</span>
@@ -1038,9 +1274,114 @@ async function save(): Promise<void> {
                   v-model:value="selectedItem.color"
                 />
               </div>
+              <div v-if="showLineOptions" class="label-editor-line-options">
+                <label v-for="option in lineOptionStates" :key="option.kind">
+                  <span>{{
+                    t(`labelManagement.editor.dynamicLine.${option.kind}`)
+                  }}</span>
+                  <a-switch
+                    :checked="option.enabled"
+                    :aria-label="
+                      t(`labelManagement.editor.dynamicLine.${option.kind}`)
+                    "
+                    @update:checked="setLineOption(option, $event === true)"
+                  />
+                </label>
+              </div>
+              <label
+                v-else-if="showRectangleKeypoints"
+                class="label-editor-keypoints-field"
+              >
+                <span>{{
+                  t("labelManagement.editor.rectangleKeypoints")
+                }}</span>
+                <a-switch
+                  :checked="selectedItem.keypointsEnabled ?? false"
+                  :aria-label="t('labelManagement.editor.rectangleKeypoints')"
+                  @update:checked="
+                    selectedItem.keypointsEnabled = $event === true
+                  "
+                />
+              </label>
             </div>
           </section>
 
+          <section
+            v-if="isDerived && selectedItem.derivation"
+            class="label-editor-panel"
+            :class="{ 'label-editor-panel--collapsed': !derivationExpanded }"
+          >
+            <div
+              class="label-editor-section-heading label-editor-panel-heading"
+            >
+              <h2 class="font-md">
+                {{ t("labelManagement.editor.derivation.title") }}
+              </h2>
+              <a-button
+                type="text"
+                size="small"
+                :aria-expanded="derivationExpanded"
+                :aria-label="
+                  t(
+                    derivationExpanded
+                      ? 'labelManagement.editor.collapseSection'
+                      : 'labelManagement.editor.expandSection',
+                    { name: t('labelManagement.editor.derivation.title') },
+                  )
+                "
+                aria-controls="label-editor-derivation-content"
+                @click="derivationExpanded = !derivationExpanded"
+              >
+                <template #icon>
+                  <DownOutlined v-if="derivationExpanded" />
+                  <LeftOutlined v-else />
+                </template>
+              </a-button>
+            </div>
+            <div
+              v-show="derivationExpanded"
+              id="label-editor-derivation-content"
+              class="label-editor-basic-grid label-editor-basic-grid--aligned"
+            >
+              <label>
+                <span
+                  ><b>*</b>
+                  {{ t("labelManagement.editor.derivation.sources") }}</span
+                >
+                <a-select
+                  mode="multiple"
+                  :value="selectedItem.derivation.sourceLabelIds"
+                  :options="derivationSourceOptions"
+                  :placeholder="
+                    t('labelManagement.editor.derivation.sourcePlaceholder')
+                  "
+                  :aria-label="t('labelManagement.editor.derivation.sources')"
+                  @update:value="setDerivationSources"
+                />
+              </label>
+              <label v-if="selectedItem.tool === 'derived-center'">
+                <span>{{
+                  t("labelManagement.editor.derivation.distance")
+                }}</span>
+                <span class="label-editor-distance">
+                  <a-input-number
+                    v-model:value="selectedItem.derivation.singleSideDistance"
+                    :min="0"
+                    :controls="false"
+                    :aria-label="
+                      t('labelManagement.editor.derivation.distance')
+                    "
+                    aria-describedby="label-editor-distance-unit"
+                  />
+                  <span
+                    id="label-editor-distance-unit"
+                    class="label-editor-distance-unit"
+                    >cm</span
+                  >
+                </span>
+              </label>
+            </div>
+          </section>
           <section
             class="label-editor-panel"
             :class="{ 'label-editor-panel--collapsed': !attributesExpanded }"
@@ -1067,7 +1408,8 @@ async function save(): Promise<void> {
                 @click="attributesExpanded = !attributesExpanded"
               >
                 <template #icon
-                  ><UpOutlined v-if="attributesExpanded" /><DownOutlined v-else
+                  ><DownOutlined v-if="attributesExpanded" /><LeftOutlined
+                    v-else
                 /></template>
               </a-button>
             </div>
@@ -1079,6 +1421,9 @@ async function save(): Promise<void> {
                 :key="selectedItem.id"
                 v-model="selectedItem.attributes"
                 v-model:expanded-id="expandedAttributeId"
+                collapsed-arrow="left"
+                :show-sub-line="isBevLaneLine && selectedItem.tool === 'line'"
+                :show-line-options="showLineOptions"
                 @remove="handleRemoveAttribute"
               />
             </div>
@@ -1109,7 +1454,7 @@ async function save(): Promise<void> {
                 @click="skeletonExpanded = !skeletonExpanded"
               >
                 <template #icon
-                  ><UpOutlined v-if="skeletonExpanded" /><DownOutlined v-else
+                  ><DownOutlined v-if="skeletonExpanded" /><LeftOutlined v-else
                 /></template>
               </a-button>
             </div>
@@ -1508,6 +1853,31 @@ async function save(): Promise<void> {
     minmax(min(100%, var(--editor-field-width)), var(--editor-field-width))
   );
 }
+.label-editor-basic-grid--tool-options {
+  display: flex;
+  flex-wrap: wrap;
+}
+.label-editor-basic-grid--tool-options
+  > label:not(.label-editor-keypoints-field) {
+  flex: 1 1 180px;
+  max-width: var(--editor-field-width);
+}
+.label-editor-basic-grid--tool-options > .label-editor-color-field {
+  flex: 0 1 var(--editor-field-width);
+}
+.label-editor-line-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 24px;
+}
+.label-editor-line-options > label {
+  white-space: nowrap;
+}
+.label-editor-line-options > label :deep(.ant-switch),
+.label-editor-keypoints-field :deep(.ant-switch) {
+  align-self: flex-start;
+  margin-block: 5px;
+}
 .label-editor-basic-grid label,
 .label-editor-color-field {
   display: flex;
@@ -1521,6 +1891,24 @@ async function save(): Promise<void> {
 }
 .label-editor-basic-grid :deep(.ant-select) {
   width: 100%;
+}
+.label-editor-distance {
+  position: relative;
+}
+.label-editor-distance :deep(.ant-input-number) {
+  width: 100%;
+}
+.label-editor-distance :deep(.ant-input-number-input) {
+  padding-inline-end: 36px;
+}
+.label-editor-distance-unit {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--dm-text-3);
+  font-weight: 400;
+  pointer-events: none;
 }
 .label-editor-model-matching-detail {
   display: grid;

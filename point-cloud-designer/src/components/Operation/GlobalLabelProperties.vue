@@ -16,8 +16,8 @@
         ></AnnotationPanelHeader>
         <div class="adp-form">
             <label class="adp-field"
-                ><span>{{ propertyText('property-label') }}</span
-                ><a-select :value="$$('global-tag')" disabled
+                ><span>{{ propertyText('property-label') }}<span class="adp-required" aria-hidden="true"> *</span></span
+                ><a-select :value="$$('global-tag')" aria-required="true" disabled
             /></label>
             <label class="adp-field"
                 ><span>{{ propertyText('property-object-name') }}</span

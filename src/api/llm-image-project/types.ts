@@ -1,3 +1,9 @@
+import type {
+  ProjectImageDesigner,
+  ProjectReviewMode,
+  ProjectWorkbenchBindings,
+} from "./workbench-binding";
+
 /** JSON只作为数据存取和审核，不允许执行其中的脚本或表达式。 */
 export type JsonValue =
   | null
@@ -30,10 +36,18 @@ export interface LlmInputSample {
 }
 /** 模型输入像素与原图对应；原图与模型输入一致时默认使用完整尺寸。 */
 export interface LlmImageConfig {
+  /** 已发布工作流的身份和工作台路由，在项目创建时冻结。 */
+  workflow?: {
+    id: string;
+    name: string;
+    version: number;
+    designer: ProjectImageDesigner;
+    workbenches?: ProjectWorkbenchBindings;
+  };
   /** 创建时冻结管理员模型与解析协议版本，历史项目可缺省。 */
   systemConfigVersion?: number;
   /** 模板引用和提交时名称；历史项目只有正文。 */
-  promptTemplate?: { id: string; name: string };
+  promptTemplate?: { id: string; name: string; merchantId?: number | null };
   prompt: string;
   modelId: string;
   modelName: string;
@@ -123,6 +137,8 @@ export interface LlmWorkbenchContext {
   project: LlmImageProject;
   task: LlmImageTask;
   sample: LlmTaskSample;
+  designer: ProjectImageDesigner;
+  mode: ProjectReviewMode | "rework";
   reviewLevel?: number;
   canEdit: boolean;
   reviewed: boolean;

@@ -22,6 +22,7 @@ const props = defineProps<{
   sampleName: string;
   isLightTheme: boolean;
   medical?: boolean;
+  laneLine?: boolean;
   isSubmitted?: boolean;
   reviewDecision?: "pass" | "reject";
 }>();
@@ -151,6 +152,7 @@ const statusLabel = computed(() =>
       <AnnotationWorkbenchTools
         :light="isLightTheme"
         :medical="medical"
+        :lane-line="laneLine"
         @help-open-change="emit('helpOpenChange', $event)"
       />
     </div>

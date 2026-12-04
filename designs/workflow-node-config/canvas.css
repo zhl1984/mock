@@ -1,0 +1,407 @@
+:root,
+:host {
+  color-scheme: dark;
+  --base: #171a20;
+  --panel: #20242b;
+  --line: #373d48;
+  --text: #edf0f5;
+  --muted: #a6b0c0;
+  --accent: #83b9ff;
+  --warning: #f1b066;
+  font:
+    13px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+:host {
+  background: var(--base);
+  color: var(--text);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+:host .mast {
+  display: none;
+}
+:host #resources-status {
+  margin-inline-start: auto;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  /* Base shared canvas text on its own font, including inside the host app. */
+  font-size: 1.38em;
+  font-weight: 650;
+}
+h2 {
+  font-size: 1.15em;
+}
+button,
+select,
+input,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+button,
+select,
+input,
+textarea {
+  background: #272c35;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+select {
+  appearance: none;
+  padding-inline-end: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23a6b0c0' stroke-width='1.4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px 8px;
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button:hover {
+  background: #313947;
+  border-color: #66748b;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.mast,
+.toolbar,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--panel);
+}
+.mast {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.heading span,
+.prototype,
+.toolbar label,
+.hint,
+.field-type {
+  color: var(--muted);
+}
+.prototype {
+  text-align: right;
+}
+.toolbar {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+#preset {
+  max-width: 100%;
+}
+main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+aside {
+  flex: 0 0 166px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: #1d2128;
+  padding: 10px;
+}
+aside details {
+  margin-bottom: 9px;
+}
+aside summary {
+  color: var(--muted);
+  padding: 3px 4px;
+}
+aside button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 4px 0;
+  background: #252a33;
+}
+.workspace {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#viewport {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+}
+#board {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+  background: radial-gradient(#464e60 1px, transparent 1px) 0 0 / 20px 20px;
+}
+#edges,
+#cards {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.wire {
+  fill: none;
+  stroke: #679edb;
+  stroke-width: 2;
+}
+.wire.invalid {
+  stroke: var(--warning);
+  stroke-dasharray: 5 5;
+}
+.wire-target {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 15;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.wire-target:hover + .wire,
+.wire-target:focus + .wire {
+  stroke-width: 4;
+}
+.card {
+  position: absolute;
+  width: 258px;
+  border-radius: 7px;
+  background: #242932;
+  border: 1px solid #495366;
+  box-shadow: 0 4px 12px #07090c57;
+  pointer-events: auto;
+}
+.card header {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 6px 6px 0 0;
+  border-bottom: 1px solid #ffffff18;
+  background: var(--head);
+  cursor: grab;
+  touch-action: none;
+}
+.card header strong {
+  overflow-wrap: anywhere;
+}
+.card header button {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  background: transparent;
+  border-color: transparent;
+}
+.card header button:hover {
+  background: #ffffff19;
+}
+.node-body {
+  padding: 8px 10px;
+}
+.node-body details + details {
+  border-top: 1px solid var(--line);
+  margin-top: 7px;
+  padding-top: 6px;
+}
+.node-body summary {
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+.parameter {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 7px;
+  color: var(--muted);
+}
+.parameter select,
+.parameter input,
+.parameter textarea {
+  width: 100%;
+  min-width: 0;
+}
+.parameter textarea {
+  resize: vertical;
+}
+.choices {
+  display: grid;
+  gap: 3px;
+}
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.choices input {
+  width: auto;
+}
+.port {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 3px 0 6px;
+}
+.port-title {
+  font-weight: 550;
+}
+.field-type {
+  margin-inline-start: 5px;
+  font-size: 0.85em;
+}
+.edge-summary {
+  overflow-wrap: anywhere;
+  font-size: 0.92em;
+  color: var(--accent);
+}
+.socket {
+  position: absolute;
+  top: 7px;
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border-radius: 50%;
+  background: #334962;
+  border: 1px solid #93bdf3;
+  z-index: 1;
+}
+.input .socket {
+  left: -17px;
+}
+.output .socket {
+  right: -17px;
+}
+.socket.pending,
+.socket.available {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px #83b9ff35;
+}
+.socket.conflict {
+  border-color: var(--warning);
+  background: #745332;
+}
+.warning {
+  color: var(--warning);
+}
+.accent {
+  background: #2d5480;
+}
+.sample-record {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.sample-record span {
+  color: var(--muted);
+}
+.sample-record code {
+  color: var(--accent);
+}
+footer {
+  min-height: 43px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+#status {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+dialog {
+  width: min(430px, calc(100% - 24px));
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+dialog::backdrop {
+  background: #0008;
+}
+dialog p {
+  margin: 8px 0 16px;
+  overflow-wrap: anywhere;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#interface-picker {
+  width: min(540px, calc(100% - 24px));
+}
+#interface-query {
+  width: 100%;
+}
+#interface-results {
+  display: grid;
+  gap: 8px;
+  max-height: 48vh;
+  overflow: auto;
+  margin: 12px 0;
+}
+#interface-results button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.api-signature {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  main {
+    flex-direction: column;
+  }
+  aside {
+    flex: 0 0 auto;
+    max-height: 116px;
+    display: flex;
+    gap: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  aside details {
+    min-width: 104px;
+  }
+}

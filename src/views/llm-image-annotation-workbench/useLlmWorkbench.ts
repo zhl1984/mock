@@ -47,6 +47,18 @@ export function useLlmWorkbench() {
       context.value && requiredSamples.value.includes(context.value.sample.id),
     ),
   );
+  // 仅审核仍能对当前层级的已生成样本给出结论。
+  const canReviewSample = computed(() => {
+    const state = context.value;
+    return Boolean(
+      state?.reviewLevel !== undefined &&
+        state.task.status === "review" &&
+        state.reviewLevel === state.task.reviewLevel &&
+        state.sample.status === "generated" &&
+        state.sample.result &&
+        sampleRequired.value,
+    );
+  });
   const mapped = computed(() => {
     const value = context.value;
     // 失败及等待样本保持真实空结果，不合成可提交的预测。
@@ -211,6 +223,7 @@ export function useLlmWorkbench() {
     canvasVersion,
     requiredSamples,
     sampleRequired,
+    canReviewSample,
     initialize,
     loadSample,
     setCurrent,

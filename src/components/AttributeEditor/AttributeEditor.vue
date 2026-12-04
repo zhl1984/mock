@@ -5,8 +5,10 @@ import {
   PlusOutlined,
   DeleteOutlined,
   RightOutlined,
+  LeftOutlined,
 } from "@ant-design/icons-vue";
 import AttributeValueConfig from "./AttributeValueConfig.vue";
+import EnumColorValue from "./EnumColorValue.vue";
 import type {
   LabelEditorAttribute,
   LabelEditorAttributeOption,
@@ -18,6 +20,9 @@ const props = withDefaults(
     expandedId?: string | null;
     readonly?: boolean;
     extraConstraints?: boolean;
+    showSubLine?: boolean;
+    showLineOptions?: boolean;
+    collapsedArrow?: "left" | "right";
   }>(),
   { expandedId: null, readonly: false, extraConstraints: false },
 );
@@ -52,9 +57,20 @@ const expandedAttributeId = computed({
   get: () => props.expandedId,
   set: (id) => emit("update:expandedId", id),
 });
-const hasEnumAttributes = computed(() =>
-  attributes.value.some((attribute) => attribute.type === "enum"),
+const visibleAttributes = computed(() =>
+  attributes.value.filter(
+    (attribute) =>
+      !attribute.lineOptionKind ||
+      (props.showLineOptions && attribute.lineOptionEnabled),
+  ),
 );
+const hasEnumAttributes = computed(() =>
+  visibleAttributes.value.some((attribute) => attribute.type === "enum"),
+);
+const lineStyleOptions = computed(() => [
+  { value: "solid", label: t("labelManagement.editor.dynamicLine.solid") },
+  { value: "dashed", label: t("labelManagement.editor.dynamicLine.dashed") },
+]);
 const attributeListClass = computed(() => ({
   "label-editor-attribute-list--enum": hasEnumAttributes.value,
 }));
@@ -132,7 +148,7 @@ function handleAttributeTypeChange(
   attribute: LabelEditorAttribute,
   value: unknown,
 ): void {
-  if (props.readonly) return;
+  if (props.readonly || attribute.lineOptionKind) return;
   if (!isLabelAttributeType(value) || attribute.type === value) return;
   attribute.type = value;
   attribute.defaultValue = undefined;
@@ -223,11 +239,24 @@ function syncAttributeExportName(attribute: LabelEditorAttribute): void {
 function syncOptionExportName(option: LabelEditorAttributeOption): void {
   option.exportName = option.value.trim();
 }
+
+/** Use the selected value for both the enum value and its export name. */
+function updateOptionValue(
+  option: LabelEditorAttributeOption,
+  value: unknown,
+): void {
+  if (typeof value !== "string") return;
+  option.value = value;
+  syncOptionExportName(option);
+}
 </script>
 <template>
   <div
     class="attribute-editor label-editor-attribute-list"
-    :class="attributeListClass"
+    :class="[
+      attributeListClass,
+      { 'label-editor-attribute-list--sub-line': showSubLine },
+    ]"
   >
     <div
       class="label-editor-attribute-columns font-base font-bold"
@@ -239,10 +268,13 @@ function syncOptionExportName(option: LabelEditorAttributeOption): void {
       <span v-if="hasEnumAttributes">{{
         $t("labelManagement.property.fields.multiple")
       }}</span>
+      <span v-if="showSubLine">{{
+        $t("labelManagement.property.fields.subLine")
+      }}</span>
       <span>操作</span>
     </div>
     <div
-      v-for="attribute in attributes"
+      v-for="attribute in visibleAttributes"
       :key="attribute.id"
       class="label-editor-attribute-item"
     >
@@ -260,7 +292,7 @@ function syncOptionExportName(option: LabelEditorAttributeOption): void {
           @input="syncAttributeExportName(attribute)"
         />
         <a-select
-          :disabled="readonly"
+          :disabled="readonly || !!attribute.lineOptionKind"
           :value="attribute.type"
           class="label-editor-attribute-type"
           :aria-label="t('genericRules.type')"
@@ -307,12 +339,27 @@ function syncOptionExportName(option: LabelEditorAttributeOption): void {
             }}</span>
           </div>
         </div>
+        <div v-if="showSubLine" class="items-center gap-6">
+          <a-switch
+            :checked="attribute.subLine ?? false"
+            :disabled="readonly"
+            :aria-label="$t('labelManagement.property.fields.subLine')"
+            @update:checked="attribute.subLine = $event === true"
+          />
+          <span>{{
+            $t(
+              attribute.subLine
+                ? "labelManagement.property.boolean.yes"
+                : "labelManagement.property.boolean.no",
+            )
+          }}</span>
+        </div>
         <div class="label-editor-attribute-actions">
           <a-tooltip
             :title="$t('labelManagement.editor.attributeActions.delete')"
           >
             <a-button
-              :disabled="readonly"
+              :disabled="readonly || !!attribute.lineOptionKind"
               type="text"
               danger
               :aria-label="$t('labelManagement.editor.attributeActions.delete')"
@@ -329,7 +376,14 @@ function syncOptionExportName(option: LabelEditorAttributeOption): void {
               :aria-expanded="expandedAttributeId === attribute.id"
               @click="toggleAttribute(attribute.id)"
             >
+              <LeftOutlined
+                v-if="collapsedArrow === 'left'"
+                :class="{
+                  'is-expanded-left': expandedAttributeId === attribute.id,
+                }"
+              />
               <RightOutlined
+                v-else
                 :class="{
                   'is-expanded': expandedAttributeId === attribute.id,
                 }"
@@ -382,7 +436,23 @@ function syncOptionExportName(option: LabelEditorAttributeOption): void {
               :aria-label="t('genericRules.optionName')"
               :placeholder="t('genericRules.optionName')"
             />
+            <EnumColorValue
+              v-if="attribute.lineOptionKind === 'color'"
+              :value="option.value"
+              :disabled="readonly"
+              @update:value="updateOptionValue(option, $event)"
+            />
+            <a-select
+              v-else-if="attribute.lineOptionKind === 'style'"
+              :value="option.value || undefined"
+              :disabled="readonly"
+              :aria-label="t('genericRules.optionValue')"
+              :placeholder="t('genericRules.optionValue')"
+              :options="lineStyleOptions"
+              @update:value="updateOptionValue(option, $event)"
+            />
             <a-input
+              v-else
               v-model:value="option.value"
               :disabled="readonly"
               :aria-label="t('genericRules.optionValue')"
@@ -467,8 +537,9 @@ function syncOptionExportName(option: LabelEditorAttributeOption): void {
 <style scoped>
 .label-editor-attribute-list {
   --editor-field-width: 286px;
+  --attribute-optional-columns: 112px;
   --attribute-grid-columns: minmax(120px, 400px) minmax(130px, 200px) 100px
-    112px;
+    var(--attribute-optional-columns);
   display: flex;
   flex-direction: column;
   margin-bottom: 12px;
@@ -479,8 +550,13 @@ function syncOptionExportName(option: LabelEditorAttributeOption): void {
   background: var(--dm-bg-container);
 }
 .label-editor-attribute-list--enum {
-  --attribute-grid-columns: minmax(120px, 400px) minmax(130px, 200px) 100px
-    100px 112px;
+  --attribute-optional-columns: 100px 112px;
+}
+.label-editor-attribute-list--sub-line {
+  --attribute-optional-columns: 88px 112px;
+}
+.label-editor-attribute-list--enum.label-editor-attribute-list--sub-line {
+  --attribute-optional-columns: 100px 88px 112px;
 }
 .label-editor-attribute-item {
   overflow-x: auto;
@@ -583,6 +659,9 @@ function syncOptionExportName(option: LabelEditorAttributeOption): void {
 }
 .label-editor-attribute-toggle :deep(.anticon.is-expanded) {
   transform: rotate(90deg);
+}
+.label-editor-attribute-toggle :deep(.anticon.is-expanded-left) {
+  transform: rotate(-90deg);
 }
 .label-editor-attribute-toggle :deep(.anticon) {
   transition: transform 0.18s ease;

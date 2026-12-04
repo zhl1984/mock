@@ -27,13 +27,36 @@ import { useAnnotationPaste } from "../useAnnotationPaste";
 import { useMaskEditing } from "../useMaskEditing";
 import { maskBounds } from "../mask";
 import { useAnnotationTransform } from "../useAnnotationTransform";
+import {
+  createCenterLine,
+  createGuideLine,
+  createSingleCenterLine,
+  hasDerivedGeometry,
+  isCenterLine,
+  pointBounds,
+  projectLineCut,
+  resizeCenterLine,
+  sliceLineRange,
+} from "../centerLine";
+import { guideLinePath, sampleGuideLine } from "../guideLine";
+import {
+  isSubLineSplit,
+  removeSubLineVertex,
+  reverseSubLines,
+  toggleSubLineSplit,
+} from "../annotationSubLines";
 import { annotationCenter } from "../sequence";
 import { cuboidFaces, cuboidVertices, rectangleCorners } from "../cuboid";
+import {
+  rotatedRectangleCorners,
+  rotateRectanglePoint,
+} from "../rectangleGeometry";
 import type { AnnotationDisplaySettings } from "../displaySettings";
 import { formatLabelDisplay, getLabelDisplayItems } from "../labelDisplay";
 import { IMAGE_ANNOTATION_LABELS } from "../labelColors";
 import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 import type {
+  AnnotationLineRange,
   AnnotationMotionPath,
   AnnotationToolLabels,
   ImageAnnotationGeometry,
@@ -45,52 +68,57 @@ import type {
 } from "../types";
 
 type Rect = { x: number; y: number; width: number; height: number };
-const props = defineProps<{
-  tool: ImageAnnotationTool | null;
-  lineToolName?: string;
-  results: ImageAnnotationResult[];
-  selectedResultId?: string;
-  showLabels?: boolean;
-  /** 轮廓模式下用图形描边命中对象，并隐藏画布标签。 */
-  outlineSelection?: boolean;
-  /** 各工作台按需启用共用的画布视图操作。 */
-  showViewControls?: boolean;
-  showTrackId?: boolean;
-  showMeasurement?: boolean;
-  resultPanelOpen?: boolean;
-  frame?: number;
-  sceneOffset?: number;
-  imageUrl?: string;
-  imageName?: string;
-  imageWidth?: number;
-  imageHeight?: number;
-  loading?: boolean;
-  loadFailed?: boolean;
-  ghostResults?: ImageAnnotationResult[];
-  nextGhostResults?: ImageAnnotationResult[];
-  motionPaths?: AnnotationMotionPath[];
-  readonly?: boolean;
-  light?: boolean;
-  toolsElement?: HTMLElement;
-  /** 医疗复用百分比画布，但只开放医疗标签及滚轮切层。 */
-  labels?: string[];
-  toolLabels?: AnnotationToolLabels;
-  wheelNavigation?: boolean;
-  /** 将滚轮缩放的锚点设为指针所在位置。 */
-  wheelZoomAtPointer?: boolean;
-  /** 医疗选择工具使用右键纵向拖动缩放，默认2D仍为右键平移。 */
-  medicalNavigation?: boolean;
-  /** 由画布上的自定义工具接管指针，滚轮和视图按钮仍由画布处理。 */
-  externalPointerInteraction?: boolean;
-  /** 2D显示偏好；未传入时保留医疗共享画布现有外观。 */
-  displaySettings?: AnnotationDisplaySettings;
-}>();
+const props = withDefaults(
+  defineProps<{
+    tool: ImageAnnotationTool | null;
+    lineToolName?: string;
+    results: ImageAnnotationResult[];
+    selectedResultId?: string;
+    showLabels?: boolean;
+    /** 轮廓模式下用图形描边命中对象，并隐藏画布标签。 */
+    outlineSelection?: boolean;
+    /** 各工作台按需启用共用的画布视图操作。 */
+    showViewControls?: boolean;
+    scenePhotosOpen?: boolean;
+    showTrackId?: boolean;
+    showMeasurement?: boolean;
+    resultPanelOpen?: boolean;
+    frame?: number;
+    sceneOffset?: number;
+    imageUrl?: string;
+    imageName?: string;
+    imageWidth?: number;
+    imageHeight?: number;
+    loading?: boolean;
+    loadFailed?: boolean;
+    ghostResults?: ImageAnnotationResult[];
+    nextGhostResults?: ImageAnnotationResult[];
+    motionPaths?: AnnotationMotionPath[];
+    readonly?: boolean;
+    light?: boolean;
+    toolsElement?: HTMLElement;
+    /** 医疗复用百分比画布，但只开放医疗标签及滚轮切层。 */
+    labels?: string[];
+    toolLabels?: AnnotationToolLabels;
+    wheelNavigation?: boolean;
+    /** 将滚轮缩放的锚点设为指针所在位置。 */
+    wheelZoomAtPointer?: boolean;
+    /** 医疗选择工具使用右键纵向拖动缩放，默认2D仍为右键平移。 */
+    medicalNavigation?: boolean;
+    /** 由画布上的自定义工具接管指针，滚轮和视图按钮仍由画布处理。 */
+    externalPointerInteraction?: boolean;
+    /** 2D显示偏好；未传入时保留医疗共享画布现有外观。 */
+    displaySettings?: AnnotationDisplaySettings;
+  }>(),
+  { scenePhotosOpen: undefined },
+);
 const emit = defineEmits<{
   create: [result: Omit<ImageAnnotationResult, "id" | "order">];
   select: [resultId: string];
   toolDrop: [tool: ImageAnnotationTool];
   retry: [];
   transform: [resultId: string, geometry: ImageAnnotationGeometry];
+  centerLineRangeChange: [resultId: string, ranges: AnnotationLineRange[]];
   maskDelete: [resultId: string];
   maskError: [];
   paste: [result: ImageAnnotationResult];
@@ -98,6 +126,7 @@ const emit = defineEmits<{
   showLabelsChange: [value: boolean];
   onlySelectedChange: [value: boolean];
   showAnnotationsChange: [value: boolean];
+  toggleScenePhotos: [];
 }>();
 const { t } = useI18n();
 const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
@@ -108,6 +137,7 @@ const frameSceneStyle = computed(() => ({
 const imageViewportStyle = computed(() => ({
   transform: imageTransform.value,
   "--ac-viewport-zoom": zoom.value,
+  "--ac-outline-hit-width": `${pathHitWidth.value / zoom.value}px`,
   "--ac-image-aspect-ratio":
     (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440),
   // 轮廓用屏幕像素；不修改几何尺寸，缩放后仍可精确选择与编辑。
@@ -119,6 +149,9 @@ const imageViewportStyle = computed(() => ({
     ? `${props.displaySettings.opacity * 100}%`
     : undefined,
 }));
+const pathHitWidth = computed(() =>
+  Math.max(8, props.displaySettings?.borderWidth ?? 0),
+);
 // CSS滤镜仅挂在底图上，不让标签文字、框线和白色辅助线发生色彩变化。
 const imageAppearanceStyle = computed(() => ({
   filter: props.displaySettings
@@ -130,6 +163,26 @@ const imageAppearanceStyle = computed(() => ({
       : ("auto" as const),
 }));
 const imageViewport = ref<HTMLElement>();
+const arrowViewportSize = ref({ width: 0, height: 0 });
+watch(
+  () => (props.outlineSelection ? imageViewport.value : undefined),
+  (viewport, _, onCleanup) => {
+    if (!viewport) return;
+    const update = () => {
+      const { width, height } = viewport.getBoundingClientRect();
+      arrowViewportSize.value = {
+        width: width / zoom.value,
+        height: height / zoom.value,
+      };
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(viewport);
+    onCleanup(() => observer.disconnect());
+  },
+  { flush: "post" },
+);
 const canvasRoot = ref<HTMLElement>();
 const measurementPosition = ref<ImageAnnotationPoint>();
 const maskCursorPosition = ref<ImageAnnotationPoint>();
@@ -183,22 +236,105 @@ watch(
 );
 const toolPanelOpen = ref(false);
 const skeletonLabels = useSkeletonToolLabels();
+// 与其他绘制工具独立保存派生对象的配置，关闭面板后可继续调整。
+const derivedLabel = ref(
+  props.toolLabels?.["derived-object"]?.[0]?.label ?? "",
+);
+const centerLineDrawing = ref<"bilateral" | "unilateral">("bilateral");
+const centerLineTruncation = ref<"full" | "truncated">("full");
+const firstBoundaryId = ref<string>();
+const firstRange = ref<AnnotationLineRange>();
+const pendingCut = ref<{
+  id: string;
+  position: number;
+  point: ImageAnnotationPoint;
+  color: string;
+}>();
+const centerLineFailed = ref(false);
+const derivedMode = computed(() => {
+  if (
+    !props.outlineSelection ||
+    props.tool !== "derived-object" ||
+    props.readonly ||
+    props.loading ||
+    props.loadFailed ||
+    props.externalPointerInteraction
+  )
+    return undefined;
+  if (derivedLabel.value === t("laneLineProject.guideLine")) return "guide";
+  if (derivedLabel.value === t("laneLineProject.centerLine"))
+    return centerLineDrawing.value === "unilateral" ? "single" : "center";
+  return undefined;
+});
+const choosingCuts = computed(() =>
+  Boolean(
+    derivedMode.value &&
+      derivedMode.value !== "guide" &&
+      centerLineTruncation.value === "truncated",
+  ),
+);
+const cutStep = computed(
+  () => (firstRange.value ? 2 : 0) + (pendingCut.value ? 1 : 0) + 1,
+);
+const centerLinePrompt = computed(() =>
+  choosingCuts.value
+    ? t("laneLineProject.selectBoundaryCut", {
+        line: firstRange.value ? 2 : 1,
+        point: pendingCut.value ? 2 : 1,
+        step: cutStep.value,
+        total: derivedMode.value === "single" ? 2 : 4,
+      })
+    : derivedMode.value === "guide"
+      ? t(
+          centerLineFailed.value
+            ? "laneLineProject.guideLineFailed"
+            : firstBoundaryId.value
+              ? "laneLineProject.selectGuideEnd"
+              : "laneLineProject.selectGuideStart",
+        )
+      : t(
+          centerLineFailed.value
+            ? "laneLineProject.centerLineFailed"
+            : derivedMode.value === "single"
+              ? "laneLineProject.selectSingleBoundary"
+              : firstBoundaryId.value
+                ? "laneLineProject.selectSecondBoundary"
+                : "laneLineProject.selectFirstBoundary",
+        ),
+);
+watch([derivedMode, choosingCuts], clearCenterLineSelection);
 const panelLabel = computed(() =>
-  props.tool === "skeleton-point"
-    ? skeletonLabels.selected.value
-    : activeLabel.value,
+  props.tool === "derived-object"
+    ? derivedLabel.value
+    : props.tool === "skeleton-point"
+      ? skeletonLabels.selected.value
+      : activeLabel.value,
 );
-const panelTool = computed(() =>
-  props.tool === "rectangle" ||
-  props.tool === "polygon" ||
-  props.tool === "line" ||
-  props.tool === "cuboid" ||
-  props.tool === "mask" ||
-  props.tool === "point" ||
-  props.tool === "skeleton-point"
-    ? props.tool
-    : null,
+const isLineTool = computed(
+  () => props.tool === "line" || props.tool === "straight-line",
 );
+const panelTool = computed(() => {
+  const tool = props.tool === "straight-line" ? "line" : props.tool;
+  return tool === "rectangle" ||
+    tool === "polygon" ||
+    tool === "line" ||
+    tool === "derived-object" ||
+    tool === "cuboid" ||
+    tool === "mask" ||
+    tool === "point" ||
+    tool === "skeleton-point"
+    ? tool
+    : null;
+});
+const panelTitle = computed(() => {
+  if (props.tool === "derived-object")
+    return t("laneLineProject.createDerivedObject");
+  if (props.tool === "straight-line")
+    return t("laneLineProject.createStraightLine");
+  if (props.tool === "line" && props.lineToolName)
+    return t("laneLineProject.createPolyline");
+  return undefined;
+});
 /** 重新点击已选绘制工具时仅打开配置，不取消当前工具。 */
 function openToolPanel(): void {
   toolPanelOpen.value = Boolean(panelTool.value && !props.readonly);
@@ -244,12 +380,12 @@ const {
 } = useAnnotationTransform(props, imageViewport, handleTransformCommit);
 // 立体框复用多点图元控制点，保持相同的尺寸、颜色及拖拽行为。
 const selectedVertexResult = computed(() =>
-  props.displaySettings?.showAnnotations === false
+  props.displaySettings?.showAnnotations === false || derivedMode.value
     ? undefined
     : (selectedPolygon.value ?? selectedCuboid.value),
 );
 const selectedBox = computed(() =>
-  props.displaySettings?.showAnnotations === false
+  props.displaySettings?.showAnnotations === false || derivedMode.value
     ? undefined
     : (selectedRectangle.value ?? selectedSkeleton.value),
 );
@@ -263,14 +399,79 @@ const selectedBoxStyle = computed(() => {
     top: `${box.y}%`,
     width: `${box.width}%`,
     height: `${box.height}%`,
+    transform: result.rotation ? `rotate(${result.rotation}deg)` : undefined,
     "--ac-handle-size": `${8 / zoom.value}px`,
     "--ac-skeleton-stroke": `${props.displaySettings?.borderWidth ?? 1}px`,
     "--ac-handle-stroke": `${1 / zoom.value}px`,
     "--ac-skeleton-color": getImageAnnotationLabelColor(result),
   };
 });
+const laneRectangleTool = computed(
+  () => props.outlineSelection && props.tool === "rectangle",
+);
+const rectangleDraft = ref<Rect>();
+const rectangleKeypoints = ref<ImageAnnotationPoint[]>([]);
 const drawingStart = ref<ImageAnnotationPoint>();
 const draft = ref<Rect>();
+const laneRectanglePreview = computed(() =>
+  annotationsVisible.value && laneRectangleTool.value
+    ? (rectangleDraft.value ?? draft.value)
+    : undefined,
+);
+const drawingPrompt = computed(() => {
+  if (derivedMode.value) return centerLinePrompt.value;
+  if (
+    !laneRectangleTool.value ||
+    props.readonly ||
+    props.loading ||
+    props.loadFailed
+  )
+    return "";
+  return t(
+    rectangleDraft.value
+      ? "laneLineProject.addRectangleKeypoints"
+      : "laneLineProject.drawRectangle",
+  );
+});
+// 轮廓、边线热区和缩放点使用相同的图像坐标。
+const laneRectangleSelection = computed(() => {
+  const box = selectedBox.value;
+  if (
+    !props.outlineSelection ||
+    !box ||
+    box.shape === "skeleton" ||
+    !isResultDisplayed(box.id)
+  )
+    return;
+  const corners = rotatedRectangleCorners(box, viewportAspect());
+  const edges = (["n", "e", "s", "w"] as const).map((mode, index) => ({
+    mode,
+    start: corners[index]!,
+    end: corners[(index + 1) % 4]!,
+  }));
+  const handles: Array<
+    ImageAnnotationPoint & {
+      mode: (typeof resizeHandles)[number]["mode"] | "rotate";
+    }
+  > = (["nw", "ne", "se", "sw"] as const).map((mode, index) => ({
+    mode,
+    ...corners[index]!,
+  }));
+  for (const { mode, start, end } of edges) {
+    handles.push({ mode, x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 });
+  }
+  const { height } = arrowViewportSize.value;
+  if (height)
+    handles.push({
+      mode: "rotate",
+      ...rotateRectanglePoint(
+        box,
+        { x: box.x + box.width / 2, y: box.y - 1600 / (height * zoom.value) },
+        viewportAspect(),
+      ),
+    });
+  return { box, handles, color: getImageAnnotationLabelColor(box) };
+});
 const polygonPoints = ref<ImageAnnotationPoint[]>([]);
 const skeletonDrawing = useSkeletonDrawing(
   () =>
@@ -322,10 +523,14 @@ const cuboidPreviewEdges = computed(() =>
 const labelOptions = computed(() => {
   const tool = props.tool;
   if (
-    props.toolLabels &&
-    (tool === "rectangle" || tool === "line" || tool === "polygon")
+    tool === "rectangle" ||
+    tool === "line" ||
+    tool === "straight-line" ||
+    tool === "derived-object" ||
+    tool === "polygon"
   ) {
-    return props.toolLabels[tool].map(({ label }) => label);
+    const options = props.toolLabels?.[tool];
+    if (options) return options.map(({ label }) => label);
   }
   return props.labels ?? IMAGE_ANNOTATION_LABELS;
 });
@@ -363,6 +568,7 @@ const paste = useAnnotationPaste(props, imageViewport, (result) =>
 const pastePreview = paste.preview;
 /** 粘贴先结束未提交绘制，复制快照不受当前绘制标签影响。 */
 function startPaste(result: ImageAnnotationResult): void {
+  if (hasDerivedGeometry(result)) return;
   resetFrameDraft();
   closeToolPanel();
   paste.start(result);
@@ -382,6 +588,206 @@ const isolatedResultId = computed(() =>
 const annotationsVisible = computed(
   () => props.displaySettings?.showAnnotations !== false,
 );
+const rangePreview = ref<ImageAnnotationResult>();
+const selectedCenterLine = computed(() =>
+  props.outlineSelection && (!props.tool || props.tool === "move")
+    ? props.results.find(
+        (result) =>
+          result.id === props.selectedResultId &&
+          result.visible &&
+          isCenterLine(result),
+      )
+    : undefined,
+);
+const activeCenterLine = computed(
+  () => rangePreview.value ?? selectedCenterLine.value,
+);
+const centerLineBaselines = computed(() => {
+  const single = activeCenterLine.value?.singleCenterLineSource;
+  const bilateral = activeCenterLine.value?.centerLineSource;
+  const ids = single ? [single.boundaryId] : (bilateral?.boundaryIds ?? []);
+  const aspect = single
+    ? single.imageWidth / single.imageHeight
+    : (bilateral?.imageAspectRatio ?? 1);
+  const ranges = single ? [single.range] : (bilateral?.ranges ?? []);
+  return ids.map((id, index) => ({
+    baseline: props.results.find((result) => result.id === id),
+    range: ranges[index] ?? ([0, 1] satisfies AnnotationLineRange),
+    aspect,
+    side: single?.side,
+  }));
+});
+const canDragRange = computed(
+  () =>
+    !props.readonly &&
+    !props.loading &&
+    !props.loadFailed &&
+    !props.externalPointerInteraction &&
+    !paste.active.value,
+);
+const rangeHandles = computed(() => {
+  const center = activeCenterLine.value;
+  const { width, height } = arrowViewportSize.value;
+  if (!center?.points || !isResultDisplayed(center.id) || !width || !height)
+    return [];
+  const scaleX = (width * zoom.value) / 100;
+  const scaleY = (height * zoom.value) / 100;
+  const stroke = getImageAnnotationLabelColor(center);
+  return centerLineBaselines.value.flatMap(
+    ({ baseline, range, aspect, side }, index) => {
+      if (
+        !baseline?.visible ||
+        !baseline.points ||
+        !isResultDisplayed(baseline.id)
+      )
+        return [];
+      const cut = sliceLineRange(baseline.points, aspect, range);
+      if (cut.length < 2) return [];
+      return ([0, 1] as const).flatMap((edge) => {
+        const tip = edge === 0 ? cut[0]! : cut.at(-1)!;
+        const neighbor =
+          edge === 0
+            ? cut.find((point) => point.x !== tip.x || point.y !== tip.y)
+            : [...cut]
+                .reverse()
+                .find((point) => point.x !== tip.x || point.y !== tip.y);
+        if (!neighbor) return [];
+        const dx = (neighbor.x - tip.x) * scaleX;
+        const dy = (neighbor.y - tip.y) * scaleY;
+        const length = Math.hypot(dx, dy);
+        const tangent = { x: dx / length, y: dy / length };
+        // 左法线以基线行进方向为准，终点处的相邻点朝反向。
+        const normal = { x: tangent.y, y: -tangent.x };
+        const nearest = projectLineCut(
+          center.points!,
+          tip,
+          scaleX / scaleY,
+        )?.point;
+        const towardCenter = nearest
+          ? (nearest.x - tip.x) * scaleX * normal.x +
+            (nearest.y - tip.y) * scaleY * normal.y
+          : 0;
+        const direction = side
+          ? (side === "left" ? 1 : -1) * (edge === 0 ? 1 : -1)
+          : towardCenter < 0
+            ? -1
+            : 1;
+        const base = (along: number) => ({
+          x: tip.x + (normal.x * direction * 10 + tangent.x * along) / scaleX,
+          y: tip.y + (normal.y * direction * 10 + tangent.y * along) / scaleY,
+        });
+        return [
+          {
+            key: `${baseline.id}-${edge}`,
+            index,
+            edge,
+            tip,
+            stroke,
+            points: svgPoints([tip, base(-5), base(5)]),
+          },
+        ];
+      });
+    },
+  );
+});
+
+type RangeHandle = (typeof rangeHandles.value)[number];
+const rangeDrag = ref<{
+  handle: RangeHandle;
+  result: ImageAnnotationResult;
+  target: SVGPolygonElement;
+  pointerId: number;
+  origin: ImageAnnotationPoint;
+  ranges: AnnotationLineRange[];
+  nextRanges?: AnnotationLineRange[];
+}>();
+
+/** 捕获滑块的指针，保留当前基线和鼠标与尖角的相对起点。 */
+function startRangeDrag(event: PointerEvent, handle: RangeHandle): void {
+  const result = selectedCenterLine.value;
+  if (
+    !result ||
+    !canDragRange.value ||
+    event.button !== 0 ||
+    event.isPrimary === false ||
+    rangeDrag.value ||
+    panStart.value ||
+    transforming.value
+  )
+    return;
+  event.preventDefault();
+  const target = event.currentTarget as SVGPolygonElement;
+  rangeDrag.value = {
+    handle,
+    result,
+    target,
+    pointerId: event.pointerId,
+    origin: position(event),
+    ranges: centerLineBaselines.value.map(({ range }) => range),
+  };
+  canvasRoot.value?.focus({ preventScroll: true });
+  target.setPointerCapture(event.pointerId);
+}
+
+/** 将指针投影回该滑块的基线，并限制两个端点的前后顺序。 */
+function moveRangeDrag(event: PointerEvent): void {
+  const drag = rangeDrag.value;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  const { index, edge, tip } = drag.handle;
+  const source = centerLineBaselines.value[index];
+  const original = drag.ranges[index];
+  if (!source?.baseline?.points || !original) return;
+  const current = position(event);
+  const projection = projectLineCut(
+    source.baseline.points,
+    {
+      x: tip.x + current.x - drag.origin.x,
+      y: tip.y + current.y - drag.origin.y,
+    },
+    source.aspect,
+  );
+  if (!projection) return;
+  const [start, end] = original;
+  const gap = Math.min(1e-6, (end - start) / 2);
+  const projected = Math.min(1, Math.max(0, projection.position));
+  const next =
+    edge === 0
+      ? Math.min(projected, end - gap)
+      : Math.max(projected, start + gap);
+  if (Math.abs(next - original[edge]) < 1e-9) {
+    rangePreview.value = undefined;
+    drag.nextRanges = undefined;
+    return;
+  }
+  const ranges = [...drag.ranges];
+  ranges[index] = edge === 0 ? [next, end] : [start, next];
+  const preview = resizeCenterLine(drag.result, ranges, props.results);
+  if (!preview) return;
+  rangePreview.value = preview;
+  drag.nextRanges = ranges;
+}
+
+/** 释放滑块捕获并清理临时几何。 */
+function cancelRangeDrag(): void {
+  const drag = rangeDrag.value;
+  rangeDrag.value = undefined;
+  rangePreview.value = undefined;
+  if (drag?.target.hasPointerCapture?.(drag.pointerId))
+    drag.target.releasePointerCapture(drag.pointerId);
+}
+
+/** 松手才提交范围，整个拖动共用一次撤销记录。 */
+function finishRangeDrag(event: PointerEvent): void {
+  const drag = rangeDrag.value;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  moveRangeDrag(event);
+  const ranges = drag.nextRanges;
+  cancelRangeDrag();
+  if (ranges) emit("centerLineRangeChange", drag.result.id, ranges);
+}
+
+watch([selectedCenterLine, canDragRange, () => props.results], cancelRangeDrag);
+onBeforeUnmount(cancelRangeDrag);
 /** 总开关先屏蔽所有对象，之后再按选中隔离；不修改visible或Mask覆盖数据。 */
 function isResultDisplayed(id: string): boolean {
   return (
@@ -390,10 +796,193 @@ function isResultDisplayed(id: string): boolean {
   );
 }
 const visibleResults = computed(() =>
-  transformedResults.value.filter(
-    (item) => item.visible && !item.isGlobalTag && isResultDisplayed(item.id),
-  ),
+  transformedResults.value
+    .filter(
+      (item) => item.visible && !item.isGlobalTag && isResultDisplayed(item.id),
+    )
+    .map((item) =>
+      rangePreview.value?.id === item.id ? rangePreview.value : item,
+    ),
 );
+// 边界被删除或隐藏后重新从第一条线开始。
+watch(visibleResults, (results) => {
+  if (
+    [firstBoundaryId.value, pendingCut.value?.id].some(
+      (sourceId) => sourceId && !results.some(({ id }) => id === sourceId),
+    )
+  )
+    clearCenterLineSelection();
+});
+// 使用当前可见结果中的贝塞尔点，跟随基线重算和画布显隐。
+const selectedGuidePoints = computed(() => {
+  if (!props.outlineSelection || derivedMode.value) return [];
+  const result = visibleResults.value.find(
+    (item) => item.id === props.selectedResultId && item.guideLineSource,
+  );
+  const editable =
+    props.tool === "move" &&
+    !props.readonly &&
+    !props.externalPointerInteraction &&
+    !props.medicalNavigation;
+  return (result?.points ?? []).map((point, index) => ({
+    ...point,
+    index,
+    color: result && getImageAnnotationLabelColor(result),
+    draggable: editable && (index === 1 || index === 2),
+  }));
+});
+/** 仅在选中的引导线上开始拖动中间贝塞尔点。 */
+function handleGuidePointDown(event: PointerEvent, index: number): void {
+  if (
+    !selectedGuidePoints.value[index]?.draggable ||
+    isPanning.value ||
+    paste.active.value
+  )
+    return;
+  const result = visibleResults.value.find(
+    (item) => item.id === props.selectedResultId,
+  );
+  if (result) startTransform(event, result, index);
+}
+const rectangleKeypointMarkers = computed(() => {
+  if (!props.outlineSelection || !annotationsVisible.value) return [];
+  const markers = visibleResults.value
+    .filter((result) => result.id === props.selectedResultId)
+    .flatMap((result) =>
+      (result.rectangleKeypoints ?? []).map((point, index) => ({
+        ...rectanglePoint(result, point),
+        key: `${result.id}-keypoint-${index}`,
+        color: getImageAnnotationLabelColor(result),
+        index,
+        draggable: laneRectangleSelection.value?.box.id === result.id,
+      })),
+    );
+  const box = rectangleDraft.value;
+  if (box)
+    markers.push(
+      ...rectangleKeypoints.value.map((point, index) => ({
+        ...rectanglePoint(box, point),
+        key: `rectangle-draft-keypoint-${index}`,
+        color: getImageAnnotationLabelColor(activeLabel.value),
+        index,
+        draggable: false,
+      })),
+    );
+  return markers;
+});
+/** 仅移动当前选中矩形的关键点，草稿圆点继续透传绘制事件。 */
+function handleRectangleKeypointDown(event: PointerEvent, index: number): void {
+  const box = laneRectangleSelection.value?.box;
+  if (
+    !box ||
+    props.externalPointerInteraction ||
+    isPanning.value ||
+    paste.active.value
+  )
+    return;
+  startTransform(event, box, index);
+}
+const cutPreview = computed(() => {
+  const points = visibleResults.value.find(
+    ({ id }) => id === firstBoundaryId.value,
+  )?.points;
+  if (!firstRange.value || !points) return undefined;
+  return svgPoints(
+    sliceLineRange(
+      points,
+      (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440),
+      firstRange.value,
+    ),
+  );
+});
+const subLineMarkers = computed(() =>
+  props.outlineSelection
+    ? visibleResults.value.flatMap((result) =>
+        result.id === selectedVertexResult.value?.id ||
+        result.id !== props.selectedResultId
+          ? []
+          : (result.subLines ?? []).slice(0, -1).flatMap(({ endIndex }) => {
+              const point = result.points?.[endIndex];
+              return point
+                ? [
+                    {
+                      ...point,
+                      key: `${result.id}-${endIndex}`,
+                      color: getImageAnnotationLabelColor(result),
+                    },
+                  ]
+                : [];
+            }),
+      )
+    : [],
+);
+const polylineArrows = computed(() => {
+  if (!props.outlineSelection) return [];
+  const { width, height } = arrowViewportSize.value;
+  if (!width || !height) return [];
+  const scaleX = (width * zoom.value) / 100;
+  const scaleY = (height * zoom.value) / 100;
+  const spacing = 224;
+  return visibleResults.value.flatMap((result) => {
+    if (result.shape !== "line" || isStraightLine(result)) return [];
+    const points = result.guideLineSource
+      ? sampleGuideLine(result.points ?? [])
+      : (result.points ?? []);
+    const segments = points.slice(1).map((end, index) => {
+      const start = points[index]!;
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      return {
+        start,
+        dx,
+        dy,
+        length: Math.hypot(dx * scaleX, dy * scaleY),
+      };
+    });
+    const totalLength = segments.reduce(
+      (sum, segment) => sum + segment.length,
+      0,
+    );
+    if (!totalLength) return [];
+
+    // Carry distance across bends so spacing does not depend on vertex placement.
+    const interval =
+      totalLength / Math.max(1, Math.round(totalLength / spacing));
+    let next = interval / 2;
+    let offset = 0;
+    let arrowIndex = 0;
+    return segments.flatMap(({ start, dx, dy, length }) => {
+      if (!length) return [];
+      const arrows = [];
+      const end = offset + length;
+      const unitX = (dx * scaleX) / length;
+      const unitY = (dy * scaleY) / length;
+      while (next <= end && next < totalLength) {
+        const fraction = (next - offset) / length;
+        const x = start.x + dx * fraction;
+        const y = start.y + dy * fraction;
+        // Keep the tip in the polyline's viewBox and size the wings in screen pixels.
+        arrows.push({
+          id: `${result.id}-${arrowIndex++}`,
+          points: [
+            {
+              x: x - (6 * unitX + 4 * unitY) / scaleX,
+              y: y - (6 * unitY - 4 * unitX) / scaleY,
+            },
+            { x, y },
+            {
+              x: x - (6 * unitX - 4 * unitY) / scaleX,
+              y: y - (6 * unitY + 4 * unitX) / scaleY,
+            },
+          ],
+        });
+        next += interval;
+      }
+      offset = end;
+      return arrows;
+    });
+  });
+});
 // 列表先按类别首次出现顺序分组，再保留组内创建顺序；反向绘制让列表首项覆盖后项。
 const stackedResults = computed(() => {
   // 无2D显示配置的共享调用保留原有对象叠放方式。
@@ -639,6 +1228,88 @@ function isOnImage(event: PointerEvent): boolean {
 function svgPoints(points: ImageAnnotationPoint[]): string {
   return points.map((point) => `${point.x},${point.y}`).join(" ");
 }
+
+/** 共用折线边界上的控制点，按各段的形状和颜色生成画布描边。 */
+function lineStrokes(result: ImageAnnotationResult) {
+  const points = result.points ?? [];
+  const stroke = (
+    linePoints: ImageAnnotationPoint[],
+    attributes?: ImageAnnotationResult["choiceAttributes"],
+  ) => ({
+    points: svgPoints(linePoints),
+    dashed: attributes?.pattern === "虚线" || attributes?.pattern === "粗虚线",
+    color:
+      attributes?.color === "白色"
+        ? "#fff"
+        : attributes?.color === "黄色"
+          ? "#ff0"
+          : undefined,
+  });
+  if (!props.outlineSelection || result.shape !== "line") {
+    return [stroke(points)];
+  }
+  if (!result.subLines?.length) {
+    return [stroke(points, result.choiceAttributes)];
+  }
+  return result.subLines.map(
+    ({ endIndex, choiceAttributes }, index, segments) =>
+      stroke(
+        points.slice(segments[index - 1]?.endIndex ?? 0, endIndex + 1),
+        choiceAttributes,
+      ),
+  );
+}
+
+function outlinePath(result: ImageAnnotationResult): string | undefined {
+  if (result.guideLineSource) return guideLinePath(result.points ?? []);
+  if (!result.shape || result.shape === "rectangle") {
+    if (result.rotation)
+      return `M ${svgPoints(rotatedRectangleCorners(result, viewportAspect()))} Z`;
+    const { x, y, width, height } = result;
+    return `M ${x},${y} h ${width} v ${height} h ${-width} Z`;
+  }
+  if (
+    (result.shape === "line" || result.shape === "polygon") &&
+    result.points?.length
+  ) {
+    return `M ${svgPoints(result.points)}${result.shape === "polygon" ? " Z" : ""}`;
+  }
+  return undefined;
+}
+/** 旋转必须以实际像素宽高比计算，SVG 坐标本身是百分比。 */
+function viewportAspect(): number {
+  const { width, height } = arrowViewportSize.value;
+  return width && height
+    ? width / height
+    : (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440);
+}
+/** 将框内相对位置投影到当前矩形上，缩放、平移、旋转共用。 */
+function rectanglePoint(
+  box: Rect & { rotation?: number },
+  point: ImageAnnotationPoint,
+) {
+  return rotateRectanglePoint(
+    box,
+    {
+      x: box.x + box.width * point.x,
+      y: box.y + box.height * point.y,
+    },
+    viewportAspect(),
+  );
+}
+/** 保存框及其关键点为一个对象，继承现有的创建和撤回流程。 */
+function completeRectangle(box: Rect, keypoints?: ImageAnnotationPoint[]) {
+  rectangleDraft.value = undefined;
+  rectangleKeypoints.value = [];
+  emit("create", {
+    label: activeLabel.value || labelOptions.value[0],
+    ...box,
+    ...(keypoints && { rectangleKeypoints: keypoints }),
+    visible: true,
+    isAiSuggestion: false,
+    shape: "rectangle",
+  });
+}
 /** 仅在正在绘制时追加鼠标位置用于折线预览。 */
 function addCursor(points: ImageAnnotationPoint[]): ImageAnnotationPoint[] {
   return cursorPoint.value ? [...points, cursorPoint.value] : points;
@@ -668,19 +1339,10 @@ function bounds(
       width: result.width,
       height: result.height,
     };
-  const xs = points.map((point) => point.x);
-  const ys = points.map((point) => point.y);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
   // 骨骼框不使用其他图元的最小点击范围，以免窄骨骼出现额外空白。
   const minimum =
     result.shape === "skeleton" || result.shape === "cuboid" ? 0 : 3;
-  return {
-    x,
-    y,
-    width: Math.min(100 - x, Math.max(minimum, Math.max(...xs) - x)),
-    height: Math.min(100 - y, Math.max(minimum, Math.max(...ys) - y)),
-  };
+  return pointBounds(points, minimum);
 }
 /** 标签内容与对象属性共用名称回退规则，重命名后随结果实时更新。 */
 function resultLabel(result: ImageAnnotationResult): string {
@@ -757,6 +1419,10 @@ function handleSkeletonMethodChange(method: SkeletonDrawingMethod): void {
 
 /** 标签面板只保存绘制类型，修改对象类型仍通过右侧对象属性面板。 */
 function handleLabelChange(value: string): void {
+  if (props.tool === "derived-object") {
+    derivedLabel.value = value;
+    return;
+  }
   if (props.tool === "skeleton-point") {
     drawingStart.value = undefined;
     draft.value = undefined;
@@ -769,8 +1435,18 @@ function handleLabelChange(value: string): void {
 }
 
 /** 多边形与线段共用逐点草稿，完成时按工具决定是否闭合。 */
-function polygon(point: ImageAnnotationPoint): void {
+function appendPathPoint(point: ImageAnnotationPoint): void {
+  const first = polygonPoints.value[0];
+  const completingStraightLine = props.tool === "straight-line" && first;
+  if (completingStraightLine && first.x === point.x && first.y === point.y)
+    return;
   polygonPoints.value = [...polygonPoints.value, point];
+  cursorPoint.value = undefined;
+  if (completingStraightLine) completePointPath("直线", "line");
+}
+function completePointPath(label: string, shape: "line" | "polygon"): void {
+  createGeometry(label, shape, polygonPoints.value);
+  polygonPoints.value = [];
   cursorPoint.value = undefined;
 }
 /** 第一面只保留草稿，第二面确认后一次性保存八个顶点及整体边界。 */
@@ -815,8 +1491,22 @@ function finishPan(): void {
 }
 /** 右键捕获优先操作视图，避免对象或控制点把医疗缩放误判为几何编辑。 */
 function handlePanPointerDown(event: PointerEvent): void {
+  if (rangeDrag.value) return;
   if (props.externalPointerInteraction) return;
   if (paste.place(event)) return;
+  if (
+    event.button === 0 &&
+    event.altKey &&
+    event.isPrimary !== false &&
+    !panStart.value &&
+    !transforming.value &&
+    splitSelectedPath(event)
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+    canvasRoot.value?.focus({ preventScroll: true });
+    return;
+  }
   // Mask 在捕获阶段做真实像素命中，允许绘制覆盖其他类型对象。
   if (event.button !== 2) {
     if (
@@ -845,6 +1535,33 @@ function handlePanPointerDown(event: PointerEvent): void {
   canvasRoot.value?.focus({ preventScroll: true });
   startPan(event);
 }
+
+function splitSelectedPath(event: PointerEvent): boolean {
+  const result = selectedPolygon.value;
+  const target = event.target;
+  if (
+    !props.outlineSelection ||
+    !result ||
+    result.shape !== "line" ||
+    isStraightLine(result) ||
+    !result.points ||
+    !(target instanceof Element) ||
+    !target.hasAttribute("data-vertex-index")
+  )
+    return false;
+  const index = Number(target.getAttribute("data-vertex-index"));
+  if (index > 0 && index < result.points.length - 1) {
+    const { x, y, width, height } = result;
+    handleTransformCommit(result.id, {
+      x,
+      y,
+      width,
+      height,
+      ...toggleSubLineSplit(result, index),
+    });
+  }
+  return true;
+}
 /** 丢失捕获只结束拖拽，不清除已经点击的多边形顶点。 */
 function handleLostPointerCapture(): void {
   maskEditing.cancel();
@@ -871,6 +1588,8 @@ function handlePointerDown(event: PointerEvent): void {
     return;
   }
   if (props.readonly) return;
+  // 派生对象仅通过已有线条的轮廓命中创建。
+  if (props.tool === "derived-object") return;
   if (!isOnImage(event)) return;
   // 主动聚焦画布，使从工具栏进入绘制后可以直接按键闭合。
   (event.currentTarget as HTMLElement)
@@ -878,12 +1597,21 @@ function handlePointerDown(event: PointerEvent): void {
     ?.focus({ preventScroll: true });
   event.preventDefault();
   const point = position(event);
+  // 框已确定后只接收框内单击，框外点击不开始第二个矩形。
+  const box = rectangleDraft.value;
+  if (laneRectangleTool.value && box) {
+    const x = (point.x - box.x) / box.width;
+    const y = (point.y - box.y) / box.height;
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1)
+      rectangleKeypoints.value = [...rectangleKeypoints.value, { x, y }];
+    return;
+  }
   if (props.tool === "point") {
     createGeometry("点", "point", [point]);
     return;
   }
-  if (props.tool === "polygon" || props.tool === "line") {
-    polygon(point);
+  if (props.tool === "polygon" || isLineTool.value) {
+    appendPathPoint(point);
     return;
   }
   if (props.tool === "skeleton-point") {
@@ -938,7 +1666,7 @@ function handlePointerMove(event: PointerEvent): void {
   }
   if (
     props.tool === "polygon" ||
-    props.tool === "line" ||
+    isLineTool.value ||
     props.tool === "skeleton-point"
   )
     cursorPoint.value = point;
@@ -962,7 +1690,19 @@ function handlePointerUp(event: PointerEvent): void {
   const tool = props.tool;
   drawingStart.value = undefined;
   draft.value = undefined;
-  if (!next || next.width < 1 || next.height < 1) return;
+  if (!next) return;
+  if (laneRectangleTool.value) {
+    // 按可见像素判断细框，避免放大后仍需拖出底图 1% 的宽高。
+    const viewport = imageViewport.value?.getBoundingClientRect();
+    if (
+      viewport &&
+      (next.width / 100) * viewport.width >= 3 &&
+      (next.height / 100) * viewport.height >= 3
+    )
+      rectangleDraft.value = next;
+    return;
+  }
+  if (next.width < 1 || next.height < 1) return;
   if (tool === "skeleton-point") {
     skeletonDrawing.completeWhole(next);
     return;
@@ -971,14 +1711,7 @@ function handlePointerUp(event: PointerEvent): void {
     completeCuboidFace(next);
     return;
   }
-  if (tool === "rectangle")
-    emit("create", {
-      label: activeLabel.value || labelOptions.value[0],
-      ...next,
-      visible: true,
-      isAiSuggestion: false,
-      shape: "rectangle",
-    });
+  if (tool === "rectangle") completeRectangle(next);
 }
 // 正在落笔、变形或平移时保持坐标基准，避免按钮缩放中断交互。
 const viewControlsDisabled = computed(
@@ -1001,22 +1734,6 @@ function fitView(): void {
   finishPan();
   zoom.value = 1;
   panOffset.value = { x: 0, y: 0 };
-}
-/** 左键双击恢复2D初始适配视图，标注数据与未完成的逐点草稿保持不变。 */
-function handleDoubleClick(event: MouseEvent): void {
-  // 医疗沿用自身导航；资源未就绪或正在拖拽图形时不改变坐标基准。
-  if (
-    event.button !== 0 ||
-    props.medicalNavigation ||
-    props.loading ||
-    props.loadFailed ||
-    transforming.value ||
-    maskEditing.active.value ||
-    drawingStart.value
-  )
-    return;
-  event.preventDefault();
-  fitView();
 }
 /** 滚轮按滚动量调整缩放，并限制在当前工作台的范围内。 */
 function handleWheel(event: WheelEvent): void {
@@ -1055,6 +1772,8 @@ function handleToolDrop(event: DragEvent): void {
       "point",
       "skeleton-point",
       "line",
+      "straight-line",
+      "derived-object",
       "ai-rectangle",
       "polygon",
       "mask",
@@ -1070,12 +1789,16 @@ function handleToolDragOver(event: DragEvent): void {
 }
 /** 切帧清理未完成的绘制，保留用户的缩放、平移和工具配置。 */
 function resetFrameDraft(): void {
+  cancelRangeDrag();
+  clearCenterLineSelection();
   paste.cancel();
   maskEditing.cancel();
   hoveredResultId.value = undefined;
   cancelTransform();
   drawingStart.value = undefined;
   draft.value = undefined;
+  rectangleDraft.value = undefined;
+  rectangleKeypoints.value = [];
   finishPan();
   polygonPoints.value = [];
   skeletonDrawing.reset();
@@ -1109,6 +1832,12 @@ function handleKeyDown(event: KeyboardEvent): void {
     return;
   // 列表按钮或属性输入仍可能持有焦点；Esc 先取消画布草稿，再交页面取消对象。
   if (event.key === "Escape") {
+    if (rangeDrag.value) {
+      cancelRangeDrag();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (paste.active.value) {
       paste.cancel();
       event.preventDefault();
@@ -1133,6 +1862,20 @@ function handleKeyDown(event: KeyboardEvent): void {
   )
     return;
   if (
+    !props.readonly &&
+    !props.loading &&
+    !props.loadFailed &&
+    laneRectangleTool.value &&
+    rectangleDraft.value &&
+    !drawingStart.value &&
+    ["Enter", " "].includes(event.key) &&
+    !paste.active.value
+  ) {
+    event.preventDefault();
+    completeRectangle(rectangleDraft.value, rectangleKeypoints.value);
+    return;
+  }
+  if (
     (props.tool !== "polygon" && props.tool !== "line") ||
     props.readonly ||
     props.loading ||
@@ -1143,13 +1886,10 @@ function handleKeyDown(event: KeyboardEvent): void {
   event.preventDefault();
   // 线段至少两点，多边形至少三点；不把首点重复追加到开放线段。
   if (polygonPoints.value.length < (props.tool === "line" ? 2 : 3)) return;
-  createGeometry(
+  completePointPath(
     props.tool === "line" ? (props.lineToolName ?? "线段") : "多边形",
     props.tool,
-    polygonPoints.value,
   );
-  polygonPoints.value = [];
-  cursorPoint.value = undefined;
 }
 /** 点击对象先选择；移动工具从内部开始对象拖拽，空白处才平移底图。 */
 function handleSkeletonPointPointerDown(
@@ -1170,7 +1910,7 @@ function handleResultPointerDown(
   // 单击绘制工具在已有图形上也继续落点，不切走当前绘制流程。
   if (
     (props.tool === "polygon" ||
-      props.tool === "line" ||
+      isLineTool.value ||
       props.tool === "cuboid" ||
       props.tool === "skeleton-point" ||
       props.tool === "point") &&
@@ -1194,13 +1934,325 @@ function handleOutlinePointerDown(
   event: PointerEvent,
   result: ImageAnnotationResult,
 ): void {
+  if (derivedMode.value) {
+    handleDerivedBoundary(event, result);
+    return;
+  }
   if (
     !props.outlineSelection ||
     (props.tool && props.tool !== "move" && !props.readonly)
   )
     return;
   if (event.button === 0) canvasRoot.value?.focus({ preventScroll: true });
+  const points = result.points;
+  if (
+    event.shiftKey &&
+    event.button === 0 &&
+    event.isPrimary !== false &&
+    !event.defaultPrevented &&
+    props.tool === "move" &&
+    !props.readonly &&
+    !props.loading &&
+    !props.loadFailed &&
+    !props.externalPointerInteraction &&
+    !transforming.value &&
+    !panStart.value &&
+    !paste.active.value &&
+    !hasDerivedGeometry(result) &&
+    result.shape === "line" &&
+    points &&
+    points.length >= 2 &&
+    !isStraightLine(result)
+  ) {
+    event.stopPropagation();
+    event.preventDefault();
+    emit("select", result.id);
+    const { x, y, width, height } = result;
+    handleTransformCommit(result.id, {
+      x,
+      y,
+      width,
+      height,
+      points: [...points].reverse(),
+      ...(result.subLines && { subLines: reverseSubLines(result.subLines) }),
+    });
+    return;
+  }
   handleResultPointerDown(event, result);
+}
+
+/** 按派生工具配置识别线条，同时兼容已记录来源的中心线。 */
+function isDerivedLine(result: ImageAnnotationResult): boolean {
+  return (
+    result.shape === "line" &&
+    (hasDerivedGeometry(result) ||
+      (props.toolLabels?.["derived-object"]?.some(
+        ({ label }) => label === result.label,
+      ) ??
+        false))
+  );
+}
+
+/** 仅允许折线及以折线点序列保存的曲线作为边界。 */
+function isDerivedBoundary(result: ImageAnnotationResult): boolean {
+  if (derivedMode.value === "guide")
+    return isCenterLine(result) && (result.points?.length ?? 0) >= 2;
+  return (
+    result.shape === "line" &&
+    !isDerivedLine(result) &&
+    (result.points?.length ?? 0) >= 2 &&
+    !isStraightLine(result)
+  );
+}
+
+/** 配置切换或取消草稿时，清除当前边界选择和提示。 */
+function clearCenterLineSelection(): void {
+  firstBoundaryId.value = undefined;
+  firstRange.value = undefined;
+  pendingCut.value = undefined;
+  centerLineFailed.value = false;
+}
+
+/** 确认同一条线上的两个截取点，按基线方向排列。 */
+function handleBoundaryCut(
+  event: PointerEvent,
+  result: ImageAnnotationResult,
+): AnnotationLineRange | undefined {
+  const start = pendingCut.value;
+  if ((start && start.id !== result.id) || result.id === firstBoundaryId.value)
+    return;
+  const cut = projectLineCut(
+    result.points!,
+    position(event),
+    (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440),
+  );
+  if (!cut) return;
+  if (!start) {
+    pendingCut.value = {
+      id: result.id,
+      position: cut.position,
+      point: cut.point,
+      color: getImageAnnotationLabelColor(result),
+    };
+    return;
+  }
+  if (Math.abs(cut.position - start.position) < 1e-6) return;
+  pendingCut.value = undefined;
+  return [
+    Math.min(start.position, cut.position),
+    Math.max(start.position, cut.position),
+  ];
+}
+
+/** 按选择顺序取得两条来源线，再提交对应的派生几何。 */
+function handleDerivedBoundary(
+  event: PointerEvent,
+  result: ImageAnnotationResult,
+): void {
+  if (
+    event.button !== 0 ||
+    event.isPrimary === false ||
+    event.defaultPrevented ||
+    panStart.value ||
+    !isDerivedBoundary(result)
+  )
+    return;
+
+  event.stopPropagation();
+  event.preventDefault();
+  closeToolPanel();
+  canvasRoot.value?.focus({ preventScroll: true });
+  const range = choosingCuts.value
+    ? handleBoundaryCut(event, result)
+    : undefined;
+  if (choosingCuts.value && !range) return;
+  if (derivedMode.value === "single") {
+    const source = {
+      boundaryId: result.id,
+      imageWidth: props.imageWidth ?? 2560,
+      imageHeight: props.imageHeight ?? 1440,
+      side: "left" as const,
+      distance: 40,
+      ...(range && { range }),
+    };
+    const points = createSingleCenterLine(result.points!, source);
+    centerLineFailed.value = points.length < 2;
+    if (!centerLineFailed.value) {
+      emit("create", {
+        label: derivedLabel.value,
+        shape: "line",
+        points,
+        ...pointBounds(points, 3),
+        visible: true,
+        isAiSuggestion: false,
+        singleCenterLineSource: source,
+      });
+    }
+    return;
+  }
+  if (firstBoundaryId.value === result.id) return;
+  centerLineFailed.value = false;
+  const first = visibleResults.value.find(
+    ({ id }) => id === firstBoundaryId.value,
+  );
+  if (!first?.points || !isDerivedBoundary(first)) {
+    firstBoundaryId.value = result.id;
+    firstRange.value = range;
+    return;
+  }
+  const imageAspectRatio =
+    (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440);
+  const guide = derivedMode.value === "guide";
+  const ranges: [AnnotationLineRange, AnnotationLineRange] | undefined =
+    firstRange.value && range ? [firstRange.value, range] : undefined;
+  const points = guide
+    ? createGuideLine(first.points, result.points!, imageAspectRatio)
+    : createCenterLine(first.points, result.points!, imageAspectRatio, ranges);
+  clearCenterLineSelection();
+  if (points.length < 2) {
+    centerLineFailed.value = true;
+    return;
+  }
+  emit("create", {
+    label: derivedLabel.value,
+    shape: "line",
+    points,
+    ...pointBounds(guide ? sampleGuideLine(points) : points, 3),
+    visible: true,
+    isAiSuggestion: false,
+    [guide ? "guideLineSource" : "centerLineSource"]: {
+      boundaryIds: [first.id, result.id],
+      imageAspectRatio,
+      ...(ranges && { ranges }),
+    },
+  });
+}
+
+function isStraightLine(result: ImageAnnotationResult): boolean {
+  return (
+    props.toolLabels?.["straight-line"]?.some(
+      ({ label }) => label === result.label,
+    ) ?? false
+  );
+}
+
+function editablePath(event: MouseEvent): ImageAnnotationResult | undefined {
+  const result = selectedPolygon.value;
+  if (
+    event.button !== 0 ||
+    (props.outlineSelection && (event.shiftKey || event.altKey)) ||
+    props.externalPointerInteraction ||
+    props.medicalNavigation ||
+    transforming.value ||
+    paste.active.value ||
+    !result ||
+    !isResultDisplayed(result.id) ||
+    (result.shape === "line" && isStraightLine(result))
+  )
+    return undefined;
+  return result;
+}
+
+function commitPathPoints(
+  result: ImageAnnotationResult,
+  points: ImageAnnotationPoint[],
+  subLinePatch: Pick<
+    ImageAnnotationGeometry,
+    "subLines" | "choiceAttributes"
+  > = {},
+): void {
+  handleTransformCommit(result.id, {
+    ...bounds({ ...result, points }),
+    points,
+    ...subLinePatch,
+  });
+}
+
+function handleVertexDoubleClick(event: MouseEvent, index: number): void {
+  const result = editablePath(event);
+  const points = result?.points;
+  if (!result || !points?.[index]) return;
+  const minimum = result.shape === "polygon" ? 3 : 2;
+  if (points.length <= minimum) return;
+  event.preventDefault();
+  commitPathPoints(
+    result,
+    points.filter((_, pointIndex) => pointIndex !== index),
+    removeSubLineVertex(result, index),
+  );
+}
+
+/** 在选中对象的最近边上插入顶点，按屏幕像素命中，避免缩放或宽高比改变命中范围。 */
+function handlePathDoubleClick(event: MouseEvent): void {
+  const result = editablePath(event);
+  const points = result?.points;
+  const viewport = imageViewport.value?.getBoundingClientRect();
+  if (
+    !result ||
+    !points ||
+    points.length < (result.shape === "polygon" ? 3 : 2) ||
+    !viewport?.width ||
+    !viewport.height ||
+    (event.target instanceof Element &&
+      event.target.closest(".ac-polygon-vertex, .ac-result-label"))
+  )
+    return;
+
+  const edgeCount =
+    result.shape === "polygon" ? points.length : points.length - 1;
+  const scaleX = viewport.width / 100;
+  const scaleY = viewport.height / 100;
+  const pointerX = event.clientX - viewport.left;
+  const pointerY = event.clientY - viewport.top;
+  const hitRadius = pathHitWidth.value / 2;
+  let nearest:
+    | { index: number; fraction: number; distance: number }
+    | undefined;
+  for (let index = 0; index < edgeCount; index++) {
+    const start = points[index]!;
+    const end = points[(index + 1) % points.length]!;
+    const dx = (end.x - start.x) * scaleX;
+    const dy = (end.y - start.y) * scaleY;
+    const lengthSquared = dx * dx + dy * dy;
+    if (!lengthSquared) continue;
+    const x = pointerX - start.x * scaleX;
+    const y = pointerY - start.y * scaleY;
+    const fraction = Math.max(
+      0,
+      Math.min(1, (x * dx + y * dy) / lengthSquared),
+    );
+    const distance = Math.hypot(x - fraction * dx, y - fraction * dy);
+    if (!nearest || distance < nearest.distance)
+      nearest = { index, fraction, distance };
+  }
+  if (
+    !nearest ||
+    nearest.distance > hitRadius ||
+    nearest.fraction === 0 ||
+    nearest.fraction === 1
+  )
+    return;
+  const { index, fraction } = nearest;
+  const start = points[index]!;
+  const end = points[(index + 1) % points.length]!;
+  const nextPoints = points.slice();
+  nextPoints.splice(index + 1, 0, {
+    x: start.x + fraction * (end.x - start.x),
+    y: start.y + fraction * (end.y - start.y),
+  });
+  event.preventDefault();
+  commitPathPoints(
+    result,
+    nextPoints,
+    result.subLines
+      ? {
+          subLines: result.subLines.map((segment) => ({
+            ...segment,
+            endIndex: segment.endIndex + Number(segment.endIndex > index),
+          })),
+        }
+      : {},
+  );
 }
 // 公开画布边界及工具配置入口，绘图状态仍由画布自身管理。
 defineExpose({
@@ -1232,18 +2284,24 @@ defineExpose({
       :view-disabled="viewControlsDisabled"
       :zoom-in-disabled="zoom >= MAX_ANNOTATION_ZOOM"
       :zoom-out-disabled="zoom <= MIN_ANNOTATION_ZOOM"
+      :scene-photos-open="scenePhotosOpen"
       @zoom-in="changeViewZoom(1)"
       @zoom-out="changeViewZoom(-1)"
       @fit="fitView"
       @show-labels-change="emit('showLabelsChange', $event)"
       @only-selected-change="emit('onlySelectedChange', $event)"
       @show-annotations-change="emit('showAnnotationsChange', $event)"
+      @toggle-scene-photos="emit('toggleScenePhotos')"
     />
+    <slot name="overlay" />
     <AnnotationToolPanel
       v-if="toolPanelOpen && panelTool"
-      :key="panelTool"
+      :key="tool ?? undefined"
+      v-model:center-line-drawing="centerLineDrawing"
+      v-model:center-line-truncation="centerLineTruncation"
       :tool="panelTool"
-      :title-override="panelTool === 'line' && lineToolName ? t('laneLineProject.createPolyline') : undefined"
+      :fixed-rectangle-method="outlineSelection"
+      :title-override="panelTitle"
       :label="panelLabel"
       :label-options="
         panelTool === 'skeleton-point'
@@ -1277,7 +2335,8 @@ defineExpose({
       :data-frame="frame"
       :class="{
         'ac-stage--pan-ready': !tool || tool === 'move',
-        'ac-stage--outline-selection': outlineSelection && (!tool || tool === 'move'),
+        'ac-stage--outline-selection':
+          outlineSelection && (!tool || tool === 'move'),
         'ac-stage--panning': isPanning,
         'ac-stage--mask-cursor': maskCursorVisible,
         'ac-stage--pasting': paste.active.value,
@@ -1291,12 +2350,15 @@ defineExpose({
       @pointerup="handlePointerUp"
       @pointercancel="handlePointerCancel"
       @lostpointercapture="handleLostPointerCapture"
+      @dblclick="handlePathDoubleClick"
       @contextmenu.prevent
-      @dblclick="handleDoubleClick"
       @wheel.prevent="handleWheel"
       @dragover="handleToolDragOver"
       @drop="handleToolDrop"
     >
+      <div v-if="drawingPrompt" class="ac-center-line-prompt" role="status">
+        {{ drawingPrompt }}
+      </div>
       <div
         v-if="!loading && !loadFailed"
         ref="imageViewport"
@@ -1341,12 +2403,20 @@ defineExpose({
             :points="path.points"
             class="ac-motion-path"
           />
+          <polyline
+            v-if="cutPreview"
+            :points="cutPreview"
+            class="ac-geometry ac-geometry--line ac-cut-selection"
+          />
           <g
             v-for="{ result, ghost, key } in geometryResults"
             :key="key"
             :class="{
               'ac-geometry-ghost': ghost,
+              'ac-geometry-derived': outlineSelection && isDerivedLine(result),
               'ac-outline-target': outlineSelection && !ghost,
+              'ac-center-line-boundary--selected':
+                !ghost && !choosingCuts && result.id === firstBoundaryId,
               'ac-geometry-active':
                 !ghost &&
                 (result.id === selectedResultId ||
@@ -1357,26 +2427,56 @@ defineExpose({
             }"
             @pointerdown="!ghost && handleOutlinePointerDown($event, result)"
           >
-            <rect
+            <path
               v-if="
-                (ghost || outlineSelection) &&
+                outlineSelection &&
+                !ghost &&
+                (!tool ||
+                  tool === 'move' ||
+                  readonly ||
+                  (derivedMode && isDerivedBoundary(result)))
+              "
+              :d="outlinePath(result)"
+              class="ac-outline-hit"
+            />
+            <path
+              v-if="
+                outlineSelection &&
                 (!result.shape || result.shape === 'rectangle')
+              "
+              :d="outlinePath(result)"
+              class="ac-geometry ac-geometry--rectangle"
+            />
+            <rect
+              v-else-if="
+                ghost && (!result.shape || result.shape === 'rectangle')
               "
               :x="result.x"
               :y="result.y"
               :width="result.width"
               :height="result.height"
               class="ac-geometry"
-              :class="{ 'ac-geometry--rectangle': outlineSelection && !ghost }"
             />
-            <polyline
-              v-if="
+            <path
+              v-if="result.guideLineSource"
+              :d="outlinePath(result)"
+              class="ac-geometry ac-geometry--line"
+            />
+            <template
+              v-else-if="
                 (result.shape === 'skeleton' && !result.skeleton) ||
                 result.shape === 'line'
               "
-              :points="svgPoints(result.points ?? [])"
-              class="ac-geometry ac-geometry--line"
-            />
+            >
+              <polyline
+                v-for="(stroke, index) in lineStrokes(result)"
+                :key="index"
+                :points="stroke.points"
+                class="ac-geometry ac-geometry--line"
+                :class="{ 'ac-geometry--dashed': stroke.dashed }"
+                :style="{ '--ac-label-color': stroke.color }"
+              />
+            </template>
             <polygon
               v-else-if="result.shape === 'polygon'"
               :points="svgPoints(result.points ?? [])"
@@ -1402,10 +2502,22 @@ defineExpose({
             </g>
           </g>
           <polyline
+            v-for="arrow in polylineArrows"
+            :key="arrow.id"
+            :points="svgPoints(arrow.points)"
+            class="ac-polyline-arrow"
+          />
+          <rect
+            v-if="laneRectanglePreview"
+            v-bind="laneRectanglePreview"
+            class="ac-geometry ac-geometry--rectangle"
+            :style="activeLabelStyle"
+          />
+          <polyline
             v-if="annotationsVisible && polygonPoints.length"
             :points="previewPolygon"
             class="ac-geometry ac-polygon-draft"
-            :class="{ 'ac-geometry--line': tool === 'line' }"
+            :class="{ 'ac-geometry--line': isLineTool }"
             :style="activeLabelStyle"
           />
           <g
@@ -1458,11 +2570,100 @@ defineExpose({
           :zoom="zoom"
         />
         <svg
-          v-if="selectedVertexResult || (annotationsVisible && polygonPoints.length)"
-          class="ac-geometry-layer ac-vertex-layer"
-          :class="{ 'ac-vertex-layer--light': light }"
+          v-if="rangeHandles.length"
+          class="ac-geometry-layer ac-center-line-handles"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
           aria-hidden="true"
         >
+          <polygon
+            v-for="handle in rangeHandles"
+            :key="handle.key"
+            class="ac-center-line-handle"
+            :class="{ 'ac-center-line-handle--draggable': canDragRange }"
+            :points="handle.points"
+            :stroke="handle.stroke"
+            @pointerdown.stop="startRangeDrag($event, handle)"
+            @pointermove.stop="moveRangeDrag"
+            @pointerup.stop="finishRangeDrag"
+            @pointercancel.stop="cancelRangeDrag"
+            @lostpointercapture.stop="cancelRangeDrag"
+            @dblclick.stop
+          />
+        </svg>
+        <svg
+          v-if="
+            pendingCut ||
+            selectedVertexResult ||
+            selectedGuidePoints.length ||
+            laneRectangleSelection ||
+            rectangleKeypointMarkers.length ||
+            subLineMarkers.length ||
+            (annotationsVisible && polygonPoints.length)
+          "
+          class="ac-geometry-layer ac-vertex-layer"
+          :class="{
+            'ac-vertex-layer--light': light,
+            'ac-vertex-layer--lane': outlineSelection,
+          }"
+          aria-hidden="true"
+        >
+          <g
+            v-if="laneRectangleSelection"
+            :stroke="laneRectangleSelection.color"
+          >
+            <rect
+              v-for="handle in laneRectangleSelection.handles"
+              :key="handle.mode"
+              class="ac-rectangle-handle"
+              :class="{ 'ac-rotation-handle': handle.mode === 'rotate' }"
+              :x="`${handle.x}%`"
+              :y="`${handle.y}%`"
+              :width="7 / zoom"
+              :height="7 / zoom"
+              :data-handle="handle.mode"
+              @pointerdown.stop="
+                startTransform($event, laneRectangleSelection.box, handle.mode)
+              "
+            >
+              <title v-if="handle.mode === 'rotate'">
+                {{ t("laneLineProject.rotateRectangle") }}
+              </title>
+            </rect>
+          </g>
+          <circle
+            v-for="marker in rectangleKeypointMarkers"
+            :key="marker.key"
+            class="ac-polygon-vertex ac-rectangle-keypoint"
+            :class="{ 'ac-polygon-vertex--draft': !marker.draggable }"
+            :cx="`${marker.x}%`"
+            :cy="`${marker.y}%`"
+            :r="3.5 / zoom"
+            fill="#fff"
+            :style="{ '--ac-point-color': marker.color }"
+            @pointerdown.stop="
+              handleRectangleKeypointDown($event, marker.index)
+            "
+          />
+          <circle
+            v-if="pendingCut"
+            class="ac-cut-marker"
+            :cx="`${pendingCut.point.x}%`"
+            :cy="`${pendingCut.point.y}%`"
+            :r="4 / zoom"
+            :stroke="pendingCut.color"
+          />
+          <circle
+            v-for="point in selectedGuidePoints"
+            :key="point.index"
+            class="ac-guide-point"
+            :class="{ 'ac-guide-point--draggable': point.draggable }"
+            :cx="`${point.x}%`"
+            :cy="`${point.y}%`"
+            :r="4 / zoom"
+            :stroke="point.color"
+            @pointerdown.stop="handleGuidePointDown($event, point.index)"
+          />
           <circle
             v-for="(point, index) in annotationsVisible ? polygonPoints : []"
             :key="`draft-vertex-${index}`"
@@ -1470,7 +2671,24 @@ defineExpose({
             :cx="`${point.x}%`"
             :cy="`${point.y}%`"
             :r="3.5 / zoom"
-            :fill="getImageAnnotationLabelColor(activeLabel)"
+            :fill="
+              outlineSelection
+                ? '#fff'
+                : getImageAnnotationLabelColor(activeLabel)
+            "
+            :style="{
+              '--ac-point-color': getImageAnnotationLabelColor(activeLabel),
+            }"
+          />
+          <circle
+            v-for="marker in subLineMarkers"
+            :key="marker.key"
+            class="ac-polygon-vertex ac-polygon-vertex--draft ac-sub-line-marker"
+            :cx="`${marker.x}%`"
+            :cy="`${marker.y}%`"
+            :r="3.5 / zoom"
+            fill="#ff4d4f"
+            :style="{ '--ac-point-color': marker.color }"
           />
           <template v-if="selectedVertexResult">
             <circle
@@ -1480,10 +2698,22 @@ defineExpose({
               :cx="`${point.x}%`"
               :cy="`${point.y}%`"
               :r="3.5 / zoom"
-              :fill="getImageAnnotationLabelColor(selectedVertexResult)"
+              :data-vertex-index="index"
+              :style="{
+                '--ac-point-color':
+                  getImageAnnotationLabelColor(selectedVertexResult),
+              }"
+              :fill="
+                outlineSelection
+                  ? isSubLineSplit(selectedVertexResult, index)
+                    ? '#ff4d4f'
+                    : '#fff'
+                  : getImageAnnotationLabelColor(selectedVertexResult)
+              "
               @pointerdown.stop="
                 startTransform($event, selectedVertexResult, index)
               "
+              @dblclick.stop="handleVertexDoubleClick($event, index)"
             />
           </template>
         </svg>
@@ -1571,7 +2801,10 @@ defineExpose({
           </span>
         </button>
         <div
-          v-if="selectedBox"
+          v-if="
+            selectedBox &&
+            (!outlineSelection || selectedBox.shape === 'skeleton')
+          "
           class="ac-transform-bounds"
           :class="{
             'ac-transform-bounds--skeleton': Boolean(selectedSkeleton),
@@ -1599,6 +2832,7 @@ defineExpose({
           v-if="
             annotationsVisible &&
             draft &&
+            !laneRectangleTool &&
             tool !== 'skeleton-point' &&
             !cuboidFront
           "
@@ -1622,6 +2856,7 @@ defineExpose({
           v-if="annotationsVisible && pastePreview"
           :result="pastePreview"
           :zoom="zoom"
+          :image-aspect="outlineSelection ? viewportAspect() : undefined"
         />
       </div>
       <div
@@ -1940,12 +3175,29 @@ defineExpose({
   stroke-width: var(--ac-border-width, 0.45);
   vector-effect: non-scaling-stroke;
 }
-.ac-geometry--line {
-  fill: none;
+.ac-geometry--line,
+.ac-geometry--rectangle {
   /* non-scaling-stroke 抵消 SVG 坐标变换，外层 CSS 缩放需单独补偿。 */
   stroke-width: calc(var(--ac-border-width, 0.55px) / var(--ac-viewport-zoom));
 }
-.ac-geometry--rectangle,
+.ac-geometry--line {
+  fill: none;
+}
+.ac-geometry-derived {
+  --ac-border-width: 2px;
+}
+.ac-cut-selection {
+  --ac-label-color: #69b1ff;
+  --ac-border-width: 3px;
+}
+.ac-cut-marker {
+  fill: #fff;
+  stroke-width: calc(1px / var(--ac-viewport-zoom));
+}
+.ac-geometry--dashed {
+  stroke-dasharray: calc(8px / var(--ac-viewport-zoom))
+    calc(5px / var(--ac-viewport-zoom));
+}
 .ac-geometry--polygon,
 .ac-polygon-draft:not(.ac-geometry--line) {
   stroke-width: calc(var(--ac-border-width, 2px) / var(--ac-viewport-zoom));
@@ -1953,17 +3205,59 @@ defineExpose({
 .ac-polygon-draft {
   fill: none;
 }
-.ac-outline-target > .ac-geometry {
+.ac-outline-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: var(--ac-outline-hit-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
   pointer-events: stroke;
 }
-.ac-outline-target > .ac-geometry:hover {
+.ac-outline-target:hover > .ac-geometry,
+.ac-center-line-boundary--selected > .ac-geometry {
   stroke-width: calc(
     (var(--ac-border-width, 2px) + 1.5px) / var(--ac-viewport-zoom)
   );
 }
+.ac-center-line-prompt {
+  position: absolute;
+  z-index: 10;
+  top: 12px;
+  left: 50%;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--iaw-card-border, #20314a);
+  border-radius: 6px;
+  background: var(--iaw-card-bg, #0b1220);
+  color: var(--iaw-text, #dce6f5);
+  text-align: center;
+  pointer-events: none;
+}
+.ac-polyline-arrow {
+  fill: none;
+  stroke: #fff;
+  stroke-width: calc(2px / var(--ac-viewport-zoom));
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
 .ac-vertex-layer {
   z-index: 9;
   --ac-vertex-stroke: #000;
+}
+.ac-center-line-handles {
+  z-index: 10;
+}
+.ac-center-line-handle {
+  fill: #fff;
+  stroke-width: calc(1.5px / var(--ac-viewport-zoom));
+  vector-effect: non-scaling-stroke;
+}
+.ac-center-line-handle--draggable {
+  pointer-events: all;
 }
 .ac-vertex-layer--light {
   --ac-vertex-stroke: #fff;
@@ -1978,6 +3272,18 @@ defineExpose({
 }
 .ac-polygon-vertex--draft {
   pointer-events: none;
+}
+.ac-vertex-layer--lane .ac-polygon-vertex {
+  stroke: var(--ac-point-color);
+}
+.ac-guide-point {
+  fill: #fff;
+  stroke-width: calc(1px / var(--ac-viewport-zoom));
+  pointer-events: none;
+}
+.ac-guide-point--draggable {
+  pointer-events: all;
+  touch-action: none;
 }
 .ac-geometry--cuboid {
   fill: var(--ac-label-color, #00d2aa);
@@ -2107,6 +3413,15 @@ defineExpose({
   border: 1px solid var(--dm-primary);
   background: var(--atl-panel, #fff);
   transform: translate(-50%, -50%);
+}
+.ac-rectangle-handle {
+  fill: #fff;
+  stroke-width: calc(1px / var(--ac-viewport-zoom));
+  transform-box: fill-box;
+  transform: translate(-50%, -50%);
+  cursor: default;
+  pointer-events: all;
+  touch-action: none;
 }
 .ac-transform-edge {
   transform: translate(-50%, -50%);

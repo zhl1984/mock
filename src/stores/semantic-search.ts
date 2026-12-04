@@ -8,6 +8,7 @@ import {
   type SearchState,
 } from "@/api/semantic-search";
 import type { ScenarioDesign } from "@/api/scenario-design";
+import type { RemoteRequestTransport } from "@/api/semantic-search/remote";
 
 /** 新设计按职责独立Store，保存由API完成后整体刷新，避免污染其他业务集合。 */
 export const useSemanticSearchStore = defineStore(
@@ -25,14 +26,14 @@ export const useSemanticSearchStore = defineStore(
     let request = 0;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     /** 并行读取配置与同源场景，过期请求不得覆盖最新页面。 */
-    async function refresh(): Promise<void> {
+    async function refresh(transport?: RemoteRequestTransport): Promise<void> {
       if (refreshTimer) clearTimeout(refreshTimer);
       const current = ++request;
       loading.value = true;
       error.value = false;
       try {
         const [next, nextScenes] = await Promise.all([
-          loadSearchState(),
+          loadSearchState(transport),
           getSearchScenes(),
         ]);
         if (current !== request) return;
@@ -44,7 +45,7 @@ export const useSemanticSearchStore = defineStore(
           next.datasets.some((item) => item.vectorState === "running")
         ) {
           refreshTimer = setTimeout(() => {
-            void refresh().catch(() => undefined);
+            void refresh(transport).catch(() => undefined);
           }, 2500);
         }
       } catch (cause) {

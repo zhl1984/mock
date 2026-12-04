@@ -25,6 +25,9 @@ import DetectionOverlay from "./DetectionOverlay.vue";
 import ImageAnnotationPanel from "./ImageAnnotationPanel.vue";
 const props = defineProps<{
   sampleId?: string;
+  /** 数据集视频沿用全屏布局，并提供独立的播放画面和标题。 */
+  detailTitle?: string;
+  closeLabel?: string;
   ids: string[];
   snapshot?: SearchSnapshot;
   disabled?: boolean;
@@ -222,12 +225,20 @@ function handleClose(): void {
 }
 /** 将焦点限制在单一详情层，键盘切图不改变底层图库选择。 */
 function handleKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented) return;
   if (event.key === "Escape") {
     event.preventDefault();
     handleClose();
     return;
   }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    // 原生滑杆和倍速选择先处理方向键，避免同时切换样本。
+    if (
+      props.detailTitle &&
+      event.target instanceof HTMLElement &&
+      event.target.closest("input, select, textarea, [role='combobox']")
+    )
+      return;
     event.preventDefault();
     handleMove(event.key === "ArrowLeft" ? -1 : 1);
     return;
@@ -235,7 +246,9 @@ function handleKeydown(event: KeyboardEvent): void {
   if (event.key !== "Tab") return;
   const buttons = [
     ...(dialog.value?.querySelectorAll<HTMLButtonElement>(
-      "button:not(:disabled)",
+      props.detailTitle
+        ? "button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex='0']"
+        : "button:not(:disabled)",
     ) ?? []),
   ];
   const first = buttons[0];
@@ -322,13 +335,19 @@ onBeforeUnmount(() => {
       class="search-image-detail font-base"
       role="dialog"
       aria-modal="true"
-      :aria-label="tr('detail')"
+      :aria-label="detailTitle || tr('detail')"
       tabindex="-1"
       @keydown="handleKeydown"
     >
       <div class="sid-viewer">
-        <div ref="stage" class="sid-stage" @click.self="handleClose">
-          <div v-if="!failed" class="sid-image-frame" :style="imageStyle">
+        <div
+          ref="stage"
+          class="sid-stage"
+          :class="{ 'sid-stage--media': $slots.media }"
+          @click.self="handleClose"
+        >
+          <slot v-if="$slots.media" name="media" />
+          <div v-else-if="!failed" class="sid-image-frame" :style="imageStyle">
             <img
               class="sid-original"
               :src="imageUrl"
@@ -352,11 +371,11 @@ onBeforeUnmount(() => {
             </slot>
           </div>
           <span v-else class="sid-failure">{{ tr("imageLoadFailed") }}</span>
-          <a-tooltip :title="tr('closePreview')"
+          <a-tooltip :title="closeLabel || tr('closePreview')"
             ><button
               class="sid-circle sid-back"
               type="button"
-              :aria-label="tr('closePreview')"
+              :aria-label="closeLabel || tr('closePreview')"
               @click="handleClose"
             >
               <ArrowLeftOutlined /></button
@@ -381,7 +400,7 @@ onBeforeUnmount(() => {
             >
               <RightOutlined /></button
           ></a-tooltip>
-          <div class="sid-zoom items-center gap-8">
+          <div v-if="!$slots.media" class="sid-zoom items-center gap-8">
             <a-tooltip
               v-if="
                 externalOverlayAvailable || annotation?.result?.objects.length
@@ -474,13 +493,21 @@ onBeforeUnmount(() => {
             type="button"
             @click="emit('move', thumb.id)"
           >
-            <img :src="thumb.url" :alt="thumb.name" loading="lazy" />
+            <img
+              v-if="thumb.url"
+              :src="thumb.url"
+              :alt="thumb.name"
+              loading="lazy"
+            />
+            <span v-else class="sid-thumbnail-name">{{ thumb.name }}</span>
           </button>
         </nav>
       </div>
       <aside class="sid-information">
         <header class="sid-header flex-between items-center gap-12 pd-20">
-          <h2 class="font-lg font-bold m-0">{{ tr("detail") }}</h2>
+          <h2 class="font-lg font-bold m-0">
+            {{ detailTitle || tr("detail") }}
+          </h2>
           <span class="sid-muted font-sm"
             >{{ index + 1 }} / {{ ids.length }}</span
           >
@@ -667,6 +694,17 @@ onBeforeUnmount(() => {
   overflow: auto;
   min-height: 0;
   padding: 80px 80px 24px;
+}
+.sid-stage--media {
+  overflow: hidden;
+  padding: 0;
+}
+.sid-thumbnail-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: white;
 }
 /* 叠框与图片共用变换容器，旋转、原图及适应窗口不会分离。 */
 .sid-image-frame {

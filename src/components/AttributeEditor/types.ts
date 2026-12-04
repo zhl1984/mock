@@ -30,5 +30,8 @@ export type LabelEditorAttribute = {
   readonly: boolean;
   required: boolean;
   optionsMultiple: boolean;
+  subLine?: boolean;
+  lineOptionKind?: "color" | "style";
+  lineOptionEnabled?: boolean;
   children: LabelEditorAttributeOption[];
 };

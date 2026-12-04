@@ -1,7 +1,13 @@
 import { cuboidVertices } from "./cuboid";
+import { hasDerivedGeometry, pointBounds } from "./centerLine";
+import { minimumGuideHandleScale, sampleGuideLine } from "./guideLine";
 import { computed, onBeforeUnmount, ref, watch, type Ref } from "vue";
 import utils from "@/utils";
 import { scaleSkeleton } from "./skeletonTransform";
+import {
+  rotatedRectangleCorners,
+  rotateRectangleOffset,
+} from "./rectangleGeometry";
 import type {
   ImageAnnotationGeometry,
   ImageAnnotationPoint,
@@ -10,10 +16,11 @@ import type {
 } from "./types";
 
 type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
-// 数字模式表示已选中多边形、线段、立体框或骨骼中的顶点索引。
-type TransformMode = ResizeHandle | "move" | number;
+// 数字模式表示图元顶点或矩形关键点的索引。
+type TransformMode = ResizeHandle | "move" | "rotate" | number;
 interface TransformProps {
   tool: ImageAnnotationTool | null;
+  outlineSelection?: boolean;
   readonly?: boolean;
   loading?: boolean;
   loadFailed?: boolean;
@@ -73,6 +80,7 @@ export function useAnnotationTransform(
         result.id === props.selectedResultId &&
         result.visible &&
         !result.isGlobalTag &&
+        !hasDerivedGeometry(result) &&
         (result.shape === "polygon" || result.shape === "line"),
     ),
   );
@@ -140,6 +148,16 @@ export function useAnnotationTransform(
       event.isPrimary === false ||
       drag.value ||
       !result.visible ||
+      (mode === "rotate" &&
+        (result.id !== props.selectedResultId ||
+          (result.shape && result.shape !== "rectangle"))) ||
+      (hasDerivedGeometry(result) &&
+        !(
+          result.guideLineSource &&
+          result.id === props.selectedResultId &&
+          (mode === 1 || mode === 2) &&
+          result.points?.length === 4
+        )) ||
       // Mask 只允许像素编辑，选择工具不提供整体几何移动。
       result.shape === "mask" ||
       result.isGlobalTag
@@ -154,14 +172,20 @@ export function useAnnotationTransform(
       return;
     // 历史立体框在首次有效顶点拖拽时展开八点；其他图元保持原拓扑。
     const vertexPoints =
-      result.shape === "cuboid" ? cuboidVertices(result) : result.points;
+      result.shape === "cuboid"
+        ? cuboidVertices(result)
+        : result.shape === "rectangle"
+          ? result.rectangleKeypoints
+          : result.points;
     // 顶点模式仅接受有效节点，避免过期控制点改变其他图元。
     if (
       typeof mode === "number" &&
-      (!["polygon", "line", "skeleton", "cuboid"].includes(
+      (!["polygon", "line", "skeleton", "cuboid", "rectangle"].includes(
         result.shape ?? "",
       ) ||
         !vertexPoints?.[mode] ||
+        (result.shape === "rectangle" &&
+          (!props.outlineSelection || result.id !== props.selectedResultId)) ||
         (result.shape === "cuboid" && vertexPoints.length !== 8))
     )
       return;
@@ -191,6 +215,44 @@ export function useAnnotationTransform(
     return Math.max(min, Math.min(max, value));
   }
 
+  /** 按屏幕像素将鼠标位移投影到切线射线，避免非等比视口下投影偏移。 */
+  function moveGuideHandle(
+    result: ImageAnnotationResult,
+    mode: 1 | 2,
+    bounds: DOMRect,
+    deltaX: number,
+    deltaY: number,
+  ): ImageAnnotationResult {
+    const source = result.guideLineSource!;
+    const points = result.points!.slice();
+    const anchor = points[mode === 1 ? 0 : 3]!;
+    const handle = points[mode]!;
+    const dx = handle.x - anchor.x;
+    const dy = handle.y - anchor.y;
+    const screenX = (dx * bounds.width) / 100;
+    const screenY = (dy * bounds.height) / 100;
+    const lengthSquared = screenX ** 2 + screenY ** 2;
+    if (!lengthSquared) return result;
+    const scales: [number, number] = [...(source.handleScales ?? [1, 1])];
+    const previous = scales[mode - 1]!;
+    const multiplier =
+      1 + (deltaX * screenX + deltaY * screenY) / lengthSquared;
+    const scale = Math.max(minimumGuideHandleScale, previous * multiplier);
+    if (!Number.isFinite(scale) || Math.abs(scale - previous) < 1e-10)
+      return result;
+    scales[mode - 1] = scale;
+    points[mode] = {
+      x: anchor.x + (dx * scale) / previous,
+      y: anchor.y + (dy * scale) / previous,
+    };
+    return {
+      ...result,
+      ...pointBounds(sampleGuideLine(points), 3),
+      points,
+      guideLineSource: { ...source, handleScales: scales },
+    };
+  }
+
   /**
    * 更新本地预览，不写入结果集合；其他指针不能接管当前拖拽。
    * 以按下时的坐标计算总位移，放大底图后相同屏幕位移对应更小的图像位移。
@@ -201,8 +263,56 @@ export function useAnnotationTransform(
     const state = drag.value;
     if (!state || event.pointerId !== state.pointerId) return;
     const { result, mode, bounds, start } = state;
+    const aspect = bounds.width / bounds.height;
+    if (mode === "rotate") {
+      const x =
+        bounds.left + ((result.x + result.width / 2) * bounds.width) / 100;
+      const y =
+        bounds.top + ((result.y + result.height / 2) * bounds.height) / 100;
+      // 鼠标正好经过旋转中心时，方向无定义，保留上一个角度。
+      if (event.clientX === x && event.clientY === y) return;
+      const angle = Math.atan2(event.clientY - y, event.clientX - x);
+      const initial = Math.atan2(start.y - y, start.x - x);
+      const degrees =
+        (result.rotation ?? 0) + ((angle - initial) * 180) / Math.PI;
+      const rotation = ((degrees % 360) + 360) % 360;
+      preview.value =
+        rotation === (result.rotation ?? 0)
+          ? result
+          : { ...result, shape: "rectangle", rotation };
+      return;
+    }
+    if (result.guideLineSource && (mode === 1 || mode === 2)) {
+      preview.value = moveGuideHandle(
+        result,
+        mode,
+        bounds,
+        event.clientX - start.x,
+        event.clientY - start.y,
+      );
+      return;
+    }
     let dx = ((event.clientX - start.x) * 100) / bounds.width;
     let dy = ((event.clientY - start.y) * 100) / bounds.height;
+    // 在框的局部轴上移动并限位，框旋转后关键点仍保存在框内。
+    if (typeof mode === "number" && result.shape === "rectangle") {
+      const offset = rotateRectangleOffset(
+        { x: dx, y: dy },
+        -(result.rotation ?? 0),
+        aspect,
+      );
+      const rectangleKeypoints = result.rectangleKeypoints!.map(
+        (point, index) =>
+          index === mode
+            ? {
+                x: clamp(point.x + offset.x / result.width, 0, 1),
+                y: clamp(point.y + offset.y / result.height, 0, 1),
+              }
+            : point,
+      );
+      preview.value = { ...result, rectangleKeypoints };
+      return;
+    }
     // 只替换一个顶点，并用全体顶点重算包围框；相邻边随 points 实时重绘。
     if (typeof mode === "number") {
       const points = result.points!.map((point, index) =>
@@ -236,8 +346,11 @@ export function useAnnotationTransform(
             { x: result.x, y: result.y },
             { x: result.x + result.width, y: result.y + result.height },
           ];
-      const extent =
-        result.shape === "cuboid" ? cuboidVertices(result) : points;
+      const extent = result.rotation
+        ? rotatedRectangleCorners(result, aspect)
+        : result.shape === "cuboid"
+          ? cuboidVertices(result)
+          : points;
       dx = clamp(
         dx,
         -Math.min(...extent.map((point) => point.x)),
@@ -268,14 +381,41 @@ export function useAnnotationTransform(
     let top = result.y;
     let right = result.x + result.width;
     let bottom = result.y + result.height;
-    if (mode.includes("w")) left = clamp(left + dx, 0, right - 1);
-    if (mode.includes("e")) right = clamp(right + dx, left + 1, 100);
-    if (mode.includes("n")) top = clamp(top + dy, 0, bottom - 1);
-    if (mode.includes("s")) bottom = clamp(bottom + dy, top + 1, 100);
+    const rotation = result.rotation ?? 0;
+    // 车道线允许绘制小于底图 1% 的框，调整时保留这种尺寸。
+    const minimumWidth = props.outlineSelection
+      ? Math.min(result.width, 300 / bounds.width)
+      : 1;
+    const minimumHeight = props.outlineSelection
+      ? Math.min(result.height, 300 / bounds.height)
+      : 1;
+    // 先回到框的局部轴缩放，再把中心位移转回图像轴以固定对边。
+    if (rotation)
+      ({ x: dx, y: dy } = rotateRectangleOffset(
+        { x: dx, y: dy },
+        -rotation,
+        aspect,
+      ));
+    if (mode.includes("w"))
+      left = clamp(left + dx, rotation ? -100 : 0, right - minimumWidth);
+    if (mode.includes("e"))
+      right = clamp(right + dx, left + minimumWidth, rotation ? 200 : 100);
+    if (mode.includes("n"))
+      top = clamp(top + dy, rotation ? -100 : 0, bottom - minimumHeight);
+    if (mode.includes("s"))
+      bottom = clamp(bottom + dy, top + minimumHeight, rotation ? 200 : 100);
+    const offset = rotateRectangleOffset(
+      {
+        x: (left + right) / 2 - (result.x + result.width / 2),
+        y: (top + bottom) / 2 - (result.y + result.height / 2),
+      },
+      rotation,
+      aspect,
+    );
     preview.value = {
       ...result,
-      x: left,
-      y: top,
+      x: result.x + offset.x + (result.width - (right - left)) / 2,
+      y: result.y + offset.y + (result.height - (bottom - top)) / 2,
       width: right - left,
       height: bottom - top,
     };
@@ -298,6 +438,11 @@ export function useAnnotationTransform(
         state.result.y !== next.y ||
         state.result.width !== next.width ||
         state.result.height !== next.height ||
+        state.result.rotation !== next.rotation ||
+        !utils.isEqual(
+          state.result.rectangleKeypoints,
+          next.rectangleKeypoints,
+        ) ||
         !utils.isEqual(state.result.points, next.points));
     if (next && changed)
       commit(next.id, {
@@ -307,6 +452,11 @@ export function useAnnotationTransform(
         height: next.height,
         points: next.points,
         depthOffset: next.depthOffset,
+        ...(next.rotation !== undefined && { rotation: next.rotation }),
+        ...(next.rectangleKeypoints && {
+          rectangleKeypoints: next.rectangleKeypoints,
+        }),
+        ...(next.guideLineSource && { guideLineSource: next.guideLineSource }),
       });
   }
 

@@ -12,6 +12,9 @@ import { htmlLimit, htmlPolicy, staticHtml } from "./static-html.mjs";
 
 import {
   readIterations,
+  iterationBody,
+  readIterationSnapshots,
+  iterationHeadings,
   updateIterations,
   requirementUnits,
 } from "./iterations.mjs";
@@ -20,8 +23,8 @@ const root = dirname(fileURLToPath(import.meta.url));
 const hash = (content) => createHash("sha256").update(content).digest("hex");
 
 /** 标题没有迭代高亮单位，但编辑标题仍应留下修订；代码块内的 # 不算标题。 */
-function revisionUnits(content) {
-  const body = readIterations(content).body;
+function revisionUnits(content, iteration) {
+  const body = iterationBody(content, iteration);
   const units = requirementUnits(body);
   const codeLines = new Set(
     units
@@ -304,12 +307,6 @@ export function createReviewServer(
               data.editSession.length > 200
             )
               return send(400, { message: "请选择文档已有迭代并提供编辑会话" });
-            // 客户端仅提交正文；归属必须从磁盘当前元数据重新推导。
-            content = updateIterations(
-              current,
-              readIterations(data.content).body,
-              data.iteration,
-            );
             const manifest = JSON.parse(
               await readFile(options.manifestPath, "utf8"),
             );
@@ -332,14 +329,22 @@ export function createReviewServer(
             )
               return send(409, { message: "编辑会话已过期，请重新开始编辑" });
             const baseline = session?.baseline ?? current;
-            // 恢复本轮删除的条目时，也恢复其原始迭代归属。
+            const snapshots = readIterationSnapshots(current);
+            const submitted = readIterationSnapshots(data.content);
+            if (snapshots && !submitted?.has(data.iteration))
+              return send(400, { message: "缺少所选迭代正文" });
+            if (snapshots && !iterationHeadings(submitted.get(data.iteration)))
+              return send(400, { message: "请保留三个标准章节及其顺序" });
+            // 只取提交的选中版本；其他版本由磁盘基线保留。
             content = updateIterations(
               baseline,
-              readIterations(data.content).body,
+              snapshots
+                ? submitted.get(data.iteration)
+                : readIterations(data.content).body,
               data.iteration,
             );
-            const before = revisionUnits(baseline);
-            const after = revisionUnits(content);
+            const before = revisionUnits(baseline, data.iteration);
+            const after = revisionUnits(content, data.iteration);
             const beforeKeys = new Set(before.map((unit) => unit.key));
             const afterKeys = new Set(after.map((unit) => unit.key));
             const added = after.filter((unit) => !beforeKeys.has(unit.key));

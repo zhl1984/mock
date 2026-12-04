@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, provide, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import utils from "@/utils";
 import {
@@ -9,26 +9,71 @@ import {
   ExpandOutlined,
   DisconnectOutlined,
   SearchOutlined,
+  CopyOutlined,
+  ApiOutlined,
 } from "@ant-design/icons-vue";
 import type {
   WorkflowGraph,
   WorkflowLink,
   WorkflowNode,
+  PilotModel,
 } from "@/api/ops-workflows";
+import { copyWorkflowNode } from "@/api/ops-workflows";
+import type { SearchSnapshot } from "@/api/semantic-search/types";
 import {
   cardWidth,
   cardHeight,
   catalog,
   colors,
+  isCompatibleLink,
+  nodePorts,
+  nodeWidth,
   connect,
   socket,
   wire,
   type Point,
 } from "./canvas-model";
 import WorkflowNodeCard from "./WorkflowNodeCard.vue";
-const props = defineProps<{ graph: WorkflowGraph }>();
-const emit = defineEmits<{ "update:graph": [graph: WorkflowGraph] }>();
+import {
+  findWorkflowApis,
+  workflowApiCategory,
+  workflowApiConfig,
+  workflowApiId,
+  type WorkflowApi,
+} from "./workflow-api-catalog";
+import { isPlatformNode, platformNodes } from "./platform-workflow";
+import {
+  useWorkflowResources,
+  workflowResourcesKey,
+} from "./useWorkflowResources";
+const props = defineProps<{
+  graph: WorkflowGraph;
+  statuses?: Record<string, string>;
+  pilotModels?: PilotModel[];
+  pilotScope?: { sceneId: number; activeVersion: number | null };
+  pilotRun?: SearchSnapshot;
+  pilotRunState?: "loading" | "ready" | "failed";
+  showPilotFlow?: boolean;
+  resourceAccount?: string;
+  workflowId?: string;
+  workflowName?: string;
+}>();
+const emit = defineEmits<{
+  "update:graph": [graph: WorkflowGraph];
+}>();
 const { t } = useI18n();
+const { resources, load: loadResources } = useWorkflowResources();
+provide(workflowResourcesKey, resources);
+const needsResources = computed(() =>
+  props.graph.nodes.some((node) => isPlatformNode(node.type)),
+);
+watch(
+  [needsResources, () => props.resourceAccount],
+  ([needed]) => {
+    if (needed) void loadResources();
+  },
+  { immediate: true },
+);
 const root = ref<HTMLElement>(),
   search = ref<HTMLInputElement>();
 const offset = ref<Point>({ x: 0, y: 0 }),
@@ -38,16 +83,87 @@ const selected = ref(""),
 const palette = ref<Point>(),
   query = ref(""),
   message = ref("");
+const apiPalette = ref(false);
+const searching = computed(() => !!query.value.trim());
+type PaletteEntry = {
+  id: string;
+  type: string;
+  title: string;
+  category: string;
+  signature?: string;
+  api?: WorkflowApi;
+};
 const pending = ref<{ from: string; output: string; end: Point }>();
-type Drag = { pointer: number; start: Point; origin: Point; node?: string };
+type Drag = {
+  pointer: number;
+  start: Point;
+  origin: Point;
+  node?: string;
+  resize?: { width: number; height: number; scale: number };
+};
 const drag = ref<Drag>();
-const matching = computed(() =>
-  Object.keys(catalog).filter((key) =>
-    (key + t("opsCanvas.titles." + key))
-      .toLowerCase()
-      .includes(query.value.trim().toLowerCase()),
-  ),
-);
+/** Both directories share selection behavior, while keeping their own category names. */
+const paletteGroups = computed(() => {
+  const term = query.value.trim().toLowerCase();
+  const groups = new Map<string, PaletteEntry[]>();
+  const entries: PaletteEntry[] = apiPalette.value
+    ? findWorkflowApis(query.value).map((api) => {
+        const signature = workflowApiId(api);
+        return {
+          id: signature,
+          type: "CustomProcessing",
+          title: api.name,
+          category: t(
+            "opsCanvas.custom.categories." + workflowApiCategory(api),
+          ),
+          signature,
+          api,
+        };
+      })
+    : Object.keys(catalog)
+        .filter(
+          (type) => !type.startsWith("RerankValidation") || props.showPilotFlow,
+        )
+        .filter((type) => !props.showPilotFlow || !isPlatformNode(type))
+        .map((type) => ({
+          id: type,
+          type,
+          title: t("opsCanvas.titles." + type),
+          category: isPlatformNode(type)
+            ? t("opsCanvas.custom.categories." + platformNodes[type].category)
+            : type === "CustomProcessing"
+              ? t("opsCanvas.custom.categories.data")
+              : t("opsDriving.categories." + type),
+        }))
+        .filter((entry) =>
+          [entry.type, entry.title, entry.category]
+            .join(" ")
+            .toLowerCase()
+            .includes(term),
+        );
+  for (const entry of entries) {
+    const group = groups.get(entry.category) ?? [];
+    group.push(entry);
+    groups.set(entry.category, group);
+  }
+  const categoryOrder = [
+    "trigger",
+    "data",
+    "ai",
+    "human",
+    "quality",
+    "control",
+    "output",
+  ].map((key) => t("opsCanvas.custom.categories." + key));
+  const categoryRank = (category: string) => {
+    const rank = categoryOrder.indexOf(category);
+    return rank < 0 ? categoryOrder.length : rank;
+  };
+  return Array.from(groups, ([category, entries]) => ({
+    category,
+    entries,
+  })).sort((a, b) => categoryRank(a.category) - categoryRank(b.category));
+});
 const transform = computed(
   () =>
     `translate(${offset.value.x}px,${offset.value.y}px) scale(${scale.value})`,
@@ -62,14 +178,18 @@ const lines = computed(() =>
     const source = nodes.value.get(link.from),
       target = nodes.value.get(link.to);
     if (!source || !target) return [];
-    const a = socket(source, link.output, true),
-      b = socket(target, link.input, false);
+    const a = socket(source, link.output, true, true),
+      b = socket(target, link.input, false, true);
+    const kind = nodePorts(source).outputs.find(
+      (port) => port.id === link.output,
+    )?.kind;
     return a && b
       ? [
           {
             link,
             path: wire(a, b),
-            color: colors[link.output as keyof typeof colors],
+            color: colors[kind as keyof typeof colors] ?? "#bd5353",
+            invalid: !isCompatibleLink(props.graph, link),
             key: JSON.stringify([link.to, link.input]),
           },
         ]
@@ -115,10 +235,20 @@ function fit() {
   const all = props.graph.nodes,
     c = center();
   if (!all.length || !c.x || !c.y) return;
+  const cards = root.value?.querySelectorAll<HTMLElement>(
+    ".workflow-node-card",
+  );
   const left = Math.min(...all.map((n) => n.x)),
-    right = Math.max(...all.map((n) => n.x + cardWidth));
+    right = Math.max(...all.map((n) => n.x + nodeWidth(n)));
   const top = Math.min(...all.map((n) => n.y)),
-    bottom = Math.max(...all.map((n) => n.y + cardHeight(n)));
+    bottom = Math.max(
+      ...all.map(
+        (n, index) =>
+          n.y +
+          (cards?.[index]?.offsetHeight ||
+            Math.max(cardHeight(n), n.height ?? 0)),
+      ),
+    );
   scale.value = Math.max(
     0.02,
     Math.min(
@@ -186,28 +316,97 @@ function remove() {
   message.value = "";
 }
 // Search can be opened at the viewport center or the double-clicked graph position.
-function openPalette(event?: MouseEvent) {
+function openPalette(event?: MouseEvent, showApis = false) {
+  apiPalette.value = showApis;
   palette.value = world(event ? local(event) : center());
   query.value = "";
   pending.value = undefined;
   message.value = "";
   nextTick(() => search.value?.focus());
 }
-function add(type: string) {
+/** Drop a fresh node at the current palette position. */
+function add(type: string, api?: WorkflowApi) {
   if (!palette.value) return;
-  const node = {
+  const node: WorkflowNode = {
     id: utils.createUUID(),
     type,
     x: Math.round(palette.value.x - cardWidth / 2),
     y: Math.round(palette.value.y - 19),
     params: { ...catalog[type].defaults },
   };
+  if (api) {
+    node.params.documentedApi = workflowApiId(api);
+    node.custom = workflowApiConfig(
+      api,
+      t("opsCanvas.api.request"),
+      t("opsCanvas.api.result"),
+    );
+  } else if (type === "CustomProcessing")
+    node.custom = {
+      name: "",
+      category: "data",
+      method: "pending",
+      target: "",
+      parameters: "{}",
+      mapping: "",
+      inputs: [],
+      outputs: [],
+    };
+  const initialX = node.x;
+  const cards = root.value?.querySelectorAll<HTMLElement>(
+    ".workflow-node-card",
+  );
+  // Use rendered heights so expanded node content also reserves space.
+  const occupied = props.graph.nodes.map((item, index) => ({
+    left: item.x,
+    right: item.x + nodeWidth(item),
+    top: item.y,
+    bottom:
+      item.y +
+      (cards?.[index]?.offsetHeight ||
+        Math.max(cardHeight(item), item.height ?? 0)),
+  }));
+  const gap = 28;
+  const height = cardHeight(node);
+  const width = nodeWidth(node);
+  for (const area of occupied.sort((a, b) => a.left - b.left)) {
+    if (
+      node.y < area.bottom + gap &&
+      node.y + height + gap > area.top &&
+      node.x < area.right + gap &&
+      node.x + width + gap > area.left
+    )
+      node.x = area.right + gap;
+  }
   emit("update:graph", { ...props.graph, nodes: [...props.graph.nodes, node] });
   handleSelect(node.id);
   root.value?.focus();
+  if (node.x !== initialX) void nextTick(fit);
+}
+
+/** Enter selects the first visible search result without bypassing collapsed groups. */
+function addFirst() {
+  if (!searching.value) return;
+  const entry = root.value?.querySelector<HTMLButtonElement>(
+    ".wc-group[open] button",
+  );
+  entry?.click();
+}
+/** Copy the selected node without bringing its upstream or downstream wiring. */
+function duplicate() {
+  const source = nodes.value.get(selected.value);
+  if (!source) return;
+  const node = {
+    ...copyWorkflowNode(source),
+    id: utils.createUUID(),
+    x: source.x + 36,
+    y: source.y + 36,
+  };
+  emit("update:graph", { ...props.graph, nodes: [...props.graph.nodes, node] });
+  handleSelect(node.id);
 }
 // Capture drags at the viewport so crossing a node or toolbar cannot interrupt them.
-function begin(e: PointerEvent, node?: WorkflowNode) {
+function begin(e: PointerEvent, node?: WorkflowNode, resize?: Drag["resize"]) {
   if (drag.value || (e.button !== 0 && e.button !== 1)) return;
   handleSelect(node?.id ?? "");
   pending.value = undefined;
@@ -217,10 +416,18 @@ function begin(e: PointerEvent, node?: WorkflowNode) {
     start: local(e),
     origin: node ? { x: node.x, y: node.y } : { ...offset.value },
     node: node?.id,
+    resize,
   };
   root.value?.setPointerCapture(e.pointerId);
   if (!node) root.value?.focus();
 }
+/** Start from the rendered height, including any expanded node details. */
+function beginResize(e: PointerEvent, node: WorkflowNode, height: number) {
+  if (e.button === 0)
+    begin(e, node, { width: nodeWidth(node), height, scale: scale.value });
+}
+
+/** Convert pointer displacement from viewport pixels into canvas units. */
 function move(e: PointerEvent) {
   const p = local(e),
     d = drag.value;
@@ -228,6 +435,14 @@ function move(e: PointerEvent) {
   if (!d || d.pointer !== e.pointerId) return;
   const dx = p.x - d.start.x,
     dy = p.y - d.start.y;
+  if (d.node && d.resize) {
+    const { width, height, scale: zoom } = d.resize;
+    updateNode(d.node, {
+      ...(dx && { width: nodeWidth({ width: Math.round(width + dx / zoom) }) }),
+      height: Math.max(1, Math.round(height + dy / zoom)),
+    });
+    return;
+  }
   if (d.node)
     updateNode(d.node, {
       x: Math.round(d.origin.x + dx / scale.value),
@@ -292,7 +507,11 @@ function handleKey(e: KeyboardEvent) {
 }
 // Mouse wheels over menus and text areas keep their native scroll behavior.
 function wheel(e: WheelEvent) {
-  if ((e.target as HTMLElement).closest(".wc-panel,textarea,select,input"))
+  if (
+    (e.target as HTMLElement).closest(
+      ".wc-panel,.custom-processing-fields,.local-directory-fields,textarea,select,input",
+    )
+  )
     return;
   e.preventDefault();
   zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, local(e));
@@ -327,7 +546,10 @@ function wheel(e: WheelEvent) {
             :d="line.path"
             :stroke="line.color"
             class="wc-line"
-            :class="{ 'wc-highlight': selectedLink === line.link }"
+            :class="{
+              'wc-highlight': selectedLink === line.link,
+              'wc-invalid': line.invalid,
+            }"
           />
         </g>
         <path v-if="preview" :d="preview" class="wc-preview" />
@@ -336,12 +558,23 @@ function wheel(e: WheelEvent) {
         v-for="node in graph.nodes"
         :key="node.id"
         :node="node"
+        :graph="graph"
+        :pilot-models="pilotModels"
+        :pilot-scope="pilotScope"
+        :pilot-run="pilotRun"
+        :pilot-run-state="pilotRunState"
+        :show-pilot-flow="showPilotFlow"
+        :workflow-id="workflowId"
+        :workflow-name="workflowName"
         :selected="selected === node.id"
+        :status="statuses?.[node.type]"
         :active-output="pending?.from === node.id ? pending.output : undefined"
         @select="handleSelect"
         @move="begin"
+        @resize="beginResize"
         @nudge="handleNudge"
         @param="handleParam"
+        @patch="updateNode"
         @input="finishWire"
         @output="startWire"
       />
@@ -353,6 +586,18 @@ function wheel(e: WheelEvent) {
         @click="openPalette()"
       >
         <PlusOutlined />{{ t("opsCanvas.add") }}
+      </button>
+      <button type="button" @click="openPalette(undefined, true)">
+        <ApiOutlined />{{ t("opsCanvas.api.add") }}
+      </button>
+      <button
+        v-if="selected"
+        type="button"
+        :title="t('opsCanvas.duplicate')"
+        :aria-label="t('opsCanvas.duplicate')"
+        @click="duplicate"
+      >
+        <CopyOutlined />
       </button>
       <button
         v-if="selected || selectedLink"
@@ -366,26 +611,46 @@ function wheel(e: WheelEvent) {
         <DisconnectOutlined v-if="selectedLink" /><DeleteOutlined v-else />
       </button>
     </div>
-    <div v-if="palette" class="wc-panel" @pointerdown.stop @dblclick.stop>
+    <div
+      v-if="palette"
+      class="wc-panel"
+      :class="{ 'wc-panel--api': apiPalette }"
+      @pointerdown.stop
+      @dblclick.stop
+    >
       <label class="wc-search"
         ><SearchOutlined /><input
           ref="search"
           v-model="query"
-          :aria-label="t('opsCanvas.search')"
-          :placeholder="t('opsCanvas.search')"
-          @keydown.enter.prevent="matching[0] && add(matching[0])"
+          :aria-label="
+            t(apiPalette ? 'opsCanvas.api.search' : 'opsCanvas.search')
+          "
+          :placeholder="
+            t(apiPalette ? 'opsCanvas.api.search' : 'opsCanvas.search')
+          "
+          @keydown.enter.prevent="addFirst"
       /></label>
-      <div class="wc-results">
-        <button
-          v-for="key in matching"
-          :key="key"
-          type="button"
-          @click="add(key)"
+      <div :key="String(apiPalette)" class="wc-results">
+        <details
+          v-for="group in paletteGroups"
+          :key="group.category"
+          class="wc-group"
+          :open="searching"
         >
-          <strong>{{ t("opsCanvas.titles." + key) }}</strong
-          ><small>{{ key }}</small>
-        </button>
-        <span v-if="!matching.length">{{ t("opsCanvas.empty") }}</span>
+          <summary>{{ group.category }}</summary>
+          <button
+            v-for="entry in group.entries"
+            :key="entry.id"
+            type="button"
+            @click="add(entry.type, entry.api)"
+          >
+            <strong>{{ entry.title }}</strong>
+            <small v-if="entry.signature">{{ entry.signature }}</small>
+          </button>
+        </details>
+        <span v-if="!paletteGroups.length">{{
+          t(apiPalette ? "opsCanvas.api.empty" : "opsCanvas.empty")
+        }}</span>
       </div>
     </div>
     <div v-if="message" class="wc-status" role="status">{{ message }}</div>
@@ -462,6 +727,10 @@ function wheel(e: WheelEvent) {
   stroke-width: 5;
   filter: drop-shadow(0 0 2px white);
 }
+.wc-invalid {
+  stroke: #ef7474;
+  stroke-dasharray: 6 4;
+}
 .wc-preview {
   stroke: #e8dfb1;
   stroke-dasharray: 6 4;
@@ -517,7 +786,8 @@ function wheel(e: WheelEvent) {
 }
 .wc-tools button:hover,
 .wc-zoom button:hover,
-.wc-results button:hover {
+.wc-results button:hover,
+.wc-group summary:hover {
   background: #49494c;
 }
 .wc-panel {
@@ -528,6 +798,9 @@ function wheel(e: WheelEvent) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+.wc-panel--api {
+  width: min(470px, calc(100% - 24px));
 }
 .wc-search {
   display: flex;
@@ -547,14 +820,22 @@ function wheel(e: WheelEvent) {
   overflow: auto;
   padding: 4px;
 }
+.wc-group summary {
+  padding: 8px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
 .wc-results button {
   display: flex;
   width: 100%;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
-  padding: 8px 6px;
+  padding: 8px 6px 8px 22px;
   border-radius: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 .wc-results strong {
   font-size: 0.12rem;

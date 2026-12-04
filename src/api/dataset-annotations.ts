@@ -8,6 +8,9 @@ import {
 } from "@/api/llm-image-project/demo-dataset";
 import type { LlmPublishedResult } from "@/api/llm-image-project/types";
 import seed from "../../mock/data/dataset-annotation-results-v1.json";
+import { getRerankCaption, RERANK_DATASET_ID } from "./rerank-workflow";
+import { getDatasetAnnotationRun } from "./prompt-templates";
+import { getWorkflowDatasetResults } from "./workflow-dataset-run";
 
 /** 标注来源独立于对象类别、模板映射和导出格式。 */
 export type DatasetAnnotationSource = "template" | "coco" | "llm" | "other";
@@ -76,12 +79,29 @@ export async function getDatasetAnnotationResults(
   datasetId: number,
   sampleId: string,
 ): Promise<DatasetAnnotationResult[]> {
+  // 仅显式开启本地试点时，画布写回结果才进入数据集详情。
+  const workflowResults = __WORKFLOW_EXECUTION__
+    ? getWorkflowDatasetResults(datasetId, sampleId)
+    : Promise.resolve([]);
+  if (datasetId === RERANK_DATASET_ID && import.meta.env.DEV) {
+    const [run, captions, workflow] = await Promise.all([
+      getDatasetAnnotationRun(datasetId),
+      getRerankCaption(sampleId),
+      workflowResults,
+    ]);
+    return [
+      ...(run?.results ?? []).filter((item) => item.sampleId === sampleId),
+      ...captions,
+      ...workflow,
+    ];
+  }
   const demo =
     datasetId === LLM_DEMO_DATASET_ID ||
     datasetId === LLM_VIDEO_DEMO_DATASET_ID;
-  const [published, records] = await Promise.all([
+  const [published, records, workflow] = await Promise.all([
     getLlmPublishedResults(datasetId, sampleId),
     demo ? readResults() : Promise.resolve([]),
+    workflowResults,
   ]);
   const images =
     datasetId === LLM_VIDEO_DEMO_DATASET_ID
@@ -93,6 +113,7 @@ export async function getDatasetAnnotationResults(
     ...records.filter(
       (item) => item.datasetId === datasetId && item.sampleId === sampleId,
     ),
+    ...workflow,
   ].map((item) => ({
     ...structuredClone(item),
     sample: {

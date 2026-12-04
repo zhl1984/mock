@@ -5,16 +5,19 @@ import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import ModelListPanel from "./components/ModelListPanel.vue";
 import { mapModelRecord } from "./model-record";
+import {
+  RERANK_TEXT_ID,
+  updateRerankValidationModel,
+} from "@/api/rerank-workflow";
 import type { ModelRecord } from "@/views/model-config/types";
 import { loadSearchState, saveSettings } from "@/api/semantic-search";
 import { useSearchSettingsAccess } from "@/views/search-settings/useSearchSettingsAccess";
 import {
-  getSearchModel,
   isSearchModelId,
   paginateWithSearchModels,
-  searchModelLabels,
   setSearchModelEnabled,
 } from "./search-models";
+import { loadSupplementalModels } from "./supplemental-models";
 import {
   deleteModelConfigApi,
   getModelConfigPageApi,
@@ -28,6 +31,7 @@ const { t } = useI18n();
 const router = useRouter();
 const modelRecords = ref<ModelRecord[]>([]);
 const loading = ref(false);
+const paginationPending = ref(false);
 const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
@@ -37,82 +41,91 @@ const pendingModelKey = ref<ModelRecord["key"]>();
 const { admin, role, permissions } = useSearchSettingsAccess();
 let loadRevision = 0;
 
-/** 固定模型沿用同一列表，按服务用途或实际模型名称匹配搜索。 */
-async function loadSearchModels(query: string): Promise<ModelRecord[]> {
-  if (!admin.value || selfIterationEnabled.value !== undefined) return [];
-  try {
-    const { settings } = await loadSearchState();
-    return Object.keys(searchModelLabels)
-      .filter(isSearchModelId)
-      .flatMap((key) => {
-        const model = getSearchModel(settings, key);
-        const service = t(`semanticSearch.${searchModelLabels[key]}`);
-        if (
-          ![service, model.model].some((value) =>
-            value.toLowerCase().includes(query.toLowerCase()),
-          )
-        )
-          return [];
-        return [
-          {
-            key,
-            name: model.model || service,
-            description: model.description ?? service,
-            endpoint: model.endpoint,
-            apiKey: "",
-            protocol: "",
-            labels: [],
-            selfIterationEnabled: false,
-            selfIterationSupported: false,
-            enabled: model.enabled,
-            status: "notReady",
-            version: "",
-            updatedAt: "-",
-            confidence: "-",
-          },
-        ];
-      });
-  } catch (error: unknown) {
-    // 检索服务故障不阻断常规模型的管理。
-    message.error(
-      error instanceof Error ? error.message : t("semanticSearch.loadFailed"),
-    );
-    return [];
-  }
-}
-
 /** 按当前分页参数加载模型列表，失败时显示空状态。 */
-async function loadModels(): Promise<void> {
+async function loadModels(showEarly = true): Promise<void> {
   const revision = ++loadRevision;
   const query = keyword.value;
   const page = pageNo.value;
   const size = pageSize.value;
   const iteration = selfIterationEnabled.value;
   loading.value = true;
+  const isAdmin = admin.value;
+  paginationPending.value = isAdmin;
+  /** Read each underlying page once, including the page shown before the merge. */
+  const pages = new Map<number, ReturnType<typeof getModelConfigPageApi>>();
+  function readPage(next: number) {
+    const pending = pages.get(next);
+    if (pending) return pending;
+    const request = getModelConfigPageApi({
+      keyword: query || undefined,
+      pageNo: next,
+      pageSize: size,
+      selfIterationEnabled: iteration,
+    });
+    pages.set(next, request);
+    return request;
+  }
   try {
-    const [searchModels, overrides] = await Promise.all([
-      loadSearchModels(query),
-      loadModelCardOverrides(),
-    ]);
-    // 先移出已删除的固定记录，再与服务端分页合并，确保计数准确。
-    const fixed = searchModels.filter((model) => overrides[model.key] !== null);
+    const overridesRequest = loadModelCardOverrides().catch(() => undefined);
+    // Only the first merged page is guaranteed to use the first ordinary page.
+    const early =
+      showEarly && (page === 1 || !isAdmin)
+        ? readPage(page).then(
+            (result) => {
+              if (revision !== loadRevision || !result.list.length) return;
+              modelRecords.value = result.list.map((record) => ({
+                ...mapModelRecord(record),
+                enabled: undefined,
+              }));
+              loading.value = false;
+            },
+            () => undefined,
+          )
+        : undefined;
+    const savedOverrides = await overridesRequest;
+    if (revision !== loadRevision) return;
+    const overrides = savedOverrides ?? {};
+    const supplemental = isAdmin
+      ? await loadSupplementalModels(true, overrides, query, iteration)
+      : undefined;
+    await early;
+    if (revision !== loadRevision) return;
+    const fixed = supplemental?.rows ?? [];
+    const supplementalError =
+      supplemental?.searchError ?? supplemental?.validationError;
+    // A failed supplemental read must not remove the ordinary cards.
+    if (supplementalError || !savedOverrides)
+      message.error(
+        supplementalError instanceof Error
+          ? supplementalError.message
+          : t("modelConfig.feedback.operationFailed"),
+      );
+    /** Apply known overrides only after they have been read. */
     const load = async (next: number) => {
-      const result = await getModelConfigPageApi({
-        keyword: query || undefined,
-        pageNo: next,
-        pageSize: size,
-        selfIterationEnabled: iteration,
-      });
+      const result = await readPage(next);
       return {
         ...result,
         list: result.list.map((record) => {
           const model = mapModelRecord(record);
-          return { ...model, enabled: overrides[model.key] ?? model.enabled };
+          return {
+            ...model,
+            enabled: savedOverrides
+              ? (overrides[model.key] ?? model.enabled)
+              : undefined,
+          };
         }),
       };
     };
     const result = fixed.length
-      ? await paginateWithSearchModels(fixed, page, size, load)
+      ? await paginateWithSearchModels(fixed, page, size, async (next) => {
+          try {
+            return await load(next);
+          } catch (error) {
+            if (!supplemental?.hasLocal) throw error;
+            message.warning(t("modelConfig.feedback.operationFailed"));
+            return { list: [], total: 0 };
+          }
+        })
       : await load(page);
     if (revision !== loadRevision) return;
     modelRecords.value = result.list;
@@ -133,7 +146,10 @@ async function loadModels(): Promise<void> {
         : t("modelConfig.feedback.operationFailed"),
     );
   } finally {
-    if (revision === loadRevision) loading.value = false;
+    if (revision === loadRevision) {
+      loading.value = false;
+      paginationPending.value = false;
+    }
   }
 }
 onMounted(loadModels);
@@ -162,7 +178,10 @@ async function handleToggleModel(
   if (pendingModelKey.value !== undefined) return;
   pendingModelKey.value = key;
   try {
-    if (isSearchModelId(key)) {
+    if (key === RERANK_TEXT_ID) {
+      if (!admin.value) return;
+      await updateRerankValidationModel(enabled);
+    } else if (isSearchModelId(key)) {
       if (!admin.value) return;
       const { settings } = await loadSearchState();
       await saveSettings(
@@ -174,7 +193,7 @@ async function handleToggleModel(
       // 普通模型的启停先由设计 Mock 提供，独立于自迭代。
       await saveModelCardOverride(key, enabled);
     }
-    await loadModels();
+    await loadModels(false);
     message.success(t("modelConfig.feedback.updated"));
   } catch (error: unknown) {
     message.error(
@@ -190,7 +209,10 @@ async function handleToggleModel(
 /** 删除模型后修正空页并重新加载当前页。 */
 async function handleDeleteModel(model: ModelRecord): Promise<void> {
   try {
-    if (isSearchModelId(model.key)) {
+    if (model.key === RERANK_TEXT_ID) {
+      if (!admin.value) return;
+      await updateRerankValidationModel(null);
+    } else if (isSearchModelId(model.key)) {
       if (!admin.value) return;
       // 预览删除仅移出模型目录，不改动检索服务接入配置。
       await saveModelCardOverride(model.key, null);
@@ -239,6 +261,7 @@ function handleIterationFilterChange(value: boolean | undefined): void {
       :keyword="keyword"
       :page-no="pageNo"
       :page-size="pageSize"
+      :pagination-pending="paginationPending"
       :pending-model-key="pendingModelKey"
       :self-iteration-enabled="selfIterationEnabled"
       :total="total"

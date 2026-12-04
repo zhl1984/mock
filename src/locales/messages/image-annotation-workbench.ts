@@ -28,6 +28,8 @@ export const imageAnnotationValidation = {
   empty: "暂无匹配的异常信息",
   noIssues: "暂无异常信息",
   objectName: "对象名称",
+  requiredField: "请填写「{field}」",
+  submitAttributesMissing: "提交失败，请补齐必填属性后再提交",
   submitFailed: "提交失败：存在必填属性缺失，请填写对象名称后再提交",
   close: "关闭异常校验面板",
   types: {
@@ -162,6 +164,7 @@ export const imageAnnotationHelp = {
   groups: {
     data: "数据",
     actions: "操作",
+    laneLine: "车道线",
     tools: "工具",
     result: "结果",
     image: "图像",
@@ -175,6 +178,8 @@ export const imageAnnotationHelp = {
     paste: "粘贴对象",
     delete: "删除对象",
     finish: "完成绘制",
+    reversePolyline: "反转折线方向",
+    insertVertex: "增加控制点",
     tags: "全局标签",
     move: "微调对象",
     undo: "撤回",
@@ -201,6 +206,8 @@ export const imageAnnotationHelp = {
   },
   keys: {
     wheel: "鼠标滚轮",
+    clickPolyline: "鼠标左键单击折线",
+    doubleClickSelectedEdge: "选中后双击折线或多边形边线",
     rightClick: "鼠标右键",
   },
 };

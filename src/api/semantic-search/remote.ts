@@ -40,7 +40,7 @@ export const defaultMultimodalSettings: MultimodalSettings = {
   model: "",
 };
 const client = axios.create({
-  baseURL: liveSearchRoot,
+  baseURL: __WF1002_LOCAL__ ? "/__wf1002" : liveSearchRoot,
   timeout: 120000,
   withCredentials: false,
 });
@@ -55,6 +55,10 @@ export interface RemoteRequestTransport {
   /** 仅长推理调用显式覆盖，普通检索和配置读取沿用客户端默认超时。 */
   timeout?: number;
 }
+/** 数据集管理与工作流试点隔离，目录、图库和更新均使用演示环境。 */
+export const datasetSearchTransport: RemoteRequestTransport = {
+  baseURL: liveSearchRoot,
+};
 
 /** API层统一适配业务响应；本地代理仅覆盖传输地址，不提供mock回退。 */
 export async function remoteRequest<T>(
@@ -145,9 +149,18 @@ export const searchRemote = (userId: string, query: SearchQuery) =>
 export const updateRemoteDataset = (
   id: number,
   patch: Pick<Partial<SearchDataset>, "autoVector" | "sceneIds">,
-) => remoteRequest<void>("PUT", `/datasets/${id}`, patch);
-export const buildRemoteVectors = (id: number) =>
-  remoteRequest<{ id: string }>("POST", `/datasets/${id}/vectors`);
+  transport?: RemoteRequestTransport,
+) => remoteRequest<void>("PUT", `/datasets/${id}`, patch, transport);
+export const buildRemoteVectors = (
+  id: number,
+  transport?: RemoteRequestTransport,
+) =>
+  remoteRequest<{ id: string }>(
+    "POST",
+    `/datasets/${id}/vectors`,
+    undefined,
+    transport,
+  );
 export const generateRemoteDataset = (input: GenerateInput) =>
   remoteRequest<SearchDataset>("POST", "/datasets/generate", input);
 /** 保存模型设置；旧服务整份替换时携带刚读取的存储配置，避免页面快照覆盖。 */

@@ -18,9 +18,19 @@ export default defineConfig(({ mode, command, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const assetVersion = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const developmentServer = command === "serve" && !isPreview;
+  const workflowExecution =
+    developmentServer && env.ANNOTATION_WORKFLOW_EXECUTION === "1";
+  const pilotTarget = env.ANNOTATION_WF1002_TARGET;
+  const pilotToken = env.ANNOTATION_WF1002_TOKEN;
+  const workflowPilot =
+    workflowExecution &&
+    !!pilotToken &&
+    /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(pilotTarget ?? "");
   return {
     define: {
       __ASSET_VERSION__: JSON.stringify(assetVersion),
+      __WF1002_LOCAL__: workflowPilot,
+      __WORKFLOW_EXECUTION__: workflowExecution,
     },
     plugins: [
       mockFileStoragePlugin(),
@@ -72,12 +82,48 @@ export default defineConfig(({ mode, command, isPreview }) => {
           }
         : {}),
       open: true,
-      host: true,
+      host: "127.0.0.1",
+      fs: {
+        deny: [
+          ".env",
+          ".env.*",
+          "*.{crt,pem}",
+          "**/.git/**",
+          "**/mock/data/rerank-*.json",
+          "**/mock/data/workflow-dataset-runs*.json",
+          "**/mock/data/project-workflow-releases-v1.json",
+        ],
+      },
       port: 3000,
       strictPort: true,
       // Static preview has no backend target; avoid installing an invalid proxy.
-      proxy:
-        env.VITE_API_BASE_URL && env.VITE_PROXY_URL
+      proxy: {
+        ...(workflowPilot
+          ? {
+              "/__wf1002": {
+                target: pilotTarget,
+                rewrite: (path: string) =>
+                  path.replace(/^\/__wf1002/, "/api/platform"),
+                bypass(request) {
+                  // Operator credentials are only attached to same-origin requests on the loopback UI.
+                  const host = request.headers.host;
+                  const origin = request.headers.origin;
+                  if (
+                    host !== "127.0.0.1:3000" ||
+                    (origin && origin !== "http://127.0.0.1:3000") ||
+                    request.headers["sec-fetch-site"] !== "same-origin"
+                  ) {
+                    return false;
+                  }
+                  if (
+                    request.url?.split("?")[0] === "/__wf1002/workflows/WF-1002"
+                  )
+                    request.headers["x-workflow-token"] = pilotToken;
+                },
+              },
+            }
+          : {}),
+        ...(env.VITE_API_BASE_URL && env.VITE_PROXY_URL
           ? {
               // "/rock/mock/": {
               //   target: "http://192.168.16.38:40001",
@@ -92,7 +138,8 @@ export default defineConfig(({ mode, command, isPreview }) => {
                 ws: true,
               },
             }
-          : undefined,
+          : {}),
+      },
     },
     test: {
       environment: "jsdom",

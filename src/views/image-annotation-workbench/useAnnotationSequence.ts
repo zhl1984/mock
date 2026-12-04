@@ -2,6 +2,15 @@ import { computed, ref, watch, type Ref } from "vue";
 import utils from "@/utils";
 import { createDefaultAnnotationAttributes } from "./annotationAttributes";
 import {
+  createCenterLine,
+  createGuideLine,
+  createSingleCenterLine,
+  hasDerivedGeometry,
+  pointBounds,
+  resizeCenterLine,
+} from "./centerLine";
+import { isGuideHandleScales, sampleGuideLine } from "./guideLine";
+import {
   synchronizeTrackAttributes,
   type AttributeSyncOptions,
 } from "./attributeSync";
@@ -21,7 +30,9 @@ import {
 } from "./sequence";
 import { createInitialImageAnnotationResults } from "./mock-data";
 import type {
+  AnnotationLineRange,
   AnnotationSequence,
+  AnnotationTrack,
   ImageAnnotationGeometry,
   ImageAnnotationResult,
 } from "./types";
@@ -100,9 +111,7 @@ export function useAnnotationSequence(
         redo: redoHistory.value,
       });
       const saved = sessions.get(next);
-      sequence.value =
-        saved?.sequence ??
-        createSequence(initialResults());
+      sequence.value = saved?.sequence ?? createSequence(initialResults());
       history.value = saved?.history ?? [];
       redoHistory.value = saved?.redo ?? [];
       selectedResultId.value = undefined;
@@ -266,7 +275,7 @@ export function useAnnotationSequence(
   function pasteResult(
     source: ImageAnnotationResult,
   ): ImageAnnotationResult | undefined {
-    if (source.isGlobalTag) return;
+    if (source.isGlobalTag || hasDerivedGeometry(source)) return;
     const track = sequence.value.tracks.find((item) => item.id === source.id);
     // 隐藏结果也占用身份；跨帧空缺才可复用轨迹，不覆盖现有手工或插值结果。
     const reuse =
@@ -330,9 +339,38 @@ export function useAnnotationSequence(
       (result) => result.id === id && result.visible && !result.isGlobalTag,
     );
     const track = sequence.value.tracks.find((item) => item.id === id);
+    if (current?.guideLineSource && track) {
+      const source = current.guideLineSource;
+      const scales = geometry.guideLineSource?.handleScales;
+      if (!isGuideHandleScales(scales)) return false;
+      const [first, second] = source.boundaryIds.map(
+        (boundaryId) =>
+          results.value.find((result) => result.id === boundaryId)?.points,
+      );
+      if (!first || !second) return false;
+      const points = createGuideLine(
+        first,
+        second,
+        source.imageAspectRatio,
+        scales,
+      );
+      if (!points.length) return false;
+      commitGeometry(track, {
+        ...current,
+        ...pointBounds(sampleGuideLine(points), 3),
+        points,
+        guideLineSource: { ...source, handleScales: scales },
+      });
+      return true;
+    }
     if (
       !current ||
       !track ||
+      geometry.guideLineSource !== undefined ||
+      hasDerivedGeometry(current) ||
+      (geometry.rotation !== undefined &&
+        (!Number.isFinite(geometry.rotation) ||
+          (current.shape && current.shape !== "rectangle"))) ||
       ![geometry.x, geometry.y, geometry.width, geometry.height].every(
         Number.isFinite,
       ) ||
@@ -340,28 +378,141 @@ export function useAnnotationSequence(
       geometry.height <= 0
     )
       return false;
-    // 提升当前帧不使整条轨迹失效，也不改变其余帧的位置。
+    commitGeometry(track, {
+      ...current,
+      ...geometry,
+      // 历史矩形可能省略形状，首次旋转后显式保存矩形类型。
+      ...(geometry.rotation !== undefined && { shape: "rectangle" }),
+    });
+    return true;
+  }
+
+  /** 根据现有基线更新单边中心线的位置和配置。 */
+  function updateSingleCenterLine(
+    id: string,
+    settings: Pick<
+      NonNullable<ImageAnnotationResult["singleCenterLineSource"]>,
+      "side" | "distance"
+    >,
+  ): boolean {
+    const track = sequence.value.tracks.find((item) => item.id === id);
+    const current = track?.keyframes[frame.value];
+    const source = current?.singleCenterLineSource;
+    if (
+      !track ||
+      !current ||
+      !source ||
+      !Number.isFinite(settings.distance) ||
+      settings.distance < 0 ||
+      (settings.side !== "left" && settings.side !== "right")
+    )
+      return false;
+    if (source.distance === settings.distance && source.side === settings.side)
+      return false;
+    const baseline = results.value.find(
+      (item) => item.id === source.boundaryId,
+    );
+    if (!baseline?.points) return false;
+    const next = { ...source, ...settings };
+    const points = createSingleCenterLine(baseline.points, next);
+    if (points.length < 2) return false;
+    commitGeometry(track, {
+      ...current,
+      ...pointBounds(points, 3),
+      points,
+      singleCenterLineSource: next,
+    });
+    return true;
+  }
+
+  /** 调整中心线来源范围，并同步重算关联的引导线。 */
+  function updateCenterLineRanges(
+    id: string,
+    ranges: AnnotationLineRange[],
+  ): boolean {
+    const track = sequence.value.tracks.find((item) => item.id === id);
+    const result = track?.keyframes[frame.value];
+    if (!track || !result?.visible) return false;
+    const edited = resizeCenterLine(result, ranges, results.value);
+    if (!edited) return false;
+    commitGeometry(track, edited);
+    return true;
+  }
+
+  /** 提升当前帧并重算依赖的派生线，共用本次编辑的撤销记录。 */
+  function commitGeometry(
+    track: AnnotationTrack,
+    edited: ImageAnnotationResult,
+  ): void {
+    const id = track.id;
     const interpolated = { ...track.interpolated };
     delete interpolated[frame.value];
-    commit(
-      {
-        ...sequence.value,
-        tracks: sequence.value.tracks.map((track) =>
-          track.id === id
-            ? {
-                ...track,
-                keyframes: {
-                  ...track.keyframes,
-                  [frame.value]: { ...current, ...geometry },
-                },
-                interpolated,
-              }
-            : track,
-        ),
-      },
-      { ...current, ...geometry },
+    const boundaries = new Map(
+      results.value.map((result) => [result.id, result]),
     );
-    return true;
+    boundaries.set(id, edited);
+    const changedIds = new Set([id]);
+    // 先更新中心线，再更新引用中心线的引导线，所有变化共用一次撤销。
+    for (const kind of [
+      "centerLineSource",
+      "singleCenterLineSource",
+      "guideLineSource",
+    ] as const) {
+      for (const item of sequence.value.tracks) {
+        const result = item.keyframes[frame.value];
+        if (!result) continue;
+        let points;
+        if (kind === "singleCenterLineSource") {
+          const source = result.singleCenterLineSource;
+          if (!source || !changedIds.has(source.boundaryId)) continue;
+          const baseline = boundaries.get(source.boundaryId)?.points;
+          if (!baseline) continue;
+          points = createSingleCenterLine(baseline, source);
+        } else {
+          const source = result[kind];
+          if (!source?.boundaryIds.some((sourceId) => changedIds.has(sourceId)))
+            continue;
+          const first = boundaries.get(source.boundaryIds[0])?.points;
+          const second = boundaries.get(source.boundaryIds[1])?.points;
+          if (!first || !second) continue;
+          points =
+            kind === "guideLineSource"
+              ? createGuideLine(
+                  first,
+                  second,
+                  source.imageAspectRatio,
+                  result.guideLineSource?.handleScales,
+                )
+              : createCenterLine(
+                  first,
+                  second,
+                  source.imageAspectRatio,
+                  result.centerLineSource?.ranges,
+                );
+        }
+        const guide = kind === "guideLineSource";
+        if (points.length < 2) continue;
+        boundaries.set(item.id, {
+          ...result,
+          points,
+          ...pointBounds(guide ? sampleGuideLine(points) : points, 3),
+        });
+        changedIds.add(item.id);
+      }
+    }
+    const tracks = sequence.value.tracks.map((item) =>
+      changedIds.has(item.id)
+        ? {
+            ...item,
+            keyframes: {
+              ...item.keyframes,
+              [frame.value]: boundaries.get(item.id)!,
+            },
+            interpolated: item.id === id ? interpolated : item.interpolated,
+          }
+        : item,
+    );
+    commit({ ...sequence.value, tracks }, edited);
   }
 
   /**
@@ -487,7 +638,50 @@ export function useAnnotationSequence(
     return result;
   }
 
-  /** 仅删除当前帧几何；其他关键帧及插值帧保持原样，空轨迹才移除。 */
+  /** 按帧追踪被删来源，连带移除依赖中心线的引导线。 */
+  function removeTrackGeometry(
+    id: string,
+    frameNumber?: number,
+  ): AnnotationTrack[] {
+    let tracks = sequence.value.tracks;
+    const pending = [{ id, frameNumber }];
+    for (const removal of pending) {
+      tracks = tracks.flatMap((track) => {
+        let removed = false;
+        const remaining = (frames: AnnotationTrack["keyframes"]) =>
+          Object.fromEntries(
+            Object.entries(frames).filter(([key, result]) => {
+              const resultFrame = Number(key);
+              if (
+                removal.frameNumber !== undefined &&
+                resultFrame !== removal.frameNumber
+              )
+                return true;
+              const source = result.centerLineSource ?? result.guideLineSource;
+              if (
+                track.id !== removal.id &&
+                result.singleCenterLineSource?.boundaryId !== removal.id &&
+                !source?.boundaryIds.includes(removal.id)
+              )
+                return true;
+              if (track.id !== removal.id)
+                pending.push({ id: track.id, frameNumber: resultFrame });
+              removed = true;
+              return false;
+            }),
+          );
+        const keyframes = remaining(track.keyframes);
+        const interpolated = remaining(track.interpolated);
+        if (!removed) return [track];
+        return Object.keys(keyframes).length || Object.keys(interpolated).length
+          ? [{ ...track, keyframes, interpolated }]
+          : [];
+      });
+    }
+    return tracks;
+  }
+
+  /** 删除当前帧的对象与派生线，共用一次撤回记录。 */
   function deleteResult(id: string): boolean {
     const track = sequence.value.tracks.find((item) => item.id === id);
     if (
@@ -495,24 +689,11 @@ export function useAnnotationSequence(
       (!track.keyframes[frame.value] && !track.interpolated[frame.value])
     )
       return false;
-    const keyframes = { ...track.keyframes };
-    const interpolated = { ...track.interpolated };
-    delete keyframes[frame.value];
-    delete interpolated[frame.value];
-    const hasFrames =
-      Object.keys(keyframes).length + Object.keys(interpolated).length > 0;
     commit({
       ...sequence.value,
-      tracks: sequence.value.tracks.flatMap((item) =>
-        item.id !== id
-          ? [item]
-          : hasFrames
-            ? [{ ...item, keyframes, interpolated }]
-            : [],
-      ),
+      tracks: removeTrackGeometry(id, frame.value),
     });
-    if (!hasFrames && selectedResultId.value === id)
-      selectedResultId.value = undefined;
+    if (!selectedResult.value) selectedResultId.value = undefined;
     return true;
   }
 
@@ -521,9 +702,9 @@ export function useAnnotationSequence(
     if (!sequence.value.tracks.some((track) => track.id === id)) return false;
     commit({
       ...sequence.value,
-      tracks: sequence.value.tracks.filter((track) => track.id !== id),
+      tracks: removeTrackGeometry(id),
     });
-    if (selectedResultId.value === id) selectedResultId.value = undefined;
+    if (!selectedResult.value) selectedResultId.value = undefined;
     return true;
   }
 
@@ -648,6 +829,8 @@ export function useAnnotationSequence(
     deleteTrack,
     clearResults,
     updateGeometry,
+    updateSingleCenterLine,
+    updateCenterLineRanges,
     updateGroupVisibility,
     interpolate,
     undo,

@@ -18,8 +18,6 @@ export default {
   previewModelDisabled: "多模态大模型尚未启用，请在现有模型配置中开启后重试",
   previewModelConfigInvalid:
     "已保存的多模态模型地址或名称无效，请联系管理员检查配置",
-  previewPromptTooLong:
-    "当前多模态接口输入上限为4000字符，提示词与分析指令总长超限，请精简后重试",
   previewUnavailable: "结构生成服务尚未配置，请联系系统管理员",
   previewIncompleteStructure:
     "模型未提取出字段结构，请重新生成或调整提示词中的输出要求",

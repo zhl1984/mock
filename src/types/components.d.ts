@@ -77,6 +77,7 @@ declare module 'vue' {
     ColumnManager: typeof import('./../components/Table/ColumnManager.vue')['default']
     DmFilterDropdown: typeof import('./../components/Table/filters/DmFilterDropdown.vue')['default']
     DynamicFormPanel: typeof import('./../components/dynamic-form/DynamicFormPanel.vue')['default']
+    EnumColorValue: typeof import('./../components/AttributeEditor/EnumColorValue.vue')['default']
     FormHeader: typeof import('./../components/Form/FormHeader.vue')['default']
     FormPageFrame: typeof import('./../components/Form/FormPageFrame.vue')['default']
     FormPageShell: typeof import('./../components/Form/FormPageShell.vue')['default']

@@ -8,6 +8,7 @@ export interface ImageValidationIssue {
   resultId: string;
   objectName: string;
   type: ImageValidationType;
+  fieldName?: string;
 }
 
 /** 旧对象未写名称时保留既有默认名；显式空字符串不得回退，才能保存待修复草稿。 */

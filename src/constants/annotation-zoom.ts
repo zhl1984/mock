@@ -1,5 +1,5 @@
 export const MIN_ANNOTATION_ZOOM = 0.1;
-export const MAX_ANNOTATION_ZOOM = 20;
+export const MAX_ANNOTATION_ZOOM = 40;
 
 /** Limit the zoom factor relative to the fitted or initial view. */
 export function clampAnnotationZoom(zoom: number): number {

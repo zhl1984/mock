@@ -3,6 +3,7 @@ import { formatDateTime } from "@/utils/format";
 import type { Dataset, DatasetSample } from "./dataset";
 import type { SearchDataset } from "./semantic-search/types";
 import type { ImportDesignRecord } from "./dataset-import-design";
+import { getSearchDatasetSnapshot } from "./semantic-search/dataset-adapter";
 import { LLM_DEMO_DATASET_ID } from "./llm-image-project/demo-dataset";
 import {
   readMockStorage,
@@ -75,13 +76,26 @@ function isCatalog(value: unknown): value is DatasetCatalog {
 
 /** 没有保存记录时仅返回空目录，不为历史数据编造创建人。 */
 export async function getDatasetCatalog(): Promise<DatasetCatalog> {
-  return (
-    (await readMockStorage(KEY, isCatalog)) ?? {
-      schema: 1,
-      identities: {},
-      copies: [],
-    }
+  const catalog = (await readMockStorage(KEY, isCatalog)) ?? {
+    schema: 1 as const,
+    identities: {},
+    copies: [],
+  };
+  if (!import.meta.env.DEV || import.meta.env.VITEST) return catalog;
+  const copy = await readMockStorage(
+    "rerank-validation-dataset-v1",
+    (value): value is DatasetReferenceCopy =>
+      !!value &&
+      typeof value === "object" &&
+      "dataset" in value &&
+      "samples" in value &&
+      Array.isArray(value.samples) &&
+      !!value.dataset &&
+      typeof value.dataset === "object" &&
+      "id" in value.dataset &&
+      Number.isSafeInteger(value.dataset.id),
   );
+  return copy ? { ...catalog, copies: [...catalog.copies, copy] } : catalog;
 }
 
 /** 捕获确认或点击时的本地年月日时分秒，创建时间保存同一时刻的ISO值。 */
@@ -131,7 +145,7 @@ async function saveCatalog(
     .catch(() => undefined)
     .then(async () => {
       const previous = await readMockStorage(KEY, isCatalog);
-      const next = structuredClone(
+      const next = structuredClone<DatasetCatalog>(
         previous ?? { schema: 1, identities: {}, copies: [] },
       );
       change(next);
@@ -173,7 +187,9 @@ export function applyDatasetCatalog(
   return [...rows.values()].map((dataset) => ({
     ...dataset,
     ...catalog.identities[dataset.id],
-    ...(dataset.id === LLM_DEMO_DATASET_ID && catalog.llmDemoSceneIds
+    ...(dataset.id === LLM_DEMO_DATASET_ID &&
+    dataset.dataSource !== "search" &&
+    catalog.llmDemoSceneIds
       ? { sceneIds: catalog.llmDemoSceneIds }
       : {}),
   }));
@@ -192,7 +208,10 @@ export async function copyDatasetReference(
   const previousCopy = (await getDatasetCatalog()).copies.find(
     (copy) => copy.dataset.id === source.id,
   );
-  const search = settings?.search ?? previousCopy?.search;
+  const search =
+    source.dataSource === "search"
+      ? await getSearchDatasetSnapshot(source.id)
+      : (settings?.search ?? previousCopy?.search);
   const importDesign = settings?.importDesign ?? previousCopy?.importDesign;
   const { getDatasetSamplesApi } = await import("./dataset");
   const samples: DatasetSample[] = [];
@@ -200,6 +219,7 @@ export async function copyDatasetReference(
   for (let page = 1; !importDesign; page += 1) {
     const result = await getDatasetSamplesApi({
       datasetId: source.id,
+      ...(source.dataSource === "search" && { dataSource: source.dataSource }),
       page,
       pageSize: 200,
     });
@@ -219,6 +239,7 @@ export async function copyDatasetReference(
     throw new Error(tr("samplesChanged"));
   const dataset: Dataset = {
     ...source,
+    dataSource: undefined,
     ...identity,
     id: Number(identity.datasetCode),
     name: `${source.name}-副本`,

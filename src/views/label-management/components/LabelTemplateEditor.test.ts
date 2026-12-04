@@ -13,8 +13,10 @@ import {
   getLabelTemplateEditorData,
   type LabelTemplateEditorData,
 } from "../editor-model";
+import { createLabelTemplateMock } from "../mock-data";
 import LabelTemplateEditor from "./LabelTemplateEditor.vue";
 import temporalExample from "../../../../mock/data/label-template-editor%3A0008.json";
+import bevExample from "../../../../mock/data/label-template-editor%3A0011.json";
 
 useMockFileStorage();
 
@@ -918,6 +920,384 @@ describe("label template editor", () => {
     ).not.toContain("Mask");
     expect(container.querySelector(".label-editor-constraints")).toBeNull();
     expect(container.textContent).not.toContain("高级选项");
+  });
+
+  it("BEV车道线模板提供四个工具并保存直线选择", async () => {
+    const template = await createLabelTemplateMock({
+      name: "BEV车道线模板",
+      category: "point-cloud",
+      dataType: "bev-lane-line",
+      description: "",
+    });
+    const container = await mountEditor(template.id);
+    const tabs = [
+      ...container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ];
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+      "自定义标签",
+      "派生标签",
+      "全局标签",
+    ]);
+    tabs[1]!.click();
+    await nextTick();
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+    expect(
+      container.querySelector('[data-editor-section="label-groups"]'),
+    ).toBeTruthy();
+    tabs[0]!.click();
+    await nextTick();
+    const groups = container.querySelector(
+      '[data-editor-section="label-groups"]',
+    )!;
+    button(groups, "新增标签").click();
+    await nextTick();
+    const row = container.querySelector('[data-new-label="label"]')!;
+    const name = row.querySelector<HTMLInputElement>("input.ant-input")!;
+    name.value = "车道线";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    row
+      .querySelector<HTMLButtonElement>('button[aria-label="新增标签"]')!
+      .click();
+    await nextTick();
+
+    const toolSelect = container.querySelector<HTMLElement>(
+      ".label-editor-basic-grid .ant-select-selector",
+    )!;
+    expect(toolSelect.textContent?.trim()).toBe("矩形");
+    toolSelect.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    const options = [
+      ...document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      "矩形",
+      "折线",
+      "多边形",
+      "直线",
+    ]);
+    options[3]!.click();
+    await nextTick();
+    button(container, "确认").click();
+
+    await vi.waitFor(async () => {
+      const saved = await readTestMockRecord(
+        `label-template-editor:${template.id}`,
+      );
+      expect(saved).toMatchObject({ labels: [{ tool: "straight-line" }] });
+    });
+    dispose();
+    const reopened = await mountEditor(template.id);
+    expect(
+      reopened
+        .querySelector(".label-editor-basic-grid .ant-select-selector")
+        ?.textContent?.trim(),
+    ).toBe("直线");
+  });
+
+  it("BEV派生标签可保存超过两个基标签及中心线距离", async () => {
+    const template = await createLabelTemplateMock({
+      name: "BEV车道线模板",
+      category: "point-cloud",
+      dataType: "bev-lane-line",
+      description: "",
+    });
+    const draft = await getLabelTemplateEditorData("0001");
+    await writeTestMockRecord(`label-template-editor:${template.id}`, {
+      ...draft,
+      labels: [
+        { ...draft.labels[0]!, tool: "line" },
+        { ...draft.labels[1]!, tool: "straight-line" },
+        { ...draft.labels[2]!, tool: "rectangle" },
+        { ...draft.labels[3]!, tool: "line" },
+      ],
+    });
+    const container = await mountEditor(template.id);
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="derived"]')!
+      .click();
+    await nextTick();
+    button(
+      container.querySelector('[data-editor-section="label-groups"]')!,
+      "新增标签",
+    ).click();
+    await nextTick();
+    const row = container.querySelector('[data-new-label="label"]')!;
+    const name = row.querySelector<HTMLInputElement>("input.ant-input")!;
+    name.value = "中心线";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    row
+      .querySelector<HTMLButtonElement>('button[aria-label="新增标签"]')!
+      .click();
+    await nextTick();
+    const distance = container.querySelector<HTMLInputElement>(
+      'input[aria-label="单边绘制距离"]',
+    )!;
+    expect(distance.value).toBe("30");
+    expect(
+      container.querySelector("#label-editor-distance-unit")?.textContent,
+    ).toBe("cm");
+    expect(container.querySelector('[aria-label="基标签"]')).toBeTruthy();
+    expect(container.querySelector('[aria-label="子线"]')).toBeNull();
+    const selects = container.querySelectorAll<HTMLElement>(
+      ".label-editor-basic-grid .ant-select-selector",
+    );
+    selects[1]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    const options = [
+      ...document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      draft.labels[0]!.displayName,
+      draft.labels[1]!.displayName,
+      draft.labels[3]!.displayName,
+    ]);
+    for (const option of options) {
+      option.click();
+      await nextTick();
+    }
+    button(container, "确认").click();
+    await vi.waitFor(async () => {
+      const saved = await getLabelTemplateEditorData(template.id);
+      expect(saved.derivedLabels).toMatchObject([
+        {
+          displayName: "中心线",
+          tool: "derived-center",
+          derivation: {
+            sourceLabelIds: [
+              draft.labels[0]!.id,
+              draft.labels[1]!.id,
+              draft.labels[3]!.id,
+            ],
+            singleSideDistance: 30,
+          },
+        },
+      ]);
+      expect(saved.labels).toHaveLength(4);
+    });
+  });
+
+  it("BEV派生标签只列出自定义线型和其他派生标签", async () => {
+    const template = await createLabelTemplateMock({
+      name: bevExample.name,
+      category: "point-cloud",
+      dataType: "bev-lane-line",
+      description: "",
+    });
+    await writeTestMockRecord(
+      `label-template-editor:${template.id}`,
+      bevExample,
+    );
+    const container = await mountEditor(template.id);
+    container
+      .querySelector<HTMLButtonElement>('[data-label-group-tab="derived"]')!
+      .click();
+    await nextTick();
+    const panel = container.querySelector("#label-editor-derivation-content")!;
+    expect(panel.textContent).toContain("车道线");
+    expect(panel.textContent).toContain("路缘线");
+    expect(panel.textContent).toContain("待转区域");
+    expect(
+      panel.querySelector<HTMLInputElement>('input[aria-label="单边绘制距离"]')
+        ?.value,
+    ).toBe("40");
+    const sourceSelector = panel.querySelector<HTMLElement>(
+      ".ant-select-selector",
+    )!;
+    const visibleOptions = () =>
+      [
+        ...document.body.querySelectorAll(
+          ".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option",
+        ),
+      ].map((item) => item.textContent?.trim());
+    sourceSelector.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true }),
+    );
+    await nextTick();
+    expect(visibleOptions()).toEqual([
+      "车道线",
+      "路缘线",
+      "停止线",
+      "待转区域",
+      "引导线",
+    ]);
+    sourceSelector.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true }),
+    );
+    await nextTick();
+    container
+      .querySelector<HTMLButtonElement>('[data-label-row="guide-line"]')!
+      .click();
+    await nextTick();
+    expect(panel.textContent).toContain("中心线");
+    expect(panel.querySelector('[aria-label="单边绘制距离"]')).toBeNull();
+    sourceSelector.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true }),
+    );
+    await nextTick();
+    expect(visibleOptions()).toEqual([
+      "车道线",
+      "路缘线",
+      "停止线",
+      "待转区域",
+      "中心线",
+    ]);
+    button(container, "确认").click();
+    await vi.waitFor(async () => {
+      const saved = await getLabelTemplateEditorData(template.id);
+      expect(saved.derivedLabels).toMatchObject(bevExample.derivedLabels);
+    });
+  });
+
+  it("BEV折线可配置并恢复动态颜色和动态线性", async () => {
+    const template = await createLabelTemplateMock({
+      name: "BEV车道线模板",
+      category: "point-cloud",
+      dataType: "bev-lane-line",
+      description: "",
+    });
+    const draft = await getLabelTemplateEditorData("0001");
+    await writeTestMockRecord(`label-template-editor:${template.id}`, {
+      ...draft,
+      labels: [{ ...draft.labels[0]!, tool: "line", attributes: [] }],
+    });
+    const container = await mountEditor(template.id);
+    const toggle = (name: string) =>
+      container.querySelector<HTMLButtonElement>(
+        `[role="switch"][aria-label="${name}"]`,
+      )!;
+    const field = (name: string) =>
+      [
+        ...container.querySelectorAll<HTMLInputElement>(
+          "[data-attribute-row] input",
+        ),
+      ]
+        .find((input) => input.value === name)
+        ?.closest("[data-attribute-row]");
+    toggle("动态颜色").click();
+    await nextTick();
+    expect(field("Line Style")).toBeUndefined();
+    expect(
+      field("Line Color")!.querySelector(".ant-select-disabled"),
+    ).toBeTruthy();
+    const colorName =
+      field("Line Color")!.querySelector<HTMLInputElement>("input")!;
+    expect(colorName.disabled).toBe(false);
+    colorName.value = "分段颜色";
+    colorName.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const rgb = container.querySelector<HTMLInputElement>(
+      '[data-attribute-option] input[placeholder="#RRGGBB"]',
+    )!;
+    expect(rgb.value).toBe("");
+    expect(container.querySelectorAll("[data-attribute-option]")).toHaveLength(
+      1,
+    );
+    rgb.value = "12AB34";
+    rgb.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    const picker = container.querySelector<HTMLInputElement>(
+      '[data-attribute-option] input[type="color"]',
+    )!;
+    await vi.waitFor(() => expect(picker.value).toBe("#12ab34"));
+    picker.value = "#345678";
+    picker.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect(rgb.value).toBe("#345678"));
+    toggle("动态颜色").click();
+    await nextTick();
+    expect(field("分段颜色")).toBeUndefined();
+    toggle("动态颜色").click();
+    toggle("动态线性").click();
+    await nextTick();
+    expect(container.querySelectorAll("[data-attribute-option]")).toHaveLength(
+      1,
+    );
+    container
+      .querySelector<HTMLElement>(
+        "[data-attribute-option] .ant-select-selector",
+      )!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    const options = [
+      ...document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      "实线",
+      "虚线",
+    ]);
+    options[1]!.click();
+    await nextTick();
+    button(container, "确认").click();
+    await vi.waitFor(async () => {
+      const saved = await getLabelTemplateEditorData(template.id);
+      expect(saved.labels[0]!.attributes).toMatchObject([
+        {
+          displayName: "分段颜色",
+          exportName: "分段颜色",
+          lineOptionEnabled: true,
+          children: [{ value: "#345678" }],
+        },
+        {
+          displayName: "Line Style",
+          lineOptionEnabled: true,
+          children: [{ value: "dashed" }],
+        },
+      ]);
+    });
+    dispose();
+    const reopened = await mountEditor(template.id);
+    expect(
+      reopened
+        .querySelector('[aria-label="动态颜色"]')
+        ?.getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(
+      reopened
+        .querySelector('[aria-label="动态线性"]')
+        ?.getAttribute("aria-checked"),
+    ).toBe("true");
+  });
+
+  it("BEV折线可独立保存每项属性的子线开关", async () => {
+    const template = await createLabelTemplateMock({
+      name: "BEV车道线模板",
+      category: "point-cloud",
+      dataType: "bev-lane-line",
+      description: "",
+    });
+    const draft = await getLabelTemplateEditorData("0001");
+    const label = { ...draft.labels[0]!, tool: "line" };
+    await writeTestMockRecord(`label-template-editor:${template.id}`, {
+      ...draft,
+      labels: [label, { ...draft.labels[1]!, tool: "rectangle" }],
+    });
+
+    const container = await mountEditor(template.id);
+    const subLineSwitch = '[role="switch"][aria-label="子线"]';
+    const toggle = container.querySelector<HTMLButtonElement>(subLineSwitch)!;
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    toggle.click();
+    await nextTick();
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    button(container, "确认").click();
+
+    await vi.waitFor(async () => {
+      const saved = await readTestMockRecord(
+        `label-template-editor:${template.id}`,
+      );
+      expect(saved).toMatchObject({
+        labels: [{ attributes: [{ subLine: true }] }, { tool: "rectangle" }],
+      });
+    });
+    dispose();
+    const reopened = await mountEditor(template.id);
+    expect(
+      reopened.querySelector(subLineSwitch)?.getAttribute("aria-checked"),
+    ).toBe("true");
+    reopened.querySelectorAll<HTMLElement>("[data-label-row]")[1]!.click();
+    await nextTick();
+    expect(reopened.querySelector(subLineSwitch)).toBeNull();
   });
 
   it("支持新增、复制和删除标签并按当前顺序排列", async () => {
