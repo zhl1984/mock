@@ -1,6 +1,9 @@
 import type { App, Component } from "vue";
 
 import FormHeader from "./Form/FormHeader.vue";
+import ImageLoader from "./Image/ImageLoader.vue";
+import ImageViewer from "./Image/ImageViewer.vue";
+import ImagePreviewOverlay from "./Image/ImagePreviewOverlay.vue";
 
 type NamedComponent = Component & {
   name?: string;
@@ -15,7 +18,12 @@ const directoryIndexModules = import.meta.glob<{
 }>("./*/index.vue", { eager: true });
 
 // 非根目录 index.vue 的组件需要在这里显式加入，避免无关组件被自动注册。
-const manuallyRegisteredComponents: NamedComponent[] = [FormHeader];
+const manuallyRegisteredComponents: NamedComponent[] = [
+  FormHeader,
+  ImageLoader,
+  ImageViewer,
+  ImagePreviewOverlay,
+];
 
 /** 将 components 目录下带有 name 的 Vue 组件注册为 Dm 前缀全局组件。 */
 export function registerGlobalComponents(app: App) {

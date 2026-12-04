@@ -2,6 +2,23 @@ import labelTemplate from "./label-template";
 import scenarioRoad from "./scenario-road";
 import scenarioWorkbench from "./scenario-workbench";
 export default {
+  imageViewer: {
+    fit: "适应窗口",
+    loading: "加载中",
+    retry: "加载失败，点击重试",
+    rotate: "旋转",
+    fullscreen: "全屏",
+    original: "原图",
+    download: "下载",
+    empty: "暂无图片",
+    previous: "上一张",
+    next: "下一张",
+    close: "关闭",
+    title: "图片预览",
+    failed: "图片操作失败",
+    zoomIn: "放大",
+    zoomOut: "缩小",
+  },
   labelTemplate,
   scenarioRoad,
   scenarioWorkbench,

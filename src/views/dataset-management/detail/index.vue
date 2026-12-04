@@ -16,7 +16,7 @@ import {
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import { TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
-import ImagePreview from "@/components/ImagePreview/index.vue";
+import ImagePreviewOverlay from "@/components/Image/ImagePreviewOverlay.vue";
 import DatasetSampleCard from "./components/DatasetSampleCard.vue";
 import { buildSampleNo, resolveSampleImageUrl } from "./utils";
 
@@ -51,8 +51,22 @@ const samplesLoading = ref(false);
 const sampleScrollArea = ref<HTMLElement | null>(null);
 const loadFailed = ref(false);
 const previewOpen = ref(false);
-const previewImageUrl = ref("");
-const previewDialogWidth = ref(0);
+const previewIndex = ref(0);
+/** Keep navigation limited to valid images on the currently loaded page. */
+const previewSamples = computed(() =>
+  samples.value.filter((sample) => resolveSampleImageUrl(sample.imagePath)),
+);
+const previewImages = computed(() =>
+  previewSamples.value.map((sample) => {
+    const original = resolveSampleImageUrl(sample.imagePath);
+    return {
+      thumbnail: resolveSampleImageUrl(sample.thumbnailPath) || original,
+      src: original,
+      original,
+      name: sample.name?.trim() || undefined,
+    };
+  }),
+);
 
 /** 数据集切换或页面卸载后，使用请求标识丢弃过期响应。 */
 let sampleRequestId = 0;
@@ -173,7 +187,7 @@ async function loadPage(): Promise<void> {
   // 先使旧请求失效并释放加载锁，包括路由切换到非法 ID 的情况。
   sampleRequestId += 1;
   samplesLoading.value = false;
-  handlePreviewClose();
+  previewOpen.value = false;
   loadFailed.value = datasetId.value === null;
   if (loadFailed.value) return;
 
@@ -207,26 +221,14 @@ function formatSamplePaginationTotal(
   return t("datasetManagement.paginationTotal", { start, end, total });
 }
 
-/** 按视口约 68% 的宽度打开大图预览，并限制弹窗不超出当前视口。 */
+/** Open the clicked image inside the current page's full-screen gallery. */
 function handleSampleClick(sample: DatasetSample): void {
-  const url = resolveSampleImageUrl(sample.imagePath);
-  // 卡片组件已过滤无效图片，此处继续兜底，避免打开没有内容的弹窗。
-  if (!url) return;
-  previewDialogWidth.value = Math.min(
-    Math.max(Math.round(window.innerWidth * 0.68), 720),
-    1200,
-    window.innerWidth - 32,
-  );
-  previewImageUrl.value = url;
+  const index = previewSamples.value.findIndex((item) => item.id === sample.id);
+  // Empty original URLs cannot be previewed, even when a thumbnail exists.
+  if (index < 0) return;
+  previewIndex.value = index;
   previewOpen.value = true;
 }
-
-/** 关闭图片预览并清理当前图片，避免下次打开短暂显示旧内容。 */
-function handlePreviewClose(): void {
-  previewOpen.value = false;
-  previewImageUrl.value = "";
-}
-
 /** 返回数据集列表页。 */
 function handleBack(): void {
   void router.push({ name: "dataset-management" });
@@ -332,11 +334,11 @@ watch(datasetId, () => {
         </div>
       </a-card>
 
-      <ImagePreview
-        :open="previewOpen"
-        :image-url="previewImageUrl"
-        :width="previewDialogWidth"
-        @close="handlePreviewClose"
+      <ImagePreviewOverlay
+        v-model:visible="previewOpen"
+        :data="previewImages"
+        :index="previewIndex"
+        transition="auto"
       />
     </template>
   </main>
