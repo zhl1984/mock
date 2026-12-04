@@ -48,5 +48,5 @@ export interface SegmentRange {
 export interface DisplayUpdate {
   annotationId: string;
   action: "update";
-  annotation: StoredObject;
+  annotation: StoredObject | { trackId: string | null };
 }

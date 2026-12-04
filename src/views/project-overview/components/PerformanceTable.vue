@@ -233,7 +233,7 @@ function createMetricColumn(
     dataIndex: metric.key,
     key: metric.key,
     width: metric.width,
-    align: "right",
+    align: "left",
     hint: t(`projectOverview.performance.hints.${props.kind}.${metric.key}`),
   };
   // 带单位的指标在导出表头补单位，页面表头保持纯列名。
@@ -278,7 +278,7 @@ function readColumnHint(column: unknown): string {
 
 /** 只保留已有导出配置，列上可能显式关闭导出。 */
 function readExcelConfig(column: PerformanceColumn) {
-  return column.excel && column.excel !== false ? column.excel : {};
+  return column.excel ? column.excel : {};
 }
 
 /** 导出表头在列名后补单位，页面表头保持不带单位。 */
@@ -374,7 +374,7 @@ const handleExportExcel: DmTableExportExcel<PerformanceTableRow> = async () => {
 .pt-head {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 4px;
   width: 100%;
 }
@@ -411,10 +411,10 @@ const handleExportExcel: DmTableExportExcel<PerformanceTableRow> = async () => {
   overflow-y: auto !important;
 }
 
-.performance-table :deep(.ant-table-thead > tr > th),
-.performance-table :deep(.ant-table-tbody > tr > td) {
-  text-align: right !important;
-}
+// .performance-table :deep(.ant-table-thead > tr > th),
+// .performance-table :deep(.ant-table-tbody > tr > td) {
+//   text-align: right !important;
+// }
 
 /* 全局右对齐选择器更具体，成员列必须写到同一层单元格上。 */
 .performance-table :deep(.ant-table-thead > tr > th.pt-member),

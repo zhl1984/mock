@@ -64,12 +64,12 @@ const columns = computed<DmTableColumn<ModelRecord>[]>(() => [
     sorter: true,
     width: 200,
   },
-  {
-    title: t("modelConfig.modelList.confidence"),
-    dataIndex: "confidence",
-    key: "confidence",
-    width: 160,
-  },
+  // {
+  //   title: t("modelConfig.modelList.confidence"),
+  //   dataIndex: "confidence",
+  //   key: "confidence",
+  //   width: 160,
+  // },
   {
     title: t("modelConfig.modelList.description"),
     dataIndex: "description",

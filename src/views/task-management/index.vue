@@ -37,7 +37,7 @@ const keyword = ref("");
 const tableData = ref<ParticipatingProjectItem[]>([]);
 const selectedStatus = ref<ProjectStatus[]>([]);
 const selectedCategory = ref<ProjectTypeCategory[]>([]);
-const deadlineSortOrder = ref<"ascend" | "descend">();
+const tableSorter = ref<NonNullable<DmTableQuery["sorter"]>>({});
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const stats = ref<ParticipatingProjectStatistics>({
   totalCount: 0,
@@ -160,7 +160,8 @@ const columns = computed<DmTableColumn<ParticipatingProjectItem>[]>(() => [
     dataIndex: "dataCount",
     key: "dataCount",
     width: 100,
-    align: "right",
+    align: "left",
+    sorter: true,
     // 项目未统计时后端返回 null，展示占位符避免渲染成 0。
     customRender: ({ record }) =>
       record.dataCount == null
@@ -226,10 +227,10 @@ async function loadProjectList() {
       ...(selectedCategory.value.length
         ? { projectTypeCategory: selectedCategory.value }
         : {}),
-      ...(deadlineSortOrder.value
+      ...(tableSorter.value.field && tableSorter.value.order
         ? {
-            sortField: "deadline" as const,
-            ascSort: deadlineSortOrder.value === "ascend",
+            sortField: tableSorter.value.field,
+            ascSort: tableSorter.value.order === "ascend",
           }
         : {}),
       pageNo: pagination.current,
@@ -287,15 +288,20 @@ function handleTableFilter(payload: DmTableQuery) {
     payload.filters.projectTypeCategory,
     PROJECT_TYPE_CATEGORIES,
   );
-  const nextSortOrder =
-    payload.sorter?.field === "deadline" ? payload.sorter.order : undefined;
+  // Compare both field and direction so switching columns also reloads the list.
+  const nextSorter =
+    payload.sorter?.field && payload.sorter.order
+      ? { field: payload.sorter.field, order: payload.sorter.order }
+      : {};
   const filterChanged =
     JSON.stringify(nextStatus) !== JSON.stringify(selectedStatus.value) ||
     JSON.stringify(nextCategory) !== JSON.stringify(selectedCategory.value);
-  const sortChanged = nextSortOrder !== deadlineSortOrder.value;
+  const sortChanged =
+    nextSorter.field !== tableSorter.value.field ||
+    nextSorter.order !== tableSorter.value.order;
   selectedStatus.value = nextStatus;
   selectedCategory.value = nextCategory;
-  deadlineSortOrder.value = nextSortOrder;
+  tableSorter.value = nextSorter;
   if (!payload.pagination) return;
   const nextPage = payload.pagination.current ?? 1;
   const nextPageSize = payload.pagination.pageSize ?? pagination.pageSize;

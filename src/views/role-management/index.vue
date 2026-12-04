@@ -68,7 +68,7 @@ const columns = computed<DmTableColumn<RoleRow>[]>(() => [
   {
     title: t("roleManagement.columns.accountCount"),
     dataIndex: "accountCount",
-    align: "right",
+    align: "left",
     key: "accountCount",
     width: 150,
     sorter: (a, b) => a.accountCount - b.accountCount,

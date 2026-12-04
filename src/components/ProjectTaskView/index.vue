@@ -79,6 +79,8 @@ const taskPagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const keyword = ref("");
 const selectedStatus = ref<TaskWorkStatus>();
 const selectedType = ref<TaskWorkType>();
+// 排序始终保存为对象，清空时使用空对象。
+const tableSorter = ref<NonNullable<DmTableQuery["sorter"]>>({});
 
 /** 按当前搜索与筛选条件分页加载任务列表；过期响应（期间切换项目）直接丢弃。 */
 async function loadTaskList(): Promise<void> {
@@ -88,6 +90,12 @@ async function loadTaskList(): Promise<void> {
   try {
     const result = await getTaskListApi({
       projectCode: props.projectCode,
+      ...(tableSorter.value.field && tableSorter.value.order
+        ? {
+            sortField: tableSorter.value.field,
+            ascSort: tableSorter.value.order === "ascend",
+          }
+        : {}),
       pageNo: taskPagination.current,
       pageSize: taskPagination.pageSize,
       // 权限计算由使用方按入口决定（任务管理开启、项目管理不携带）。
@@ -348,7 +356,8 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "sampleCount",
     key: "sampleCount",
     width: 140,
-    align: "right",
+    align: "left",
+    sorter: true,
     customRender: ({ record }) => formatThousands(record.sampleCount, 0),
   },
   {
@@ -357,7 +366,8 @@ const columns = computed<DmTableColumn<TaskWorkItem>[]>(() => [
     dataIndex: "processedCount",
     key: "processedCount",
     width: 140,
-    align: "right",
+    align: "left",
+    sorter: true,
     customRender: ({ record }) => formatThousands(record.processedCount, 0),
   },
   {
@@ -403,6 +413,15 @@ function handleFilter(query: DmTableQuery): void {
     readFilterValue(query.filters.status),
     statusOrder,
   );
+  // 字段和方向都参与比较，避免同方向切换列时漏发请求。
+  const nextSorter =
+    query.sorter?.field && query.sorter.order
+      ? { field: query.sorter.field, order: query.sorter.order }
+      : {};
+  const sortChanged =
+    nextSorter.field !== tableSorter.value.field ||
+    nextSorter.order !== tableSorter.value.order;
+  tableSorter.value = nextSorter;
   const nextCurrent = query.pagination.current ?? taskPagination.current;
   const nextPageSize = query.pagination.pageSize ?? taskPagination.pageSize;
   const filterChanged =
@@ -413,9 +432,9 @@ function handleFilter(query: DmTableQuery): void {
   selectedType.value = nextType;
   selectedStatus.value = nextStatus;
   // 筛选条件变化时回到第一页，保证查询结果与条件一致。
-  taskPagination.current = filterChanged ? 1 : nextCurrent;
+  taskPagination.current = filterChanged || sortChanged ? 1 : nextCurrent;
   taskPagination.pageSize = nextPageSize;
-  if (filterChanged || pageChanged) void loadTaskList();
+  if (filterChanged || sortChanged || pageChanged) void loadTaskList();
 }
 
 /** 供使用方在行操作成功后刷新统计数据与任务列表（如领取、重新指派完成）。 */
@@ -433,6 +452,7 @@ watch(
     keyword.value = "";
     selectedStatus.value = undefined;
     selectedType.value = undefined;
+    tableSorter.value = {};
     void loadStatistics();
     void loadTaskList();
   },
