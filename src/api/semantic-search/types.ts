@@ -209,4 +209,9 @@ export interface RerankTask {
   threshold: number | null;
   error?: string;
   annotationPromptVersion?: string | null;
+  workflowVersionId?: number;
+  workflowId?: string;
+  inputType?: "image" | "text";
+  sent?: number;
+  skipped?: { sampleId: string; reason: string }[];
 }

@@ -14,10 +14,12 @@ import {
   PlayCircleFilled,
   StepBackwardOutlined,
   StepForwardOutlined,
+  VideoCameraOutlined,
 } from "@ant-design/icons-vue";
 import type {
   ActionSegment,
   BoundingBox,
+  EmbodiedCameraView,
   TargetObject,
 } from "@/api/embodied-annotation-workbench/types";
 import { formatTime } from "@/api/embodied-annotation-workbench/validation";
@@ -30,6 +32,9 @@ import {
 const props = defineProps<{
   episodeId: string;
   videoUrl?: string;
+  cameras?: EmbodiedCameraView[];
+  activeCameraId?: string;
+  openVocabulary?: boolean;
   durationMs: number;
   fps: number;
   currentMs: number;
@@ -47,16 +52,95 @@ const emit = defineEmits<{
   draw: [box: BoundingBox];
   cancelDraw: [];
   boundary: [patch: Partial<ActionSegment>];
+  cameraChange: [cameraId: string];
 }>();
 const { t } = useI18n();
 const key = "embodiedWorkbench.nextUi.player.";
-const source = computed(() => {
-  const url =
-    props.videoUrl ?? "media/embodied-annotation/ego-retail-item-grasping.mp4";
-  return url.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(url)
-    ? url
-    : `${import.meta.env.BASE_URL}${url}`;
+const selectedCameraId = ref<string>("");
+const railCollapsed = ref(false);
+const subviewVideos = ref<Record<string, HTMLVideoElement | null>>({});
+
+function resolveMediaUrl(url?: string): string {
+  const target =
+    url ?? "media/embodied-annotation/ego-retail-item-grasping.mp4";
+  return target.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(target)
+    ? target
+    : `${import.meta.env.BASE_URL}${target}`;
+}
+
+const hasMultiview = computed(() => (props.cameras?.length ?? 0) > 1);
+const showCameraRail = computed(
+  () => (hasMultiview.value || !!props.openVocabulary) && !railCollapsed.value,
+);
+const activeCamera = computed(
+  () =>
+    props.cameras?.find((item) => item.id === selectedCameraId.value) ??
+    props.cameras?.[0],
+);
+const source = computed(() =>
+  resolveMediaUrl(activeCamera.value?.url ?? props.videoUrl),
+);
+const mainVideoClass = computed(() => [
+  "ep-video",
+  {
+    "ep-video--left": activeCamera.value?.viewportCrop === "left_wrist",
+    "ep-video--right": activeCamera.value?.viewportCrop === "right_wrist",
+  },
+]);
+const headingLabel = computed(() =>
+  activeCamera.value ? activeCamera.value.label : t(`${key}heading`),
+);
+const subviews = computed(() =>
+  (props.cameras ?? []).map((camera) => ({
+    ...camera,
+    resolvedUrl: resolveMediaUrl(camera.url),
+    active: camera.id === (activeCamera.value?.id ?? ""),
+    cropClass: [
+      "ep-subview-video",
+      {
+        "ep-video--left": camera.viewportCrop === "left_wrist",
+        "ep-video--right": camera.viewportCrop === "right_wrist",
+      },
+    ],
+  })),
+);
+const auxiliaryViews = computed(() => {
+  const activeId = activeCamera.value?.id;
+  return subviews.value.filter((item) => item.id !== activeId);
 });
+const emptySlots = computed(() => [
+  { id: "slot-left", label: t(`${key}emptySideSlotLeft`) },
+  { id: "slot-right", label: t(`${key}emptySideSlotRight`) },
+]);
+
+/** 展开或收起右侧腕部/辅助相机走廊，单视角样本也可保留多视角结构提示。 */
+function handleToggleRail(): void {
+  railCollapsed.value = !railCollapsed.value;
+}
+
+/** 记录辅视角播放器引用，随主视口同步进度与启停。 */
+function setSubviewVideo(id: string, element: unknown): void {
+  subviewVideos.value[id] =
+    element instanceof HTMLVideoElement ? element : null;
+}
+
+/** 将主画面的当前秒数与倍速同步给所有辅视角缩略流。 */
+function syncSubviewsTime(ms: number): void {
+  const seconds = ms / 1000;
+  for (const element of Object.values(subviewVideos.value)) {
+    if (!element || element.readyState < 1) continue;
+    element.playbackRate = speed.value;
+    if (Math.abs(element.currentTime - seconds) > 0.04) {
+      element.currentTime = seconds;
+    }
+  }
+}
+
+/** 切换主画布视角，保留当前帧时间和播放状态不中断标注上下文。 */
+function handleCameraSelect(cameraId: string): void {
+  selectedCameraId.value = cameraId;
+  emit("cameraChange", cameraId);
+}
 const visual = ref<HTMLElement | null>(null);
 const video = ref<HTMLVideoElement | null>(null);
 const playing = ref(false);
@@ -147,10 +231,16 @@ async function handleFullscreen(): Promise<void> {
     message.error(t(`${key}fullscreenFailed`));
   }
 }
-// 每个对象仅取当前帧的最后一个显式记录，兼容旧数据的重复帧而不伪造跟踪。
+// 每个对象仅取当前帧的最后一个显式记录，且按当前主画布视角隔离渲染 2D 框。
 const boxes = computed(() => {
   const current = frameIndex(props.currentMs, props.durationMs, props.fps);
+  const activeCamId = activeCamera.value?.id;
+  const defaultCamId = props.cameras?.[0]?.id;
   return props.targets.flatMap((target) => {
+    if (activeCamId) {
+      const targetCamId = target.cameraId || defaultCamId;
+      if (targetCamId !== activeCamId) return [];
+    }
     const frame = target.keyframes
       .slice()
       .reverse()
@@ -218,6 +308,7 @@ function handleSeek(value: unknown) {
   const ms = Math.max(0, Math.min(props.durationMs, value));
   if (video.value && video.value.readyState >= 1)
     video.value.currentTime = ms / 1000;
+  syncSubviewsTime(ms);
   lastPlaybackMs = ms;
   emit("seek", ms);
 }
@@ -236,6 +327,9 @@ function pausePlayback() {
   if (timer !== undefined) window.clearInterval(timer);
   timer = undefined;
   video.value?.pause();
+  for (const element of Object.values(subviewVideos.value)) {
+    element?.pause();
+  }
 }
 /**
  * 进度只读取解码器 currentTime，缓冲或 seeking 期间不累加虚假帧。
@@ -269,6 +363,11 @@ function handlePlaying() {
     return;
   }
   playing.value = true;
+  for (const element of Object.values(subviewVideos.value)) {
+    if (!element) continue;
+    element.playbackRate = speed.value;
+    void element.play?.().catch(() => {});
+  }
   if (timer === undefined)
     timer = window.setInterval(syncClock, 1000 / props.fps);
 }
@@ -355,6 +454,13 @@ function handleSpeed(value: unknown) {
     return;
   speed.value = value;
   if (video.value) video.value.playbackRate = value;
+  for (const element of Object.values(subviewVideos.value)) {
+    if (element) element.playbackRate = value;
+  }
+}
+/** 全屏时弹层必须留在视频窗口内，普通模式沿用页面弹层。 */
+function getSpeedPopupContainer() {
+  return fullscreen.value && visual.value ? visual.value : document.body;
 }
 /** 循环状态属于播放器，不修改动作数据或撤销历史。 */
 function handleLoop() {
@@ -488,8 +594,22 @@ watch(
       pausePlayback();
       resetDraft();
       video.value.currentTime = ms / 1000;
+      syncSubviewsTime(ms);
     }
   },
+);
+watch(
+  () => [props.episodeId, props.cameras, props.activeCameraId] as const,
+  ([, cameras, controlledId]) => {
+    if (controlledId && cameras?.some((item) => item.id === controlledId)) {
+      selectedCameraId.value = controlledId;
+      return;
+    }
+    if (!cameras?.some((item) => item.id === selectedCameraId.value)) {
+      selectedCameraId.value = cameras?.[0]?.id ?? "";
+    }
+  },
+  { immediate: true },
 );
 // 进入绘框时固定视频时刻；锁定变化取消当前手势而不影响浏览。
 watch(
@@ -534,171 +654,243 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="episode-player flex-column">
-    <div ref="visual" class="ep-visual">
-      <div class="ep-heading items-center gap-12 font-xs">
-        <strong>{{ t(`${key}heading`) }}</strong
-        ><span>{{ resolutionCaption }}</span>
-      </div>
-      <div class="ep-quick-actions items-center gap-8 font-lg">
-        <a-tooltip :title="t(`${key}annotations`)">
-          <a-button
-            type="text"
-            :aria-label="t(`${key}annotations`)"
-            :aria-pressed="showObjects"
-            @click="handleToggleObjects"
+    <div
+      :class="[
+        'ep-stage',
+        {
+          'ep-stage--multiview': showCameraRail,
+          'ep-stage--fill': hasMultiview || openVocabulary,
+        },
+      ]"
+    >
+      <div ref="visual" class="ep-visual">
+        <div class="ep-heading items-center gap-12 font-xs">
+          <strong class="font-base">{{ headingLabel }}</strong>
+          <a-tag
+            v-if="hasMultiview || openVocabulary"
+            color="processing"
+            class="m-0 font-xs"
           >
-            <template #icon><component :is="annotationIcon" /></template>
-          </a-button>
-        </a-tooltip>
-        <a-tooltip
-          :title="t(`${key}${action ? 'draw' : 'drawRequiresAction'}`)"
-        >
-          <a-button
-            :type="drawType"
-            :disabled="locked || !action || mediaFailed"
-            :aria-label="t(`${key}draw`)"
-            :aria-pressed="drawing"
-            @click="handleAddObject"
+            {{ t(`${key}mainViewTag`) }}
+          </a-tag>
+          <span>{{ resolutionCaption }}</span>
+        </div>
+        <div class="ep-quick-actions items-center gap-8 font-lg">
+          <a-tooltip
+            v-if="hasMultiview || openVocabulary"
+            :title="t(`${key}toggleSideViews`)"
           >
-            <template #icon><EditOutlined /></template>
-          </a-button>
-        </a-tooltip>
-      </div>
-      <video
-        ref="video"
-        :src="source"
-        :aria-label="t(`${key}video`)"
-        class="ep-video"
-        preload="auto"
-        muted
-        playsinline
-        @loadedmetadata="handleMediaReady"
-        @resize="measureImage"
-        @play="handlePlaying"
-        @pause="handlePaused"
-        @ended="handleEnded"
-        @error="handleMediaError"
-        @timeupdate="syncClock"
-      />
-      <div
-        :class="layerClass"
-        :style="imageStyle"
-        :aria-label="t(`${key}canvas`)"
-        @pointerdown="handleDrawStart"
-        @pointermove="handleDrawMove"
-        @pointerup="handleDrawEnd"
-        @pointercancel="resetDraft"
-      >
-        <template v-if="showObjects"
-          ><button
-            v-for="box in boxes"
-            :key="box.id"
-            type="button"
-            :class="box.className"
-            :style="box.style"
-            :aria-label="box.label"
-            @click="handleTarget(box.id)"
+            <a-button
+              type="text"
+              :aria-label="t(`${key}toggleSideViews`)"
+              :aria-pressed="showCameraRail"
+              @click="handleToggleRail"
+            >
+              <template #icon><VideoCameraOutlined /></template>
+            </a-button>
+          </a-tooltip>
+          <a-tooltip :title="t(`${key}annotations`)">
+            <a-button
+              type="text"
+              :aria-label="t(`${key}annotations`)"
+              :aria-pressed="showObjects"
+              @click="handleToggleObjects"
+            >
+              <template #icon><component :is="annotationIcon" /></template>
+            </a-button>
+          </a-tooltip>
+          <a-tooltip
+            :title="t(`${key}${action ? 'draw' : 'drawRequiresAction'}`)"
           >
-            <span class="font-xs">{{ box.label }}</span>
-          </button></template
-        >
-        <div v-if="draft" class="ep-draft" :style="draftStyle" />
-      </div>
-      <div
-        v-if="drawing && !locked"
-        class="ep-instruction items-center gap-8 pd-8 font-xs"
-      >
-        <span>{{ t(`${key}drawing`) }}</span
-        ><a-button
-          size="small"
-          :aria-label="t(`${key}cancel`)"
-          @click="handleCancelDraw"
-          >{{ t(`${key}cancel`) }}</a-button
-        >
-      </div>
-      <div v-if="mediaFailed" class="ep-error pd-16" role="alert">
-        {{ t(`${key}mediaFailed`) }}
-      </div>
-      <div class="ep-controls pd-x-12 pd-y-8 font-lg">
-        <a-slider
-          v-if="showProgress"
-          class="ep-progress"
-          :min="0"
-          :max="durationMs"
-          :step="0.001"
-          :value="currentMs"
-          :tooltip-open="false"
-          :aria-label="t(`${key}position`)"
-          @change="handleScrub"
+            <a-button
+              :type="drawType"
+              :disabled="locked || !action || mediaFailed"
+              :aria-label="t(`${key}draw`)"
+              :aria-pressed="drawing"
+              @click="handleAddObject"
+            >
+              <template #icon><EditOutlined /></template>
+            </a-button>
+          </a-tooltip>
+        </div>
+        <video
+          ref="video"
+          :src="source"
+          :aria-label="t(`${key}video`)"
+          :class="mainVideoClass"
+          preload="auto"
+          muted
+          playsinline
+          @loadedmetadata="handleMediaReady"
+          @resize="measureImage"
+          @play="handlePlaying"
+          @pause="handlePaused"
+          @ended="handleEnded"
+          @error="handleMediaError"
+          @timeupdate="syncClock"
         />
-        <div class="ep-control-row">
-          <span class="ep-time font-xs"
-            >{{ formatTime(currentMs) }} · {{ frameCaption }}</span
+        <div
+          :class="layerClass"
+          :style="imageStyle"
+          :aria-label="t(`${key}canvas`)"
+          @pointerdown="handleDrawStart"
+          @pointermove="handleDrawMove"
+          @pointerup="handleDrawEnd"
+          @pointercancel="resetDraft"
+        >
+          <template v-if="showObjects"
+            ><button
+              v-for="box in boxes"
+              :key="box.id"
+              type="button"
+              :class="box.className"
+              :style="box.style"
+              :aria-label="box.label"
+              @click="handleTarget(box.id)"
+            >
+              <span class="font-xs">{{ box.label }}</span>
+            </button></template
           >
-          <div class="ep-transport items-center gap-4">
-            <a-button
-              type="text"
-              :aria-label="t(`${key}previousFrame`)"
-              @click="handleFrame(-1)"
-              ><template #icon><StepBackwardOutlined /></template
-            ></a-button>
-            <a-button
-              type="text"
-              shape="circle"
-              :disabled="drawing || mediaFailed"
-              :aria-label="playLabel"
-              @click="handlePlay"
-              ><template #icon
-                ><PauseOutlined v-if="playing" /><PlayCircleFilled
-                  v-else /></template
-            ></a-button>
-            <a-button
-              type="text"
-              :aria-label="t(`${key}nextFrame`)"
-              @click="handleFrame(1)"
-              ><template #icon><StepForwardOutlined /></template
-            ></a-button>
-          </div>
-          <div class="ep-options items-center gap-8">
-            <a-tooltip :title="t(`${key}progress`)">
+          <div v-if="draft" class="ep-draft" :style="draftStyle" />
+        </div>
+        <div
+          v-if="drawing && !locked"
+          class="ep-instruction items-center gap-8 pd-8 font-xs"
+        >
+          <span>{{ t(`${key}drawing`) }}</span
+          ><a-button
+            size="small"
+            :aria-label="t(`${key}cancel`)"
+            @click="handleCancelDraw"
+            >{{ t(`${key}cancel`) }}</a-button
+          >
+        </div>
+        <div v-if="mediaFailed" class="ep-error pd-16" role="alert">
+          {{ t(`${key}mediaFailed`) }}
+        </div>
+        <div class="ep-controls pd-x-12 pd-y-8 font-lg">
+          <a-slider
+            v-if="showProgress"
+            class="ep-progress"
+            :min="0"
+            :max="durationMs"
+            :step="0.001"
+            :value="currentMs"
+            :tooltip-open="false"
+            :aria-label="t(`${key}position`)"
+            @change="handleScrub"
+          />
+          <div class="ep-control-row">
+            <span class="ep-time font-xs"
+              >{{ formatTime(currentMs) }} · {{ frameCaption }}</span
+            >
+            <div class="ep-transport items-center gap-4">
               <a-button
                 type="text"
-                :aria-label="t(`${key}progress`)"
-                :aria-pressed="showProgress"
-                @click="handleToggleProgress"
-              >
-                <template #icon><ControlOutlined /></template>
-              </a-button>
-            </a-tooltip>
-            <a-tooltip :title="t(`${key}loop`)">
+                :aria-label="t(`${key}previousFrame`)"
+                @click="handleFrame(-1)"
+                ><template #icon><StepBackwardOutlined /></template
+              ></a-button>
               <a-button
                 type="text"
-                :aria-label="t(`${key}loop`)"
-                :aria-pressed="loop"
-                @click="handleLoop"
-              >
-                <template #icon><ClockCircleOutlined /></template>
-              </a-button>
-            </a-tooltip>
-            <a-select
-              :value="speed"
-              :options="speeds"
-              class="ep-speed"
-              :aria-label="t(`${key}speed`)"
-              @change="handleSpeed"
-            />
-            <a-tooltip :title="fullscreenLabel">
+                shape="circle"
+                :disabled="drawing || mediaFailed"
+                :aria-label="playLabel"
+                @click="handlePlay"
+                ><template #icon
+                  ><PauseOutlined v-if="playing" /><PlayCircleFilled
+                    v-else /></template
+              ></a-button>
               <a-button
                 type="text"
-                :aria-label="fullscreenLabel"
-                @click="handleFullscreen"
-              >
-                <template #icon><component :is="fullscreenIcon" /></template>
-              </a-button>
-            </a-tooltip>
+                :aria-label="t(`${key}nextFrame`)"
+                @click="handleFrame(1)"
+                ><template #icon><StepForwardOutlined /></template
+              ></a-button>
+            </div>
+            <div class="ep-options items-center gap-8">
+              <a-tooltip :title="t(`${key}progress`)">
+                <a-button
+                  type="text"
+                  :aria-label="t(`${key}progress`)"
+                  :aria-pressed="showProgress"
+                  @click="handleToggleProgress"
+                >
+                  <template #icon><ControlOutlined /></template>
+                </a-button>
+              </a-tooltip>
+              <a-tooltip :title="t(`${key}loop`)">
+                <a-button
+                  type="text"
+                  :aria-label="t(`${key}loop`)"
+                  :aria-pressed="loop"
+                  @click="handleLoop"
+                >
+                  <template #icon><ClockCircleOutlined /></template>
+                </a-button>
+              </a-tooltip>
+              <a-select
+                :value="speed"
+                :options="speeds"
+                :show-arrow="false"
+                :get-popup-container="getSpeedPopupContainer"
+                placement="topRight"
+                popup-class-name="embodied-episode-speed-popup"
+                class="ep-speed"
+                :aria-label="t(`${key}speed`)"
+                @change="handleSpeed"
+              />
+              <a-tooltip :title="fullscreenLabel">
+                <a-button
+                  type="text"
+                  :aria-label="fullscreenLabel"
+                  @click="handleFullscreen"
+                >
+                  <template #icon><component :is="fullscreenIcon" /></template>
+                </a-button>
+              </a-tooltip>
+            </div>
           </div>
         </div>
       </div>
+      <aside
+        v-if="showCameraRail"
+        class="ep-side-views"
+        :aria-label="t(`${key}subViewsTitle`)"
+      >
+        <template v-if="auxiliaryViews.length">
+          <button
+            v-for="camera in auxiliaryViews"
+            :key="camera.id"
+            type="button"
+            class="ep-subview-card"
+            :aria-label="camera.label"
+            @click="handleCameraSelect(camera.id)"
+          >
+            <video
+              :ref="(el) => setSubviewVideo(camera.id, el)"
+              :src="camera.resolvedUrl"
+              :class="camera.cropClass"
+              preload="metadata"
+              muted
+              playsinline
+            />
+            <span class="ep-subview-caption font-sm">{{ camera.label }}</span>
+          </button>
+        </template>
+        <template v-else>
+          <div
+            v-for="slot in emptySlots"
+            :key="slot.id"
+            class="ep-subview-card ep-subview-card--empty flex-column"
+          >
+            <span class="ep-subview-caption font-sm">{{ slot.label }}</span>
+            <span class="ep-subview-empty font-xs">{{
+              t(`${key}emptySideHint`)
+            }}</span>
+          </div>
+        </template>
+      </aside>
     </div>
   </section>
 </template>
@@ -713,6 +905,40 @@ onBeforeUnmount(() => {
   border: 1px solid var(--dm-border-2);
   border-radius: 8px;
   background: var(--dm-bg-container);
+}
+.ep-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ep-stage--fill {
+  height: 100%;
+}
+.ep-stage--fill .ep-visual {
+  flex: 1;
+  aspect-ratio: auto;
+  height: 100%;
+}
+.ep-stage--multiview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 28%, 340px);
+  gap: 8px;
+  padding: 8px;
+  background: var(--dm-video-bg, #080b10);
+}
+.ep-stage--multiview .ep-visual {
+  aspect-ratio: auto;
+  height: 100%;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 12%);
+}
+.ep-side-views {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
 }
 .ep-heading {
   position: absolute;
@@ -736,6 +962,8 @@ onBeforeUnmount(() => {
 }
 /* 三个图像层共用同一绝对坐标系，避免容器比例变化带来框偏移。 */
 .ep-visual {
+  --ep-control-bg: rgb(0 0 0 / 60%);
+  --ep-control-active-bg: rgb(0 0 0 / 82%);
   position: relative;
   flex: 0 0 auto;
   width: 100%;
@@ -751,6 +979,60 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  transition: transform 0.2s ease;
+}
+.ep-video--left {
+  transform: scale(1.65);
+  transform-origin: 24% 62%;
+}
+.ep-video--right {
+  transform: scale(1.65);
+  transform-origin: 76% 58%;
+}
+.ep-subview-card {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 6px;
+  background: #111622;
+  cursor: pointer;
+}
+.ep-subview-card:hover:not(.ep-subview-card--empty) {
+  border-color: var(--dm-primary);
+}
+.ep-subview-card--empty {
+  border-style: dashed;
+  cursor: default;
+  justify-content: center;
+  align-items: center;
+  padding: 8px;
+}
+.ep-subview-empty {
+  color: rgb(255 255 255 / 45%);
+  text-align: center;
+}
+.ep-subview-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.ep-subview-caption {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  max-width: calc(100% - 12px);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 68%);
+  color: #fff;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ep-layer {
   position: absolute;
@@ -846,7 +1128,7 @@ onBeforeUnmount(() => {
   height: 32px;
   padding: 0;
   color: #fff;
-  background: transparent;
+  background: var(--ep-control-bg);
   border-color: transparent;
   box-shadow: none;
   display: inline-flex;
@@ -862,7 +1144,11 @@ onBeforeUnmount(() => {
 .ep-controls :deep(.ant-btn:focus-visible:not(:disabled)),
 .ep-quick-actions :deep(.ant-btn:hover:not(:disabled)),
 .ep-quick-actions :deep(.ant-btn:focus-visible:not(:disabled)) {
-  background: rgb(255 255 255 / 18%);
+  background: var(--ep-control-active-bg);
+}
+.ep-controls :deep(.ant-btn[aria-pressed="true"]),
+.ep-quick-actions :deep(.ant-btn[aria-pressed="true"]) {
+  border-color: rgb(255 255 255 / 45%);
 }
 .ep-controls :deep(.ant-btn:disabled),
 .ep-quick-actions :deep(.ant-btn:disabled) {
@@ -881,18 +1167,53 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 2px #fff;
 }
 .ep-speed {
-  min-width: 84px;
-  width: 84px;
-  flex: 0 0 84px;
+  width: 56px;
+  flex: 0 0 56px;
+  text-align: center;
 }
 .ep-speed :deep(.ant-select-selector) {
-  background: transparent;
+  background: var(--ep-control-bg);
   color: #fff;
   border-color: transparent;
   box-shadow: none;
+  padding-inline: 4px;
 }
-.ep-speed :deep(.ant-select-arrow) {
+/* Ant Select adds a border on hover and a shadow when the trigger gains focus. */
+.ep-controls .ep-options .ep-speed.ant-select:hover :deep(.ant-select-selector),
+.ep-controls
+  .ep-options
+  .ep-speed.ant-select-focused
+  :deep(.ant-select-selector),
+.ep-controls .ep-options .ep-speed.ant-select-open :deep(.ant-select-selector) {
+  background: var(--ep-control-active-bg);
+  border-color: transparent;
+  box-shadow: none;
+}
+.ep-speed:has(:focus-visible) :deep(.ant-select-selector) {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.ep-speed.ant-select-open :deep(.ant-select-selection-item) {
+  color: inherit;
+}
+:global(.embodied-episode-speed-popup.ant-select-dropdown) {
+  background: rgb(0 0 0 / 82%);
+  text-shadow: none;
+}
+:global(.embodied-episode-speed-popup .ant-select-item-option) {
   color: #fff;
+  padding-inline: 4px;
+  text-align: center;
+}
+:global(.embodied-episode-speed-popup .ant-select-item-option-active) {
+  background: rgb(255 255 255 / 15%);
+}
+:global(
+  .embodied-episode-speed-popup.ant-select-dropdown
+    .ant-select-item-option-selected:not(.ant-select-item-option-disabled)
+) {
+  color: var(--dm-link-hover);
+  background: transparent;
 }
 /* 窄视频把居中播放键单独成行，时间、倍速和辅助按钮不互相遮挡。 */
 @container (max-width: 620px) {

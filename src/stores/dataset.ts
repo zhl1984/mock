@@ -6,8 +6,6 @@ import { getSearchDesignDatasets } from "@/api/semantic-search/dataset-adapter";
 import {
   getLlmDesignDataset,
   getLlmVideoDesignDataset,
-  LLM_DEMO_DATASET_ID,
-  LLM_VIDEO_DEMO_DATASET_ID,
 } from "@/api/llm-image-project/demo-dataset";
 import {
   getUnifiedImportState,
@@ -16,9 +14,12 @@ import {
 import {
   getDatasetCatalog,
   applyDatasetCatalog,
+  type DatasetCatalog,
   type DatasetReferenceCopy,
 } from "@/api/dataset-catalog";
 import { getDatasetListApi, type Dataset } from "@/api/dataset";
+import { getEmbodiedVideoDataset } from "@/api/embodied-video-dataset";
+import { getMultiSourceDemoDataset } from "@/api/multi-source-demo-dataset";
 
 export type DatasetLoadStatus = "uninitialized" | "loading" | "initialized";
 
@@ -30,8 +31,38 @@ export const useDatasetStore = defineStore("dataset", () => {
   // 新导入设计记录独立维护，既有服务数据仍按原模型加载。
   const importDesignRecords = shallowRef<ImportDesignRecord[]>([]);
   const status = ref<DatasetLoadStatus>("uninitialized");
+  const searchStatus = ref<"loading" | "ready" | "failed">("loading");
   let loadingPromise: Promise<void> | null = null;
+  let searchPromise: Promise<void> | null = null;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  let platformRows: Dataset[] = [];
+  let searchRows: Dataset[] = [];
+  let catalog: DatasetCatalog | undefined;
+
+  /** 每个来源独立更新，按既有优先级合并，保留副本和身份信息。 */
+  function publishDatasets(): void {
+    const demos = [
+      getMultiSourceDemoDataset(),
+      getLlmDesignDataset(),
+      getLlmVideoDesignDataset(),
+      getEmbodiedVideoDataset(),
+    ];
+    const searchIds = new Set(searchRows.map(({ id }) => id));
+    const rows = new Map(
+      demos.filter(({ id }) => !searchIds.has(id)).map((row) => [row.id, row]),
+    );
+    // 演示服务器记录优先于同 ID 的本地样例和平台记录。
+    for (const row of platformRows
+      .filter(({ id }) => !searchIds.has(id))
+      .concat(
+        searchRows,
+        importDesignRecords.value.map(({ dataset }) => dataset),
+      )) {
+      if (!rows.has(row.id)) rows.set(row.id, row);
+    }
+    const list = [...rows.values()];
+    datasets.value = catalog ? applyDatasetCatalog(list, catalog) : list;
+  }
 
   /** 清除尚未执行的数据集延迟刷新任务。 */
   function clearRefreshTimer(): void {
@@ -51,62 +82,52 @@ export const useDatasetStore = defineStore("dataset", () => {
     }, STALE_DATASET_REFRESH_DELAY);
   }
 
+  /** 演示目录独立重试；多个入口同时读取时共用同一次请求。 */
+  function refreshSearchDatasets(): Promise<void> {
+    if (searchPromise) return searchPromise;
+    searchStatus.value = "loading";
+    searchPromise = getSearchDesignDatasets()
+      .then((rows) => {
+        searchRows = rows;
+        publishDatasets();
+        searchStatus.value = "ready";
+      })
+      .catch((error: unknown) => {
+        searchStatus.value = "failed";
+        throw error;
+      })
+      .finally(() => {
+        searchPromise = null;
+      });
+    return searchPromise;
+  }
+
   /** 请求完整数据集集合，并根据返回标记维护后续刷新任务。 */
   function loadDatasets(): Promise<void> {
     status.value = "loading";
+    publishDatasets();
     loadingPromise = Promise.allSettled([
-      getDatasetListApi(),
-      getSearchDesignDatasets(),
-      getUnifiedImportState(),
-      getDatasetCatalog(),
+      getDatasetListApi().then((response) => {
+        if (String(response.code) !== "0")
+          throw new Error(response.message || "Err");
+        platformRows = response.data?.list ?? [];
+        publishDatasets();
+        return response.data;
+      }),
+      refreshSearchDatasets(),
+      getUnifiedImportState().then(({ records }) => {
+        importDesignRecords.value = records;
+        publishDatasets();
+      }),
+      refreshCatalog(),
     ])
-      .then(([platform, search, imports, catalog]) => {
-        if (imports.status === "fulfilled")
-          importDesignRecords.value = imports.value.records;
-        // 两个服务独立加载；任一失败不阻止另一来源的已确认数据展示。
-        const data =
-          platform.status === "fulfilled" && platform.value.code === "0"
-            ? platform.value.data
-            : undefined;
-        const design = search.status === "fulfilled" ? search.value : [];
-        const previous = datasets.value;
-        const platformRows =
-          data?.list ?? previous.filter((item) => item.id < 910001);
-        const sourceRows =
-          search.status === "fulfilled"
-            ? design
-            : previous.filter((item) => item.id >= 910001);
-        // 独立样例每次只追加一次；来源加载失败的旧集合可能已包含样例。
-        const searchRows = sourceRows.filter(
-          (item) =>
-            item.id !== LLM_DEMO_DATASET_ID &&
-            item.id !== LLM_VIDEO_DEMO_DATASET_ID,
-        );
-        datasets.value = [
-          getLlmDesignDataset(),
-          getLlmVideoDesignDataset(),
-          ...platformRows.filter(
-            (item) => !searchRows.some((row) => row.id === item.id),
-          ),
-          ...searchRows,
-          ...importDesignRecords.value
-            .map((record) => record.dataset)
-            .filter(
-              (item) =>
-                !platformRows.some((row) => row.id === item.id) &&
-                !searchRows.some((row) => row.id === item.id),
-            ),
-        ];
-        if (catalog.status === "fulfilled") {
-          datasets.value = applyDatasetCatalog(datasets.value, catalog.value);
-          referenceCopies.value = catalog.value.copies;
-        } else throw catalog.reason;
+      .then(([platform, search, , directory]) => {
+        // 保留完整加载调用的错误反馈，已发布的来源不受影响。
+        if (directory.status === "rejected") throw directory.reason;
         if (platform.status === "rejected") throw platform.reason;
-        if (platform.value.code !== "0")
-          throw new Error(platform.value.message || "Err");
         if (search.status === "rejected") throw search.reason;
         status.value = "initialized";
-        if (data?.hasRunningImport === true) scheduleRefresh();
+        if (platform.value?.hasRunningImport === true) scheduleRefresh();
         else clearRefreshTimer();
       })
       .catch((error: unknown) => {
@@ -142,30 +163,21 @@ export const useDatasetStore = defineStore("dataset", () => {
 
   /** 设计设置变更只刷新其文件快照，不额外请求或替换真实数据。 */
   async function refreshImportDesignRecords(): Promise<void> {
-    const [state, catalog] = await Promise.all([
+    const [state, nextCatalog] = await Promise.all([
       getUnifiedImportState(),
       getDatasetCatalog(),
     ]);
-    const previousIds = new Set(
-      importDesignRecords.value.map((record) => record.dataset.id),
-    );
     importDesignRecords.value = state.records;
-    const nextIds = new Set(state.records.map((record) => record.dataset.id));
-    datasets.value = [
-      ...datasets.value.filter(
-        (item) => !previousIds.has(item.id) && !nextIds.has(item.id),
-      ),
-      ...state.records.map((record) => record.dataset),
-    ];
-    datasets.value = applyDatasetCatalog(datasets.value, catalog);
+    catalog = nextCatalog;
     referenceCopies.value = catalog.copies;
+    publishDatasets();
   }
 
   /** 副本保存后仅刷新目录，不因无关服务不可用隐藏已成功保存的记录。 */
   async function refreshCatalog(): Promise<void> {
-    const catalog = await getDatasetCatalog();
-    datasets.value = applyDatasetCatalog(datasets.value, catalog);
+    catalog = await getDatasetCatalog();
     referenceCopies.value = catalog.copies;
+    publishDatasets();
   }
 
   /** 强制重新获取数据集，供配置变更后同步所有使用方。 */
@@ -190,8 +202,10 @@ export const useDatasetStore = defineStore("dataset", () => {
     importDesignRecords,
     initialize,
     refresh,
+    refreshSearchDatasets,
     refreshImportDesignRecords,
     refreshCatalog,
     status: readonly(status),
+    searchStatus: readonly(searchStatus),
   };
 });

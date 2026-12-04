@@ -1,1 +1,0 @@
-import{a as n}from"./index.679a3235.js";const c=new Map([["point-cloud-ai-v1",n]]),t=new Map;function r(e){const o=t.has(e)?t.get(e):c.get(e);return o===void 0?void 0:structuredClone(o)}function a(e,o){t.set(e,structuredClone(o))}export{r as readBundledMockRecord,a as writeBundledMockRecord};

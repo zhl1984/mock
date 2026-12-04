@@ -1,5 +1,5 @@
 import { i18n } from "@/locales";
-import { createLocalImageAnnotation } from "@/mock/semantic-search/inference";
+import { remoteRequest } from "./remote";
 
 export const ROAD_TAG_KEYS = [
   "roadType",
@@ -147,7 +147,13 @@ export function isImageAnnotation(value: unknown): value is ImageAnnotation {
 export async function annotateSearchImage(
   request: AnnotationRequest,
 ): Promise<ImageAnnotation> {
-  const result = await createLocalImageAnnotation(request);
+  const result = await remoteRequest<unknown>(
+    "POST",
+    "/multimodal/annotate",
+    request,
+    // Match prompt preview: leave time for the model's 600-second queue and inference budget.
+    { timeout: 660000 },
+  );
   if (!isImageAnnotation(result) || result.sampleId !== request.sampleId)
     throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
   return result;

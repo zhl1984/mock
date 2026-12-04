@@ -6,7 +6,6 @@ import {
   getDatasetAnnotationResults,
   type DatasetAnnotationResult,
 } from "@/api/dataset-annotations";
-import type { LlmPublishedResult } from "@/api/llm-image-project/types";
 import LlmAnnotationResult from "@/components/LlmAnnotationResult.vue";
 import llmImageResults from "@/locales/messages/llm-image-results";
 import { formatDateTime } from "@/utils/format";
@@ -26,9 +25,10 @@ const props = defineProps<{
   datasetId: number;
   sampleId: string;
   selectedObject?: string;
+  hideEmptyGroups?: boolean;
 }>();
 const emit = defineEmits<{
-  select: [value: LlmPublishedResult | null];
+  select: [value: DatasetAnnotationResult | null];
   selectObject: [id: string];
 }>();
 // 局部注册文案，避免与其他并行任务修改共享语言包入口。
@@ -43,6 +43,13 @@ const activeGroup = ref<string | number>("llm");
 const projectCode = ref<string>();
 const resultId = ref<string>();
 const groups = ["template", "coco", "llm", "other"] as const;
+const displayedGroups = computed(() =>
+  !props.hideEmptyGroups || failed.value
+    ? groups
+    : groups.filter((group) =>
+        results.value.some((item) => item.sourceType === group),
+      ),
+);
 let requestId = 0;
 
 /** 分组按真实来源区分；收起清除叠框，各组单独选择来源和固定版本。 */
@@ -51,6 +58,21 @@ const groupResults = computed(() =>
 );
 const selected = computed(() =>
   selectPublishedResult(groupResults.value, projectCode.value, resultId.value),
+);
+const visibleSections = computed(() => {
+  const result = selected.value?.result;
+  return {
+    caption: Boolean(result?.caption.trim()),
+    tags: Boolean(result && Object.keys(result.tags).length),
+    objects: Boolean(result?.objects.length),
+  };
+});
+/** 标签模板标注与 COCO 标注统一采用「全局标签 → 标签组 → 对象属性」卡片布局。 */
+const resultMode = computed<"default" | "template">(() =>
+  selected.value?.sourceType === "template" ||
+  selected.value?.sourceType === "coco"
+    ? "template"
+    : "default",
 );
 const sourceLabel = computed(() =>
   t(
@@ -137,8 +159,16 @@ async function loadResults(): Promise<void> {
     // 快速切图、切换数据集及卸载后，旧请求不能恢复旧结果或改变当前加载态。
     if (current !== requestId) return;
     results.value = filterPublishedResults(values, datasetId, sampleId);
+    // 视频没有结果时保留文件信息；有结果时默认打开已有的第一类。
+    if (props.hideEmptyGroups && displayedGroups.value.length)
+      activeGroup.value = displayedGroups.value.includes("llm")
+        ? "llm"
+        : displayedGroups.value[0]!;
   } catch {
-    if (current === requestId) failed.value = true;
+    if (current === requestId) {
+      failed.value = true;
+      if (props.hideEmptyGroups) activeGroup.value = "llm";
+    }
   } finally {
     if (current === requestId) loading.value = false;
   }
@@ -164,7 +194,7 @@ watch(
   () => [props.datasetId, props.sampleId],
   () => {
     void loadResults();
-    activeGroup.value = "llm";
+    activeGroup.value = props.hideEmptyGroups ? "file" : "llm";
   },
   { immediate: true },
 );
@@ -185,7 +215,7 @@ onBeforeUnmount(() => {
       ghost
       expand-icon-position="end"
     >
-      <a-collapse-panel v-for="group in groups" :key="group">
+      <a-collapse-panel v-for="group in displayedGroups" :key="group">
         <template #header
           ><span class="font-md font-bold">{{
             t(`llmImageResults.groups.${group}`)
@@ -224,20 +254,41 @@ onBeforeUnmount(() => {
               />
             </label>
             <LlmAnnotationResult
+              v-if="
+                visibleSections.caption ||
+                visibleSections.tags ||
+                visibleSections.objects
+              "
+              variant="card"
+              :mode="resultMode"
               :result="selected.result"
+              :show-caption="visibleSections.caption"
+              :show-tags="visibleSections.tags"
+              :show-objects="visibleSections.objects"
               :selected-object-id="selectedObject"
               @select-object="emit('selectObject', $event)"
             />
             <!-- 使用原生按需展开保留完整追溯，字段内容始终作为文本渲染。 -->
-            <details>
+            <details
+              v-if="typeof selected.result.current !== 'string'"
+              :open="
+                !visibleSections.caption &&
+                !visibleSections.tags &&
+                !visibleSections.objects
+              "
+            >
               <summary>{{ t("llmImageResults.fullJson") }}</summary>
               <pre class="dar-json pd-12">{{ currentJson }}</pre>
             </details>
-            <details>
+            <details v-if="selected.result.raw !== selected.result.current">
               <summary>{{ t("llmImageResults.rawJson") }}</summary>
               <pre class="dar-json pd-12">{{ rawJson }}</pre>
             </details>
-            <details>
+            <details
+              v-if="
+                history.length || typeof selected.result.current !== 'string'
+              "
+            >
               <summary>
                 {{ t("llmImageResults.history") }} ({{ history.length }})
               </summary>

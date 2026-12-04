@@ -1,4 +1,5 @@
 import { readMockStorage } from "@/api/mock-storage";
+import { EMBODIED_OPEN_PROJECT_CODE } from "@/api/project-design-seed";
 import type { EmbodiedVideo, EmbodiedVideoSample } from "./types";
 
 export const DEFAULT_EMBODIED_MEDIA_ID = "ego-retail-item-grasping";
@@ -58,20 +59,33 @@ function isSamples(value: unknown): value is EmbodiedVideoSample[] {
   );
 }
 
-/** 任务绑定素材优先，只有无配置记录时使用原视频演示清单；空列表保持为空。 */
-export async function getEmbodiedTaskMedia(
-  projectId: string,
-  taskId: string,
-): Promise<EmbodiedVideoSample[]> {
-  const stored = await readMockStorage(
-    `embodied-task-media:${projectId}:${taskId}`,
-    isSamples,
-  );
-  return (
-    stored ??
-    Array.from({ length: 6 }, (_, index) => ({
+const OPEN_DEFAULT_MEDIA_IDS: Record<string, string[]> = {
+  "project-task-1": [
+    "open-aloha-cups",
+    "open-aloha-blank",
+    "open-ego4d-retail",
+  ],
+  "project-task-3": [
+    "open-aloha-cups",
+    "open-aloha-blank",
+    "open-ego4d-retail",
+  ],
+  "project-task-5": [
+    "open-aloha-cups",
+    "open-aloha-blank",
+    "open-ego4d-retail",
+  ],
+};
+
+/** 构造开放词表项目样本元数据：前两个为 ALOHA 640×480@50fps 真实三视角，第三个为 Ego4D 单视角。 */
+function buildOpenDefaultSample(
+  mediaId: string,
+  index: number,
+): EmbodiedVideoSample {
+  if (mediaId === "open-ego4d-retail") {
+    return {
       itemId: `project-sample-${index + 1}`,
-      mediaId: DEFAULT_EMBODIED_MEDIA_ID,
+      mediaId,
       url: "media/embodied-annotation/ego-retail-item-grasping.mp4",
       durationMs: 8986,
       fps: 30,
@@ -83,6 +97,48 @@ export async function getEmbodiedTaskMedia(
         rows: 27,
         frameCount: 269,
       },
-    }))
+    };
+  }
+  return {
+    itemId: `project-sample-${index + 1}`,
+    mediaId,
+    url: "media/embodied-annotation/aloha-multiview/cam_high.mp4",
+    durationMs: 8000,
+    fps: 50,
+    width: 640,
+    height: 480,
+  };
+}
+
+/** 任务绑定素材优先，只有无配置记录时使用对应项目类型的内置视频演示清单；空列表保持为空。 */
+export async function getEmbodiedTaskMedia(
+  projectId: string,
+  taskId: string,
+): Promise<EmbodiedVideoSample[]> {
+  const stored = await readMockStorage(
+    `embodied-task-media:${projectId}:${taskId}`,
+    isSamples,
   );
+  if (stored) return stored;
+  if (projectId === EMBODIED_OPEN_PROJECT_CODE) {
+    const mediaIds =
+      OPEN_DEFAULT_MEDIA_IDS[taskId] ??
+      OPEN_DEFAULT_MEDIA_IDS["project-task-1"]!;
+    return mediaIds.map(buildOpenDefaultSample);
+  }
+  return Array.from({ length: 6 }, (_, index) => ({
+    itemId: `project-sample-${index + 1}`,
+    mediaId: DEFAULT_EMBODIED_MEDIA_ID,
+    url: "media/embodied-annotation/ego-retail-item-grasping.mp4",
+    durationMs: 8986,
+    fps: 30,
+    width: 1920,
+    height: 1080,
+    thumbnailAtlas: {
+      url: "media/embodied-annotation/ego-retail-frames.jpg",
+      columns: 10,
+      rows: 27,
+      frameCount: 269,
+    },
+  }));
 }

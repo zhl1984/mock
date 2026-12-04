@@ -3,7 +3,8 @@ import type { IDemoManifest } from './demoTypes';
 import sequence from './trialSequence.json';
 import { laneLineCameras } from './laneLineImages';
 
-const TRIAL_BASE = `${import.meta.env.BASE_URL}trial`;
+// Share trial fixtures with the point-cloud workbench in the host application.
+const TRIAL_BASE = '/point-cloud-designer/trial';
 const FRAME_IDS = sequence.frameIds;
 const TRIAL_SEED_RESULT = `${TRIAL_BASE}/result/00.json`;
 

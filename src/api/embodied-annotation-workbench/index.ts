@@ -1,7 +1,9 @@
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { getCreatedProjectDesignDetail } from "@/api/project-design";
+import { EMBODIED_OPEN_PROJECT_CODE } from "@/api/project-design-seed";
 import { i18n } from "@/locales";
 import { DEFAULT_EMBODIED_MEDIA_ID, getEmbodiedTaskMedia } from "./task-media";
+import { buildOpenVocabularyEpisode } from "./seed-open";
 import { validateEpisode } from "./validation";
 import {
   isEpisodeSnapshot,
@@ -10,6 +12,7 @@ import {
 import { loadEmbodiedTemplate, normalizeEpisodeTemplate } from "./template";
 import { validateEpisodeTemplate } from "./template-values";
 import type {
+  EmbodiedMode,
   EmbodiedVideoSample,
   EmbodiedEpisode,
   EpisodeSnapshot,
@@ -19,6 +22,7 @@ import type {
 /** 明确的具身任务绑定，供页面异步加载后展示入口和样本导航。 */
 export interface EmbodiedTask {
   toolCode: typeof EMBODIED_DESIGNER_CODE;
+  embodiedMode: EmbodiedMode;
   mode: "annotation" | "review";
   annotationTaskId: string;
   taskName: string;
@@ -35,6 +39,14 @@ const tasks: Record<string, string> = {
   "project-task-4": "trajectoryReview",
   "project-task-6": "intentReview",
 };
+const openTasks: Record<string, string> = {
+  "project-task-1": "openActionAnnotation",
+  "project-task-3": "multiviewObjectAnnotation",
+  "project-task-5": "gripperCleaningAnnotation",
+  "project-task-2": "openActionReview",
+  "project-task-4": "multiviewObjectReview",
+  "project-task-6": "gripperCleaningReview",
+};
 // 审核与对应标注共用素材及答案，不按任务顺序猜测来源。
 const reviewTasks: Record<string, string> = {
   "project-task-2": "project-task-1",
@@ -42,23 +54,25 @@ const reviewTasks: Record<string, string> = {
   "project-task-6": "project-task-5",
 };
 
-/** 显式绑定具身标注/审核任务，审核使用对应标注任务的素材清单。 */
+/** 显式绑定具身标注/审核任务，支持传统 SOP 模板与开放词表多视角两类项目。 */
 export async function getEmbodiedTask(
   projectId: string,
   taskId: string,
 ): Promise<EmbodiedTask | null> {
-  const nameKey = tasks[taskId];
-  if (
-    !nameKey ||
-    !projectId.startsWith("PJLOCAL") ||
-    (await getCreatedProjectDesignDetail(projectId))?.projectName !==
-      "测试具身智能"
-  )
-    return null;
+  if (!projectId.startsWith("PJLOCAL")) return null;
+  const project = await getCreatedProjectDesignDetail(projectId);
+  if (!project) return null;
+  const isOpenVocabulary =
+    project.embodiedMode === "open-vocabulary" ||
+    project.projectCode === EMBODIED_OPEN_PROJECT_CODE;
+  if (!isOpenVocabulary && project.projectName !== "测试具身智能") return null;
+  const nameKey = isOpenVocabulary ? openTasks[taskId] : tasks[taskId];
+  if (!nameKey) return null;
   const annotationTaskId = reviewTasks[taskId] ?? taskId;
   const samples = await getEmbodiedTaskMedia(projectId, annotationTaskId);
   return {
     toolCode: EMBODIED_DESIGNER_CODE,
+    embodiedMode: isOpenVocabulary ? "open-vocabulary" : "sop",
     mode: reviewTasks[taskId] ? "review" : "annotation",
     annotationTaskId,
     taskName: i18n.global.t(
@@ -140,7 +154,35 @@ export async function loadEmbodiedEpisode(
       height: sample.height,
       thumbnailAtlas: sample.thumbnailAtlas,
     };
+    // 开放模式样本补充同步多视角相机与机械臂夹爪通道定义，避免旧暂存缺失媒体配置。
+    if (task.embodiedMode === "open-vocabulary") {
+      const openSeed = buildOpenVocabularyEpisode(
+        task.taskName,
+        sample,
+        Math.max(0, task.sampleIds.indexOf(context.itemId)),
+      );
+      normalized.episode.embodiedMode = "open-vocabulary";
+      if (!normalized.episode.cameras?.length && openSeed.cameras?.length)
+        normalized.episode.cameras = openSeed.cameras;
+      if (
+        !normalized.episode.gripperSeries?.length &&
+        openSeed.gripperSeries?.length
+      )
+        normalized.episode.gripperSeries = openSeed.gripperSeries;
+      if (!normalized.episode.objectLexicon?.length && openSeed.objectLexicon)
+        normalized.episode.objectLexicon = openSeed.objectLexicon;
+    }
     return normalized;
+  }
+  const sampleIndex = Math.max(0, task.sampleIds.indexOf(context.itemId));
+  if (task.embodiedMode === "open-vocabulary") {
+    return normalizeEpisodeTemplate(
+      {
+        episode: buildOpenVocabularyEpisode(task.taskName, sample, sampleIndex),
+        savedAt: null,
+      },
+      template,
+    );
   }
   // 从业务元数据构造空白快照，不把已标演示种子带入生产加载链路。
   const episode: EmbodiedEpisode = {

@@ -35,6 +35,13 @@ function option(value: unknown, options: readonly string[]): boolean {
 function attributes(value: unknown): boolean {
   return record(value) && Object.values(value).every(isAttributeValue);
 }
+/** 自定义扩展属性仅接受字符串键值对，防止非法类型写入草稿快照。 */
+function customAttributes(value: unknown): boolean {
+  return (
+    record(value) &&
+    Object.values(value).every((item) => typeof item === "string")
+  );
+}
 /** 迁移新增的定位字段保持可选，但存在时必须是可用的字符串。 */
 function optionalStrings(
   value: Record<string, unknown>,
@@ -72,13 +79,38 @@ function event(value: unknown): boolean {
     (value.actor === undefined || option(value.actor, actorOptions))
   );
 }
+function cameraView(value: unknown): boolean {
+  return (
+    record(value) &&
+    strings(value, ["id", "label", "url"]) &&
+    option(value.role, ["head", "left_wrist", "right_wrist", "third_person"]) &&
+    (value.viewportCrop === undefined ||
+      option(value.viewportCrop, ["full", "left_wrist", "right_wrist"]))
+  );
+}
+function gripperPoint(value: unknown): boolean {
+  return (
+    record(value) &&
+    numbers(value, ["timeMs", "left", "right"]) &&
+    Number(value.timeMs) >= 0 &&
+    Number(value.left) >= 0 &&
+    Number(value.left) <= 1 &&
+    Number(value.right) >= 0 &&
+    Number(value.right) <= 1
+  );
+}
 /** 动作恢复前确保所有面板将读取的字段及嵌套集合完整。 */
 function action(value: unknown): boolean {
   return (
     record(value) &&
     strings(value, ["id", "code", "label", "description", "observableFact"]) &&
-    optionalStrings(value, ["labelId"]) &&
+    optionalStrings(value, ["labelId", "verb", "narration", "failReason"]) &&
+    (value.qualityStatus === undefined ||
+      option(value.qualityStatus, ["valid", "failed", "skip"])) &&
+    (value.source === undefined || option(value.source, ["manual", "ai"])) &&
     (value.attributes === undefined || attributes(value.attributes)) &&
+    (value.customAttributes === undefined ||
+      customAttributes(value.customAttributes)) &&
     numbers(value, ["startMs", "endMs"]) &&
     option(value.actor, actorOptions) &&
     option(value.phase, phaseOptions) &&
@@ -134,8 +166,13 @@ function target(value: unknown): boolean {
   return (
     record(value) &&
     strings(value, ["id", "trackId", "category", "name"]) &&
-    optionalStrings(value, ["labelId"]) &&
+    optionalStrings(value, ["labelId", "cameraId"]) &&
+    (value.roleKind === undefined ||
+      option(value.roleKind, ["effector", "object"])) &&
+    (value.source === undefined || option(value.source, ["manual", "ai"])) &&
     (value.attributes === undefined || attributes(value.attributes)) &&
+    (value.customAttributes === undefined ||
+      customAttributes(value.customAttributes)) &&
     option(value.state, targetStateOptions) &&
     numbers(value, ["occlusion"]) &&
     typeof value.truncated === "boolean" &&
@@ -168,12 +205,23 @@ export function isEpisodeSnapshot(value: unknown): value is EpisodeSnapshot {
     Number(episode.fps) > 0 &&
     episode.scene === "具身智能" &&
     episode.source === "第一视角 RGB 视频" &&
-    optionalStrings(episode, ["taskNote"]) &&
+    optionalStrings(episode, ["taskNote", "environment"]) &&
+    (episode.embodiedMode === undefined ||
+      option(episode.embodiedMode, ["sop", "open-vocabulary"])) &&
+    (episode.episodeRating === undefined ||
+      option(episode.episodeRating, ["A", "B", "C"])) &&
+    (episode.cameras === undefined || list(episode.cameras, cameraView)) &&
+    (episode.gripperSeries === undefined ||
+      list(episode.gripperSeries, gripperPoint)) &&
+    (episode.objectLexicon === undefined ||
+      list(episode.objectLexicon, (word) => typeof word === "string")) &&
     (episode.taskOutcome === undefined ||
       option(episode.taskOutcome, ["已完成", "未完成", "无法判断"])) &&
     (episode.globalAttributes === undefined ||
       (record(episode.globalAttributes) &&
         Object.values(episode.globalAttributes).every(attributes))) &&
+    (episode.customAttributes === undefined ||
+      customAttributes(episode.customAttributes)) &&
     option(episode.saveState, [
       "已保存",
       "正在保存",

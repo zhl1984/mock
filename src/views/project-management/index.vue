@@ -27,6 +27,8 @@ import {
   getProjectDesignRows,
   deleteProjectDesign,
 } from "@/api/project-design";
+import { EMBODIED_OPEN_PROJECT_CODE } from "@/api/project-design-seed";
+import { downloadProjectStandardExport } from "@/api/embodied-annotation-workbench/export-standard";
 import { getAnnotationTypePageApi } from "@/api/development-config";
 import type { ProjectDisplayRow } from "./types";
 import {
@@ -45,6 +47,7 @@ const tableMode = "client";
 const useLocalProjectMock = tableMode === "client";
 
 const loading = ref(false);
+const exportingProjectCode = ref<string | null>(null);
 const exportModalOpen = ref(false);
 const exportTarget = shallowRef<ProjectListItem>();
 const keyword = ref("");
@@ -479,8 +482,36 @@ function handleSaltRecords(record: ProjectListItem) {
   });
 }
 
-/** 打开当前项目的格式配置，不影响列表选择和已有项目操作。 */
-function handleExportProject(record: ProjectListItem) {
+/** 具身开放/SOP 本地项目直接导出标准 JSON，其余项目打开格式配置弹窗。 */
+async function handleExportProject(record: ProjectListItem) {
+  if (
+    useLocalProjectMock &&
+    (record.projectCode === EMBODIED_OPEN_PROJECT_CODE ||
+      record.projectCode === "PJLOCAL9008")
+  ) {
+    if (exportingProjectCode.value) return;
+    exportingProjectCode.value = record.projectCode;
+    try {
+      await downloadProjectStandardExport(
+        record.projectCode,
+        record.projectName,
+      );
+      message.success(
+        t("projectManagement.feedback.exportSuccess", {
+          file: `${record.projectCode}.annotations.standard.json`,
+        }),
+      );
+    } catch (error) {
+      message.error(
+        error instanceof Error
+          ? error.message
+          : t("projectManagement.feedback.exportFailed"),
+      );
+    } finally {
+      exportingProjectCode.value = null;
+    }
+    return;
+  }
   exportTarget.value = record;
   exportModalOpen.value = true;
 }

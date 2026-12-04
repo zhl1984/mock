@@ -1,0 +1,35 @@
+[
+  {
+    "itemId": "project-sample-1",
+    "mediaId": "open-aloha-cups",
+    "url": "media/embodied-annotation/aloha-multiview/cam_high.mp4",
+    "durationMs": 8000,
+    "fps": 50,
+    "width": 640,
+    "height": 480
+  },
+  {
+    "itemId": "project-sample-2",
+    "mediaId": "open-aloha-blank",
+    "url": "media/embodied-annotation/aloha-multiview/cam_high.mp4",
+    "durationMs": 8000,
+    "fps": 50,
+    "width": 640,
+    "height": 480
+  },
+  {
+    "itemId": "project-sample-3",
+    "mediaId": "open-ego4d-retail",
+    "url": "media/embodied-annotation/ego-retail-item-grasping.mp4",
+    "durationMs": 8986,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "thumbnailAtlas": {
+      "url": "media/embodied-annotation/ego-retail-frames.jpg",
+      "columns": 10,
+      "rows": 27,
+      "frameCount": 269
+    }
+  }
+]

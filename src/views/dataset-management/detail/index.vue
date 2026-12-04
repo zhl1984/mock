@@ -16,15 +16,26 @@ import { message } from "ant-design-vue";
 
 import { getDatasetSamplesApi, type DatasetSample } from "@/api/dataset";
 import {
+  EMBODIED_VIDEO_DATASET_ID,
+  EMBODIED_VIDEO_FRAME_COUNT,
+  FRAME_VECTOR_MOCK_DURATION,
+  getEmbodiedVideoSettings,
+  getVideoFramePage,
+  saveEmbodiedVideoSettings,
+} from "@/api/embodied-video-dataset";
+import { getScenarioDesignListApi } from "@/api/scenario-design";
+import {
   updateLlmDemoScenes,
   updateReferenceSettings,
 } from "@/api/dataset-catalog";
 import { updateUnifiedImportSettings } from "@/api/dataset-import-design";
 import { getSearchScenes, updateDataset } from "@/api/semantic-search";
+import { datasetSearchTransport } from "@/api/semantic-search/remote";
 import {
   LLM_DEMO_DATASET_ID,
   LLM_VIDEO_DEMO_DATASET_ID,
 } from "@/api/llm-image-project/demo-dataset";
+import { MULTI_SOURCE_DEMO_DATASET_ID } from "@/api/multi-source-demo-dataset";
 import { TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
 import { useDatasetStore } from "@/stores/dataset";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
@@ -43,6 +54,7 @@ import DatasetAnnotationResults from "./components/DatasetAnnotationResults.vue"
 import DatasetResultOverlay from "./components/DatasetResultOverlay.vue";
 import DatasetImageInformation from "./components/DatasetImageInformation.vue";
 import DatasetSampleCard from "./components/DatasetSampleCard.vue";
+import DatasetVideoPlayer from "./components/DatasetVideoPlayer.vue";
 import DatasetAnnotationActions from "./components/DatasetAnnotationActions.vue";
 import { resolveSampleImageUrl } from "./utils";
 
@@ -69,6 +81,8 @@ const datasetId = computed<number | null>(() => {
   // 只有正整数才是有效的主键，其余（空值、小数、负数、非数字）一律视为非法地址。
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 });
+const isFramePage = computed(() => route.name === "dataset-video-frames");
+const videoId = computed(() => Number(route.params.videoId));
 
 const detail = computed(() => {
   if (datasetId.value === null) return null;
@@ -76,6 +90,70 @@ const detail = computed(() => {
     datasetStore.datasets.find((item) => item.id === datasetId.value) ?? null
   );
 });
+const isVideoDemo = computed(
+  () =>
+    detail.value?.id === EMBODIED_VIDEO_DATASET_ID &&
+    detail.value.dataSource !== "search",
+);
+const videoSettings =
+  shallowRef<Awaited<ReturnType<typeof getEmbodiedVideoSettings>>>(null);
+const videoSettingsReady = ref(false);
+const vectorSaving = ref(false);
+const vectorNow = ref(Date.now());
+let vectorTimer: ReturnType<typeof setInterval> | undefined;
+const frameProgress = computed(() => {
+  const started = videoSettings.value?.vectorStartedAt;
+  const elapsed =
+    started === undefined ? 0 : Math.max(0, vectorNow.value - started);
+  const total = EMBODIED_VIDEO_FRAME_COUNT;
+  const completed = Math.min(
+    total,
+    Math.floor((total * elapsed) / FRAME_VECTOR_MOCK_DURATION),
+  );
+  const running = started !== undefined && completed < total;
+  return {
+    total,
+    completed,
+    running,
+    disabled:
+      !videoSettingsReady.value ||
+      vectorSaving.value ||
+      running ||
+      completed >= total,
+  };
+});
+
+/** 恢复已提交的模拟任务；完成或离开后停止更新进度。 */
+function refreshVectorProgress(): void {
+  clearInterval(vectorTimer);
+  vectorNow.value = Date.now();
+  if (frameProgress.value.running) {
+    vectorTimer = setInterval(() => {
+      vectorNow.value = Date.now();
+      if (!frameProgress.value.running) clearInterval(vectorTimer);
+    }, 100);
+  }
+}
+
+/** 仅对当前示例已抽取的帧启动模拟任务。 */
+async function generateDemoFrameVectors(): Promise<void> {
+  if (!isVideoDemo.value || frameProgress.value.disabled) return;
+  vectorSaving.value = true;
+  const id = datasetId.value;
+  try {
+    const saved = await saveEmbodiedVideoSettings({
+      vectorStartedAt: Date.now(),
+    });
+    if (datasetId.value === id && !isFramePage.value && !pageDisposed) {
+      videoSettings.value = saved;
+      refreshVectorProgress();
+    }
+  } catch {
+    message.error(t("semanticSearch.failed"));
+  } finally {
+    vectorSaving.value = false;
+  }
+}
 
 // 设计来源只回显其元数据，不向生产样本接口请求本地设计ID。
 const importDesign = computed(() =>
@@ -91,21 +169,44 @@ const referenceCopy = computed(() =>
 );
 const hasSearchSettings = computed(() =>
   Boolean(
-    referenceCopy.value?.search ||
+    detail.value?.dataSource === "search" ||
+      referenceCopy.value?.search ||
       referenceCopy.value?.importDesign ||
       (!detail.value?.sourceDatasetId &&
         datasetId.value !== LLM_DEMO_DATASET_ID &&
         datasetId.value !== LLM_VIDEO_DEMO_DATASET_ID &&
+        datasetId.value !== MULTI_SOURCE_DEMO_DATASET_ID &&
         (importDesign.value || (datasetId.value && datasetId.value >= 910001))),
   ),
 );
 const annotationAvailable = computed(
-  () => detail.value != null && isImageDatasetType(detail.value.dataType),
+  () =>
+    isVideoDemo.value ||
+    (detail.value != null && isImageDatasetType(detail.value.dataType)),
 );
 const hasProcessing = computed(
   () => hasSearchSettings.value || annotationAvailable.value,
 );
 const sceneSource = computed(() => {
+  const search = searchStore.datasets.find(
+    (item) => item.id === datasetId.value,
+  );
+  if (detail.value?.dataSource === "search")
+    return {
+      kind: "search",
+      sceneIds: search?.sceneIds ?? detail.value.sceneIds ?? [],
+    } as const;
+  if (isVideoDemo.value) {
+    const matches = associatedScenes.value.filter(
+      ({ name }) => name === "具身智能",
+    );
+    return {
+      kind: "video-demo",
+      sceneIds:
+        videoSettings.value?.sceneIds ??
+        (matches.length === 1 ? [matches[0]!.id] : []),
+    } as const;
+  }
   if (detail.value?.id === LLM_DEMO_DATASET_ID)
     return { kind: "demo", sceneIds: detail.value.sceneIds ?? [] } as const;
   const copy = referenceCopy.value?.search ?? referenceCopy.value?.importDesign;
@@ -113,9 +214,6 @@ const sceneSource = computed(() => {
   if (importDesign.value)
     return { kind: "import", sceneIds: importDesign.value.sceneIds } as const;
   if (!hasSearchSettings.value) return undefined;
-  const search = searchStore.datasets.find(
-    (item) => item.id === datasetId.value,
-  );
   return search && ({ kind: "search", sceneIds: search.sceneIds } as const);
 });
 const sceneSelectId = computed(() =>
@@ -143,6 +241,12 @@ async function handleScenesChange(value: unknown): Promise<void> {
   savingScenes.value = true;
   try {
     switch (source.kind) {
+      case "video-demo": {
+        const saved = await saveEmbodiedVideoSettings({ sceneIds: value });
+        if (datasetId.value === id && !isFramePage.value && !pageDisposed)
+          videoSettings.value = saved;
+        break;
+      }
       case "demo":
         await updateLlmDemoScenes(value);
         await datasetStore.refreshCatalog();
@@ -156,8 +260,13 @@ async function handleScenesChange(value: unknown): Promise<void> {
         await datasetStore.refreshImportDesignRecords();
         break;
       case "search":
-        await updateDataset(id, { sceneIds: value });
-        await searchStore.refresh();
+        if (detail.value?.dataSource === "search") {
+          await updateDataset(id, { sceneIds: value }, datasetSearchTransport);
+          await searchStore.refresh(datasetSearchTransport);
+        } else {
+          await updateDataset(id, { sceneIds: value });
+          await searchStore.refresh();
+        }
     }
   } catch {
     message.error(t("semanticSearch.failed"));
@@ -173,11 +282,28 @@ const samplesLoading = ref(false);
 const loadFailed = ref(false);
 const previewSampleId = ref<string>();
 const unavailableSampleIds = ref<number[]>([]);
-/** 查看器仅接收当前页真实图片，不把生产样本写入检索Store。 */
+const previewSample = computed(() =>
+  samples.value.find((sample) => String(sample.id) === previewSampleId.value),
+);
+const videoPreview = computed(() => Boolean(previewSample.value?.videoUrl));
+const videoDimensions = shallowRef<{ width: number; height: number }>();
+watch(
+  previewSampleId,
+  () => {
+    videoDimensions.value = undefined;
+  },
+  { flush: "sync" },
+);
+/** 视频与图片各自在当前页同类样本中切换；视频没有封面也可以预览。 */
 const previewImages = computed(() =>
   samples.value.flatMap((sample, index) => {
-    const url = resolveSampleImageUrl(sample.imagePath);
-    return url && !unavailableSampleIds.value.includes(sample.id)
+    const url = unavailableSampleIds.value.includes(sample.id)
+      ? ""
+      : resolveSampleImageUrl(sample.imagePath);
+    const playable = videoPreview.value
+      ? Boolean(sample.videoUrl)
+      : !sample.videoUrl && Boolean(url);
+    return playable
       ? [
           {
             id: String(sample.id),
@@ -186,16 +312,13 @@ const previewImages = computed(() =>
               t("datasetManagement.detail.sampleNo", {
                 no: getSampleNo(index),
               }),
-            url,
+            url: url || "",
             width: sample.width ?? undefined,
             height: sample.height ?? undefined,
           },
         ]
       : [];
   }),
-);
-const previewSample = computed(() =>
-  samples.value.find((sample) => String(sample.id) === previewSampleId.value),
 );
 const selectedResult = shallowRef<LlmPublishedResult | null>(null);
 /** 画布仅接受当前数据集、当前样本的单一正式版本，切换时立即屏蔽旧值。 */
@@ -214,6 +337,7 @@ const previewIds = computed(() => previewImages.value.map((image) => image.id));
 
 /** 递增的请求标识，用于丢弃快速翻页时后到的过期响应。 */
 let sampleRequestId = 0;
+let pageDisposed = false;
 let metadataRefreshPending = false;
 
 /** 状态标签文案，兼容空值状态。 */
@@ -306,13 +430,18 @@ const basicItems = computed(() => {
     {
       key: "updatedAt",
       label: t("datasetManagement.detail.updatedAt"),
-      value: formatDateTime(dataset?.updatedAt),
+      value: formatDateTime(
+        (isVideoDemo.value ? videoSettings.value?.updatedAt : undefined) ??
+          dataset?.updatedAt,
+      ),
     },
   ];
 });
 
 /** 加载基本信息；数据集不在 Store 集合中时保留占位，不视为整体失败。 */
 async function loadBasicInfo(): Promise<void> {
+  if (isFramePage.value) return;
+  const requestedPath = route.fullPath;
   try {
     await datasetStore.initialize();
     route.meta.title =
@@ -321,17 +450,47 @@ async function loadBasicInfo(): Promise<void> {
     // 基本信息失败不影响样本图库，保持占位展示即可。
     route.meta.title = t("navigation.pages.datasetDetail");
   }
+  if (pageDisposed || route.fullPath !== requestedPath) return;
   // 即使用户已清空关联，仍加载场景列表，保留重新选择的入口。
   if (hasSearchSettings.value || sceneSource.value) {
     scenesReady.value = false;
     try {
-      associatedScenes.value = await getSearchScenes();
+      const list = await (isVideoDemo.value
+        ? getScenarioDesignListApi()
+        : getSearchScenes());
+      if (pageDisposed || route.fullPath !== requestedPath) return;
+      associatedScenes.value = list;
       scenesReady.value = true;
     } catch {
       message.error(t("semanticSearch.loadFailed"));
     }
   }
 }
+
+/** 模拟任务设置独立加载，场景列表异常不阻塞数据处理。 */
+async function loadVideoSettings(): Promise<void> {
+  const path = route.fullPath;
+  try {
+    const saved = await getEmbodiedVideoSettings();
+    if (pageDisposed || route.fullPath !== path || !isVideoDemo.value) return;
+    videoSettings.value = saved;
+    videoSettingsReady.value = true;
+    refreshVectorProgress();
+  } catch {
+    if (!pageDisposed && route.fullPath === path)
+      message.error(t("semanticSearch.loadFailed"));
+  }
+}
+watch(
+  [isVideoDemo, isFramePage],
+  ([demo, frames]) => {
+    clearInterval(vectorTimer);
+    videoSettingsReady.value = false;
+    videoSettings.value = null;
+    if (demo && !frames) void loadVideoSettings();
+  },
+  { immediate: true },
+);
 
 /** 请求指定页并替换图库；metadataOnly保留预览，过期响应不得覆盖当前数据集。 */
 async function loadSamples(page: number, metadataOnly = false): Promise<void> {
@@ -346,15 +505,24 @@ async function loadSamples(page: number, metadataOnly = false): Promise<void> {
   const requestId = ++sampleRequestId;
   samplesLoading.value = true;
   try {
-    const result = importDesign.value
-      ? { list: [], total: 0, page, pageSize: samplePageSize.value }
-      : await getDatasetSamplesApi({
-          datasetId: id,
-          page,
-          pageSize: samplePageSize.value,
-        });
+    const result = isFramePage.value
+      ? getVideoFramePage(id, videoId.value, page, samplePageSize.value)
+      : importDesign.value
+        ? { list: [], total: 0, page, pageSize: samplePageSize.value }
+        : await getDatasetSamplesApi({
+            datasetId: id,
+            ...(detail.value?.dataSource === "search" && {
+              dataSource: "search",
+            }),
+            page,
+            pageSize: samplePageSize.value,
+          });
     // 切换数据集时丢弃过期响应，避免旧数据覆盖当前图库。
     if (requestId !== sampleRequestId) return;
+    if (!result) {
+      loadFailed.value = true;
+      return;
+    }
     samples.value = result.list;
     samplePage.value = page;
     sampleTotal.value = result.total;
@@ -387,7 +555,8 @@ watch(
       : "";
   },
   () => {
-    if (!samples.value.length || importDesign.value) return;
+    if (isFramePage.value || !samples.value.length || importDesign.value)
+      return;
     if (samplesLoading.value) metadataRefreshPending = true;
     else void loadSamples(samplePage.value, true);
   },
@@ -407,8 +576,19 @@ async function loadPage(): Promise<void> {
   samples.value = [];
   sampleTotal.value = 0;
 
-  await Promise.allSettled([loadBasicInfo(), loadSamples(1)]);
+  await Promise.allSettled([
+    isFramePage.value ? datasetStore.initialize() : loadBasicInfo(),
+    loadSamples(1),
+  ]);
 }
+
+/** 同 ID 的样例先出现时，演示目录返回后重新按真实来源加载图库。 */
+watch(
+  () => detail.value?.dataSource,
+  (source, previous) => {
+    if (source === "search" && previous !== source) void loadPage();
+  },
+);
 
 /** 分页控件使用接口分页，不累计前一页的样本。 */
 function handleSamplePageChange(page: number, pageSize: number): void {
@@ -427,10 +607,23 @@ function getSampleNo(index: number): number {
   return (samplePage.value - 1) * samplePageSize.value + index + 1;
 }
 
-/** 有效图片打开共用详情层，导航范围限制为当前已加载页。 */
+/** 视频或有效图片打开共用详情层，导航范围限制为当前已加载页。 */
 function handleSampleClick(sample: DatasetSample): void {
-  if (resolveSampleImageUrl(sample.imagePath))
+  if (sample.videoUrl || resolveSampleImageUrl(sample.imagePath))
     previewSampleId.value = String(sample.id);
+}
+
+/** 元数据就绪后回显视频自身的实际分辨率。 */
+function handleVideoDimensions(value: { width: number; height: number }): void {
+  videoDimensions.value = value;
+}
+
+/** 帧数入口独立于视频预览，按原视频 ID 打开第三级页面。 */
+function handleFrameOpen(sample: DatasetSample): void {
+  void router.push({
+    name: "dataset-video-frames",
+    params: { id: datasetId.value!, videoId: sample.id },
+  });
 }
 /** 关闭只清理当前预览身份，保留分页和样本列表。 */
 function handlePreviewClose(): void {
@@ -455,24 +648,48 @@ function handleBack(): void {
   void router.push({ name: "dataset-management" });
 }
 
-onMounted(() => {
+/** 更新复用页面的导航层级，在主布局重置默认路径后登记。 */
+function updateBreadcrumb(): void {
   setLayoutPath?.(() => [
     {
       path: "/dataset-management",
       title: t("navigation.menus.datasetManagement"),
     },
-    { path: route.fullPath, title: t("navigation.pages.datasetDetail") },
+    {
+      path: isFramePage.value
+        ? `/dataset-management/${datasetId.value}`
+        : route.fullPath,
+      title: t("navigation.pages.datasetDetail"),
+    },
+    ...(isFramePage.value
+      ? [
+          {
+            path: route.fullPath,
+            title: t("navigation.pages.datasetVideoFrames"),
+          },
+        ]
+      : []),
   ]);
+}
+
+watch(() => route.fullPath, updateBreadcrumb, {
+  immediate: true,
+  flush: "post",
+});
+
+onMounted(() => {
   void loadPage();
 });
 
 onBeforeUnmount(() => {
+  pageDisposed = true;
+  clearInterval(vectorTimer);
   sampleRequestId += 1;
   // 离开详情页时清理共享路由元数据，避免动态标题污染后续页面。
   route.meta.title = undefined;
 });
 
-watch(datasetId, () => {
+watch([datasetId, () => route.params.videoId, isFramePage], () => {
   void loadPage();
 });
 </script>
@@ -490,7 +707,7 @@ watch(datasetId, () => {
       ></a-result
     >
     <div v-else class="dd-content">
-      <a-card :bordered="false" class="dataset-detail-card">
+      <a-card v-if="!isFramePage" :bordered="false" class="dataset-detail-card">
         <template #title>
           <div class="dataset-detail-head">
             <h1 class="dataset-detail-title font-xxl font-bold">
@@ -555,7 +772,14 @@ watch(datasetId, () => {
               {{ t("datasetImport.retrievalSettings") }}
             </h2>
             <DatasetSearchSettings
-              v-if="referenceCopy?.search && datasetId"
+              v-if="isVideoDemo && datasetId"
+              :dataset-id="datasetId"
+              :frame-progress="frameProgress"
+              embedded
+              @generate-frames="generateDemoFrameVectors"
+            />
+            <DatasetSearchSettings
+              v-else-if="referenceCopy?.search && datasetId"
               :dataset-id="datasetId"
               :snapshot="referenceCopy.search"
               embedded
@@ -574,20 +798,30 @@ watch(datasetId, () => {
             <DatasetSearchSettings
               v-else-if="hasSearchSettings && datasetId"
               :dataset-id="datasetId"
+              :demo-server="detail?.dataSource === 'search'"
               embedded
             />
             <DatasetAnnotationActions
               v-if="annotationAvailable && datasetId"
               :key="datasetId"
               :dataset-id="datasetId"
-              :total="detail?.itemCount ?? 0"
+              :total="
+                isVideoDemo
+                  ? EMBODIED_VIDEO_FRAME_COUNT
+                  : (detail?.itemCount ?? 0)
+              "
+              :frame-demo="isVideoDemo"
               :class="{ 'm-t-12': hasSearchSettings }"
             />
           </section>
         </div>
       </a-card>
 
-      <a-card :bordered="false" class="dataset-detail-samples m-t-16">
+      <a-card
+        :bordered="false"
+        class="dataset-detail-samples"
+        :class="{ 'm-t-16': !isFramePage }"
+      >
         <div class="dd-samples-scroll pd-20">
           <a-spin :spinning="samplesLoading">
             <div v-if="samples.length > 0" class="dd-sample-grid">
@@ -597,6 +831,7 @@ watch(datasetId, () => {
                 :sample="sample"
                 :no="getSampleNo(index)"
                 @open="handleSampleClick"
+                @frames="handleFrameOpen"
                 @unavailable="handleSampleUnavailable"
               />
             </div>
@@ -625,6 +860,12 @@ watch(datasetId, () => {
 
       <SearchImageDetail
         :sample-id="previewSampleId"
+        :detail-title="
+          videoPreview ? t('datasetManagement.detail.videoPreview') : undefined
+        "
+        :close-label="
+          videoPreview ? t('datasetManagement.detail.videoClose') : undefined
+        "
         :ids="previewIds"
         :images="previewImages"
         :external-overlay-key="previewResult?.id"
@@ -634,6 +875,13 @@ watch(datasetId, () => {
         @close="handlePreviewClose"
         @move="handlePreviewMove"
       >
+        <template v-if="previewSample?.videoUrl" #media>
+          <DatasetVideoPlayer
+            :key="previewSample.id"
+            :src="previewSample.videoUrl"
+            @dimensions="handleVideoDimensions"
+          />
+        </template>
         <template #overlay="{ visible, selectedObject, selectObject }">
           <DatasetResultOverlay
             v-if="visible && previewResult"
@@ -650,6 +898,7 @@ watch(datasetId, () => {
             :key="datasetId + ':' + previewSample.id"
             :dataset-id="datasetId"
             :sample-id="String(previewSample.id)"
+            :hide-empty-groups="videoPreview"
             :selected-object="selectedObject"
             @select="handleResultSelect"
             @select-object="selectObject"
@@ -657,8 +906,8 @@ watch(datasetId, () => {
             <template #file-information>
               <DatasetImageInformation
                 :sample="previewSample"
-                :width="width"
-                :height="height"
+                :width="videoDimensions?.width ?? width"
+                :height="videoDimensions?.height ?? height"
                 :dataset-name="detail?.name"
               />
             </template>

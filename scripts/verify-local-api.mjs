@@ -18,14 +18,23 @@ export function inspectSource(source, filename) {
     true,
   );
   const problems = [];
-  const staticAssets = filename
-    .replaceAll("\\", "/")
-    .endsWith("src/mock/shared/static-assets.ts");
+  const normalizedFile = filename.replaceAll("\\", "/");
+  const staticAssets = normalizedFile.endsWith(
+    "src/mock/shared/static-assets.ts",
+  );
+  // 保留外部 SeetaCloud 演示推理服务与向量检索数据集所需的请求模块。
+  const seetaCloudAllowed = [
+    "src/api/semantic-search/remote.ts",
+    "src/api/semantic-search/index.ts",
+    "src/api/dataset-annotation-live.ts",
+    "src/api/workflow-resources.ts",
+  ].some((suffix) => normalizedFile.endsWith(suffix));
   function visit(node) {
     if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) {
       const module = node.moduleSpecifier.text;
       if (
-        ["axios", "@uppy/tus", "@uppy/golden-retriever"].includes(module) ||
+        (!seetaCloudAllowed && module === "axios") ||
+        ["@uppy/tus", "@uppy/golden-retriever"].includes(module) ||
         /(?:^|\/)api\/http$/.test(module) ||
         module === "./http"
       )
@@ -35,7 +44,8 @@ export function inspectSource(source, filename) {
       const expression = node.expression.getText(tree);
       if (
         (/^(?:(?:window|globalThis)\.)?fetch$/.test(expression) &&
-          !staticAssets) ||
+          !staticAssets &&
+          !seetaCloudAllowed) ||
         /(?:^|\.)(?:XMLHttpRequest|WebSocket|EventSource|sendBeacon)$/.test(
           expression,
         )

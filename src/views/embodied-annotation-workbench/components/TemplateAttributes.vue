@@ -198,7 +198,7 @@ function handleUpdate(attribute: WorkbenchAttribute, input: unknown): void {
             *</span
           ></span
         >
-        <span class="ta-hint font-base">{{
+        <span class="ta-hint font-xs">{{
           field.readonly ? t(`${prefix}.readonly`) : field.unit
         }}</span>
       </label>
@@ -274,7 +274,7 @@ function handleUpdate(attribute: WorkbenchAttribute, input: unknown): void {
       <span
         v-for="message in field.errors"
         :key="message"
-        class="ta-error font-base"
+        class="ta-error font-xs"
         role="alert"
         >{{ message }}</span
       >

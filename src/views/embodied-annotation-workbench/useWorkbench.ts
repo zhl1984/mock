@@ -20,6 +20,11 @@ import {
   type EmbodiedTask,
 } from "@/api/embodied-annotation-workbench";
 import {
+  runAiPreCutInference,
+  snapTimelineGaps,
+  type TimelineGap,
+} from "@/api/embodied-annotation-workbench/ai-segmentation";
+import {
   loadEmbodiedTemplate,
   getSegmentLabels,
   type WorkbenchTemplate,
@@ -55,6 +60,7 @@ export function useWorkbench() {
   const template = shallowRef<WorkbenchTemplate | null>(null);
   const actionId = ref<string>();
   const targetId = ref<string>();
+  const activeCameraId = ref<string>("");
   const currentMs = ref(0);
   const tab = ref<"annotations" | "sample" | "issues">("annotations");
   const view = ref<"segment" | "target" | "sample">("segment");
@@ -68,6 +74,8 @@ export function useWorkbench() {
   const showGuide = ref(false);
   const showShortcuts = ref(false);
   const preview = ref(false);
+  const aiAnalyzing = ref(false);
+  const aiProgressText = ref("");
   let requestId = 0;
   let templateRequestId = 0;
   const invalidDrafts = new Set<string>();
@@ -172,9 +180,11 @@ export function useWorkbench() {
     template,
     actionId,
     targetId,
+    activeCameraId,
     currentMs,
     view,
     seek: handleSeek,
+    onSelectCamera: handleCameraChange,
   });
   const linkedObjects = computed(
     () =>
@@ -280,6 +290,7 @@ export function useWorkbench() {
         ) ?? episode.value?.actions[0];
       actionId.value = selected?.id;
       targetId.value = undefined;
+      activeCameraId.value = episode.value?.cameras?.[0]?.id ?? "";
       currentMs.value = selected?.startMs ?? 0;
       tab.value = "annotations";
       view.value = "segment";
@@ -301,6 +312,9 @@ export function useWorkbench() {
   /** 历史和删除可能移除当前对象，稳定回落而不读取失效引用。 */
   watch(episode, (value) => {
     if (!value) return;
+    if (!value.cameras?.some((camera) => camera.id === activeCameraId.value)) {
+      activeCameraId.value = value.cameras?.[0]?.id ?? "";
+    }
     if (!value.actions.some((action) => action.id === actionId.value))
       actionId.value = value.actions[0]?.id;
     if (!currentAction.value?.targetIds.includes(targetId.value ?? "")) {
@@ -311,6 +325,12 @@ export function useWorkbench() {
         );
     }
   });
+  /** 切换主画布观测视角并结束未落盘的画框手势，避免跨视角误绘。 */
+  function handleCameraChange(cameraId: string): void {
+    if (activeCameraId.value === cameraId) return;
+    activeCameraId.value = cameraId;
+    objects.handleCancelDraw();
+  }
   /** 视频时间可保留真实帧小数，显示与数据换算独立。 */
   function handleSeek(ms: number): void {
     if (Number.isFinite(ms))
@@ -437,6 +457,96 @@ export function useWorkbench() {
     patch: Partial<ActionSegment>,
   ): void {
     draft.updateAction(id, { ...patch, status: "编辑中" });
+  }
+  /** 点击未覆盖时间间隙快速生成对应动作区间，支持单步撤销。 */
+  function handleFillGap(gap: TimelineGap): void {
+    if (locked.value || gap.endMs <= gap.startMs) return;
+    const id = draft.addAction(gap.startMs, gap.endMs);
+    handleSelect(id);
+    const created = episode.value?.actions.find((item) => item.id === id);
+    if (created) {
+      message.info(t(prefix + "gapFilled", { code: created.code }));
+    }
+  }
+  /** AI 智能预切分异步接入机械臂信号拐点/视觉边界与多模态大模型，仅补全未覆盖空隙，边推理边落盘。 */
+  async function handleAiPreCut(): Promise<void> {
+    const item = episode.value;
+    if (!item || locked.value || aiAnalyzing.value) return;
+    const targetEpisodeId = item.id;
+    aiAnalyzing.value = true;
+    aiProgressText.value = "";
+    const insertedIds = new Set<string>();
+    try {
+      const result = await runAiPreCutInference(
+        item,
+        (progress) => {
+          if (episode.value?.id === targetEpisodeId) {
+            aiProgressText.value = progress.label;
+          }
+        },
+        {
+          onSegmentReady: (segment) => {
+            if (episode.value?.id !== targetEpisodeId) return;
+            if (insertedIds.has(segment.id)) return;
+            insertedIds.add(segment.id);
+            draft.change((target) => {
+              target.actions = [...target.actions, segment].sort(
+                (a, b) => a.startMs - b.startMs,
+              );
+            });
+            if (insertedIds.size === 1) {
+              handleSelect(segment.id);
+            }
+          },
+        },
+      );
+      // 异步推理完成前若用户已切换至其它样本，丢弃过期响应以免污染当前草稿。
+      if (episode.value?.id !== targetEpisodeId) return;
+      if (!result.segments.length) {
+        message.info(result.summary || t(prefix + "aiPreCutEmpty"));
+        return;
+      }
+      const remaining = result.segments.filter(
+        (seg) => !insertedIds.has(seg.id),
+      );
+      if (remaining.length) {
+        draft.change((target) => {
+          target.actions = [...target.actions, ...remaining].sort(
+            (a, b) => a.startMs - b.startMs,
+          );
+        });
+        if (!insertedIds.size) {
+          handleSelect(remaining[0]!.id);
+        }
+      }
+      message.success(result.summary);
+    } catch (error) {
+      if (episode.value?.id === targetEpisodeId) {
+        message.error(
+          error instanceof Error ? error.message : t(prefix + "aiPreCutFailed"),
+        );
+      }
+    } finally {
+      aiAnalyzing.value = false;
+      aiProgressText.value = "";
+    }
+  }
+  /** 吸附并消除相邻动作及视频首尾的空白间隙，支持单步撤销。 */
+  function handleSnapGaps(): void {
+    const item = episode.value;
+    if (!item || locked.value || !item.actions.length) return;
+    const { actions: nextActions, fixedCount } = snapTimelineGaps(
+      item.actions,
+      item.durationMs,
+    );
+    if (!fixedCount) {
+      message.info(t(prefix + "snapGapsEmpty"));
+      return;
+    }
+    draft.change((target) => {
+      target.actions = nextActions;
+    });
+    message.success(t(prefix + "snapGapsDone", { count: fixedCount }));
   }
   /** 帧级取整到有效源帧，秒级保持毫秒精度。 */
   function handleBoundary(field: "startMs" | "endMs"): void {
@@ -665,6 +775,10 @@ export function useWorkbench() {
     if (key === "s") handleSplit();
     if (key === "b") objects.handleObjectAdd();
     if (key === "v" || key === "escape") objects.handleCancelDraw();
+    if (key === "enter" && !locked.value && currentAction.value) {
+      event.preventDefault();
+      handleConfirm();
+    }
     if (key === "arrowleft" || key === "arrowright") {
       event.preventDefault();
       handleSeek(
@@ -722,6 +836,7 @@ export function useWorkbench() {
     currentMs,
     actionId,
     targetId,
+    activeCameraId,
     tab,
     view,
     unit,
@@ -742,9 +857,12 @@ export function useWorkbench() {
     showGuide,
     showShortcuts,
     preview,
+    aiAnalyzing,
+    aiProgressText,
     ...objects,
     handleLoad,
     handleTemplateLoad,
+    handleCameraChange,
     handleSeek,
     handleSelect,
     handleTab,
@@ -754,6 +872,9 @@ export function useWorkbench() {
     handleEpisodeUpdate,
     handleAdd,
     handleTimelineUpdate,
+    handleFillGap,
+    handleAiPreCut,
+    handleSnapGaps,
     handleBoundary,
     handleSplit,
     handleDelete,

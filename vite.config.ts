@@ -32,6 +32,8 @@ export default defineConfig(({ command, isPreview }) => {
       : {}),
     define: {
       __ASSET_VERSION__: JSON.stringify(assetVersion),
+      __WF1002_LOCAL__: false,
+      __WORKFLOW_EXECUTION__: false,
     },
     plugins: [
       pagePrdBuildPlugin(),
@@ -85,6 +87,15 @@ export default defineConfig(({ command, isPreview }) => {
       host: true,
       port: 3000,
       strictPort: true,
+      proxy: {
+        // 开发模式下跨端口运行（如 3001）时代理 SeetaCloud 演示服务，避免被仅允许 3000 端口的 CORS 拦截。
+        "/__seetacloud": {
+          target: "https://u619798-8bf2-18068a78.westb.seetacloud.com",
+          changeOrigin: true,
+          rewrite: (path: string) =>
+            path.replace(/^\/__seetacloud/, "/api/platform"),
+        },
+      },
     },
     test: {
       environment: "jsdom",

@@ -9,6 +9,7 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   CommentOutlined,
+  SendOutlined,
 } from "@ant-design/icons-vue";
 import { message } from "ant-design-vue";
 import { formatWorkbenchElapsedTime } from "@/views/image-annotation-workbench/time";
@@ -41,6 +42,7 @@ const {
   currentMs,
   actionId,
   targetId,
+  activeCameraId,
   tab,
   view,
   unit,
@@ -59,9 +61,12 @@ const {
   showGuide,
   showShortcuts,
   preview,
+  aiAnalyzing,
+  aiProgressText,
   drawing,
   handleLoad,
   handleTemplateLoad,
+  handleCameraChange,
   handleSeek,
   handleSelect,
   handleTab,
@@ -71,6 +76,9 @@ const {
   handleEpisodeUpdate,
   handleAdd,
   handleTimelineUpdate,
+  handleFillGap,
+  handleAiPreCut,
+  handleSnapGaps,
   handleBoundary,
   handleSplit,
   handleDelete,
@@ -158,11 +166,13 @@ const toolbarPaths = {
   undo: "M9 5 4 10l5 5M4 10h9a6 6 0 0 1 0 12",
   redo: "m15 5 5 5-5 5m5-5h-9a6 6 0 0 0 0 12",
   save: "M5 3h12l4 4v14H3V3h2m2 0v6h10V3M7 21v-8h10v8",
-  submit: "M7 17 17 7M7 7h10v10",
   help: "M9.2 8.5a3 3 0 1 1 5 2.2c-1.5 1-2.2 1.3-2.2 3M12 17h.01",
   theme:
     "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
 };
+const submitText = computed(() =>
+  t(locked.value ? "embodiedWorkbench.submitted" : "embodiedWorkbench.submit"),
+);
 const workspace = ref<HTMLElement | null>(null);
 const center = ref<HTMLElement | null>(null);
 const centerWidth = ref<number>();
@@ -176,9 +186,21 @@ function handleLayoutResize(): void {
   const element = workspace.value;
   const media = center.value;
   if (!element || !media) return;
+  const isOpenOrMultiview =
+    episode.value?.embodiedMode === "open-vocabulary" ||
+    (episode.value?.cameras?.length ?? 0) > 1;
   // 外围20px、两个10px列间隔及一个行间隔计入可用空间。
   const availableWidth = Math.max(470, element.clientWidth - 300 - 380 - 40);
-  // 时间轴仅保留180–240px，剩余高度优先提供给视频，不再放大空白轨道。
+  // 开放与多视角模式不强制 16:9 缩放上限，居中画布与腕部视角直接铺满全部可用宽度与高度。
+  if (isOpenOrMultiview) {
+    if (
+      centerWidth.value === undefined ||
+      Math.abs(centerWidth.value - availableWidth) > 1
+    ) {
+      centerWidth.value = availableWidth;
+    }
+    return;
+  }
   const availableHeight =
     element.clientHeight -
     Math.max(180, Math.min(240, window.innerHeight * 0.21)) -
@@ -208,7 +230,12 @@ onMounted(() => {
   if (center.value) layoutObserver.observe(center.value);
 });
 watch(
-  [workspace, center],
+  [
+    workspace,
+    center,
+    () => episode.value?.cameras?.length ?? 0,
+    () => episode.value?.gripperSeries?.length ?? 0,
+  ],
   ([element, media], [previousElement, previousMedia]) => {
     if (previousElement) layoutObserver?.unobserve(previousElement);
     if (previousMedia) layoutObserver?.unobserve(previousMedia);
@@ -226,18 +253,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="embodied-annotation-workbench font-base flex-column">
+  <main class="embodied-annotation-workbench font-sm flex-column">
     <template v-if="episode && !loadError">
       <header class="ew-toolbar items-center gap-8 pd-x-16">
         <div class="ew-episode flex-1 items-center gap-12">
-          <strong>{{ episode.id }}</strong>
+          <strong class="font-md">{{ episode.id }}</strong>
           <span
-            class="ew-mode items-center gap-6 font-sm"
+            class="ew-mode items-center gap-6 font-xs"
             :class="{ 'ew-mode--review': isReviewMode }"
             ><i />{{ modeText }}</span
           >
           <time
-            class="ew-elapsed font-base"
+            class="ew-elapsed font-xs"
             :aria-label="t(prefix + 'review.elapsed')"
             >{{ elapsedText }}</time
           >
@@ -307,34 +334,16 @@ onBeforeUnmount(() => {
               >
                 <path :d="toolbarPaths.save" /></svg></template></a-button
         ></a-tooltip>
-        <a-tooltip
+        <a-button
           v-if="!isReviewMode"
-          :title="
-            t(
-              locked
-                ? 'embodiedWorkbench.submitted'
-                : 'embodiedWorkbench.submit',
-            )
-          "
-          ><a-button
-            type="primary"
-            :disabled="locked || !template"
-            :aria-label="
-              t(
-                locked
-                  ? 'embodiedWorkbench.submitted'
-                  : 'embodiedWorkbench.submit',
-              )
-            "
-            @click="handleCheck"
-            ><template #icon
-              ><svg
-                class="ew-toolbar-icon"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path :d="toolbarPaths.submit" /></svg></template></a-button
-        ></a-tooltip>
+          type="primary"
+          :disabled="locked || !template"
+          :aria-label="submitText"
+          @click="handleCheck"
+        >
+          <template #icon><SendOutlined aria-hidden="true" /></template>
+          {{ submitText }}
+        </a-button>
         <template v-else>
           <a-tooltip :title="t(prefix + 'review.reject')"
             ><a-button
@@ -385,7 +394,14 @@ onBeforeUnmount(() => {
       </header>
       <div
         ref="workspace"
-        class="ew-workspace gap-10 pd-10"
+        :class="[
+          'ew-workspace gap-10 pd-10',
+          {
+            'ew-workspace--open':
+              episode.embodiedMode === 'open-vocabulary' ||
+              (episode.cameras?.length ?? 0) > 1,
+          },
+        ]"
         :style="workspaceStyle"
       >
         <WorkbenchSidebar
@@ -415,10 +431,23 @@ onBeforeUnmount(() => {
             />
           </template>
         </WorkbenchSidebar>
-        <section ref="center" class="ew-center flex-column">
+        <section
+          ref="center"
+          :class="[
+            'ew-center flex-column',
+            {
+              'ew-center--fill':
+                episode.embodiedMode === 'open-vocabulary' ||
+                (episode.cameras?.length ?? 0) > 1,
+            },
+          ]"
+        >
           <EpisodePlayer
             :episode-id="episode.id"
             :video-url="episode.video?.url"
+            :cameras="episode.cameras"
+            :active-camera-id="activeCameraId"
+            :open-vocabulary="episode.embodiedMode === 'open-vocabulary'"
             :duration-ms="episode.durationMs"
             :fps="episode.fps"
             :current-ms="currentMs"
@@ -434,6 +463,7 @@ onBeforeUnmount(() => {
             @draw="handleDraw"
             @cancel-draw="handleCancelDraw"
             @boundary="handleUpdate"
+            @camera-change="handleCameraChange"
           />
         </section>
         <aside v-if="templateError" class="ew-template-error pd-20">
@@ -453,6 +483,8 @@ onBeforeUnmount(() => {
           :action="currentAction"
           :target="currentTarget"
           :template="template"
+          :cameras="episode.cameras"
+          :active-camera-id="activeCameraId"
           :view="view"
           :unit="unit"
           :current-ms="currentMs"
@@ -472,6 +504,7 @@ onBeforeUnmount(() => {
           @associate="handleAssociate"
           @inspector-view="handleInspectorView"
           @select-target="handleTargetSelect"
+          @select-camera="handleCameraChange"
           @remove-record="handleRemoveRecord"
           @back="handleBack"
           @confirm="handleConfirm"
@@ -517,6 +550,10 @@ onBeforeUnmount(() => {
           class="ew-timeline"
           :actions="episode.actions"
           :targets="currentTargets"
+          :gripper-series="episode.gripperSeries"
+          :open-vocabulary="episode.embodiedMode === 'open-vocabulary'"
+          :ai-loading="aiAnalyzing"
+          :ai-progress-text="aiProgressText"
           :thumbnail-atlas="episode.video?.thumbnailAtlas ?? null"
           :action-id="actionId"
           :current-ms="currentMs"
@@ -529,9 +566,11 @@ onBeforeUnmount(() => {
           @unit="handleUnit"
           @add="handleAdd()"
           @split="handleSplit"
-          @boundary="handleBoundary"
           @target="handleTargetSelect"
           @update="handleTimelineUpdate"
+          @fill-gap="handleFillGap"
+          @ai-pre-cut="handleAiPreCut"
+          @snap-gaps="handleSnapGaps"
           @remove="handleDelete"
         />
       </div>
@@ -745,6 +784,18 @@ onBeforeUnmount(() => {
 .ew-settings {
   border-left: 1px solid var(--dm-border-2);
 }
+/* 表单和播放器使用同一正文字号，不改变控件高度及图标尺寸。 */
+.embodied-annotation-workbench :deep(.ant-input),
+.embodied-annotation-workbench :deep(.ant-input-number-input),
+.embodied-annotation-workbench :deep(.ant-select-selector),
+.embodied-annotation-workbench :deep(.ant-form-item-label > label),
+.embodied-annotation-workbench :deep(.ant-checkbox-wrapper),
+.embodied-annotation-workbench :deep(.ant-radio-wrapper) {
+  font-size: 0.13rem;
+}
+.embodied-annotation-workbench :deep(.ant-form-item-explain) {
+  font-size: 0.12rem;
+}
 .ew-workspace {
   display: grid;
   grid-template-columns:
@@ -755,6 +806,9 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: hidden;
   background: var(--dm-bg-layout);
+}
+.ew-workspace--open {
+  grid-template-rows: minmax(0, 1fr) clamp(200px, 25vh, 270px);
 }
 /* 分区独立圆角卡片，间隔和外边距由工作区布局背景表达。 */
 .ew-workspace :deep(.workbench-sidebar),
@@ -773,6 +827,10 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   width: 100%;
   min-height: 0;
+}
+.ew-center--fill > :first-child {
+  flex: 1 1 0;
+  height: 100%;
 }
 .ew-timeline {
   grid-column: 1 / -1;

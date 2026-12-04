@@ -14,6 +14,9 @@ import {
   prepareDatasetImport,
 } from "@/mock/datasets/datasets";
 import { getDatasetCatalog } from "@/api/dataset-catalog";
+import { i18n } from "@/locales";
+import { getEmbodiedVideoSamples } from "./embodied-video-dataset";
+import { getMultiSourceDemoSamples } from "./multi-source-demo-dataset";
 
 export type DatasetStatus = "SUCCESS" | "FAILED";
 export type DatasetImportStatus = "WAITING_UPLOAD" | "RUNNING" | DatasetStatus;
@@ -25,6 +28,10 @@ export type DatasetImportPhase =
 
 export type Dataset = {
   id: number;
+  /** 检索服务记录与旧本地样例可能共用编号，详情按来源读取。 */
+  dataSource?: "search";
+  /** 已有向量的样本数，仅检索来源提供。 */
+  vectorCount?: number;
   /** 新建确认后生成的14位业务ID；历史记录继续显示原主键。 */
   datasetCode?: string;
   createdBy?: string | null;
@@ -36,6 +43,8 @@ export type Dataset = {
   autoVector?: boolean;
   name: string;
   dataType: string;
+  /** 记录导入或本地演示数据集的格式编码。 */
+  dataFormat?: string;
   status: DatasetStatus | null;
   itemCount: number;
   projectReferenceCount: number;
@@ -136,9 +145,9 @@ export async function startDatasetImportApi(
 }
 
 /** 返回已就绪的本地数据集，供列表和项目选项共用。 */
-export async function getDatasetListApi(): Promise<
-  ApiResponse<DatasetListResult | null>
-> {
+export async function getDatasetListApi(
+  _includeImportFormat = false,
+): Promise<ApiResponse<DatasetListResult | null>> {
   return { code: "0", data: { list: listDatasets(), hasRunningImport: false } };
 }
 
@@ -157,10 +166,13 @@ export type DatasetSample = {
   vectorState?: "ready" | "running" | "failed" | "none" | null;
   sourceVideo?: string;
   timestamp?: number;
+  videoUrl?: string;
+  frameCount?: number;
 };
 
 export type DatasetSampleListParams = {
   datasetId: number;
+  dataSource?: Dataset["dataSource"];
   page?: number;
   pageSize?: number;
 };
@@ -178,10 +190,31 @@ export async function getDatasetSamplesApi(
 ): Promise<DatasetSampleListResult> {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? DATASET_SAMPLE_DEFAULT_PAGE_SIZE;
+  // 显式选中的检索记录不可回退到同 ID 的本地图片。
+  if (params.dataSource === "search") {
+    const result = await getSearchDesignSamples(
+      params.datasetId,
+      page,
+      pageSize,
+    );
+    if (!result)
+      throw new Error(
+        i18n.global.t("datasetManagement.error.samplesDescription"),
+      );
+    return result;
+  }
   if (params.datasetId === LLM_DEMO_DATASET_ID)
     return getLlmDesignSamples(page, pageSize);
   if (params.datasetId === LLM_VIDEO_DEMO_DATASET_ID)
     return getLlmVideoDesignSamples(page, pageSize);
+  const videoSample = getEmbodiedVideoSamples(params.datasetId, page, pageSize);
+  if (videoSample) return videoSample;
+  const multiSourceSample = getMultiSourceDemoSamples(
+    params.datasetId,
+    page,
+    pageSize,
+  );
+  if (multiSourceSample) return multiSourceSample;
   // 副本沿用复制时保存的原始样本快照。
   if (params.datasetId >= 10_000_000_000_000) {
     const copy = (await getDatasetCatalog()).copies.find(

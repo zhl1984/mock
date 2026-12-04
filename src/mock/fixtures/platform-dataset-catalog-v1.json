@@ -1,0 +1,591 @@
+{
+  "datasets": [
+    {
+      "id": "IMG-0001",
+      "name": "城市道路目标检测样例",
+      "ownerId": "A",
+      "ownerName": "示例商户 A",
+      "modality": "image",
+      "businessType": "自动驾驶",
+      "format": "COCO",
+      "source": "商户端上传",
+      "description": "城市道路图像及已发布标注，包含三次版本记录。",
+      "sampleCount": 2,
+      "updatedAt": "2026-11-21T02:00:00.000Z",
+      "current": {
+        "samples": [
+          {
+            "id": "image-1",
+            "name": "city-001.jpg",
+            "files": [
+              {
+                "path": "city-001.jpg",
+                "kind": "image",
+                "href": "/media/vla-drivelm/scene-0103/cam-0-0.jpg",
+                "size": 84391
+              }
+            ]
+          },
+          {
+            "id": "image-2",
+            "name": "city-002.jpg",
+            "files": [
+              {
+                "path": "city-002.jpg",
+                "kind": "image",
+                "href": "/media/vla-drivelm/scene-0103/cam-0-1.jpg",
+                "size": 85702
+              }
+            ]
+          }
+        ],
+        "annotations": [
+          {
+            "sampleId": "image-1",
+            "source": "coco",
+            "version": "1",
+            "result": {
+              "category": "car",
+              "bbox": [
+                160,
+                181,
+                74,
+                35
+              ],
+              "format": "COCO xywh"
+            }
+          },
+          {
+            "sampleId": "image-2",
+            "source": "llm",
+            "version": "1",
+            "result": {
+              "caption": "车载视角下，前方可见车道线和同向车辆。",
+              "tags": {
+                "weather": "晴天"
+              }
+            }
+          }
+        ]
+      },
+      "versions": [
+        {
+          "samples": [
+            {
+              "id": "image-1",
+              "name": "city-001.jpg",
+              "files": [
+                {
+                  "path": "city-001.jpg",
+                  "kind": "image",
+                  "href": "/media/vla-drivelm/scene-0103/cam-0-0.jpg",
+                  "size": 84391
+                }
+              ]
+            },
+            {
+              "id": "image-2",
+              "name": "city-002.jpg",
+              "files": [
+                {
+                  "path": "city-002.jpg",
+                  "kind": "image",
+                  "href": "/media/vla-drivelm/scene-0103/cam-0-1.jpg",
+                  "size": 85702
+                }
+              ]
+            }
+          ],
+          "annotations": [
+            {
+              "sampleId": "image-1",
+              "source": "coco",
+              "version": "1",
+              "result": {
+                "category": "car",
+                "bbox": [
+                  160,
+                  181,
+                  74,
+                  35
+                ],
+                "format": "COCO xywh"
+              }
+            },
+            {
+              "sampleId": "image-2",
+              "source": "llm",
+              "version": "1",
+              "result": {
+                "caption": "车载视角下，前方可见车道线和同向车辆。",
+                "tags": {
+                  "weather": "晴天"
+                }
+              }
+            }
+          ],
+          "id": "v3",
+          "eventId": "sample-3",
+          "reason": "annotation",
+          "source": "商户端上传",
+          "createdAt": "2026-11-21T02:00:00.000Z"
+        },
+        {
+          "samples": [
+            {
+              "id": "image-1",
+              "name": "city-001.jpg",
+              "files": [
+                {
+                  "path": "city-001.jpg",
+                  "kind": "image",
+                  "href": "/media/vla-drivelm/scene-0103/cam-0-0.jpg",
+                  "size": 84391
+                }
+              ]
+            },
+            {
+              "id": "image-2",
+              "name": "city-002.jpg",
+              "files": [
+                {
+                  "path": "city-002.jpg",
+                  "kind": "image",
+                  "href": "/media/vla-drivelm/scene-0103/cam-0-1.jpg",
+                  "size": 85702
+                }
+              ]
+            }
+          ],
+          "annotations": [],
+          "id": "v2",
+          "eventId": "sample-2",
+          "reason": "samples",
+          "source": "商户端上传",
+          "createdAt": "2026-11-20T02:00:00.000Z"
+        },
+        {
+          "samples": [
+            {
+              "id": "image-0",
+              "name": "city-original.jpg",
+              "files": [
+                {
+                  "path": "city-original.jpg",
+                  "kind": "image"
+                }
+              ]
+            }
+          ],
+          "annotations": [],
+          "id": "v1",
+          "eventId": "sample-1",
+          "reason": "import",
+          "source": "商户端上传",
+          "createdAt": "2026-11-19T02:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "TEXT-0001",
+      "name": "图文检索指令样例",
+      "ownerId": "platform",
+      "ownerName": "platform",
+      "modality": "text",
+      "businessType": "语义检索",
+      "format": "JSONL",
+      "source": "浏览器导入",
+      "description": "包含两条中文场景描述和查询类别。",
+      "sampleCount": 2,
+      "updatedAt": "2026-11-20T02:00:00.000Z",
+      "current": {
+        "samples": [
+          {
+            "id": "line-1",
+            "name": "queries.jsonl · 1",
+            "files": [
+              {
+                "path": "queries.jsonl",
+                "kind": "text",
+                "href": "seed/queries",
+                "size": 162
+              }
+            ],
+            "text": "{\n  \"query\": \"识别城市道路中的交通标志。\",\n  \"category\": \"场景描述\"\n}"
+          },
+          {
+            "id": "line-2",
+            "name": "queries.jsonl · 2",
+            "files": [
+              {
+                "path": "queries.jsonl",
+                "kind": "text",
+                "href": "seed/queries",
+                "size": 162
+              }
+            ],
+            "text": "{\n  \"query\": \"描述图片中车辆的相对位置。\",\n  \"category\": \"位置关系\"\n}"
+          }
+        ],
+        "annotations": []
+      },
+      "versions": [
+        {
+          "samples": [
+            {
+              "id": "line-1",
+              "name": "queries.jsonl · 1",
+              "files": [
+                {
+                  "path": "queries.jsonl",
+                  "kind": "text",
+                  "href": "seed/queries",
+                  "size": 162
+                }
+              ],
+              "text": "{\n  \"query\": \"识别城市道路中的交通标志。\",\n  \"category\": \"场景描述\"\n}"
+            },
+            {
+              "id": "line-2",
+              "name": "queries.jsonl · 2",
+              "files": [
+                {
+                  "path": "queries.jsonl",
+                  "kind": "text",
+                  "href": "seed/queries",
+                  "size": 162
+                }
+              ],
+              "text": "{\n  \"query\": \"描述图片中车辆的相对位置。\",\n  \"category\": \"位置关系\"\n}"
+            }
+          ],
+          "annotations": [],
+          "id": "v1",
+          "eventId": "sample-1",
+          "reason": "import",
+          "source": "浏览器导入",
+          "createdAt": "2026-11-20T02:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "AUD-0001",
+      "name": "语音提示音测试集",
+      "ownerId": "B",
+      "ownerName": "示例商户 B",
+      "modality": "audio",
+      "businessType": "音频",
+      "format": "WAV",
+      "source": "商户端上传",
+      "description": "包含一段用于预览播放的合成提示音。",
+      "sampleCount": 1,
+      "updatedAt": "2026-11-19T02:00:00.000Z",
+      "current": {
+        "samples": [
+          {
+            "id": "audio-1",
+            "name": "audio-guide.wav",
+            "files": [
+              {
+                "path": "audio-guide.wav",
+                "kind": "audio",
+                "href": "seed/audio",
+                "size": 10844
+              }
+            ]
+          }
+        ],
+        "annotations": []
+      },
+      "versions": [
+        {
+          "samples": [
+            {
+              "id": "audio-1",
+              "name": "audio-guide.wav",
+              "files": [
+                {
+                  "path": "audio-guide.wav",
+                  "kind": "audio",
+                  "href": "seed/audio",
+                  "size": 10844
+                }
+              ]
+            }
+          ],
+          "annotations": [],
+          "id": "v1",
+          "eventId": "sample-1",
+          "reason": "import",
+          "source": "商户端上传",
+          "createdAt": "2026-11-19T02:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "VID-0001",
+      "name": "具身智能操作片段",
+      "ownerId": "A",
+      "ownerName": "示例商户 A",
+      "modality": "video",
+      "businessType": "具身智能",
+      "format": "MP4",
+      "source": "商户端上传",
+      "description": "腕部相机采集的零售物品抓取片段。",
+      "sampleCount": 1,
+      "updatedAt": "2026-11-18T02:00:00.000Z",
+      "current": {
+        "samples": [
+          {
+            "id": "video-1",
+            "name": "ego-retail-item-grasping.mp4",
+            "files": [
+              {
+                "path": "ego-retail-item-grasping.mp4",
+                "kind": "video",
+                "href": "/media/embodied-annotation/ego-retail-item-grasping.mp4",
+                "size": 14855579
+              }
+            ]
+          }
+        ],
+        "annotations": []
+      },
+      "versions": [
+        {
+          "samples": [
+            {
+              "id": "video-1",
+              "name": "ego-retail-item-grasping.mp4",
+              "files": [
+                {
+                  "path": "ego-retail-item-grasping.mp4",
+                  "kind": "video",
+                  "href": "/media/embodied-annotation/ego-retail-item-grasping.mp4",
+                  "size": 14855579
+                }
+              ]
+            }
+          ],
+          "annotations": [],
+          "id": "v1",
+          "eventId": "sample-1",
+          "reason": "import",
+          "source": "商户端上传",
+          "createdAt": "2026-11-18T02:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "MULT-0001",
+      "name": "自动驾驶多传感器样例",
+      "ownerId": "B",
+      "ownerName": "示例商户 B",
+      "modality": "multimodal",
+      "businessType": "自动驾驶",
+      "format": "nuScenes",
+      "source": "商户端上传",
+      "description": "按帧保留相机和激光雷达数据的对应关系。",
+      "sampleCount": 1,
+      "updatedAt": "2026-11-17T02:00:00.000Z",
+      "current": {
+        "samples": [
+          {
+            "id": "frame-1",
+            "name": "帧 0001",
+            "files": [
+              {
+                "path": "samples/CAM_FRONT/frame001.jpg",
+                "kind": "image",
+                "href": "/media/vla-drivelm/scene-0103/cam-0-0.jpg",
+                "size": 84391
+              },
+              {
+                "path": "samples/LIDAR_TOP/frame001.pcd",
+                "kind": "pointCloud",
+                "href": "/point-cloud-designer/demo/pcd/frame_01.pcd",
+                "size": 402383
+              }
+            ]
+          }
+        ],
+        "annotations": []
+      },
+      "versions": [
+        {
+          "samples": [
+            {
+              "id": "frame-1",
+              "name": "帧 0001",
+              "files": [
+                {
+                  "path": "samples/CAM_FRONT/frame001.jpg",
+                  "kind": "image",
+                  "href": "/media/vla-drivelm/scene-0103/cam-0-0.jpg",
+                  "size": 84391
+                },
+                {
+                  "path": "samples/LIDAR_TOP/frame001.pcd",
+                  "kind": "pointCloud",
+                  "href": "/point-cloud-designer/demo/pcd/frame_01.pcd",
+                  "size": 402383
+                }
+              ]
+            }
+          ],
+          "annotations": [],
+          "id": "v1",
+          "eventId": "sample-1",
+          "reason": "import",
+          "source": "商户端上传",
+          "createdAt": "2026-11-17T02:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "PC-0001",
+      "name": "道路点云样本",
+      "ownerId": "platform",
+      "ownerName": "platform",
+      "modality": "other",
+      "businessType": "自动驾驶",
+      "format": "PCD",
+      "source": "浏览器导入",
+      "description": "包含一份点云原件，可在样本页查看俯视投影。",
+      "sampleCount": 1,
+      "updatedAt": "2026-11-16T02:00:00.000Z",
+      "current": {
+        "samples": [
+          {
+            "id": "pc-1",
+            "name": "frame_01.pcd",
+            "files": [
+              {
+                "path": "frame_01.pcd",
+                "kind": "pointCloud",
+                "href": "/point-cloud-designer/demo/pcd/frame_01.pcd",
+                "size": 402383
+              }
+            ]
+          }
+        ],
+        "annotations": []
+      },
+      "versions": [
+        {
+          "samples": [
+            {
+              "id": "pc-1",
+              "name": "frame_01.pcd",
+              "files": [
+                {
+                  "path": "frame_01.pcd",
+                  "kind": "pointCloud",
+                  "href": "/point-cloud-designer/demo/pcd/frame_01.pcd",
+                  "size": 402383
+                }
+              ]
+            }
+          ],
+          "annotations": [],
+          "id": "v1",
+          "eventId": "sample-1",
+          "reason": "import",
+          "source": "浏览器导入",
+          "createdAt": "2026-11-16T02:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "MED-0001",
+      "name": "医学影像导入样例",
+      "ownerId": "B",
+      "ownerName": "示例商户 B",
+      "modality": "image",
+      "businessType": "医学影像",
+      "format": "DICOM",
+      "source": "商户端上传",
+      "description": "用于验证灰度 DICOM 原件和切片预览的合成样本。",
+      "sampleCount": 1,
+      "updatedAt": "2026-11-15T02:00:00.000Z",
+      "current": {
+        "samples": [
+          {
+            "id": "dicom-1",
+            "name": "demo-slice.dcm",
+            "files": [
+              {
+                "path": "demo-slice.dcm",
+                "kind": "dicom",
+                "href": "seed/dicom",
+                "size": 9458
+              }
+            ]
+          }
+        ],
+        "annotations": []
+      },
+      "versions": [
+        {
+          "samples": [
+            {
+              "id": "dicom-1",
+              "name": "demo-slice.dcm",
+              "files": [
+                {
+                  "path": "demo-slice.dcm",
+                  "kind": "dicom",
+                  "href": "seed/dicom",
+                  "size": 9458
+                }
+              ]
+            }
+          ],
+          "annotations": [],
+          "id": "v1",
+          "eventId": "sample-1",
+          "reason": "import",
+          "source": "商户端上传",
+          "createdAt": "2026-11-15T02:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "MISC-0001",
+      "name": "传感器历史归档",
+      "ownerId": "A",
+      "ownerName": "示例商户 A",
+      "modality": "other",
+      "businessType": "其他",
+      "format": "BIN",
+      "source": "商户端上传",
+      "description": "由旧目录迁入，未记录历史版本。",
+      "sampleCount": 1,
+      "updatedAt": "2026-11-14T02:00:00.000Z",
+      "current": {
+        "samples": [
+          {
+            "id": "raw-1",
+            "name": "sensor.bin",
+            "files": [
+              {
+                "path": "sensor.bin",
+                "kind": "other",
+                "href": "seed/sensor",
+                "size": 17
+              }
+            ]
+          }
+        ],
+        "annotations": []
+      },
+      "versions": []
+    }
+  ],
+  "assets": {
+    "seed/queries": "data:text/plain;base64,eyJxdWVyeSI6ICLor4bliKvln47luILpgZPot6/kuK3nmoTkuqTpgJrmoIflv5fjgIIiLCAiY2F0ZWdvcnkiOiAi5Zy65pmv5o+P6L+wIn0KeyJxdWVyeSI6ICLmj4/ov7Dlm77niYfkuK3ovabovobnmoTnm7jlr7nkvY3nva7jgIIiLCAiY2F0ZWdvcnkiOiAi5L2N572u5YWz57O7In0K",
+    "seed/audio": "data:audio/wav;base64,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",
+    "seed/dicom": "data:application/dicom;base64,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABESUNNAgAQAFVJFAAxLjIuODQwLjEwMDA4LjEuMi4xACgAAgBVUwIAAQAoABAAVVMCAGAAKAARAFVTAgBgACgAAAFVUwIACAAoAAMBVVMCAAAAKAAEAENTDABNT05PQ0hST01FMiDgfxAAT0IAAAAkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYM0lbaHBzcmxhUTwiBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC1diWI0DQAAAAAAAAAAABc/bZVqOQMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACRnpF4dAAAAAAAAAAAAAAAAAAAAAAAparByLgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAufphGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARRooc1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFXGpTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFSwdhgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABApXAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASdKhBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFyvQgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEWwXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAaJQiAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAjlGcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABlhw8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4ZjAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFOICgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAqHUQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM5cUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATljEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGkC0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALY8FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaVgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFZaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABeNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACPGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFs/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBXgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlAkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOFQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWj8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZSEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJ2wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAiQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOdgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH8YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAiXgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGktAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAuUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFs6AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAxSwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFY+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAtTgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFo5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgWwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGctAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALcQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH0YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXRcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAImkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMEkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUzsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAjQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE4vAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA2VgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAh8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEZNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAexYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGX8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgiEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADxwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABxPQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNbgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG9NAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUHwLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALfFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEWZLgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC6ZRQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArkl4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYJMsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA2KcQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEWfZAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAidJFBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABHlnkmAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB5jo18gAAAAAAAAAAAAAAAAAAAAAAAoZ6pqJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC1gjmg8FwAAAAAAAAAAAB5EcZZpNgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeOlFkcXl9e3RpWEImBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "seed/sensor": "data:application/octet-stream;base64,c2Vuc29yIHJhdyBzYW1wbGU="
+  }
+}

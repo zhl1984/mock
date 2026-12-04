@@ -1,0 +1,20 @@
+{
+  "model": {
+    "modelId": 202611270006,
+    "modelName": "Qwen3-Reranker-0.6B",
+    "apiEndpoint": "",
+    "apiProtocol": "LOCAL_REPLAY",
+    "labels": [],
+    "accuracy": null,
+    "versionNo": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+    "latestVersionId": 1,
+    "createdAt": "2026-11-27T04:00:00.000Z",
+    "updatedAt": "2026-12-01T02:22:12.875Z",
+    "createdBy": 0,
+    "updatedBy": 0,
+    "selfIterationEnabled": false,
+    "selfIterationSupported": false,
+    "status": "DISABLED",
+    "modelDesc": "文本重排模型（Text Reranker）"
+  }
+}

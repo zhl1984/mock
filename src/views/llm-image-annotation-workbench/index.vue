@@ -50,7 +50,7 @@ const llm = useLlmWorkbench();
 const {
   context: llmContext,
   canEdit: llmCanEdit,
-  sampleRequired: llmSampleRequired,
+  canReviewSample: llmCanReviewSample,
 } = llm;
 const llmDetails = ref<InstanceType<typeof LlmResultDetails>>();
 const annotationSamples = computed(() =>
@@ -928,7 +928,7 @@ async function handleLlmTaskPass(): Promise<void> {
             <button
               type="button"
               class="iaw-header-icon"
-              :disabled="storageBusy || !llmCanEdit || !llmSampleRequired"
+              :disabled="storageBusy || !llmCanReviewSample"
               :title="t('llmImageWorkbench.sampleReject')"
               :aria-label="t('llmImageWorkbench.sampleReject')"
               @click="handleReject"
@@ -938,7 +938,7 @@ async function handleLlmTaskPass(): Promise<void> {
             <button
               type="button"
               class="iaw-header-icon"
-              :disabled="storageBusy || !llmCanEdit || !llmSampleRequired"
+              :disabled="storageBusy || !llmCanReviewSample"
               :title="t('llmImageWorkbench.samplePass')"
               :aria-label="t('llmImageWorkbench.samplePass')"
               @click="handlePass"

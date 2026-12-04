@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { CheckOutlined, ExclamationOutlined } from "@ant-design/icons-vue";
 import type {
@@ -24,10 +24,22 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const prefix = "embodiedWorkbench.nextUi.";
+const hideSkipped = ref(false);
+const isOpenVocabulary = computed(
+  () => props.episode.embodiedMode === "open-vocabulary",
+);
+const hasSkipped = computed(() =>
+  props.episode.actions.some(
+    (action) => action.qualityStatus === "skip" || action.status === "已跳过",
+  ),
+);
 const progress = computed(() => ({
   total: props.episode.actions.length,
   completed: props.episode.actions.filter(
-    (action) => action.status === "已完成" || action.status === "已保存",
+    (action) =>
+      action.status === "已完成" ||
+      action.status === "已保存" ||
+      action.status === "已跳过",
   ).length,
 }));
 const errorCount = computed(
@@ -38,11 +50,25 @@ const warningCount = computed(
 );
 const rows = computed(() =>
   [...props.episode.actions]
+    .filter(
+      (action) =>
+        !hideSkipped.value ||
+        (action.qualityStatus !== "skip" && action.status !== "已跳过"),
+    )
     .sort((a, b) => a.startMs - b.startMs)
     .map((action) => ({
       ...action,
+      displayName: isOpenVocabulary.value
+        ? action.verb || action.label
+        : action.label,
+      isAi: action.source === "ai",
+      isFailed: action.qualityStatus === "failed",
+      isSkip: action.qualityStatus === "skip" || action.status === "已跳过",
       selected: action.id === props.actionId,
-      completed: action.status === "已完成" || action.status === "已保存",
+      completed:
+        action.status === "已完成" ||
+        action.status === "已保存" ||
+        action.status === "已跳过",
       warning: props.issues.some(
         (issue) => issue.actionId === action.id && issue.level === "error",
       ),
@@ -64,13 +90,14 @@ function handleTab(value: "annotations" | "sample" | "issues") {
         }}</a-button>
       </div>
     </section>
-    <div class="ws-tabs items-center gap-16 pd-x-16" role="tablist">
+    <div class="ws-tabs items-center gap-16 pd-x-16 font-md" role="tablist">
       <button
         role="tab"
         :aria-selected="tab === 'annotations'"
         @click="handleTab('annotations')"
       >
-        {{ t(prefix + "segmentTab") }} <span>{{ episode.actions.length }}</span>
+        {{ t(prefix + "segmentTab") }}
+        <span class="font-xs">{{ episode.actions.length }}</span>
       </button>
       <button
         role="tab"
@@ -85,7 +112,8 @@ function handleTab(value: "annotations" | "sample" | "issues") {
         :aria-selected="tab === 'issues'"
         @click="handleTab('issues')"
       >
-        {{ t(prefix + "issuesTab") }} <span>{{ errorCount }}</span>
+        {{ t(prefix + "issuesTab") }}
+        <span class="font-xs">{{ errorCount }}</span>
       </button>
     </div>
     <div class="ws-results flex-1 pd-8">
@@ -94,7 +122,7 @@ function handleTab(value: "annotations" | "sample" | "issues") {
       </div>
       <template v-else-if="tab === 'issues'">
         <div class="pd-8">
-          <strong class="font-lg">{{
+          <strong class="font-base">{{
             t(prefix + "pendingCount", { count: errorCount })
           }}</strong>
           <p class="font-xs ws-muted m-t-6">
@@ -115,7 +143,7 @@ function handleTab(value: "annotations" | "sample" | "issues") {
             >{{
               t(prefix + (issue.level === "error" ? "blocking" : "warning"))
             }}</span
-          ><strong class="m-t-6 font-base">{{ issue.message }}</strong>
+          ><strong class="m-t-6 font-sm">{{ issue.message }}</strong>
         </button>
         <p v-if="!issues.length" class="pd-12 ws-completed">
           {{ t(prefix + "passed") }}
@@ -140,8 +168,19 @@ function handleTab(value: "annotations" | "sample" | "issues") {
         >
       </template>
       <template v-else>
-        <div class="pd-x-8 pd-y-6 ws-muted font-xs">
-          {{ t(prefix + "segmentTab") }}
+        <div class="flex-between pd-x-8 pd-y-6 ws-muted font-xs">
+          <span class="font-base">{{ t(prefix + "segmentTab") }}</span>
+          <a-button
+            v-if="isOpenVocabulary && hasSkipped"
+            type="link"
+            size="small"
+            class="pd-0 font-xs"
+            @click="hideSkipped = !hideSkipped"
+          >
+            {{
+              hideSkipped ? t(prefix + "skipBadge") : t(prefix + "hideSkipped")
+            }}
+          </a-button>
         </div>
         <p v-if="!rows.length" class="pd-12 font-xs ws-muted">
           {{ t(prefix + "noSegments") }}
@@ -153,13 +192,29 @@ function handleTab(value: "annotations" | "sample" | "issues") {
         >
           <button
             class="ws-action items-center gap-8 pd-10"
-            :aria-label="row.code + ' ' + row.label"
+            :aria-label="row.code + ' ' + row.displayName"
             @click="emit('select', row.id)"
           >
             <span class="ws-code font-xs">{{ row.code }}</span
             ><span class="ws-action-name flex-1"
-              ><strong>{{ row.label || t(prefix + "unselected") }}</strong
-              ><span class="font-xxs ws-muted"
+              ><strong
+                >{{ row.displayName || t(prefix + "unselected") }}
+                <a-tag
+                  v-if="row.isAi"
+                  color="processing"
+                  class="ws-inline-tag m-0 font-xs"
+                  >{{ t(prefix + "aiBadge") }}</a-tag
+                ><a-tag
+                  v-else-if="row.isFailed"
+                  color="error"
+                  class="ws-inline-tag m-0 font-xs"
+                  >{{ t(prefix + "failedBadge") }}</a-tag
+                ><a-tag
+                  v-else-if="row.isSkip"
+                  class="ws-inline-tag m-0 font-xs"
+                  >{{ t(prefix + "skipBadge") }}</a-tag
+                ></strong
+              ><span class="font-xs ws-muted"
                 >{{ (row.startMs / 1000).toFixed(3) }} –
                 {{ (row.endMs / 1000).toFixed(3) }} s</span
               ></span
@@ -236,9 +291,6 @@ function handleTab(value: "annotations" | "sample" | "issues") {
   height: 2px;
   background: var(--dm-primary);
 }
-.ws-tabs span {
-  font-size: 0.12rem;
-}
 .ws-results {
   overflow: auto;
 }
@@ -267,6 +319,12 @@ function handleTab(value: "annotations" | "sample" | "issues") {
 .ws-action-name span {
   margin-top: 5px;
   font-variant-numeric: tabular-nums;
+}
+.ws-inline-tag {
+  margin-left: 6px;
+  padding-inline: 5px;
+  line-height: 16px;
+  vertical-align: text-bottom;
 }
 .ws-segment--selected .ws-action-name strong {
   color: var(--dm-primary);

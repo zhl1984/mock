@@ -19,6 +19,27 @@ export type ActionPhase =
 export type ActionResult = "进行中" | "成功" | "失败" | "中断" | "无法判断";
 export type TargetState = "货架上" | "被抓取" | "搬运中" | "已放置" | "未知";
 export type QualityIssueLevel = "error" | "warning";
+/** 具身项目运行模式：sop 沿用闭合模板；open-vocabulary 为去模板化开放词表。 */
+export type EmbodiedMode = "sop" | "open-vocabulary";
+/** 开放模式下片段质量清洗结论。 */
+export type ActionQualityStatus = "valid" | "failed" | "skip";
+/** 开放模式下工作台标配的 2D 框角色分类。 */
+export type TargetRoleKind = "effector" | "object";
+/** 样本视角定义：一期支持头/腕/第三人称多视角同步播放与局部聚焦。 */
+export type EmbodiedCameraView = {
+  id: string;
+  label: string;
+  role: "head" | "left_wrist" | "right_wrist" | "third_person";
+  url: string;
+  /** 本地演示复用单一视频流时用于模拟腕部裁切放大视角。 */
+  viewportCrop?: "full" | "left_wrist" | "right_wrist";
+};
+/** 与视频毫秒对齐的机械臂左右夹爪开合度采样点（0 闭合 ~ 1 张开）。 */
+export type GripperSamplePoint = {
+  timeMs: number;
+  left: number;
+  right: number;
+};
 
 /** 属性值保留 JSON 原始结构；undefined 表示尚未填写，不伪造默认答案。 */
 export type AttributeValue =
@@ -86,6 +107,8 @@ export type WorkbenchLabel = {
 /** 完整保存模板，不从样本类别反向推测标签候选。 */
 export type WorkbenchTemplate = {
   editorKind?: "embodied";
+  /** 开放词表模式下使用内置手/物标配框与开放动词，无需外部闭合动作模板。 */
+  embodiedMode?: EmbodiedMode;
   name: string;
   labels: WorkbenchLabel[];
   /** 全局标签答案属于整段素材，不复制到动作或每个目标中。 */
@@ -115,8 +138,16 @@ export type TargetObject = {
   id: string;
   /** 稳定模板身份为新增字段，旧目标可在加载时按明确别名迁移。 */
   labelId?: string;
+  /** 开放模式下标配手/物框分类。 */
+  roleKind?: TargetRoleKind;
+  /** 多视角绘框所属相机 ID；单视角默认留空。 */
+  cameraId?: string;
+  /** 标注来源（人工手标 / AI 辅助），不阻塞编辑修改。 */
+  source?: "manual" | "ai";
   /** 属性可缺失，不能为旧快照自动填写未配置的答案。 */
   attributes?: AttributeValues;
+  /** 开放模式下用户自由补充的对象级自定义属性。 */
+  customAttributes?: Record<string, string>;
   trackId: string;
   category: string;
   name: string;
@@ -161,6 +192,16 @@ export type ActionSegment = {
   /** 动作类别和答案由当前绑定模板驱动，旧样本载入时迁移。 */
   labelId?: string;
   attributes?: AttributeValues;
+  /** 开放模式下用户自由补充的片段级自定义属性。 */
+  customAttributes?: Record<string, string>;
+  /** 开放词表原子动词与自由自然语言描述（Narration）。 */
+  verb?: string;
+  narration?: string;
+  /** 片段级清洗结论与失败原因（用于数据筛选与失败恢复样本识别）。 */
+  qualityStatus?: ActionQualityStatus;
+  failReason?: string;
+  /** 区分人工新建与 AI 预切分片段。 */
+  source?: "manual" | "ai";
   id: string;
   code: string;
   label: string;
@@ -217,6 +258,16 @@ export interface EmbodiedVideoSample extends EmbodiedVideo {
 
 export type EmbodiedEpisode = {
   video?: EmbodiedVideo;
+  /** 区分传统 SOP 模板与开放词表多视角标注模式。 */
+  embodiedMode?: EmbodiedMode;
+  /** 多视角同步视频列表与机械臂夹爪时序采样。 */
+  cameras?: EmbodiedCameraView[];
+  gripperSeries?: GripperSamplePoint[];
+  /** 样本常见物体词表，供工作台标配 2D 框命名自动补全联想。 */
+  objectLexicon?: string[];
+  /** 整段环境描述与可用性评级（A 高质量 / B 需微调 / C 弃用）。 */
+  environment?: string;
+  episodeRating?: "A" | "B" | "C";
   id: string;
   taskName: string;
   taskDescription: string;
@@ -238,6 +289,8 @@ export type EmbodiedEpisode = {
   taskNote?: string;
   /** 第一层键为全局标签 ID，第二层键为属性 ID。 */
   globalAttributes?: Record<string, AttributeValues>;
+  /** 开放模式下用户自由补充的整段级自定义属性。 */
+  customAttributes?: Record<string, string>;
 };
 
 /** URL 中明确携带的工作台归属，所有快照按这三个 ID 隔离。 */

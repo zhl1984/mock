@@ -9,6 +9,7 @@ import {
   liveSearchEnabled,
 } from "@/api/semantic-search";
 import type { SearchDataset } from "@/api/semantic-search";
+import { datasetSearchTransport } from "@/api/semantic-search/remote";
 import { updateReferenceSettings } from "@/api/dataset-catalog";
 import { useDatasetStore } from "@/stores/dataset";
 import { useSemanticSearchStore } from "@/stores/semantic-search";
@@ -17,7 +18,18 @@ const props = defineProps<{
   datasetId: number;
   embedded?: boolean;
   snapshot?: SearchDataset;
+  demoServer?: boolean;
+  frameProgress?: {
+    completed: number;
+    total: number;
+    running: boolean;
+    disabled: boolean;
+  };
 }>();
+const emit = defineEmits<{ generateFrames: [] }>();
+const transportArgs = computed(() =>
+  props.demoServer ? ([datasetSearchTransport] as const) : ([] as const),
+);
 const store = useSemanticSearchStore();
 const datasets = useDatasetStore();
 const { tr } = useSearchText();
@@ -38,6 +50,7 @@ const jobProgress = computed(() =>
     : 0,
 );
 const buildDisabled = computed(() => {
+  if (props.frameProgress) return props.frameProgress.disabled;
   // 引用副本复用已保存向量，不给服务端不存在的副本主键创建任务。
   if (props.snapshot) return true;
   const dataset = item.value;
@@ -75,8 +88,8 @@ async function change(patch: { autoVector?: boolean; sceneIds?: number[] }) {
       await updateReferenceSettings(props.datasetId, patch);
       await datasets.refreshCatalog();
     } else {
-      await updateDataset(props.datasetId, patch);
-      await store.refresh();
+      await updateDataset(props.datasetId, patch, ...transportArgs.value);
+      await store.refresh(...transportArgs.value);
     }
   } catch {
     message.error(tr("failed"));
@@ -87,13 +100,19 @@ async function change(patch: { autoVector?: boolean; sceneIds?: number[] }) {
 /** 提交真实异步任务，任务进度由服务端回传，禁止人工标记完成。 */
 async function build() {
   if (busy.value || buildDisabled.value) return;
+  // 本地帧图使用详情页的模拟任务，不能向检索服务提交示例 ID。
+  if (props.frameProgress) {
+    emit("generateFrames");
+    return;
+  }
   busy.value = true;
   try {
     await buildDatasetVectors(
       props.datasetId,
       item.value?.vectorState === "running",
+      ...transportArgs.value,
     );
-    await store.refresh();
+    await store.refresh(...transportArgs.value);
     message.success(
       props.embedded
         ? t(
@@ -115,11 +134,22 @@ async function build() {
 function handleScenes(value: unknown) {
   if (Array.isArray(value)) void change({ sceneIds: value.map(Number) });
 }
-onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
+onMounted(() => {
+  if (props.frameProgress) return;
+  void store
+    .refresh(...transportArgs.value)
+    .catch(() => message.error(tr("loadFailed")));
+});
+const completed = computed(
+  () => props.frameProgress?.completed ?? item.value?.vectorIds.length ?? 0,
+);
+const total = computed(
+  () => props.frameProgress?.total ?? item.value?.imported ?? 0,
+);
 </script>
 <template>
   <section
-    v-if="item"
+    v-if="item || frameProgress"
     class="dataset-search-settings"
     :class="{ 'dss-embedded': embedded }"
   >
@@ -129,16 +159,23 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
           t("datasetImport.generateRetrieval")
         }}</span>
         <div class="items-center gap-12 dss-actions">
-          <a-tooltip :title="t('datasetImport.retrievalCountTip')"
+          <a-tooltip
+            :title="
+              t(
+                frameProgress
+                  ? 'datasetImport.frameVectorCountTip'
+                  : 'datasetImport.retrievalCountTip',
+              )
+            "
             ><span
               class="font-base dss-count"
               :aria-label="
                 t('datasetImport.retrievalCount', {
-                  ready: item.vectorIds.length,
-                  total: item.imported,
+                  ready: completed,
+                  total,
                 })
               "
-              >{{ item.vectorIds.length }} / {{ item.imported }}</span
+              >{{ completed }} / {{ total }}</span
             ></a-tooltip
           >
           <a-tooltip :title="t('datasetImport.generateVectors')"
@@ -153,8 +190,18 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
         </div>
       </div>
       <a-progress
-        v-if="!snapshot && item.vectorState === 'running'"
-        :percent="liveSearchEnabled ? jobProgress : 45"
+        v-if="
+          frameProgress
+            ? frameProgress.running
+            : !snapshot && item?.vectorState === 'running'
+        "
+        :percent="
+          frameProgress
+            ? Math.round((completed * 100) / total)
+            : liveSearchEnabled
+              ? jobProgress
+              : 45
+        "
         status="active"
         class="m-t-16"
       />
@@ -165,7 +212,7 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
         class="m-t-16"
       />
       <a-collapse
-        v-if="item.errors?.length"
+        v-if="item?.errors?.length"
         v-model:active-key="errorPanels"
         ghost
         class="dss-errors m-t-12"
@@ -186,7 +233,7 @@ onMounted(() => store.refresh().catch(() => message.error(tr("loadFailed"))));
         </a-collapse-panel>
       </a-collapse>
     </template>
-    <a-form v-else layout="vertical"
+    <a-form v-else-if="item" layout="vertical"
       ><a-form-item :label="tr('scenes')"
         ><a-select
           :value="item.sceneIds"

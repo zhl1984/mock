@@ -1,5 +1,5 @@
 import { i18n } from "@/locales";
-import { getLocalPromptTemplate } from "@/mock/semantic-search/inference";
+import { remoteRequest } from "./remote";
 
 export const SCENE_PROMPT_MAX_LENGTH = 3800;
 export interface MultimodalPromptTemplate {
@@ -23,7 +23,10 @@ export function validateScenePrompts(
 
 /** 从已部署服务读取当前默认提示词，不在前端复制后端模板或伪造模型配置。 */
 export async function getMultimodalPromptTemplate(): Promise<MultimodalPromptTemplate> {
-  const result = await getLocalPromptTemplate();
+  const result = await remoteRequest<MultimodalPromptTemplate>(
+    "GET",
+    "/multimodal/prompt-template",
+  );
   if (
     !result ||
     typeof result.prompt !== "string" ||

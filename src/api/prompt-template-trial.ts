@@ -1,4 +1,9 @@
-import { runLocalPromptTrial } from "@/mock/semantic-search/inference";
+import { i18n } from "@/locales";
+import {
+  liveSearchRoot,
+  loadRemoteState,
+  remoteRequest,
+} from "@/api/semantic-search/remote";
 
 export interface PromptTemplateTrial {
   output: string;
@@ -8,6 +13,11 @@ export interface PromptTemplateTrial {
 
 /** Match the scene annotation service's visual input grid to prevent a second resize. */
 export async function preparePromptTrialImage(file: File): Promise<string> {
+  return (await preparePromptTrialSample(file)).image;
+}
+
+/** Retain input and original dimensions so workflow mappings can return original-image coordinates. */
+export async function preparePromptTrialSample(file: File) {
   const bitmap = await createImageBitmap(file);
   try {
     const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
@@ -23,7 +33,12 @@ export async function preparePromptTrialImage(file: File): Promise<string> {
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.9);
+    return {
+      image: canvas.toDataURL("image/jpeg", 0.9),
+      width: canvas.width,
+      height: canvas.height,
+      original: { width: bitmap.width, height: bitmap.height },
+    };
   } finally {
     bitmap.close();
   }
@@ -33,6 +48,75 @@ export async function preparePromptTrialImage(file: File): Promise<string> {
 export async function runPromptTemplateTrial(
   prompt: string,
   image: string,
+  expectedModel?: string,
+  canRun?: () => boolean,
 ): Promise<PromptTemplateTrial> {
-  return runLocalPromptTrial(prompt, image);
+  const t = (key: string) => i18n.global.t(`promptTemplates.trial.${key}`);
+  if (!prompt.trim())
+    throw new Error(i18n.global.t("promptTemplates.requiredPrompt"));
+  if (!image.startsWith("data:image/jpeg;base64,") || image.length > 4_000_000)
+    throw new Error(t("invalidImage"));
+  const transport = import.meta.env.VITE_LLM_PREVIEW_API_BASE
+    ? { baseURL: import.meta.env.VITE_LLM_PREVIEW_API_BASE }
+    : expectedModel
+      ? { baseURL: liveSearchRoot }
+      : undefined;
+  const { settings } = await loadRemoteState(transport);
+  const config = settings.multimodal;
+  if (config?.enabled !== true)
+    throw new Error(i18n.global.t("llmImageForm.previewModelDisabled"));
+  const endpoint = config.endpoint?.replace(/\/$/, "");
+  const expected = new URL(`${liveSearchRoot}/multimodal`);
+  const alternate = new URL(expected);
+  alternate.port = "8443";
+  if (
+    !config.model?.trim() ||
+    (endpoint !== expected.href && endpoint !== alternate.href)
+  )
+    throw new Error(i18n.global.t("llmImageForm.previewModelConfigInvalid"));
+  // A workflow trial must use the selected model even if service settings changed.
+  if (expectedModel && config.model !== expectedModel)
+    throw new Error(i18n.global.t("opsWorkflows.platform.modelChanged"));
+  // Do not send the prepared image or prompt after the batch account changed.
+  if (canRun && !canRun())
+    throw new Error(i18n.global.t("opsWorkflows.platform.writebackFailed"));
+
+  const start = performance.now();
+  const response = await remoteRequest<{
+    model?: unknown;
+    choices?: { finish_reason?: string; message?: { content?: unknown } }[];
+  }>(
+    "POST",
+    "/multimodal/v1/chat/completions",
+    {
+      model: config.model,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            { type: "image_url", image_url: { url: image } },
+          ],
+        },
+      ],
+      max_tokens: 4096,
+    },
+    { ...transport, timeout: 660000 },
+  );
+  const choice = response?.choices?.[0];
+  const output = choice?.message?.content;
+  if (choice?.finish_reason === "length") throw new Error(t("incomplete"));
+  if (
+    typeof response?.model !== "string" ||
+    !response.model.trim() ||
+    (expectedModel && response.model !== expectedModel) ||
+    typeof output !== "string" ||
+    !output.trim()
+  )
+    throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
+  return {
+    output,
+    model: response.model,
+    elapsedMs: Math.round(performance.now() - start),
+  };
 }

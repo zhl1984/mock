@@ -1,0 +1,159 @@
+{
+  "dataset": {
+    "id": 20261127120000,
+    "datasetCode": "20261127120000",
+    "sourceDatasetId": 920018,
+    "name": "安防监控-重排验证副本",
+    "dataType": "IMAGE",
+    "status": "SUCCESS",
+    "itemCount": 20,
+    "projectReferenceCount": 0,
+    "description": "来自数据集 20261123134539",
+    "isDeleted": false,
+    "createdAt": "2026-11-27T04:00:00.000Z",
+    "updatedAt": "2026-11-27T04:00:00.000Z",
+    "createdBy": "本地设计管理员"
+  },
+  "samples": [
+    {
+      "id": 1,
+      "name": "样本 01",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-5e7eb57aacf6cd2279eb03b24dda843581885de92f860e9eae4ab45cd5fecb75",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 2,
+      "name": "样本 02",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-a000294ec23f52f6dd9fdd6f3b4e86f344c1ab74d2acce9bbfaba92b4f49d26d",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 3,
+      "name": "样本 03",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-fe6565f69086ff331bad6d54174bbb76f9dc05b9a901c1eab8b04a7fd2a7e60c",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 4,
+      "name": "样本 04",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-753b5fd0c8591985c3fff333a12b3af00dfc907008107d41c23e175f47136f56",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 5,
+      "name": "样本 05",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-28229761308ac277e8325cc3d42cf2a2ce01ae7a172bdf23f2e8ccdbd7b2d7ba",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 6,
+      "name": "样本 06",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-4dcf70ead60035fbd3f2ddc0b3703744fd11d661172aa117c96244f97f554a73",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 7,
+      "name": "样本 07",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-1c62461034420118c5c388966ca2139a6538438212c2c1d706015fbaf4b1c385",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 8,
+      "name": "样本 08",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-379dd7f031bfb7d3536d04caafb25c386bb0425ba6ad6a2731187a33df544917",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 9,
+      "name": "样本 09",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-4340406951a1c234035a92080356f89b1ece5c5efaa44459b029a42cd6cb51a8",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 10,
+      "name": "样本 10",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-ad5c2c24069c4b9f8b5c78661cd445d0275df74b7686bf8b53723130ddcdec3b",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 11,
+      "name": "样本 11",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-5d86f2b4085a57932606728e938f0aae457a75dfc00e1727634c210cf9d0df03",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 12,
+      "name": "样本 12",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-6b9ca299d05405c9217a9c80a7eaafa06ea68238c816791a3f374673e3a526ba",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 13,
+      "name": "样本 13",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-29ea9c89a69ee6d973e3ee878c66d5079bf6703120ad391e302ea022ccc2c7e4",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 14,
+      "name": "样本 14",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-511fb9fa8f7700583585ee5e5bc00c7a07a5c18fe8b13c6ca266552ce7d3d34e",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 15,
+      "name": "样本 15",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-899f0a194e1fb7e83f0e218ebfb52138d724cdca2b594cf8f82be6b2a6c654b9",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 16,
+      "name": "样本 16",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-670e8e12910396cb4c422d17101e4f5f9725deb206d2411d7bfaff61f12667d0",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 17,
+      "name": "样本 17",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-00240eae6cb629ac6b461f503e9448d6492f14db14d631d3987a8bf70bdb50e5",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 18,
+      "name": "样本 18",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-69098cd8d9c72f06b7dba156a7edb30540de138b2ee9d3ada3159e90d76d70cb",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 19,
+      "name": "样本 19",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-ce419b85f19b4b7d752cbe75c6175dcf7cd7a7f64c4d039149601558f451f3d9",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "id": 20,
+      "name": "样本 20",
+      "imagePath": "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/files/sha-f3bab9c1f977bacaf903d744b1f1e0402df814da8466e45fb4fa6f622175d94f",
+      "width": 2560,
+      "height": 1440
+    }
+  ]
+}

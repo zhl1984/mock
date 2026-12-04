@@ -9,13 +9,7 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
-import { ApartmentOutlined } from "@ant-design/icons-vue";
-import PromptStructurePreview from "./PromptStructurePreview.vue";
-import type { PromptStructurePreview as PromptPreviewResult } from "@/api/llm-image-project/prompt-preview";
-import {
-  getLlmImageSystemConfig,
-  getLlmPromptStructurePreview,
-} from "@/api/llm-image-project";
+import { getLlmImageSystemConfig } from "@/api/llm-image-project";
 import type { LlmImageConfig } from "@/api/llm-image-project/types";
 import {
   listProjectPromptTemplates,
@@ -66,9 +60,6 @@ const templateOptions = computed(() =>
 const selectedTemplate = computed(() =>
   templates.value.find(({ id }) => id === templateId.value),
 );
-const promptText = computed(() =>
-  disabled.value ? form.prompt : (selectedTemplate.value?.prompt ?? ""),
-);
 const templatesLoading = ref(false);
 const templatesFailed = ref(false);
 let templateRequest: Promise<void> | undefined;
@@ -100,80 +91,6 @@ function handleTemplateDropdown(open: boolean): void {
   if (open) void refreshTemplates();
 }
 
-const previewResult = shallowRef<PromptPreviewResult>();
-const previewBusy = ref(false);
-const previewOpen = ref(false);
-const previewFailed = ref(false);
-const previewErrorMessage = ref("");
-const previewStale = ref(false);
-let previewRequestId = 0;
-// ID 参与签名，切换到正文相同的另一个模板也需要重新预览。
-const previewSignature = computed(() =>
-  JSON.stringify([
-    templateId.value,
-    promptText.value,
-    form.systemConfigVersion,
-    form.mapping,
-  ]),
-);
-watch(previewSignature, () => {
-  // 模板切回原值也不能恢复上次预览；迟到响应由编号拦截。
-  previewRequestId++;
-  previewBusy.value = false;
-  previewFailed.value = false;
-  previewStale.value = previewOpen.value;
-  previewResult.value = undefined;
-  error.value = "";
-});
-const canPreview = computed(
-  () =>
-    Boolean(promptText.value.trim()) &&
-    !previewBusy.value &&
-    !templatesLoading.value &&
-    !templatesFailed.value,
-);
-
-/** 将当前模板原文交给真实模型，接受结果前再次核对模板及解析协议。 */
-async function handleGeneratePreview(): Promise<void> {
-  if (!canPreview.value || disabled.value) return;
-  const id = templateId.value;
-  await refreshTemplates();
-  // 读取期间用户切换模板或模板已删除，需要明确为当前模板重新发起。
-  if (id !== templateId.value || !canPreview.value) return;
-  previewOpen.value = true;
-  previewStale.value = false;
-  previewFailed.value = false;
-  previewErrorMessage.value = "";
-  previewResult.value = undefined;
-  const requestId = ++previewRequestId;
-  const signature = previewSignature.value;
-  previewBusy.value = true;
-  error.value = "";
-  try {
-    const result = await getLlmPromptStructurePreview(promptText.value);
-    if (requestId !== previewRequestId) return;
-    await refreshTemplates();
-    // 切换提示词、协议或发起新请求后，旧响应不得回填当前预览。
-    if (requestId !== previewRequestId || signature !== previewSignature.value)
-      return;
-    if (templatesFailed.value)
-      throw new Error(t("llmImageForm.promptTemplatesUnavailable"));
-    if (result.systemConfigVersion !== form.systemConfigVersion)
-      throw new Error(t("llmImageForm.previewConfigChanged"));
-    previewResult.value = result;
-  } catch (failure) {
-    if (requestId === previewRequestId) {
-      previewFailed.value = true;
-      previewErrorMessage.value =
-        failure instanceof Error
-          ? failure.message
-          : t("llmImageForm.previewFailed");
-    }
-  } finally {
-    if (requestId === previewRequestId) previewBusy.value = false;
-  }
-}
-
 /** 只在新建时读取管理员指定的服务和协议；旧项目始终保留其创建快照。 */
 async function readSystemConfig(): Promise<void> {
   systemReady.value = false;
@@ -197,7 +114,7 @@ function handleLoadSystemConfig(): void {
   systemRequest = readSystemConfig();
 }
 
-/** 系统配置可用后再校验用户输入；关闭试标不检查已隐藏的数量草稿。 */
+/** 校验当前分区，创建项目时试标数量必须为正整数。 */
 async function validate(): Promise<void> {
   error.value = "";
   if (disabled.value) return;
@@ -207,29 +124,23 @@ async function validate(): Promise<void> {
       error.value = t("llmImageForm.promptTemplatesUnavailable");
     else if (!selectedTemplate.value)
       error.value = t("llmImageForm.promptTemplateRequired");
-    else if (!previewResult.value)
-      error.value = t("llmImageForm.previewRequired");
   } else if (props.section === "model") {
     await systemRequest;
     if (!systemReady.value || systemError.value)
       error.value = t("llmImageForm.systemUnavailable");
-    else if (
-      form.trialEnabled &&
-      (!Number.isSafeInteger(form.trialCount) || form.trialCount < 1)
-    )
-      error.value = t("llmImageForm.trialRequired");
+  } else if (!Number.isSafeInteger(form.trialCount) || form.trialCount < 1) {
+    error.value = t("llmImageForm.trialRequired");
   }
   if (error.value) throw new Error(error.value);
 }
 
-/** 提交一个与成功预览对应的独立快照，供项目和任务持久化。 */
+/** 提交当前所选模板的独立快照，供项目和任务持久化。 */
 function getPromptSnapshot(): Pick<
   LlmImageConfig,
   "prompt" | "promptTemplate"
 > {
   const template = selectedTemplate.value;
-  if (!template || !previewResult.value)
-    throw new Error(t("llmImageForm.previewRequired"));
+  if (!template) throw new Error(t("llmImageForm.promptTemplateRequired"));
   const { id, name, prompt } = template;
   return { prompt, promptTemplate: { id, name } };
 }
@@ -254,11 +165,7 @@ defineExpose({ validate, getForm, getPromptSnapshot });
 
 <template>
   <div class="llm-image-settings" :class="rootClasses">
-    <div
-      v-if="section === 'prompt'"
-      class="lis-prompt-layout gap-16"
-      :class="{ 'lis-prompt-layout--preview': previewOpen }"
-    >
+    <div v-if="section === 'prompt'" class="lis-prompt-layout">
       <a-form-item class="lis-prompt" :required="!disabled">
         <template #label>
           <span class="flex items-center gap-8">
@@ -269,25 +176,12 @@ defineExpose({ validate, getForm, getPromptSnapshot });
                   : "llmImageForm.promptTemplate",
               )
             }}
-            <a-tooltip
-              v-if="mode === 'create'"
-              :title="t('llmImageForm.generatePreview')"
-            >
-              <a-button
-                type="text"
-                size="small"
-                :aria-label="t('llmImageForm.generatePreview')"
-                :loading="previewBusy"
-                :disabled="!canPreview"
-                @click.prevent="handleGeneratePreview"
-                ><ApartmentOutlined
-              /></a-button>
-            </a-tooltip>
           </span>
         </template>
         <a-select
           v-if="!disabled"
           v-model:value="templateId"
+          class="lis-template-select"
           :options="templateOptions"
           :loading="templatesLoading"
           :placeholder="t('llmImageForm.promptTemplateRequired')"
@@ -309,29 +203,24 @@ defineExpose({ validate, getForm, getPromptSnapshot });
           }}</a-button>
         </div>
         <a-textarea
-          v-if="disabled || selectedTemplate"
-          :class="{ 'mt-8': !disabled || form.promptTemplate }"
-          :value="promptText"
+          v-if="disabled"
+          :class="{ 'mt-8': form.promptTemplate }"
+          :value="form.prompt"
           readonly
           :aria-label="t('llmImageForm.prompt')"
           :auto-size="{ minRows: 8, maxRows: 18 }"
         />
       </a-form-item>
-      <PromptStructurePreview
-        v-if="previewOpen"
-        :result="previewResult"
-        :stale="previewStale"
-        :busy="previewBusy"
-        :failed="previewFailed"
-        :error-message="previewErrorMessage"
-      />
     </div>
     <a-form-item v-else-if="section === 'trial'">
       <div class="lis-trial-row flex flex-wrap items-center gap-16">
-        <a-checkbox v-model:checked="form.trialEnabled" :disabled="disabled">{{
-          t("llmImageForm.trial")
-        }}</a-checkbox>
-        <template v-if="form.trialEnabled">
+        <a-checkbox
+          v-if="disabled"
+          v-model:checked="form.trialEnabled"
+          disabled
+          >{{ t("llmImageForm.trial") }}</a-checkbox
+        >
+        <template v-if="!disabled || form.trialEnabled">
           <label
             for="llm-trial-count"
             class="lis-count-label flex items-center gap-4"
@@ -345,7 +234,7 @@ defineExpose({ validate, getForm, getPromptSnapshot });
             :aria-label="t('llmImageForm.trialCount')"
             aria-required="true"
             :min="1"
-            :precision="0"
+            :precision="disabled ? 0 : undefined"
             :disabled="disabled"
           />
         </template>
@@ -371,26 +260,20 @@ defineExpose({ validate, getForm, getPromptSnapshot });
 /* 提示词虽位于独立组件，仍与其后的日期保持普通字段的18px间距。 */
 .llm-image-settings--prompt {
   margin-bottom: 18px;
-  container: prompt-editor / inline-size;
 }
-/* 编辑区保持816px；可用宽度不足时右侧预览换到下一行。 */
+/* 保持与其他表单字段一致的最大宽度，窄屏随容器收缩。 */
 .lis-prompt-layout {
   display: grid;
   grid-template-columns: minmax(0, 816px);
   align-items: stretch;
 }
-.lis-prompt-layout--preview {
-  grid-template-columns: minmax(0, 816px) minmax(320px, 520px);
-}
-@container prompt-editor (width < 1152px) {
-  .lis-prompt-layout--preview {
-    grid-template-columns: minmax(0, 816px);
-  }
-}
 .lis-prompt {
   flex: 0 1 816px;
   min-width: 0;
   max-width: 100%;
+}
+.lis-prompt .lis-template-select {
+  width: min(400px, 100%);
 }
 .lis-trial-row {
   width: 100%;

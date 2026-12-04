@@ -1,0 +1,14 @@
+{
+  "startDate": "2026-11-16",
+  "deadline": "2026-11-16",
+  "projectDesc": "大模型图像标注项目示例",
+  "annotatorUserIds": [
+    1001
+  ],
+  "qualityUserIds": {
+    "first": []
+  },
+  "memberNames": {
+    "1001": "林玥"
+  }
+}

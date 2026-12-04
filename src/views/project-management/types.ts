@@ -71,6 +71,8 @@ export type ProjectCreateFormParams = CreateProjectParams;
 export interface ProjectDetailDisplay extends ProjectDetail {
   /** 创建时完整冻结输入成员、提示词及模型解析契约。 */
   llmImage?: LlmImageConfig;
+  /** 具身标注模式：sop 沿用闭合模板（如 0008）；open-vocabulary 为去模板开放词表多视角模式。 */
+  embodiedMode?: "sop" | "open-vocabulary";
   projectType?: string;
   startDate?: string;
   datasetName?: string;

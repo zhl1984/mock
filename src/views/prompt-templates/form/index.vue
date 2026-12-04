@@ -4,6 +4,8 @@ import { message, type FormInstance } from "ant-design-vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
+import PromptContentEditor from "./PromptContentEditor.vue";
+import PromptVariableDefinitions from "./PromptVariableDefinitions.vue";
 import PromptTrialPanel from "./PromptTrialPanel.vue";
 import {
   getPromptTemplate,
@@ -12,11 +14,15 @@ import {
   type PromptTemplateType,
 } from "@/api/prompt-templates";
 
+/** 仅用于本次新 Mock 的 2D 标准提示词模板编辑页预览，不影响其他模板与新建页。 */
+const STANDARD_MOCK_TEMPLATE_ID = "000012";
+
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const setBreadcrumb = inject(MAIN_LAYOUT_BREADCRUMB);
 const formRef = ref<FormInstance>();
+const editorRef = ref<InstanceType<typeof PromptContentEditor>>();
 const form = reactive({
   name: "",
   prompt: "",
@@ -31,11 +37,25 @@ const typeOptions = computed(() =>
 );
 const loading = ref(false);
 const saving = ref(false);
+const trialBusy = ref(false);
 const error = ref("");
 const id = computed(() =>
   typeof route.params.id === "string" ? route.params.id : undefined,
 );
 const readonly = computed(() => route.name === "prompt-templates-detail");
+// 仅在编辑指定 Mock 模板时切换新版单卡垂直布局，其余模板保持原有交互不变。
+const isStandardMockEdit = computed(
+  () =>
+    route.name === "prompt-templates-edit" &&
+    id.value === STANDARD_MOCK_TEMPLATE_ID,
+);
+const shellClass = computed(() =>
+  readonly.value
+    ? "ptf-view-page"
+    : isStandardMockEdit.value
+      ? "ptf-standard-page"
+      : "ptf-editor-page",
+);
 const title = computed(() =>
   t(
     readonly.value
@@ -74,6 +94,7 @@ let loadVersion = 0;
 async function load(): Promise<void> {
   const version = ++loadVersion;
   const recordId = id.value;
+  trialBusy.value = false;
   error.value = "";
   loading.value = Boolean(recordId);
   Object.assign(form, { name: "", prompt: "", description: "", types: [] });
@@ -102,6 +123,12 @@ async function load(): Promise<void> {
 /** Return to the library without retaining an unsaved draft. */
 function back(): void {
   void router.push({ name: "prompt-templates" });
+}
+
+/** 从变量定义卡片向提示词正文光标位置快捷插入系统变量占位。 */
+function handleInsertVariable(token: string): void {
+  if (readonly.value || trialBusy.value) return;
+  editorRef.value?.insertVariable(token);
 }
 
 /** Validate before saving; storage errors leave the form available for correction. */
@@ -146,10 +173,7 @@ watch(
 </script>
 
 <template>
-  <DmAppFormPageShell
-    class="prompt-template-form-page"
-    :class="readonly ? 'ptf-view-page' : 'ptf-editor-page'"
-  >
+  <DmAppFormPageShell class="prompt-template-form-page" :class="shellClass">
     <a-alert v-if="error" type="error" show-icon :message="error">
       <template #action
         ><a-button @click="load">{{
@@ -158,7 +182,81 @@ watch(
       >
     </a-alert>
     <a-spin v-else :spinning="loading">
-      <div class="ptf-content gap-24">
+      <div v-if="isStandardMockEdit" class="ptf-standard-content">
+        <a-form
+          ref="formRef"
+          class="app-form-page-form ptf-standard-form"
+          layout="vertical"
+          :model="form"
+          :rules="rules"
+          autocomplete="off"
+        >
+          <section class="ptf-standard-section">
+            <h2 class="ptf-standard-heading font-md m-t-0 m-b-16">
+              {{ t("promptTemplates.basicInfo") }}
+            </h2>
+            <a-form-item name="name" :label="t('promptTemplates.name')">
+              <a-input v-model:value="form.name" />
+            </a-form-item>
+            <a-form-item name="types" :label="t('promptTemplates.type')">
+              <a-select
+                v-model:value="form.types"
+                mode="multiple"
+                :options="typeOptions"
+                :placeholder="t('promptTemplates.requiredType')"
+              />
+            </a-form-item>
+            <a-form-item
+              class="ptf-standard-last-item"
+              name="description"
+              :label="t('promptTemplates.description')"
+            >
+              <a-textarea
+                v-model:value="form.description"
+                class="app-description-textarea"
+                :rows="2"
+              />
+            </a-form-item>
+          </section>
+
+          <section class="ptf-standard-section">
+            <a-form-item
+              class="ptf-standard-prompt-field ptf-standard-last-item"
+              name="prompt"
+            >
+              <PromptContentEditor
+                ref="editorRef"
+                v-model="form.prompt"
+                :disabled="trialBusy"
+                required
+              />
+            </a-form-item>
+          </section>
+        </a-form>
+
+        <section class="ptf-standard-section">
+          <PromptVariableDefinitions
+            :prompt="form.prompt"
+            :readonly="trialBusy"
+            @insert="handleInsertVariable"
+          />
+        </section>
+
+        <section
+          v-if="!loading"
+          class="ptf-standard-section ptf-standard-section--last"
+        >
+          <PromptTrialPanel
+            :key="route.fullPath"
+            :prompt="form.prompt"
+            :disabled="saving"
+            stacked
+            @busy-change="trialBusy = $event"
+          />
+        </section>
+      </div>
+
+      <div v-else class="ptf-content gap-24">
         <a-form
           ref="formRef"
           class="app-form-page-form ptf-form"
@@ -193,7 +291,11 @@ watch(
             name="prompt"
             :label="t('promptTemplates.prompt')"
           >
-            <a-textarea v-model:value="form.prompt" :rows="10" />
+            <a-textarea
+              v-model:value="form.prompt"
+              :disabled="readonly || trialBusy"
+              :rows="10"
+            />
           </a-form-item>
           <a-form-item
             class="ptf-description-field"
@@ -213,6 +315,7 @@ watch(
           :prompt="form.prompt"
           :disabled="saving"
           class="ptf-trial"
+          @busy-change="trialBusy = $event"
         />
       </div>
     </a-spin>
@@ -336,5 +439,43 @@ watch(
 
 .ptf-editor-page :deep(.ptf-prompt-field textarea) {
   resize: vertical;
+}
+
+/* 以下样式仅作用于 000012 标准模板编辑预览页的单卡垂直布局。 */
+.ptf-standard-page :deep(.app-form-page-form.ptf-standard-form) {
+  width: 100%;
+}
+
+.ptf-standard-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.ptf-standard-section {
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--dm-border-2);
+}
+
+.ptf-standard-section--last {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.ptf-standard-heading {
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--dm-text);
+}
+
+.ptf-standard-last-item.ant-form-item {
+  margin-bottom: 0;
+}
+
+.ptf-standard-page
+  :deep(.ptf-standard-prompt-field .ant-form-item-control-input-content) {
+  width: 100%;
+  max-width: none;
 }
 </style>

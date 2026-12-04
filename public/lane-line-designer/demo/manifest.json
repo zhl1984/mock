@@ -12,37 +12,37 @@
       "id": "frame-01",
       "name": "frame_01",
       "timestamp": 1710000000000,
-      "pcd": "demo/pcd/frame_01.pcd"
+      "pcd": "/point-cloud-designer/demo/pcd/frame_01.pcd"
     },
     {
       "id": "frame-02",
       "name": "frame_02",
       "timestamp": 1710000000100,
-      "pcd": "demo/pcd/frame_02.pcd"
+      "pcd": "/point-cloud-designer/demo/pcd/frame_02.pcd"
     },
     {
       "id": "frame-03",
       "name": "frame_03",
       "timestamp": 1710000000200,
-      "pcd": "demo/pcd/frame_03.pcd"
+      "pcd": "/point-cloud-designer/demo/pcd/frame_03.pcd"
     },
     {
       "id": "frame-04",
       "name": "frame_04",
       "timestamp": 1710000000300,
-      "pcd": "demo/pcd/frame_04.pcd"
+      "pcd": "/point-cloud-designer/demo/pcd/frame_04.pcd"
     },
     {
       "id": "frame-05",
       "name": "frame_05",
       "timestamp": 1710000000400,
-      "pcd": "demo/pcd/frame_05.pcd"
+      "pcd": "/point-cloud-designer/demo/pcd/frame_05.pcd"
     },
     {
       "id": "frame-06",
       "name": "frame_06",
       "timestamp": 1710000000500,
-      "pcd": "demo/pcd/frame_06.pcd"
+      "pcd": "/point-cloud-designer/demo/pcd/frame_06.pcd"
     }
   ],
   "clips": [
@@ -54,37 +54,37 @@
           "id": "frame-01",
           "name": "frame_01",
           "timestamp": 1710000000000,
-          "pcd": "demo/pcd/frame_01.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_01.pcd"
         },
         {
           "id": "frame-02",
           "name": "frame_02",
           "timestamp": 1710000000100,
-          "pcd": "demo/pcd/frame_02.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_02.pcd"
         },
         {
           "id": "frame-03",
           "name": "frame_03",
           "timestamp": 1710000000200,
-          "pcd": "demo/pcd/frame_03.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_03.pcd"
         },
         {
           "id": "frame-04",
           "name": "frame_04",
           "timestamp": 1710000000300,
-          "pcd": "demo/pcd/frame_04.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_04.pcd"
         },
         {
           "id": "frame-05",
           "name": "frame_05",
           "timestamp": 1710000000400,
-          "pcd": "demo/pcd/frame_05.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_05.pcd"
         },
         {
           "id": "frame-06",
           "name": "frame_06",
           "timestamp": 1710000000500,
-          "pcd": "demo/pcd/frame_06.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_06.pcd"
         }
       ]
     },
@@ -96,19 +96,19 @@
           "id": "clip2-frame-01",
           "name": "frame_01",
           "timestamp": 1710000010000,
-          "pcd": "demo/pcd/frame_01.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_01.pcd"
         },
         {
           "id": "clip2-frame-02",
           "name": "frame_02",
           "timestamp": 1710000010100,
-          "pcd": "demo/pcd/frame_02.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_02.pcd"
         },
         {
           "id": "clip2-frame-03",
           "name": "frame_03",
           "timestamp": 1710000010200,
-          "pcd": "demo/pcd/frame_03.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_03.pcd"
         }
       ]
     },
@@ -120,19 +120,19 @@
           "id": "clip3-frame-04",
           "name": "frame_04",
           "timestamp": 1710000020000,
-          "pcd": "demo/pcd/frame_04.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_04.pcd"
         },
         {
           "id": "clip3-frame-05",
           "name": "frame_05",
           "timestamp": 1710000020100,
-          "pcd": "demo/pcd/frame_05.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_05.pcd"
         },
         {
           "id": "clip3-frame-06",
           "name": "frame_06",
           "timestamp": 1710000020200,
-          "pcd": "demo/pcd/frame_06.pcd"
+          "pcd": "/point-cloud-designer/demo/pcd/frame_06.pcd"
         }
       ]
     }

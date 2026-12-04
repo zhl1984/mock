@@ -6,6 +6,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowRef,
   watch,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -70,13 +71,14 @@ import { loadVlaTask } from "@/api/vla-annotation-workbench";
 import {
   getLlmProject,
   getLlmWorkbenchContext,
+  runLlmPendingTasks,
   decideLlmTask,
   type LlmWorkbenchContext,
 } from "@/api/llm-image-project";
 import { getLlmTaskRows } from "@/api/llm-image-project/task-adapter";
 
 // LLM上下文独立保存，页面仍复用现有标注/质检详情及原任务路由。
-const llmContext = ref<LlmWorkbenchContext | null>(null);
+const llmContext = shallowRef<LlmWorkbenchContext | null>(null);
 /** 仅按稳定样本身份读取当前任务图片，不以样例顺序替换素材。 */
 function getLlmSampleImage(sampleId: string): string {
   return (
@@ -84,11 +86,11 @@ function getLlmSampleImage(sampleId: string): string {
       ?.imageUrl ?? ""
   );
 }
-/** 大模型任务在新标签打开独立工作台，由任务数据确定审核层级。 */
+/** 从任务上下文打开冻结的工作台入口，审核层级不依赖 URL 参数。 */
 function openLlmWorkbench(sampleId?: string): void {
   if (!llmContext.value) return;
   const { href } = router.resolve({
-    name: "llm-image-annotation-workbench",
+    name: llmContext.value.designer,
     query: {
       projectId: llmContext.value.project.projectCode,
       taskId: taskId.value,
@@ -833,6 +835,35 @@ function handleCompleteIterative() {
 
 /** 顶部动作按任务状态切换文案；查看状态不触发提交请求。 */
 async function handleDetailAction() {
+  const context = llmContext.value;
+  if (canStartWorkflow.value && context && !actionLoading.value) {
+    actionLoading.value = true;
+    try {
+      const project = await runLlmPendingTasks(
+        context.project.projectCode,
+        taskId.value,
+      );
+      const task = project.tasks.find(
+        ({ annotationTaskId }) => annotationTaskId === taskId.value,
+      );
+      if (task?.generation === "failed") {
+        const firstError = task.samples.find((sample) => sample.error)?.error;
+        message.error(firstError || t("annotationTask.feedback.actionFailed"));
+      } else if (task?.generation === "ready") {
+        message.success(t("taskManagement.feedback.annotationSubmitted"));
+      }
+      await loadDetail();
+    } catch (cause) {
+      message.error(
+        cause instanceof Error
+          ? cause.message
+          : t("annotationTask.feedback.actionFailed"),
+      );
+    } finally {
+      actionLoading.value = false;
+    }
+    return;
+  }
   // 试标提交由模型完成后的自动流程负责，详情入口仅保留禁用展示。
   if (isTrialAnnotation.value) return;
   if (isProjectTaskDetail.value) {
@@ -987,6 +1018,17 @@ function getValidationResultText(result: string): string {
 const isTrialAnnotation = computed(
   () => Boolean(llmContext.value?.task.isTrial) && !isReviewTaskDetail.value,
 );
+const canStartWorkflow = computed(() => {
+  const context = llmContext.value;
+  return (
+    !!context?.project.config.workflow &&
+    !isReviewTaskDetail.value &&
+    context.task.status === "waiting" &&
+    !context.task.requiresInspection &&
+    (context.task.isTrial || context.project.gateOpen) &&
+    ["waiting", "paused", "failed"].includes(context.task.generation)
+  );
+});
 /** 根据状态展示详情操作按钮。 */
 const canSubmitQuality = computed(
   () =>
@@ -1109,21 +1151,26 @@ watch([taskId, () => route.params.projectId], () => {
               >
               <a-button
                 v-if="
-                  isTrialAnnotation || canSubmitQuality || canCompleteIterative
+                  canStartWorkflow ||
+                  isTrialAnnotation ||
+                  canSubmitQuality ||
+                  canCompleteIterative
                 "
                 class="annotation-task-submit-button"
-                :disabled="isTrialAnnotation"
+                :disabled="isTrialAnnotation && !canStartWorkflow"
                 :type="
-                  canSubmitQuality || canCompleteIterative
+                  canStartWorkflow || canSubmitQuality || canCompleteIterative
                     ? 'primary'
                     : 'default'
                 "
                 :loading="actionLoading"
                 @click="handleDetailAction"
                 ><SendOutlined />{{
-                  canCompleteIterative
-                    ? detailActionText
-                    : t("annotationTask.actions.submit")
+                  canStartWorkflow
+                    ? t("opsWorkflows.platform.projectRun")
+                    : canCompleteIterative
+                      ? detailActionText
+                      : t("annotationTask.actions.submit")
                 }}</a-button
               >
             </template>
