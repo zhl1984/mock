@@ -30,13 +30,14 @@ SCENARIO_STATE_CHANGE 使用现有 `{ segmentId, segmentList: [{ id, start, end,
 - 关联为单向根引用：B 关联 A 后仅 B 显示 A，A 不显示 B。候选只提供更早帧同标签的根对象，不提供已指向其他根的成员；因此 C 只能选择 A，不能选择 B。A 改关联 X 时，所有原先指向 A 的对象统一改指向 X，不形成链式中转或循环。子对象单独改关联或取消只移动自己，不影响原根和其他成员。同帧实体冲突继续禁止；切标签、删除根后按剩余合法成员恢复根。
 - trackId 继续表示实体分组，关联方向存于 `classAttributes.frontObject.relationRootId`：根为 null，成员指向根对象身份。查询后如对象接口 id 变化，优先使用同 track 的明确根恢复方向；仅有历史 trackId 的旧数据以最早帧成员作为根。未编辑的旧数据不因迁移自动生成模型覆盖。
 - 选择关联时只为当前对象深拷贝一次目标根的属性表单值，不复制名称、标签、帧号、时间、关联字段和几何。根重定向时后续对象只变更关联方向和实体分组，不重新复制它们的属性；后续属性编辑互不传播。取消关联不清空已经复制的属性。
+- 选择、取消或重定向关联后，逐条向场景发送轨迹 ID 实际变化的根和成员，使用已有 `PLATFORM_ANNOTATION_SYNC` update 载荷；无变化和冲突不发送。无效名称草稿不得随关联同步到画布；场景几何与对象属性保持原有归属。
 - 用户修改名称或标签时，对对象所有 annotations 发送 `{ annotationId, name, labelName }`；不发送属性、track 或绘图数据。收集再组装这些本地属性。
 - 删除使用原生 Message 二次确认，确认发送 `{ annotationIds }`，对象包含多标注时全部删除。场景全量同步确认移除后清理对象；取消不改数据。删除期间不重复发起，切样本或对象失效时销毁确认框。
 - 传入 `taskMode` 和 `itemMode` 时，审核模式或样本不可编辑时禁用绘图、改名、标签、关联、属性及删除；其他有效模式且样本可编辑时允许编辑。缺少新参数的旧接入方保留原 `mode` 规则。帧定位始终可用，不新增质检区域。
 
 ## 通信与接口
 
-面板只调用 getLabelConfig(taskId, NORMAL)，不查询标注接口、不自行保存。订阅及配置准备完发送 PLATFORM_READY target=scenario。出站 PLATFORM_ANNOTATION_TOOL_CLICK target=scenario `{ labelId, tool }`（tool 为标签绑定的 toolCode）；PLATFORM_ANNOTATION_SYNC target=scenario `{ annotationId, name, labelName }`；ANNOTATION_REMOVE target=scenario `{ annotationIds: string[] }`。接收场景数据与状态不原样回发。切样本重置并隔离过期响应，卸载注销收集、消息与确认框。
+面板订阅及配置准备完发送 PLATFORM_READY target=scenario。出站 PLATFORM_ANNOTATION_TOOL_CLICK target=scenario `{ labelId, tool }`（tool 为标签绑定的 toolCode）；PLATFORM_ANNOTATION_SYNC target=scenario `{ action: "update", annotationId, annotation }`，关联变更时 annotation 仅含 trackId；ANNOTATION_REMOVE target=scenario `{ annotationIds: string[] }`。接收场景数据与状态不原样回发。切样本重置并隔离过期响应，卸载注销收集、消息与确认框。
 
 ## 关联索引与更新时机
 

@@ -168,6 +168,54 @@ const state = {
   segmentList: [{ id: "segment", start: 0, end: 1 }],
 };
 
+it("关联和取消关联即时同步变化的轨迹，不发送名称草稿", async () => {
+  const panel = await mountPanel();
+  panel.send("SCENARIO_STATE_CHANGE", {
+    segmentId: "segment",
+    segmentList: [{ id: "segment", start: 0, end: 3 }],
+  });
+  await nextTick();
+  const cards = panel.host.querySelectorAll<HTMLElement>(
+    ".annotation-object-card",
+  );
+  const name = cards[1]!.querySelector<HTMLInputElement>("input")!;
+  name.value = "";
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  const selects = cards[1]!.querySelectorAll<HTMLElement>(
+    ".ant-select-selector",
+  );
+  selects[1]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  await nextTick();
+  const option = [
+    ...document.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+  ].find((item) => item.textContent?.includes("goods 1"));
+  expect(option).toBeTruthy();
+  option!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  await nextTick();
+  expect(panel.sync).toHaveBeenCalledTimes(2);
+  const updates = panel.sync.mock.calls.map(([value]) => value);
+  expect(updates.map((value) => value.annotationId)).toEqual(["1", "2"]);
+  expect(updates[0].annotation.trackId).toEqual(expect.any(String));
+  expect(updates[1].annotation).toEqual(updates[0].annotation);
+  expect(Object.keys(updates[1].annotation)).toEqual(["trackId"]);
+  panel.sync.mockClear();
+  const clear = cards[1]!.querySelector<HTMLElement>(".ant-select-clear")!;
+  clear.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  clear.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  await nextTick();
+  expect(panel.sync).toHaveBeenCalledTimes(1);
+  expect(panel.sync).toHaveBeenCalledWith(
+    expect.objectContaining({
+      annotationId: "2",
+      annotation: { trackId: expect.any(String) },
+    }),
+  );
+  expect(panel.sync.mock.calls[0]![0].annotation.trackId).not.toBe(
+    updates[0].annotation.trackId,
+  );
+});
+
 it("工具激活随新增和取消消息清除，其他同步不影响激活", async () => {
   const panel = await mountPanel();
   const button = panel.host.querySelector<HTMLButtonElement>("[aria-pressed]")!;
