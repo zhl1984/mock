@@ -30,6 +30,18 @@ afterEach(() => {
 });
 
 describe("开发环境在建路由与菜单", () => {
+  it("数据集在建入口在开发环境可访问且不改变生产环境权限", () => {
+    vi.stubEnv("DEV", true);
+    const routes = getRoutes([]);
+    const datasetRoute = routes.find((route) => route.name === "dataset");
+    expect(datasetRoute?.path).toBe("/dataset");
+    const groups = getGroupedMenus([], routes, (key) => key);
+    expect(
+      groups.at(-1)?.children.some((item) => item.path === "/dataset"),
+    ).toBe(true);
+    vi.stubEnv("DEV", false);
+    expect(getRoutes([]).some((route) => route.name === "dataset")).toBe(false);
+  });
   it("专家云业务布局在注册前初始化，且不污染普通用户及非业务路由", () => {
     // 防止布局仅写入导航快照，导致路由表与实际展示不一致。
     vi.stubEnv("DEV", false);
