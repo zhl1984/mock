@@ -570,7 +570,7 @@ deploy-review-management-ui:
 
 # UI_Mock 预览环境（fe-management 的 UI_Mock 分支推送即发）：35 本机部署到独立的 ui-env-mock
 # （deploy-review-ui.sh ui-mock 更新镜像→重建→8391 健康检查），与上方 UI 平行环境物理隔离。
-# 入口: http://zjyui2.sc.dev.whdei.com:8190/（34 nginx 按 Host 转发到 35:8391）。
+# 入口: http://ui2.sc.dev.whdei.com:8190/（34 nginx 按 Host 转发到 35:8391）。
 # 注意：分支上有开放的 MR 时，workflow 规则不会为 push 建流水线，此时不会自动发布。
 deploy-review-management-ui-mock:
   stage: deploy
@@ -591,7 +591,7 @@ deploy-review-management-ui-mock:
     - when: never
   environment:
     name: review/$CI_COMMIT_REF_SLUG
-    url: http://zjyui2.sc.dev.whdei.com:8190/
+    url: http://ui2.sc.dev.whdei.com:8190/
 
 
 # =============================================================================
