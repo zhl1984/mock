@@ -66,7 +66,6 @@ export async function previewLocalPrompt(
   if (!prompt.trim()) throw new Error("请输入提示词");
   if (!Number.isSafeInteger(version) || version < 1)
     throw new Error("模拟配置版本无效");
-  if (Array.from(prompt).length > 4000) throw new Error("提示词过长");
   const keys = [
     ...new Set(
       [...prompt.matchAll(/["`“]([\w\u4e00-\u9fa5-]{1,40})["`”]\s*[:：]/g)].map(
@@ -93,7 +92,6 @@ export async function runLocalPromptTrial(
   image: string,
 ): Promise<{ output: string; model: string; elapsedMs: number }> {
   if (!prompt.trim()) throw new Error("请输入提示词");
-  if (Array.from(prompt).length > 4000) throw new Error("提示词过长");
   if (!image.startsWith("data:image/jpeg;base64,") || image.length > 4_000_000)
     throw new Error("图片格式无效");
   return {

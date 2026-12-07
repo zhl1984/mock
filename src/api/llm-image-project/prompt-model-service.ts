@@ -87,6 +87,31 @@ export async function generatePromptStructureWithMultimodal(
   if (!prompt.trim()) throw new Error(t("previewFailed"));
   if (!Number.isSafeInteger(version) || version < 1)
     throw new Error(t("previewModelConfigInvalid"));
+  const answer = await runPromptTextReview(STRUCTURE_INSTRUCTION, prompt);
+  const text = answer.trim(),
+    fence = /^```json\s*\n([\s\S]*?)\n```$/i.exec(text);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fence ? fence[1]! : text);
+  } catch {
+    throw new Error(t("previewInvalidResponse"));
+  }
+  const value = record(parsed);
+  if (!value) throw new Error(t("previewInvalidResponse"));
+  const result = { ...value, source: "model", systemConfigVersion: version };
+  if (!isPromptStructurePreview(result))
+    throw new Error(t("previewInvalidResponse"));
+  if (!result.sections.some((section) => section.fields.length))
+    throw new Error(t("previewIncompleteStructure"));
+  return structuredClone(result);
+}
+
+/** 通过已配置的多模态模型发送纯文本审核，系统规则和用户输入分别传递。 */
+export async function runPromptTextReview(
+  system: string,
+  prompt: string,
+): Promise<string> {
+  const t = (key: string) => i18n.global.t(`llmImageForm.${key}`);
   // 专用4318启动器注入同源代理地址，避免远端CORS不允许该预览来源。
   const transport = import.meta.env.VITE_LLM_PREVIEW_API_BASE
     ? { baseURL: import.meta.env.VITE_LLM_PREVIEW_API_BASE }
@@ -106,7 +131,7 @@ export async function generatePromptStructureWithMultimodal(
     {
       model: config.model,
       messages: [
-        { role: "system", content: STRUCTURE_INSTRUCTION },
+        { role: "system", content: system },
         { role: "user", content: prompt },
       ],
       max_tokens: 4096,
@@ -116,23 +141,5 @@ export async function generatePromptStructureWithMultimodal(
   );
   const answer = completionContent(response, config.model);
   if (!answer) throw new Error(t("previewInvalidResponse"));
-  // 仅允许整体JSON或包住整体内容的json围栏，不从解释文字中抽取片段。
-  const text = answer.trim(),
-    fence = /^```json\s*\n([\s\S]*?)\n```$/i.exec(text);
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(fence ? fence[1]! : text);
-  } catch {
-    throw new Error(t("previewInvalidResponse"));
-  }
-  const value = record(parsed);
-  if (!value) throw new Error(t("previewInvalidResponse"));
-  // source和配置版本由本次成功调用后附加，不能采用模型自报身份。
-  const result = { ...value, source: "model", systemConfigVersion: version };
-  if (!isPromptStructurePreview(result))
-    throw new Error(t("previewInvalidResponse"));
-  // 只有规则没有字段不算结构提取成功；不由前端猜测或补足模型遗漏。
-  if (!result.sections.some((section) => section.fields.length))
-    throw new Error(t("previewIncompleteStructure"));
-  return structuredClone(result);
+  return answer;
 }

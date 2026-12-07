@@ -9,6 +9,7 @@ import {
 import type { DatasetAnnotationResult } from "./dataset-annotations";
 import type { DatasetAnnotationRun, PromptTemplate } from "./prompt-templates";
 import type { JsonValue } from "./llm-image-project/types";
+import { resolvePromptSystemVariables } from "@/views/prompt-templates/form/prompt-variables";
 
 /** Preserve the model's format; only parse complete JSON or a complete JSON fence. */
 function readOutput(output: string): JsonValue {
@@ -78,11 +79,11 @@ export async function annotateValidationDataset(
             : undefined;
           const image =
             prepared?.image ?? (await preparePromptTrialImage(file));
-          const prompt = prepared
-            ? template.prompt
-                .replace(/\{image_width\}/g, String(prepared.width))
-                .replace(/\{image_height\}/g, String(prepared.height))
-            : template.prompt;
+          const prompt = resolvePromptSystemVariables(template.prompt, {
+            imageName: sample.name ?? String(sample.id),
+            width: prepared?.width ?? sample.width!,
+            height: prepared?.height ?? sample.height!,
+          });
           const { output } = await runPromptTemplateTrial(
             prompt,
             image,

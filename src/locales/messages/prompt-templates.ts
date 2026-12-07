@@ -3,6 +3,9 @@ export default {
   create: "新建模板",
   createButton: "新建",
   editTitle: "编辑模板",
+  optimize: "一键优化",
+  optimized: "提示词已优化",
+  optimizationUnchanged: "当前提示词已符合本地优化规则",
   viewTitle: "查看模版",
   id: "模板 ID",
   name: "模板名称",
@@ -22,11 +25,11 @@ export default {
   description: "描述",
   editor: {
     placeholderHint: "含变量占位（使用 {'{var}'}）",
-    summary: "{chars} 字符 · {vars} 个变量",
+    summary: "{chars} 字符",
     lines: "{count} 行",
     insertVariable: "插入系统变量：",
     placeholder:
-      "请输入提示词正文，支持使用 {'{image}'}、{'{image_width}'}、{'{image_height}'}、{'{schema}'} 等系统变量",
+      "为保证模型标注数据符合规范，编写或粘贴提示词后，必须点击「一键优化」，使标注数据边界符合预期。完成优化后才能保存模板。",
   },
   variables: {
     title: "变量定义",

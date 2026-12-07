@@ -5,8 +5,8 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import PromptContentEditor from "./PromptContentEditor.vue";
-import PromptVariableDefinitions from "./PromptVariableDefinitions.vue";
 import PromptTrialPanel from "./PromptTrialPanel.vue";
+import { reviewPromptTemplate } from "@/api/prompt-template-review";
 import {
   getPromptTemplate,
   promptTemplateTypes,
@@ -14,15 +14,11 @@ import {
   type PromptTemplateType,
 } from "@/api/prompt-templates";
 
-/** 仅用于本次新 Mock 的 2D 标准提示词模板编辑页预览，不影响其他模板与新建页。 */
-const STANDARD_MOCK_TEMPLATE_ID = "000012";
-
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const setBreadcrumb = inject(MAIN_LAYOUT_BREADCRUMB);
 const formRef = ref<FormInstance>();
-const editorRef = ref<InstanceType<typeof PromptContentEditor>>();
 const form = reactive({
   name: "",
   prompt: "",
@@ -35,29 +31,32 @@ const typeOptions = computed(() =>
     label: t(`promptTemplates.types.${value}`),
   })),
 );
-const detectionTrial = computed(
-  () => form.types.length === 1 && form.types[0] === "objectDetection",
-);
 const loading = ref(false);
 const saving = ref(false);
 const trialBusy = ref(false);
+const optimizedPrompt = ref<string>();
+const optimizing = ref(false);
 const error = ref("");
 const id = computed(() =>
   typeof route.params.id === "string" ? route.params.id : undefined,
 );
 const readonly = computed(() => route.name === "prompt-templates-detail");
-// 仅在编辑指定 Mock 模板时切换新版单卡垂直布局，其余模板保持原有交互不变。
-const isStandardMockEdit = computed(
+const requiresOptimization = computed(
   () =>
-    route.name === "prompt-templates-edit" &&
-    id.value === STANDARD_MOCK_TEMPLATE_ID,
+    !readonly.value &&
+    (!form.prompt.trim() || optimizedPrompt.value !== form.prompt),
+);
+
+// 每次编辑正文都使当前优化结果失效，包括改回此前的内容。
+watch(
+  [() => form.prompt, () => form.types.join(",")],
+  () => {
+    optimizedPrompt.value = undefined;
+  },
+  { flush: "sync" },
 );
 const shellClass = computed(() =>
-  readonly.value
-    ? "ptf-view-page"
-    : isStandardMockEdit.value
-      ? "ptf-standard-page"
-      : "ptf-editor-page",
+  readonly.value ? "ptf-view-page" : "ptf-standard-page",
 );
 const title = computed(() =>
   t(
@@ -96,6 +95,8 @@ let loadVersion = 0;
 /** Reset shared form state when navigating between modes or records. */
 async function load(): Promise<void> {
   const version = ++loadVersion;
+  optimizedPrompt.value = undefined;
+  optimizing.value = false;
   const recordId = id.value;
   trialBusy.value = false;
   error.value = "";
@@ -128,10 +129,44 @@ function back(): void {
   void router.push({ name: "prompt-templates" });
 }
 
-/** 从变量定义卡片向提示词正文光标位置快捷插入系统变量占位。 */
-function handleInsertVariable(token: string): void {
-  if (readonly.value || trialBusy.value) return;
-  editorRef.value?.insertVariable(token);
+/** 优化当前正文，先回填结果，再标记本次保存可用。 */
+async function handleOptimize(): Promise<void> {
+  if (
+    !form.prompt.trim() ||
+    !form.types.length ||
+    loading.value ||
+    saving.value ||
+    trialBusy.value ||
+    optimizing.value
+  )
+    return;
+  const current = loadVersion;
+  const candidate = form.prompt;
+  const types = [...form.types];
+  optimizing.value = true;
+  optimizedPrompt.value = undefined;
+  try {
+    const result = await reviewPromptTemplate(candidate);
+    // 路由或待审输入变化后，旧响应不能解锁当前表单。
+    if (
+      current !== loadVersion ||
+      candidate !== form.prompt ||
+      types.join(",") !== form.types.join(",")
+    )
+      return;
+    form.prompt = result;
+    optimizedPrompt.value = result;
+    message.success(t("promptTemplates.optimized"));
+  } catch (cause) {
+    if (current === loadVersion)
+      message.error(
+        cause instanceof Error
+          ? cause.message
+          : t("llmImageForm.previewFailed"),
+      );
+  } finally {
+    if (current === loadVersion) optimizing.value = false;
+  }
 }
 
 /** Validate before saving; storage errors leave the form available for correction. */
@@ -141,6 +176,7 @@ async function submit(): Promise<void> {
     readonly.value ||
     loading.value ||
     saving.value ||
+    requiresOptimization.value ||
     error.value
   )
     return;
@@ -148,8 +184,14 @@ async function submit(): Promise<void> {
   const current = loadVersion;
   try {
     await formRef.value.validate();
-    if (current !== loadVersion) return;
-    await savePromptTemplate({ ...form }, id.value);
+    const prompt = optimizedPrompt.value;
+    if (
+      current !== loadVersion ||
+      requiresOptimization.value ||
+      prompt === undefined
+    )
+      return;
+    await savePromptTemplate({ ...form, prompt }, id.value);
     if (current === loadVersion) {
       message.success(t("promptTemplates.saved"));
       back();
@@ -185,7 +227,7 @@ watch(
       >
     </a-alert>
     <a-spin v-else :spinning="loading">
-      <div v-if="isStandardMockEdit" class="ptf-standard-content">
+      <div v-if="!readonly" class="ptf-standard-content">
         <a-form
           ref="formRef"
           class="app-form-page-form ptf-standard-form"
@@ -205,6 +247,7 @@ watch(
               <a-select
                 v-model:value="form.types"
                 mode="multiple"
+                :disabled="optimizing"
                 :options="typeOptions"
                 :placeholder="t('promptTemplates.requiredType')"
               />
@@ -228,22 +271,27 @@ watch(
               name="prompt"
             >
               <PromptContentEditor
-                ref="editorRef"
                 v-model="form.prompt"
-                :disabled="trialBusy"
+                :disabled="trialBusy || saving || optimizing"
                 required
               />
             </a-form-item>
+            <a-button
+              class="m-t-8"
+              :loading="optimizing"
+              :disabled="
+                !form.prompt.trim() ||
+                !form.types.length ||
+                loading ||
+                saving ||
+                trialBusy
+              "
+              @click="handleOptimize"
+            >
+              {{ t("promptTemplates.optimize") }}
+            </a-button>
           </section>
         </a-form>
-
-        <section class="ptf-standard-section">
-          <PromptVariableDefinitions
-            :prompt="form.prompt"
-            :readonly="trialBusy"
-            @insert="handleInsertVariable"
-          />
-        </section>
 
         <section
           v-if="!loading"
@@ -252,22 +300,20 @@ watch(
           <PromptTrialPanel
             :key="route.fullPath"
             :prompt="form.prompt"
-            :detection="detectionTrial"
-            :disabled="saving"
+            :disabled="saving || optimizing"
             stacked
             @busy-change="trialBusy = $event"
           />
         </section>
       </div>
 
-      <div v-else class="ptf-content gap-24">
+      <div v-else>
         <a-form
           ref="formRef"
           class="app-form-page-form ptf-form"
           layout="vertical"
           :model="form"
-          :disabled="readonly"
-          :rules="readonly ? undefined : rules"
+          disabled
           autocomplete="off"
         >
           <h2 class="ptf-section-title font-lg font-bold m-t-0 m-b-16">
@@ -285,9 +331,6 @@ watch(
               v-model:value="form.types"
               mode="multiple"
               :options="typeOptions"
-              :placeholder="
-                readonly ? undefined : t('promptTemplates.requiredType')
-              "
             />
           </a-form-item>
           <a-form-item
@@ -295,11 +338,7 @@ watch(
             name="prompt"
             :label="t('promptTemplates.prompt')"
           >
-            <a-textarea
-              v-model:value="form.prompt"
-              :disabled="readonly || trialBusy"
-              :rows="10"
-            />
+            <a-textarea v-model:value="form.prompt" :rows="10" />
           </a-form-item>
           <a-form-item
             class="ptf-description-field"
@@ -313,22 +352,13 @@ watch(
             />
           </a-form-item>
         </a-form>
-        <PromptTrialPanel
-          v-if="!readonly && !loading"
-          :key="route.fullPath"
-          :prompt="form.prompt"
-          :detection="detectionTrial"
-          :disabled="saving"
-          class="ptf-trial"
-          @busy-change="trialBusy = $event"
-        />
       </div>
     </a-spin>
     <template #actions>
       <a-button
         v-if="!readonly"
         type="primary"
-        :disabled="loading || !!error"
+        :disabled="loading || !!error || requiresOptimization"
         :loading="saving"
         @click="submit"
         >{{ t("common.confirm") }}</a-button
@@ -346,60 +376,22 @@ watch(
   width: min(816px, 100%);
 }
 
-.ptf-editor-page {
-  /* 二级布局默认右侧留 20px，此页与其余三侧统一为 24px。 */
-  margin-right: 4px;
-  background: transparent;
-}
-
-.prompt-template-form-page :deep(.afp-body) {
+.ptf-view-page :deep(.afp-body) {
   container-type: size;
   --ptf-first-row-height: 27px;
   --ptf-footer-gap: 24px;
   --ptf-card-padding: 20px;
 }
 
-.ptf-editor-page :deep(.afp-card) {
-  background: transparent;
-}
-
-.ptf-editor-page :deep(.afp-card > .ant-card-body) {
-  padding: 0 0 var(--ptf-footer-gap);
-}
-
-.ptf-editor-page :deep(.afp-actions) {
-  border-radius: 8px;
-}
-
-.ptf-editor-page .ptf-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.ptf-editor-page .ptf-form,
-.ptf-editor-page .ptf-trial {
-  min-width: 0;
-  padding: var(--ptf-card-padding);
-  border-radius: 8px;
-  background: var(--dm-bg-container);
-}
-
 .ptf-section-title {
   line-height: 24px;
 }
 
-/* 首个表单标签与右侧样本按钮行共用高度，输入框和预览框从同一水平线开始。 */
 .prompt-template-form-page :deep(.ptf-name-field .ant-form-item-label) {
   height: var(--ptf-first-row-height);
 }
 
-/* 两列共用一条底边；窄屏上下排列，避免压缩样本区域。 */
 @container (min-width: 800px) {
-  .ptf-editor-page .ptf-content {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    min-height: calc(100cqh - var(--ptf-footer-gap));
-  }
-
   /* 查看页的表单位于公共卡片内，扣除卡片内边距后与编辑页可用高度一致。 */
   .ptf-view-page .ptf-form {
     min-height: calc(
@@ -408,14 +400,10 @@ watch(
   }
 }
 
-/* 两种布局都让正文占用表单剩余高度。 */
+/* 查看页正文占用表单剩余高度。 */
 .prompt-template-form-page .ptf-form {
   display: flex;
   flex-direction: column;
-}
-
-.ptf-editor-page .ptf-form {
-  width: 100%;
 }
 
 .prompt-template-form-page :deep(.ptf-description-field.ant-form-item) {
@@ -442,11 +430,6 @@ watch(
   max-width: none;
 }
 
-.ptf-editor-page :deep(.ptf-prompt-field textarea) {
-  resize: vertical;
-}
-
-/* 以下样式仅作用于 000012 标准模板编辑预览页的单卡垂直布局。 */
 .ptf-standard-page :deep(.app-form-page-form.ptf-standard-form) {
   width: 100%;
 }
@@ -457,15 +440,11 @@ watch(
 }
 
 .ptf-standard-section {
-  padding-bottom: 24px;
   margin-bottom: 24px;
-  border-bottom: 1px solid var(--dm-border-2);
 }
 
 .ptf-standard-section--last {
-  padding-bottom: 0;
   margin-bottom: 0;
-  border-bottom: 0;
 }
 
 .ptf-standard-heading {
@@ -481,6 +460,6 @@ watch(
 .ptf-standard-page
   :deep(.ptf-standard-prompt-field .ant-form-item-control-input-content) {
   width: 100%;
-  max-width: none;
+  max-width: 816px;
 }
 </style>

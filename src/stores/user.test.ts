@@ -211,6 +211,7 @@ describe("user store local design menus", () => {
         "label-management",
         "member-management",
         "model-config",
+        "model-test",
         "ops-workflows",
         "permission-management",
         "point-cloud-designer",
@@ -433,6 +434,7 @@ describe("user store local design menus", () => {
     expect(system[0].children.map((menu) => menu.permissionKey)).toEqual([
       "merchant-management",
       "model-config",
+      "model-test",
       "ops-workflows",
     ]);
     expect(
