@@ -20,6 +20,7 @@ import type {
 export const liveSearchEnabled = !import.meta.env.VITEST;
 export const liveSearchRoot =
   "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform";
+const seetaCloudProxy = "/__seetacloud";
 /** 兼容尚未保存独立生成配置的历史设置，不改变向量服务地址。 */
 export const defaultGenerationSettings: GenerationSettings = {
   enabled: true,
@@ -39,20 +40,20 @@ export const defaultMultimodalSettings: MultimodalSettings = {
   endpoint: `${liveSearchRoot}/multimodal`,
   model: "",
 };
-/** 开发环境走同源 Vite 代理，避免非 3000 端口访问演示服务触发 CORS 拦截。 */
+/** 开发环境经 Vite 代理调用演示服务。 */
 export function resolveSeetaCloudBaseUrl(baseURL?: string): string {
   const target = baseURL ?? liveSearchRoot;
   if (import.meta.env.DEV && !__WF1002_LOCAL__ && target === liveSearchRoot) {
-    return "/__seetacloud";
+    return seetaCloudProxy;
   }
   return target;
 }
 
-/** 将直连 SeetaCloud 的 fetch 地址在开发模式下改写为同源代理路径。 */
+/** 开发环境将演示 API 下的 fetch 地址改写为同源代理路径。 */
 export function toSeetaCloudFetchUrl(url: string | URL): string {
   const raw = typeof url === "string" ? url : url.toString();
-  if (import.meta.env.DEV && raw.startsWith(liveSearchRoot)) {
-    return `/__seetacloud${raw.slice(liveSearchRoot.length)}`;
+  if (import.meta.env.DEV && raw.startsWith(`${liveSearchRoot}/`)) {
+    return `${seetaCloudProxy}${raw.slice(liveSearchRoot.length)}`;
   }
   return raw;
 }
@@ -85,14 +86,23 @@ export async function remoteRequest<T>(
   data?: unknown,
   transport?: RemoteRequestTransport,
 ): Promise<T> {
+  // 部署站仅代理两个页面共用的只读初始化请求。
+  const useDeployedStateProxy =
+    import.meta.env.PROD &&
+    !__WF1002_LOCAL__ &&
+    method === "GET" &&
+    path === "/state" &&
+    (!transport?.baseURL || transport.baseURL === liveSearchRoot);
   try {
     const response = await client.request<Result<T>>({
       method,
       url: path,
       data,
-      ...(transport?.baseURL
-        ? { baseURL: resolveSeetaCloudBaseUrl(transport.baseURL) }
-        : {}),
+      ...(useDeployedStateProxy
+        ? { baseURL: seetaCloudProxy }
+        : transport?.baseURL
+          ? { baseURL: resolveSeetaCloudBaseUrl(transport.baseURL) }
+          : {}),
       ...(transport?.timeout !== undefined
         ? { timeout: transport.timeout }
         : {}),
