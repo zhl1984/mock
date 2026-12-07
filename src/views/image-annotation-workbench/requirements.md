@@ -1165,4 +1165,4 @@
 
 ## UI 分支本地数据规则（2026-11-27）
 
-本节替代旧的真实接口、文件持久化及浏览器业务草稿规则。业务入口仍由 src/api 提供，数据与模拟操作统一归 src/mock；开发和部署都仅在当前页面会话内保存，刷新恢复样例，不访问真实后端或 mock 文件 HTTP 接口。登录与权限使用本地模拟。详见 docs/requirements/local-mock-persistence.md。
+业务入口由 src/api 提供，数据与模拟操作归 src/mock。本机开发显式保存标注结果、批注和提交状态到项目文件，刷新时恢复最近一次保存；未提交草稿保留在当前页面会话。登录与权限使用本地模拟。详见 docs/requirements/local-mock-persistence.md。

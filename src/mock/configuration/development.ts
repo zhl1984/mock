@@ -10,6 +10,7 @@ import type {
 } from "@/api/development-config";
 import { i18n } from "@/locales";
 import utils from "@/utils";
+import { createLocalSnapshot } from "@/mock/shared/local-snapshot";
 import { matches, pageOf, requireRecord } from "./collection";
 
 const tools: AnnotationTool[] = [
@@ -98,7 +99,38 @@ const annotationTypes: AnnotationTypeRecord[] = typeNames.map((name, index) => {
     status: index >= 20 && index % 2 === 0 ? "DISABLED" : "ENABLED",
   };
 });
-let nextTypeId = annotationTypes.length + 1;
+interface AnnotationTypeSnapshot {
+  rows: AnnotationTypeRecord[];
+  nextId: number;
+}
+
+/** 校验类型快照与编号，保留用户保存的空列表。 */
+function isTypeSnapshot(value: unknown): value is AnnotationTypeSnapshot {
+  const state = value as Partial<AnnotationTypeSnapshot> | null;
+  return (
+    Array.isArray(state?.rows) &&
+    typeof state.nextId === "number" &&
+    Number.isSafeInteger(state.nextId) &&
+    state.rows.every(
+      (row) =>
+        row &&
+        Number.isSafeInteger(row.annotationTypeId) &&
+        typeof row.annotationTypeName === "string" &&
+        typeof row.isUsed === "boolean",
+    ) &&
+    state.nextId >
+      Math.max(
+        annotationTypes.length,
+        ...state.rows.map((row) => row.annotationTypeId),
+      )
+  );
+}
+
+const typeDirectory = createLocalSnapshot(
+  "annotation-types-v1",
+  { rows: annotationTypes, nextId: annotationTypes.length + 1 },
+  isTypeSnapshot,
+);
 
 /** 设计器与属性绑定共享同一套工具编码。 */
 function toDesignerTool(tool: AnnotationTool) {
@@ -140,8 +172,8 @@ export function getDesigner(id: string | number) {
 }
 
 /** 标注类型支持状态与多字段搜索，筛选发生在分页之前。 */
-export function listAnnotationTypes(params: AnnotationTypePageParams) {
-  const rows = annotationTypes.filter(
+export async function listAnnotationTypes(params: AnnotationTypePageParams) {
+  const rows = (await typeDirectory.read()).rows.filter(
     (row) =>
       (!params.status || params.status === row.status) &&
       matches(
@@ -156,24 +188,26 @@ export function listAnnotationTypes(params: AnnotationTypePageParams) {
 }
 
 /** 读取场景下拉框使用的标注类型。 */
-export function getAnnotationType(id: string | number) {
-  return utils.cloneDeep(
-    requireRecord(
-      annotationTypes,
-      (row) => row.annotationTypeId === Number(id),
-      validationMessage(),
-    ),
+export async function getAnnotationType(id: string | number) {
+  return requireRecord(
+    (await typeDirectory.read()).rows,
+    (row) => row.annotationTypeId === Number(id),
+    validationMessage(),
   );
 }
 
 /** 写入前验证名称及设计器支持格式。 */
-function normalizeType(input: CreateAnnotationTypeInput, currentId?: number) {
+function normalizeType(
+  rows: AnnotationTypeRecord[],
+  input: CreateAnnotationTypeInput,
+  currentId?: number,
+) {
   const name = input.annotationTypeName.trim();
   const designer = getDesigner(input.designerId);
   if (
     !name ||
     !designer.inputFormats.split(",").includes(input.dataFormat) ||
-    annotationTypes.some(
+    rows.some(
       (row) =>
         row.annotationTypeName === name && row.annotationTypeId !== currentId,
     )
@@ -187,19 +221,21 @@ function normalizeType(input: CreateAnnotationTypeInput, currentId?: number) {
   };
 }
 
-/** 创建标注类型并分配会话内唯一编号。 */
+/** 创建标注类型并保存编号高水位。 */
 export function createAnnotationType(
   input: CreateAnnotationTypeInput,
   params: CreateAnnotationTypeParams,
 ) {
-  const fields = normalizeType(input);
-  annotationTypes.unshift({
-    ...fields,
-    annotationTypeId: nextTypeId++,
-    isUsed: false,
-    status: params.status ?? "ENABLED",
+  return typeDirectory.update((state) => {
+    const fields = normalizeType(state.rows, input);
+    state.rows.unshift({
+      ...fields,
+      annotationTypeId: state.nextId++,
+      isUsed: false,
+      status: params.status ?? "ENABLED",
+    });
+    return true;
   });
-  return true;
 }
 
 /** 更新未被使用的类型并保留编号和状态。 */
@@ -207,27 +243,30 @@ export function updateAnnotationType(
   id: string | number,
   input: UpdateAnnotationTypeInput,
 ) {
-  const row = requireRecord(
-    annotationTypes,
-    (item) => item.annotationTypeId === Number(id),
-    validationMessage(),
-  );
-  if (row.isUsed) throw new Error(validationMessage());
-  Object.assign(row, normalizeType(input, row.annotationTypeId));
-  return true;
+  return typeDirectory.update(({ rows }) => {
+    const row = requireRecord(
+      rows,
+      (item) => item.annotationTypeId === Number(id),
+      validationMessage(),
+    );
+    if (row.isUsed) throw new Error(validationMessage());
+    Object.assign(row, normalizeType(rows, input, row.annotationTypeId));
+    return true;
+  });
 }
 
 /** 删除未被使用的类型。 */
 export function deleteAnnotationType(id: string | number) {
-  const row = getAnnotationType(id);
-  if (row.isUsed) throw new Error(validationMessage());
-  annotationTypes.splice(
-    annotationTypes.findIndex(
-      (item) => item.annotationTypeId === row.annotationTypeId,
-    ),
-    1,
-  );
-  return true;
+  return typeDirectory.update(({ rows }) => {
+    const row = requireRecord(
+      rows,
+      (item) => item.annotationTypeId === Number(id),
+      validationMessage(),
+    );
+    if (row.isUsed) throw new Error(validationMessage());
+    rows.splice(rows.indexOf(row), 1);
+    return true;
+  });
 }
 
 /** 读取标签属性可绑定的工具。 */

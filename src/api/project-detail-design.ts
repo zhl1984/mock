@@ -1,6 +1,8 @@
 import dayjs from "dayjs";
 import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 import { i18n } from "@/locales";
+import { saveProjectDesignDescription } from "@/api/project-design";
+import { usesProjectFile } from "@/mock/shared/project-file";
 import type { ProjectDetailChanges } from "@/views/project-management/types";
 
 const STORAGE_PREFIX = "hkydesign-project-detail:";
@@ -68,7 +70,7 @@ export async function getProjectDetailDesignChanges(
   return value ? copyChanges(value) : null;
 }
 
-/** 仅模拟详情局部更新，按项目保存到项目 JSON 文件；不发送真实网络请求。 */
+/** 本地描述写入项目快照，日期和成员按原有会话逻辑保存。 */
 export async function saveProjectDetailDesignChanges(
   projectCode: string,
   changes: ProjectDetailChanges,
@@ -86,7 +88,9 @@ export async function saveProjectDetailDesignChanges(
     throw new Error(
       i18n.global.t("projectManagement.createPage.membersRequired"),
     );
-  // Storage exceptions must reach the page so unsaved edits remain available for retry.
+  if (usesProjectFile("project-design-v1")) {
+    await saveProjectDesignDescription(projectCode, changes.projectDesc);
+  }
   await writeMockStorage(
     `${STORAGE_PREFIX}${projectCode}`,
     copyChanges(changes),

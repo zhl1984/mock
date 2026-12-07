@@ -7,6 +7,7 @@ import type {
 import { i18n } from "@/locales";
 import { cloneDeep } from "@/utils/lodash";
 import displayMerchant from "@/mock/fixtures/merchant-switch-design-v1.json";
+import { createLocalSnapshot } from "@/mock/shared/local-snapshot";
 
 const industries = [
   "智驾",
@@ -18,7 +19,6 @@ const industries = [
   "物流",
   "教育",
 ];
-let nextMerchantId = 100;
 const merchants: Merchant[] = [
   {
     id: displayMerchant.id,
@@ -43,6 +43,40 @@ const merchants: Merchant[] = [
   ),
 ];
 
+interface MerchantSnapshot {
+  rows: Merchant[];
+  nextId: number;
+}
+
+/** 校验保存的商户与编号，避免损坏文件被后续操作覆盖。 */
+function isMerchantSnapshot(value: unknown): value is MerchantSnapshot {
+  const state = value as Partial<MerchantSnapshot> | null;
+  return (
+    Array.isArray(state?.rows) &&
+    typeof state.nextId === "number" &&
+    Number.isSafeInteger(state.nextId) &&
+    state.rows.every(
+      (row) =>
+        row &&
+        Number.isSafeInteger(row.id) &&
+        [
+          "merchantName",
+          "loginName",
+          "expireDate",
+          "contact",
+          "contactWay",
+        ].every((key) => typeof row[key as keyof Merchant] === "string"),
+    ) &&
+    state.nextId > Math.max(99, ...state.rows.map(({ id }) => id))
+  );
+}
+
+const directory = createLocalSnapshot(
+  "organization-merchants-v1",
+  { rows: merchants, nextId: 100 },
+  isMerchantSnapshot,
+);
+
 const sortableFields = {
   id: (row: Merchant) => row.id,
   merchantName: (row: Merchant) => row.merchantName,
@@ -53,9 +87,11 @@ const sortableFields = {
 };
 
 /** 按关键词过滤模拟商户，排序后返回独立分页副本。 */
-export function listMerchants(query: MerchantListQuery): MerchantListResult {
+export async function listMerchants(
+  query: MerchantListQuery,
+): Promise<MerchantListResult> {
   const keyword = query.keyword?.trim().toLowerCase() ?? "";
-  const rows = merchants.filter((row) =>
+  const rows = (await directory.read()).rows.filter((row) =>
     [row.merchantName, row.loginName, row.contact, row.contactWay].some(
       (value) => value.toLowerCase().includes(keyword),
     ),
@@ -83,24 +119,28 @@ export function listMerchants(query: MerchantListQuery): MerchantListResult {
 }
 
 /** 确认商户存在后定位其会话记录。 */
-function findMerchant(id: number): Merchant {
-  const row = merchants.find((item) => item.id === id);
+function findMerchant(rows: Merchant[], id: number): Merchant {
+  const row = rows.find((item) => item.id === id);
   if (!row)
     throw new Error(i18n.global.t("merchantManagement.feedback.detailFailed"));
   return row;
 }
 
 /** 查询表单所需商户详情，输入草稿与共享状态隔离。 */
-export function readMerchant(id: number): Merchant {
-  return cloneDeep(findMerchant(id));
+export async function readMerchant(id: number): Promise<Merchant> {
+  return findMerchant((await directory.read()).rows, id);
 }
 
 /** 创建或更新前验证登录名唯一，编辑时排除自身。 */
-function validateMerchant(params: MerchantForm, id?: number): void {
+function validateMerchant(
+  rows: Merchant[],
+  params: MerchantForm,
+  id?: number,
+): void {
   if (
     !params.merchantName.trim() ||
     !params.loginName.trim() ||
-    merchants.some(
+    rows.some(
       (row) =>
         row.id !== id &&
         row.loginName.toLowerCase() === params.loginName.trim().toLowerCase(),
@@ -111,27 +151,33 @@ function validateMerchant(params: MerchantForm, id?: number): void {
 }
 
 /** 向选项、列表和详情共同使用的集合新增商户。 */
-export function addMerchant(params: MerchantForm): void {
-  validateMerchant(params);
-  merchants.unshift({
-    ...params,
-    id: nextMerchantId++,
-    loginPassword: params.loginPassword ?? null,
+export function addMerchant(params: MerchantForm): Promise<void> {
+  return directory.update((state) => {
+    validateMerchant(state.rows, params);
+    state.rows.unshift({
+      ...params,
+      id: state.nextId++,
+      loginPassword: null,
+    });
   });
 }
 
-/** 更新商户时保留表单未提交的密码字段。 */
-export function changeMerchant(id: number, params: MerchantForm): void {
-  const row = findMerchant(id);
-  validateMerchant(params, id);
-  Object.assign(row, {
-    ...params,
-    loginPassword: params.loginPassword ?? row.loginPassword,
+/** 更新商户资料；项目文件不保存表单中的密码。 */
+export function changeMerchant(
+  id: number,
+  params: MerchantForm,
+): Promise<void> {
+  return directory.update(({ rows }) => {
+    const row = findMerchant(rows, id);
+    validateMerchant(rows, params, id);
+    Object.assign(row, { ...params, loginPassword: null });
   });
 }
 
 /** 移除指定商户，使商户选择器和列表同步。 */
-export function removeMerchant(id: number): void {
-  const row = findMerchant(id);
-  merchants.splice(merchants.indexOf(row), 1);
+export function removeMerchant(id: number): Promise<void> {
+  return directory.update(({ rows }) => {
+    const row = findMerchant(rows, id);
+    rows.splice(rows.indexOf(row), 1);
+  });
 }

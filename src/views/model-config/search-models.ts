@@ -127,39 +127,3 @@ export function mergeSearchModel(
       return { ...settings, reranker: { ...settings.reranker, ...service } };
   }
 }
-
-/** 列表操作仅修改目标模型的启停值，保留原接入参数。 */
-export function setSearchModelEnabled(
-  settings: SearchSettings,
-  id: SearchModelId,
-  enabled: boolean,
-): SearchSettings {
-  switch (id) {
-    case "search-vector":
-      return { ...settings, vectorEnabled: enabled };
-    case "search-generation":
-      return {
-        ...settings,
-        generation: {
-          ...(settings.generation ?? defaultGenerationSettings),
-          enabled,
-        },
-      };
-    case "search-multimodal":
-      return {
-        ...settings,
-        multimodal: {
-          ...(settings.multimodal ?? defaultMultimodalSettings),
-          enabled,
-        },
-      };
-    case "search-reranker":
-      return {
-        ...settings,
-        reranker: {
-          ...(settings.reranker ?? defaultRerankerSettings),
-          enabled,
-        },
-      };
-  }
-}

@@ -22,6 +22,9 @@ export function inspectSource(source, filename) {
   const staticAssets = normalizedFile.endsWith(
     "src/mock/shared/static-assets.ts",
   );
+  const localProjectFile = normalizedFile.endsWith(
+    "src/mock/shared/project-file.ts",
+  );
   // 保留外部 SeetaCloud 演示推理服务与向量检索数据集所需的请求模块。
   const seetaCloudAllowed = [
     "src/api/semantic-search/remote.ts",
@@ -45,6 +48,7 @@ export function inspectSource(source, filename) {
       if (
         (/^(?:(?:window|globalThis)\.)?fetch$/.test(expression) &&
           !staticAssets &&
+          !localProjectFile &&
           !seetaCloudAllowed) ||
         /(?:^|\.)(?:XMLHttpRequest|WebSocket|EventSource|sendBeacon)$/.test(
           expression,

@@ -129,7 +129,7 @@ export async function updateLabelTreeNodeApi(
 }
 /** 删除标签节点及子节点。 */
 export async function deleteLabelTreeNodeApi(id: number): Promise<void> {
-  mock.deleteNode(id);
+  await mock.deleteNode(id);
 }
 /** 查询标签详情及属性。 */
 export async function getLabelDetailApi(id: number): Promise<LabelDetail> {
@@ -139,7 +139,7 @@ export async function getLabelDetailApi(id: number): Promise<LabelDetail> {
 export async function getLabelPropertyListApi(
   id: number,
 ): Promise<LabelAttribute[]> {
-  return mock.getLabel(id).attributes;
+  return (await mock.getLabel(id)).attributes;
 }
 /** 创建标签属性并返回完整详情。 */
 export async function createLabelPropertyApi(
@@ -161,7 +161,7 @@ export async function deleteLabelPropertyApi(
   id: number,
   attributeId: number,
 ): Promise<void> {
-  mock.deleteAttribute(id, attributeId);
+  await mock.deleteAttribute(id, attributeId);
 }
 /** 保存指定标签属性的全部工具绑定。 */
 export async function saveLabelPropertyToolBindingsApi(

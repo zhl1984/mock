@@ -25,7 +25,11 @@ import {
   mergeSearchModel,
   type SearchModelDraft,
 } from "../search-models";
-import { loadSearchState, saveSettings } from "@/api/semantic-search";
+import {
+  getLocalModelSearchSettings,
+  saveLocalModelSearchSettings,
+} from "@/api/model-search-settings";
+import { loadModelCardOverrides } from "@/api/model-card-overrides";
 import { useSearchSettingsAccess } from "@/views/search-settings/useSearchSettingsAccess";
 
 const route = useRoute();
@@ -41,7 +45,7 @@ const searchModel = ref<SearchModelDraft>();
 const searchModelId = computed(() =>
   isSearchModelId(route.params.id) ? route.params.id : undefined,
 );
-const { admin, role, permissions } = useSearchSettingsAccess();
+const { admin } = useSearchSettingsAccess();
 
 /** 详情和编辑共用页面；切换记录或模式时重新加载，忽略过期响应。 */
 watch(
@@ -70,8 +74,14 @@ watch(
       if (searchModelId.value) {
         if (!admin.value) throw new Error(t("semanticSearch.forbidden"));
         const id = searchModelId.value;
-        const { settings } = await loadSearchState();
-        if (active) searchModel.value = getSearchModel(settings, id);
+        const settings = await getLocalModelSearchSettings();
+        const model = getSearchModel(settings, id);
+        const overrides = await loadModelCardOverrides();
+        if (active)
+          searchModel.value = {
+            ...model,
+            enabled: overrides[id] ?? model.enabled,
+          };
         return;
       }
       const id = Number(route.params.id);
@@ -106,17 +116,14 @@ function handleBack(): void {
   void router.push({ name: "model-config" });
 }
 
-/** 保存前读取最新设置，防止较早打开的表单覆盖其他服务。 */
-async function handleSaveSearchModel(draft: SearchModelDraft) {
+/** 将当前模型的表单内容合并到本地目录。 */
+async function handleSaveSearchModel(draft: SearchModelDraft): Promise<void> {
   const id = searchModelId.value;
   if (!id || !admin.value || isReadonly.value || submitting.value) return;
   submitting.value = true;
   try {
-    const { settings } = await loadSearchState();
-    await saveSettings(
-      role.value,
-      mergeSearchModel(settings, id, draft),
-      permissions.value,
+    await saveLocalModelSearchSettings(
+      mergeSearchModel(await getLocalModelSearchSettings(), id, draft),
     );
     handleBack();
     message.success(t("modelConfig.feedback.updated"));

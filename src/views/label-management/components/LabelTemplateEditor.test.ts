@@ -1,5 +1,6 @@
 /* eslint-disable vue/one-component-per-file */
 import {
+  failMockFileWrites,
   useMockFileStorage,
   readTestMockRecord,
   writeTestMockRecord,
@@ -50,7 +51,7 @@ async function exportDraft(container: HTMLElement): Promise<{
     .querySelector<HTMLButtonElement>('[aria-label="导出模板 JSON"]')!
     .click();
   expect(click).toHaveBeenCalledOnce();
-  const link = click.mock.instances[0];
+  const link = click.mock.instances[0] as HTMLAnchorElement;
   expect(link.href).toBe("blob:template-export");
   const blob = createObjectURL.mock.calls[0][0];
   expect(blob.type).toBe("application/json");
@@ -204,7 +205,7 @@ describe("label template editor", () => {
   });
 
   it("损坏的本地草稿显示加载错误并禁止保存覆盖", async () => {
-    localStorage.setItem("label-template-editor:0001", "{");
+    await writeTestMockRecord("label-template-editor:0001", "{");
     const container = await mountEditor();
     expect(container.textContent).toContain("本地模拟数据加载失败");
     expect(button(container, "重新加载")).toBeDefined();
@@ -571,9 +572,9 @@ describe("label template editor", () => {
   });
 
   it("模型授权校验失败时保持关闭并提示联系管理员", async () => {
-    sessionStorage.setItem(
+    await writeTestMockRecord(
       "label-template-editor:model-matching-authorized",
-      "false",
+      false,
     );
     const container = await mountEditor();
     container
@@ -736,8 +737,12 @@ describe("label template editor", () => {
   });
 
   it("测试模板的动作、对象及全局配置可切换，各动作属性保持独立", async () => {
-    await writeTestMockRecord("label-template-editor:example", temporalExample);
-    const container = await mountEditor("example");
+    const templateId = "0002";
+    await writeTestMockRecord(
+      `label-template-editor:${templateId}`,
+      temporalExample,
+    );
+    const container = await mountEditor(templateId);
     expect(container.querySelectorAll("[data-label-row]")).toHaveLength(6);
     container
       .querySelector<HTMLButtonElement>('[data-label-row="action-grasp"]')!
@@ -795,7 +800,7 @@ describe("label template editor", () => {
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await vi.waitFor(async () => {
       const saved = (await readTestMockRecord(
-        "label-template-editor:example",
+        `label-template-editor:${templateId}`,
       )) as LabelTemplateEditorData;
       expect(
         saved?.labels.find((item) => item.id === "action-grasp")?.attributes[0]
@@ -809,8 +814,12 @@ describe("label template editor", () => {
   });
 
   it("具身模板按作用域新增、复制和删除，保存导出后重新进入仍保持分组", async () => {
-    await writeTestMockRecord("label-template-editor:example", temporalExample);
-    let container = await mountEditor("example");
+    const templateId = "0002";
+    await writeTestMockRecord(
+      `label-template-editor:${templateId}`,
+      temporalExample,
+    );
+    let container = await mountEditor(templateId);
     container
       .querySelector<HTMLButtonElement>('[data-label-group-tab="object"]')!
       .click();
@@ -879,11 +888,11 @@ describe("label template editor", () => {
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await vi.waitFor(async () =>
       expect(
-        await readTestMockRecord("label-template-editor:example"),
-      ).toMatchObject({ editorKind: "embodied" }),
+        await readTestMockRecord(`label-template-editor:${templateId}`),
+      ).toMatchObject({ labels: data.labels }),
     );
     dispose();
-    container = await mountEditor("example");
+    container = await mountEditor(templateId);
     expect(container.querySelectorAll("[data-label-row]")).toHaveLength(8);
     for (const row of [
       ...container.querySelectorAll<HTMLElement>("[data-label-row]"),
@@ -1076,7 +1085,15 @@ describe("label template editor", () => {
       await nextTick();
       expect(rows()).toHaveLength(0);
       button(container.querySelector("[data-editor-footer]")!, "确认").click();
-      await nextTick();
+      await vi.waitFor(async () => {
+        const saved = await readTestMockRecord<LabelTemplateEditorData>(
+          "label-template-editor:0001",
+        );
+        const labels = kind === "label" ? saved?.labels : saved?.globalLabels;
+        expect(labels?.find((item) => item.id === labelId)?.attributes).toEqual(
+          [],
+        );
+      });
       dispose();
       container = await mountEditor();
       if (kind === "global") {
@@ -1625,7 +1642,7 @@ describe("label template editor", () => {
     await vi.waitFor(() => expect(close).toHaveBeenCalled());
   });
 
-  it("名称与编辑内容只提交一次快照，列表同步读取保存名称", async () => {
+  it("名称与编辑内容一起保存，列表读取最新名称", async () => {
     const close = vi.fn();
     const container = await mountEditorWithEvents({ onClose: close });
     const nameInput = container.querySelector<HTMLInputElement>(
@@ -1634,13 +1651,15 @@ describe("label template editor", () => {
     nameInput.value = "一致保存的名称";
     nameInput.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
-    const request = vi.spyOn(globalThis, "fetch");
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
     expect(
-      request.mock.calls.filter(([, init]) => init?.method === "PUT"),
-    ).toHaveLength(1);
+      await readTestMockRecord("label-template-editor:0001"),
+    ).toMatchObject({
+      name: "一致保存的名称",
+      labels: expect.any(Array),
+    });
     const { getLabelTemplateMock } = await import("../mock-data");
     expect((await getLabelTemplateMock("0001"))?.name).toBe("一致保存的名称");
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
@@ -1655,9 +1674,7 @@ describe("label template editor", () => {
     nameInput.value = "存储失败后重试";
     nameInput.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
-    const write = vi
-      .spyOn(globalThis, "fetch")
-      .mockRejectedValue(new Error("disk unavailable"));
+    const restoreWrites = failMockFileWrites();
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     expect(close).not.toHaveBeenCalled();
@@ -1665,7 +1682,7 @@ describe("label template editor", () => {
     await vi.waitFor(() =>
       expect(container.querySelector(".ant-btn-loading")).toBeNull(),
     );
-    write.mockRestore();
+    restoreWrites();
     button(container.querySelector("[data-editor-footer]")!, "确认").click();
     await nextTick();
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());

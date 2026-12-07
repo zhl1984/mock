@@ -1,3 +1,4 @@
+import { createLocalSnapshot } from "@/mock/shared/local-snapshot";
 import type {
   LabelAttribute,
   LabelAttributeInput,
@@ -71,74 +72,129 @@ names.forEach((nodeName, index) => {
     },
   ]);
 });
-let nextNodeId = 105;
-let nextAttributeId = 241;
+const initialCatalog = {
+  nodes: Object.fromEntries(nodes),
+  attributes: Object.fromEntries(attributes),
+  nextNodeId: 105,
+  nextAttributeId: 241,
+};
+type LabelCatalog = typeof initialCatalog;
+const catalog = createLocalSnapshot(
+  "label-catalog-v1",
+  initialCatalog,
+  (value): value is LabelCatalog => {
+    const state = value as Partial<LabelCatalog> | null;
+    return (
+      !!state?.nodes &&
+      typeof state.nodes === "object" &&
+      Object.values(state.nodes).every(
+        (node) =>
+          typeof node?.nodeName === "string" &&
+          Number.isSafeInteger(node.parentId),
+      ) &&
+      !!state.attributes &&
+      typeof state.attributes === "object" &&
+      Object.values(state.attributes).every(Array.isArray) &&
+      Number.isSafeInteger(state.nextNodeId) &&
+      Number.isSafeInteger(state.nextAttributeId)
+    );
+  },
+);
 
 /** 查找节点，缺失时交由现有页面错误态提示。 */
-function requireNode(id: number) {
-  const node = nodes.get(id);
+function requireNode(state: LabelCatalog, id: number) {
+  const node = state.nodes[id];
   if (!node)
     throw new Error(i18n.global.t("labelManagement.api.nodeDataEmpty"));
   return node;
 }
 
 /** 递归生成只读快照，分组和叶子使用统一节点 ID。 */
-function withChildren(node: Omit<LabelTreeNode, "children">): LabelTreeNode {
-  return { ...node, children: listNodes(node.id) };
+function withChildren(
+  state: LabelCatalog,
+  node: Omit<LabelTreeNode, "children">,
+): LabelTreeNode {
+  return { ...node, children: treeNodes(state, node.id) };
 }
 
 /** 获取指定父级下的完整树。 */
-export function listNodes(parentId = 0): LabelTreeNode[] {
-  return [...nodes.values()]
+function treeNodes(state: LabelCatalog, parentId: number): LabelTreeNode[] {
+  return Object.values(state.nodes)
     .filter((node) => node.parentId === parentId)
-    .map(withChildren);
+    .map((node) => withChildren(state, node));
+}
+
+/** 从当前目录快照读取树，不重新加载内置样例。 */
+export async function listNodes() {
+  return treeNodes(await catalog.read(), 0);
 }
 
 /** 保存节点前验证父级和类型，禁止把分组移动到自身后代。 */
-export function saveNode(
-  input: LabelTreeNodeInput,
-  id?: number,
-): LabelTreeNode {
-  const current = id === undefined ? undefined : requireNode(id);
-  const name = input.nodeName.trim();
-  let parentId = input.parentId;
-  while (parentId) {
-    const parent = requireNode(parentId);
-    if (parentId === id || parent.nodeType !== "GROUP")
+export function saveNode(input: LabelTreeNodeInput, id?: number) {
+  return catalog.update((state) => {
+    const current = id === undefined ? undefined : requireNode(state, id);
+    const name = input.nodeName.trim();
+    let parentId = input.parentId;
+    while (parentId) {
+      const parent = requireNode(state, parentId);
+      if (parentId === id || parent.nodeType !== "GROUP")
+        throw new Error(i18n.global.t("labelManagement.api.requestFailed"));
+      parentId = parent.parentId;
+    }
+    if (!name || (current && current.nodeType !== input.nodeType))
       throw new Error(i18n.global.t("labelManagement.api.requestFailed"));
-    parentId = parent.parentId;
-  }
-  if (!name || (current && current.nodeType !== input.nodeType))
-    throw new Error(i18n.global.t("labelManagement.api.requestFailed"));
-  const node = {
-    ...input,
-    id: id ?? nextNodeId++,
-    nodeName: name,
-    sortOrder: current?.sortOrder ?? nextNodeId,
-  };
-  nodes.set(node.id, node);
-  return withChildren(node);
+    const node = {
+      ...input,
+      id: id ?? state.nextNodeId++,
+      nodeName: name,
+      sortOrder: current?.sortOrder ?? state.nextNodeId,
+    };
+    state.nodes[node.id] = node;
+    return withChildren(state, node);
+  });
 }
 
 /** 删除分组与其子节点，已分配的标识不会被复用。 */
-export function deleteNode(id: number): void {
-  requireNode(id);
-  for (const child of listNodes(id)) deleteNode(child.id);
-  nodes.delete(id);
-  attributes.delete(id);
+function removeNode(state: LabelCatalog, id: number): void {
+  requireNode(state, id);
+  for (const child of treeNodes(state, id)) removeNode(state, child.id);
+  delete state.nodes[id];
+  delete state.attributes[id];
+}
+
+/** 删除整棵子树后一次提交。 */
+export function deleteNode(id: number) {
+  return catalog.update((state) => removeNode(state, id));
 }
 
 /** 获取标签字段及属性绑定快照。 */
-export function getLabel(id: number) {
-  const node = requireNode(id);
+function labelDetail(state: LabelCatalog, id: number) {
+  const node = requireNode(state, id);
   if (node.nodeType !== "LABEL")
     throw new Error(i18n.global.t("labelManagement.api.detailDataEmpty"));
   return {
     id,
     labelName: node.nodeName,
     labelDescription: node.nodeDescription,
-    attributes: utils.cloneDeep(attributes.get(id) ?? []),
+    attributes: utils.cloneDeep(state.attributes[id] ?? []),
   };
+}
+
+/** 为规则样例提供稳定名称，用户改动从当前目录读取。 */
+export function getInitialLabel(id: number) {
+  return labelDetail(initialCatalog, id);
+}
+
+/** 如允许缺失，用于兼容其他记录中的旧标签引用。 */
+export function getLabel(id: number): Promise<ReturnType<typeof labelDetail>>;
+export function getLabel(
+  id: number,
+  allowMissing: true,
+): Promise<ReturnType<typeof labelDetail> | undefined>;
+export async function getLabel(id: number, allowMissing = false) {
+  const state = await catalog.read();
+  if (allowMissing && state.nodes[id]?.nodeType !== "LABEL") return undefined;
+  return labelDetail(state, id);
 }
 
 /** 获取需要修改的已有属性，避免更新其他标签的同名字段。 */
@@ -155,36 +211,37 @@ export function saveAttribute(
   input: LabelAttributeInput,
   attributeId?: number,
 ) {
-  const { attributes: rows } = getLabel(labelId);
-  const name = input.attributeName.trim();
-  if (
-    !name ||
-    rows.some((row) => row.id !== attributeId && row.attributeName === name)
-  )
-    throw new Error(i18n.global.t("labelManagement.api.requestFailed"));
-  const fields = { ...utils.cloneDeep(input), attributeName: name };
-  if (attributeId === undefined) {
-    rows.push({
-      ...fields,
-      id: nextAttributeId++,
-      sortOrder: rows.length + 1,
-      toolBindings: [],
-    });
-  } else {
-    Object.assign(requireAttribute(rows, attributeId), fields);
-  }
-  attributes.set(labelId, rows);
-  return getLabel(labelId);
+  return catalog.update((state) => {
+    const { attributes: rows } = labelDetail(state, labelId);
+    const name = input.attributeName.trim();
+    if (
+      !name ||
+      rows.some((row) => row.id !== attributeId && row.attributeName === name)
+    )
+      throw new Error(i18n.global.t("labelManagement.api.requestFailed"));
+    const fields = { ...utils.cloneDeep(input), attributeName: name };
+    if (attributeId === undefined) {
+      rows.push({
+        ...fields,
+        id: state.nextAttributeId++,
+        sortOrder: rows.length + 1,
+        toolBindings: [],
+      });
+    } else {
+      Object.assign(requireAttribute(rows, attributeId), fields);
+    }
+    state.attributes[labelId] = rows;
+    return labelDetail(state, labelId);
+  });
 }
 
 /** 删除标签属性并更新详情使用的共享集合。 */
-export function deleteAttribute(labelId: number, attributeId: number): void {
-  const { attributes: rows } = getLabel(labelId);
-  requireAttribute(rows, attributeId);
-  attributes.set(
-    labelId,
-    rows.filter((row) => row.id !== attributeId),
-  );
+export function deleteAttribute(labelId: number, attributeId: number) {
+  return catalog.update((state) => {
+    const { attributes: rows } = labelDetail(state, labelId);
+    requireAttribute(rows, attributeId);
+    state.attributes[labelId] = rows.filter((row) => row.id !== attributeId);
+  });
 }
 
 /** 整体覆盖属性绑定，保留属性的配置和排序。 */
@@ -193,8 +250,11 @@ export function saveBindings(
   attributeId: number,
   bindings: LabelPropertyToolBinding[],
 ) {
-  const { attributes: rows } = getLabel(labelId);
-  requireAttribute(rows, attributeId).toolBindings = utils.cloneDeep(bindings);
-  attributes.set(labelId, rows);
-  return getLabel(labelId);
+  return catalog.update((state) => {
+    const { attributes: rows } = labelDetail(state, labelId);
+    requireAttribute(rows, attributeId).toolBindings =
+      utils.cloneDeep(bindings);
+    state.attributes[labelId] = rows;
+    return labelDetail(state, labelId);
+  });
 }

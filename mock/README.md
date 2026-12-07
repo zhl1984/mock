@@ -1,3 +1,3 @@
 # 历史 Mock 目录
 
-业务样例已迁至 src/mock/fixtures，模拟操作按模块归属 src/mock。开发和部署都在当前页面会话内修改，刷新恢复源码样例；不再提供 mock 文件 HTTP 服务。统一规范见 docs/requirements/local-mock-persistence.md。
+源码样例维护在 src/mock/fixtures，模拟操作按业务模块归属 src/mock。本机开发时，业务快照由现有 Vite 进程保存至 `mock/data/`，刷新或重启后优先读取已保存的数据。静态部署以源码样例开始，操作保留在当前会话。统一规范见 docs/requirements/local-mock-persistence.md。

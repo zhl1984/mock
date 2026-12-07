@@ -155,7 +155,7 @@ it("真实测试回显模型，地址变化时忽略迟到的响应", async () =
   expect(modelName.value).toBe("");
 });
 
-it("关闭中的生成模型仍能测试连接", async () => {
+it("关闭中的生成服务仅按地址测试并回填只读模型名称", async () => {
   const { container } = mount("search-generation", false, false);
   mocks.generation.mockResolvedValueOnce({
     ok: true,
@@ -165,9 +165,16 @@ it("关闭中的生成模型仍能测试连接", async () => {
   container
     .querySelector<HTMLButtonElement>('[aria-label="测试连接"]')!
     .click();
+  expect(mocks.generation).toHaveBeenCalledExactlyOnceWith(
+    "https://example.test/model",
+  );
   await vi.waitFor(() =>
     expect(container.querySelector('[role="status"]')?.textContent).toContain(
       "tested-model",
     ),
   );
+  expect(
+    container.querySelector<HTMLInputElement>('input[value="tested-model"]')
+      ?.disabled,
+  ).toBe(true);
 });

@@ -128,11 +128,10 @@ export interface CreateWorkGroupInput {
   groupName: string;
   /** 按设计稿新增分组页不展示分组用途；groupType 默认策略待后端确认。 */
   groupType?: WorkGroupType;
-}
-
-export interface UpdateWorkGroupInput extends CreateWorkGroupInput {
   memberIds?: number[];
 }
+
+export type UpdateWorkGroupInput = CreateWorkGroupInput;
 
 /** 分页查询本地成员，支持关键字、角色、分组和排序条件。 */
 export async function getMemberListApi(
@@ -158,12 +157,12 @@ export async function updateMemberApi(
 
 /** 重置当前会话中的演示成员密码。 */
 export async function resetMemberPasswordApi(id: number): Promise<void> {
-  resetMemberPassword(id);
+  await resetMemberPassword(id);
 }
 
 /** 删除指定成员，同步角色和分组统计。 */
 export async function deleteMemberApi(id: number): Promise<void> {
-  removeMember(id);
+  await removeMember(id);
 }
 
 /** 查询全部角色，为列表和成员表单提供角色 ID。 */
@@ -192,7 +191,7 @@ export async function saveRoleApi(
 
 /** 删除未分配给成员的角色。 */
 export async function deleteRoleApi(id: number): Promise<void> {
-  removeRole(id);
+  await removeRole(id);
 }
 
 /** 按名称关键字和用途查询工作分组列表。 */
@@ -226,5 +225,5 @@ export async function updateWorkGroupApi(
 
 /** 删除空工作分组，存在成员时提示先解除分配。 */
 export async function deleteWorkGroupApi(groupId: number): Promise<void> {
-  removeGroup(groupId);
+  await removeGroup(groupId);
 }

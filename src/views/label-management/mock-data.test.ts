@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   useMockFileStorage,
+  failMockFileWrites,
   readTestMockRecord,
   writeTestMockRecord,
 } from "@/test/mock-file-storage";
@@ -50,10 +51,8 @@ describe("label template mock persistence", () => {
     ).toBe(false);
   });
 
-  it("保留空集合并迁移旧会话数据", async () => {
-    sessionStorage.setItem(LABEL_TEMPLATE_STORAGE_KEY, "[]");
-    expect(await getLabelTemplateMocks()).toEqual([]);
-    sessionStorage.clear();
+  it("保留已保存的空集合", async () => {
+    await writeTestMockRecord(LABEL_TEMPLATE_STORAGE_KEY, []);
     expect(await getLabelTemplateMocks()).toEqual([]);
   });
 
@@ -68,11 +67,8 @@ describe("label template mock persistence", () => {
 
   it("写入失败不修改已有数据", async () => {
     const before = await getLabelTemplateMocks();
-    const request = vi
-      .spyOn(globalThis, "fetch")
-      .mockRejectedValue(new Error("disk unavailable"));
+    failMockFileWrites();
     await expect(createLabelTemplateMock(input)).rejects.toThrow();
-    request.mockRestore();
     expect(await getLabelTemplateMocks()).toEqual(before);
   });
 

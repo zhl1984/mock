@@ -95,7 +95,7 @@ export async function updateQualityPlanApi(
 }
 /** 删除未引用的质量方案。 */
 export async function deleteQualityPlanApi(id: number): Promise<void> {
-  mock.deletePlan(id);
+  await mock.deletePlan(id);
 }
 /** 向现有错误提示控件返回可展示文案。 */
 export function getQualityPlanErrorMessage(

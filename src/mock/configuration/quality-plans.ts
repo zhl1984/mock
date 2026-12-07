@@ -1,3 +1,4 @@
+import { createLocalSnapshot } from "@/mock/shared/local-snapshot";
 import type {
   QualityPlan,
   QualityPlanInput,
@@ -44,18 +45,38 @@ const plans: QualityPlan[] = Array.from({ length: 24 }, (_, index) => ({
     };
   }),
 }));
-let nextPlanId = plans.length + 1;
-let nextLevelId = 300;
+const initialCatalog = {
+  plans,
+  nextPlanId: plans.length + 1,
+  nextLevelId: 300,
+};
+type PlanCatalog = typeof initialCatalog;
+const catalog = createLocalSnapshot(
+  "quality-plans-v1",
+  initialCatalog,
+  (value): value is PlanCatalog => {
+    const state = value as Partial<PlanCatalog> | null;
+    return (
+      Array.isArray(state?.plans) &&
+      state.plans.every(
+        (row) => Number.isSafeInteger(row?.id) && Array.isArray(row.levels),
+      ) &&
+      Number.isSafeInteger(state.nextPlanId) &&
+      Number.isSafeInteger(state.nextLevelId)
+    );
+  },
+);
 
 /** 查询当前方案，缺失时返回原表单可处理的错误。 */
-function requirePlan(id: number) {
+function requirePlan(plans: QualityPlan[], id: number) {
   const row = plans.find((item) => item.id === id);
   if (!row) throw new QualityPlanApiError("160020", "质量方案不存在");
   return row;
 }
 
 /** 根据关键词查询方案，再按页截取。 */
-export function listPlans(params: QualityPlanListParams) {
+export async function listPlans(params: QualityPlanListParams) {
+  const { plans } = await catalog.read();
   const matched = plans.filter((row) =>
     matches(params.keyword, row.name, row.description),
   );
@@ -78,12 +99,16 @@ export function listPlans(params: QualityPlanListParams) {
 }
 
 /** 返回独立副本，尚未保存的层级编辑不会影响列表。 */
-export function getPlan(id: number) {
-  return utils.cloneDeep(requirePlan(id));
+export async function getPlan(id: number) {
+  return requirePlan((await catalog.read()).plans, id);
 }
 
 /** 验证名称、层级顺序及抽样比例，保留已有层级的编号。 */
-function normalizeLevels(levels: QualityPlanLevel[], previous?: QualityPlan) {
+function normalizeLevels(
+  state: PlanCatalog,
+  levels: QualityPlanLevel[],
+  previous?: QualityPlan,
+) {
   const seenNames = new Set<string>();
   const usedIds = new Set<number>();
   if (!levels.length)
@@ -119,31 +144,36 @@ function normalizeLevels(levels: QualityPlanLevel[], previous?: QualityPlan) {
     return { ...level, name, sampleRate, levelOrder: index + 1 };
   });
   return normalized.map((level) => {
-    const id = level.id ?? nextLevelId++;
+    const id = level.id ?? state.nextLevelId++;
     return { ...level, id, draftKey: `quality-plan-level-${id}` };
   });
 }
 
 /** 新建或修改方案，成功后立即反映到列表和关联选择。 */
 export function savePlan(input: QualityPlanInput, id?: number) {
-  const previous = id === undefined ? undefined : requirePlan(id);
-  const name = input.name.trim();
-  const description = input.description.trim();
-  if (!name || name.length > 50 || description.length > 200)
-    throw new QualityPlanApiError("100001", "请检查质量方案名称和描述长度");
-  if (plans.some((plan) => plan.name === name && plan.id !== id))
-    throw new QualityPlanApiError("160021", "质量方案名称已存在");
-  const levels = normalizeLevels(input.levels, previous);
-  const row = { id: id ?? nextPlanId++, name, description, levels };
-  if (previous) plans.splice(plans.indexOf(previous), 1, row);
-  else plans.unshift(row);
-  return getPlan(row.id);
+  return catalog.update((state) => {
+    const { plans } = state;
+    const previous = id === undefined ? undefined : requirePlan(plans, id);
+    const name = input.name.trim();
+    const description = input.description.trim();
+    if (!name || name.length > 50 || description.length > 200)
+      throw new QualityPlanApiError("100001", "请检查质量方案名称和描述长度");
+    if (plans.some((plan) => plan.name === name && plan.id !== id))
+      throw new QualityPlanApiError("160021", "质量方案名称已存在");
+    const levels = normalizeLevels(state, input.levels, previous);
+    const row = { id: id ?? state.nextPlanId++, name, description, levels };
+    if (previous) plans.splice(plans.indexOf(previous), 1, row);
+    else plans.unshift(row);
+    return utils.cloneDeep(row);
+  });
 }
 
 /** 删除方案，默认场景模板引用的方案需要保留。 */
 export function deletePlan(id: number) {
-  const row = requirePlan(id);
-  if (id === 1)
-    throw new QualityPlanApiError("160023", "该质量方案已被场景引用");
-  plans.splice(plans.indexOf(row), 1);
+  return catalog.update(({ plans }) => {
+    const row = requirePlan(plans, id);
+    if (id === 1)
+      throw new QualityPlanApiError("160023", "该质量方案已被场景引用");
+    plans.splice(plans.indexOf(row), 1);
+  });
 }

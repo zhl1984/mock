@@ -34,7 +34,11 @@ function collectPermissionKeys(
 }
 
 const DESIGN_PERMISSION_KEYS = collectPermissionKeys(MENU_TREE);
-const RETIRED_PERMISSION_KEYS = new Set(["annotation-task", "quality-task"]);
+const RETIRED_PERMISSION_KEYS = new Set([
+  "work-overview",
+  "annotation-task",
+  "quality-task",
+]);
 
 function indexMenuTree(
   menuTree: readonly MenuTreeNode[],
@@ -123,7 +127,8 @@ export function getEffectiveMenuTree(member: MemberInfo): MenuTreeNode[] {
     return nodes
       .filter(
         (node) =>
-          node.permissionKey !== "platform-datasets" &&
+          (node.permissionKey !== "platform-datasets" ||
+            granted.has(node.permissionKey)) &&
           (node.permissionKey !== "prompt-templates" ||
             import.meta.env.DEV ||
             granted.has(node.permissionKey)) &&

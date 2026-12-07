@@ -42,6 +42,7 @@ export const useAnnotationTypeStore = defineStore("annotation-type", () => {
 
   /** CRUD 成功后强制刷新全量集合，保证所有页面读取到最新数据。 */
   async function refresh(): Promise<void> {
+    await loadingPromise?.catch(() => undefined);
     status.value = "uninitialized";
     await initialize();
   }

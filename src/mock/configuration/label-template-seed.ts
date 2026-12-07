@@ -1,4 +1,4 @@
-import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
+import { compareAndSwapMockStorage, readMockStorage } from "@/api/mock-storage";
 import { readSavedLabelEditor } from "@/views/label-management/editor-storage";
 import type { ProjectTypeCategoryKey } from "@/views/project-management/project-type-options";
 
@@ -94,43 +94,63 @@ function isLabelTemplateMock(value: unknown): value is LabelTemplateMock {
   );
 }
 
-/** 从项目文件读取已分配序号，兼容尚未建立编号文件的旧列表。 */
-async function getTemplateSequence(
+/** 先占用序号，列表保存失败时最多产生空号。 */
+async function reserveTemplateSequence(
   templates: readonly LabelTemplateMock[],
+  increment: number,
 ): Promise<number> {
-  const sequence =
-    (await readMockStorage(
-      `${LABEL_TEMPLATE_STORAGE_KEY}:sequence`,
-      (value): value is number =>
-        Number.isSafeInteger(value) && Number(value) >= 0,
-    )) ?? 0;
-  return Math.max(sequence, 0, ...templates.map((item) => Number(item.id)));
+  const key = `${LABEL_TEMPLATE_STORAGE_KEY}:sequence`;
+  const previous = await readMockStorage(
+    key,
+    (value): value is number =>
+      Number.isSafeInteger(value) && Number(value) >= 0,
+  );
+  const next =
+    Math.max(previous ?? 0, 0, ...templates.map((item) => Number(item.id))) +
+    increment;
+  if (
+    next !== previous &&
+    !(await compareAndSwapMockStorage(key, previous, next))
+  )
+    throw new Error("标签模板编号已变更，请重试");
+  return next;
 }
 
 /** 分配持久化递增 ID，防止删除后创建的新模板读取旧编辑数据。 */
 async function getNextTemplateId(
   templates: readonly LabelTemplateMock[],
 ): Promise<string> {
-  const next = (await getTemplateSequence(templates)) + 1;
-  // 先占用序号；后续列表写入失败最多产生空号，不会重复分配旧模板 ID。
-  await writeMockStorage(`${LABEL_TEMPLATE_STORAGE_KEY}:sequence`, next);
+  const next = await reserveTemplateSequence(templates, 1);
   return String(next).padStart(4, "0");
 }
 
 /** 保存标签模板列表；写入失败直接交由操作页面反馈。 */
 async function saveLabelTemplateMocks(
+  previous: LabelTemplateMock[] | null,
   templates: LabelTemplateMock[],
 ): Promise<void> {
-  await writeMockStorage(LABEL_TEMPLATE_STORAGE_KEY, templates);
+  if (
+    !(await compareAndSwapMockStorage(
+      LABEL_TEMPLATE_STORAGE_KEY,
+      previous,
+      templates,
+    ))
+  )
+    throw new Error("标签模板列表已变更，请重试");
 }
 
 /** 读取项目文件中的模板，仅没有记录时采用源码默认集合。 */
-export async function getLabelTemplateMocks(): Promise<LabelTemplateMock[]> {
-  const stored = await readMockStorage(
+function readTemplates() {
+  return readMockStorage(
     LABEL_TEMPLATE_STORAGE_KEY,
     (value): value is LabelTemplateMock[] =>
       Array.isArray(value) && value.every(isLabelTemplateMock),
   );
+}
+
+/** 列表展示编辑快照中的最新名称。 */
+export async function getLabelTemplateMocks(): Promise<LabelTemplateMock[]> {
+  const stored = await readTemplates();
   return Promise.all(
     (stored ?? cloneDefaults()).map(async (item) => ({
       ...item,
@@ -143,18 +163,18 @@ export async function getLabelTemplateMocks(): Promise<LabelTemplateMock[]> {
 export async function copyLabelTemplateMock(
   id: string,
 ): Promise<LabelTemplateMock | null> {
-  const templates = await getLabelTemplateMocks();
+  const previous = await readTemplates();
+  const templates = previous ?? cloneDefaults();
   const source = templates.find((item) => item.id === id);
   if (!source) return null;
   const nextId = await getNextTemplateId(templates);
   const copy = {
     ...source,
     id: nextId,
-    name: `${source.name}副本`,
+    name: `${(await readSavedLabelEditor(id))?.name ?? source.name}副本`,
     createdBy: "系统管理员",
   };
-  templates.push(copy);
-  await saveLabelTemplateMocks(templates);
+  await saveLabelTemplateMocks(previous, [...templates, copy]);
   return copy;
 }
 
@@ -162,29 +182,27 @@ export async function copyLabelTemplateMock(
 export async function createLabelTemplateMock(
   input: CreateLabelTemplateMockInput,
 ): Promise<LabelTemplateMock> {
-  const templates = await getLabelTemplateMocks();
+  const previous = await readTemplates();
+  const templates = previous ?? cloneDefaults();
   const template: LabelTemplateMock = {
     ...input,
     id: await getNextTemplateId(templates),
     modelMatch: "no",
     createdBy: "系统管理员",
   };
-  templates.push(template);
-  await saveLabelTemplateMocks(templates);
+  await saveLabelTemplateMocks(previous, [...templates, template]);
   return template;
 }
 
 /** 删除指定模板并持久化列表，保留序号避免旧编辑数据串入新模板。 */
 export async function deleteLabelTemplateMock(id: string): Promise<boolean> {
-  const templates = await getLabelTemplateMocks();
+  const previous = await readTemplates();
+  const templates = previous ?? cloneDefaults();
   const remainingTemplates = templates.filter((item) => item.id !== id);
   if (remainingTemplates.length === templates.length) return false;
   // 删除前保留原列表的最大 ID，旧会话数据尚未分配序号时也不会复用。
-  await writeMockStorage(
-    `${LABEL_TEMPLATE_STORAGE_KEY}:sequence`,
-    await getTemplateSequence(templates),
-  );
-  await saveLabelTemplateMocks(remainingTemplates);
+  await reserveTemplateSequence(templates, 0);
+  await saveLabelTemplateMocks(previous, remainingTemplates);
   return true;
 }
 
@@ -192,7 +210,11 @@ export async function deleteLabelTemplateMock(id: string): Promise<boolean> {
 export async function getLabelTemplateMock(
   id: string,
 ): Promise<LabelTemplateMock | null> {
-  return (await getLabelTemplateMocks()).find((item) => item.id === id) ?? null;
+  const templates = (await readTemplates()) ?? cloneDefaults();
+  const item = templates.find((template) => template.id === id);
+  if (!item) return null;
+  const saved = await readSavedLabelEditor(id);
+  return { ...item, name: saved?.name ?? item.name };
 }
 
 /** 更新并持久化模板基础信息。 */
@@ -200,10 +222,11 @@ export async function updateLabelTemplateMock(
   id: string,
   updates: Partial<Pick<LabelTemplateMock, "name" | "description">>,
 ): Promise<LabelTemplateMock | null> {
-  const templates = await getLabelTemplateMocks();
+  const previous = await readTemplates();
+  const templates = [...(previous ?? cloneDefaults())];
   const index = templates.findIndex((item) => item.id === id);
   if (index < 0) return null;
   templates[index] = { ...templates[index], ...updates };
-  await saveLabelTemplateMocks(templates);
+  await saveLabelTemplateMocks(previous, templates);
   return { ...templates[index] };
 }

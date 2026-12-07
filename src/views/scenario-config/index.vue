@@ -134,6 +134,7 @@ function handleDeleteScenario(scenario: ScenarioDesign): void {
         :table-title="t('scenarioConfig.title')"
         :columns="columns"
         :data-source="filteredScenarios"
+        :pagination-reset-key="keyword"
         :loading="loading"
         :scroll="{ x: 1180 }"
       >

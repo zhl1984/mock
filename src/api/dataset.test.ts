@@ -1,4 +1,9 @@
 ﻿import { expect, it } from "vitest";
+import { applyDatasetCatalog, getDatasetCatalog } from "./dataset-catalog";
+import {
+  getLlmDesignDataset,
+  getLlmVideoDesignDataset,
+} from "./llm-image-project/demo-dataset";
 import {
   createDatasetImportApi,
   getDatasetListApi,
@@ -7,16 +12,29 @@ import {
   startDatasetImportApi,
   uploadDatasetSource,
 } from "./dataset";
-/** 数据集列表和样本分页使用同一份当前会话数据。 */
-it("数据集样例超过一页，样本第二页可访问且原始字段保留", async () => {
+/** 全新加载目录时，已移除的内置样例不会重新出现。 */
+it("初始目录排除 ID 1–28 的内置样例并保留车道线点云样例", async () => {
   const list = (await getDatasetListApi()).data!.list;
-  expect(list.length).toBeGreaterThan(20);
-  const dataset = list.find((item) => item.dataType === "IMAGE")!;
-  const page = await getDatasetSamplesApi({ datasetId: dataset.id, page: 2 });
-  expect(page.page).toBe(2);
-  expect(page.list.length).toBeGreaterThan(0);
-  expect(page.total).toBe(dataset.itemCount);
+  expect(list.filter(({ id }) => id >= 1 && id <= 28)).toEqual([]);
+  expect(list).toContainEqual(
+    expect.objectContaining({
+      id: 9020261121,
+      name: "车道线点云样本集",
+      itemCount: 20,
+    }),
+  );
+  await expect(getDatasetSamplesApi({ datasetId: 1 })).rejects.toThrow(
+    "未找到数据集样本",
+  );
   expect((await getDatasetTypesApi()).data!.length).toBeGreaterThan(0);
+});
+/** 演示服务删除同编号记录后，目录和详情不得回退至设计样例。 */
+it("不恢复已清理的两个同编号样例", async () => {
+  const demos = [getLlmDesignDataset(), getLlmVideoDesignDataset()];
+  expect(applyDatasetCatalog(demos, await getDatasetCatalog())).toEqual([]);
+  for (const { id } of demos) {
+    await expect(getDatasetSamplesApi({ datasetId: id })).rejects.toThrow();
+  }
 });
 /** 文件只在本地确认，上传前启动失败；重复启动不重复添加。 */
 it("导入闭环与元数据校验无需请求真实上传服务", async () => {
@@ -40,4 +58,12 @@ it("导入闭环与元数据校验无需请求真实上传服务", async () => {
       (item) => item.id === record.datasetId,
     ),
   ).toHaveLength(1);
+  const page = await getDatasetSamplesApi({
+    datasetId: record.datasetId,
+    page: 2,
+    pageSize: 10,
+  });
+  expect(page.page).toBe(2);
+  expect(page.list).toHaveLength(8);
+  expect(page.total).toBe(18);
 });

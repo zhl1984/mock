@@ -34,23 +34,34 @@ const template = shallowRef<LabelTemplateMock | null>(null);
 const savedEditor = shallowRef<LabelTemplateEditorData>();
 const loadFailed = ref(false);
 const loading = ref(false);
-/** 查看信息从项目文件加载，编辑模式由编辑器独立处理快照和错误。 */
+let latestLoad = 0;
+/** 校验模板仍存在后才进入查看或编辑，避免旧链接打开已删除的草稿。 */
 async function loadTemplate(): Promise<void> {
-  if (mode.value === "edit") return;
+  const request = ++latestLoad;
+  const id = String(route.params.id ?? "");
+  const viewing = mode.value === "view";
   loading.value = true;
+  template.value = null;
   try {
-    template.value = await getLabelTemplateMock(String(route.params.id ?? ""));
-    savedEditor.value = await getLabelTemplateEditorData(
-      String(route.params.id ?? ""),
-    );
+    const current = await getLabelTemplateMock(id);
+    if (request !== latestLoad) return;
+    if (!current) {
+      await router.replace({ name: "label-management" });
+      return;
+    }
+    const editor = viewing ? await getLabelTemplateEditorData(id) : undefined;
+    // 路由切换期间，旧请求不能替换当前详情或编辑页。
+    if (request !== latestLoad) return;
+    savedEditor.value = editor;
+    template.value = current;
     loadFailed.value = false;
   } catch {
-    loadFailed.value = true;
+    if (request === latestLoad) loadFailed.value = true;
   } finally {
-    loading.value = false;
+    if (request === latestLoad) loading.value = false;
   }
 }
-watch(() => route.params.id, loadTemplate, { immediate: true });
+watch([() => route.params.id, mode], loadTemplate, { immediate: true });
 const categoryName = computed(() => {
   const category = template.value?.category;
   return (
@@ -80,7 +91,7 @@ watch(
 
 <template>
   <LabelTemplateEditor
-    v-if="mode === 'edit'"
+    v-if="mode === 'edit' && template && !loading && !loadFailed"
     :key="String(route.params.id ?? '')"
     :template-id="String(route.params.id ?? '')"
     @close="handleBack"
@@ -95,7 +106,7 @@ watch(
         <p role="alert">{{ t("common.mockLoadFailed") }}</p>
         <a-button @click="loadTemplate">{{ t("common.mockReload") }}</a-button>
       </template>
-      <template v-else>
+      <template v-else-if="template && !loading">
         <section class="label-template-form-section">
           <h2>{{ t("labelManagement.templateForm.basicInfo") }}</h2>
           <dl class="label-template-form-grid">

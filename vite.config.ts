@@ -9,6 +9,7 @@ import { AntDesignVueResolver } from "unplugin-vue-components/resolvers";
 import { defineConfig } from "vite";
 import { pagePrdBuildPlugin } from "./scripts/page-prd-build.js";
 import { pagePrdIntegrationPlugin } from "./scripts/page-prd-integration.js";
+import { mockFileStoragePlugin } from "./scripts/mock-file-storage.js";
 
 export default defineConfig(({ command, isPreview }) => {
   // 根据当前工作目录中的 `mode` 加载 .env 文件
@@ -38,6 +39,7 @@ export default defineConfig(({ command, isPreview }) => {
     plugins: [
       pagePrdBuildPlugin(),
       pagePrdIntegrationPlugin(),
+      ...(developmentServer ? [mockFileStoragePlugin()] : []),
       vue(),
       Components({
         dts: "src/types/components.d.ts",
@@ -87,6 +89,15 @@ export default defineConfig(({ command, isPreview }) => {
       host: true,
       port: 3000,
       strictPort: true,
+      fs: {
+        deny: [
+          ".env",
+          ".env.*",
+          "*.{crt,pem}",
+          "**/.git/**",
+          "**/mock/data/**",
+        ],
+      },
       proxy: {
         // 开发模式下跨端口运行（如 3001）时代理 SeetaCloud 演示服务，避免被仅允许 3000 端口的 CORS 拦截。
         "/__seetacloud": {

@@ -1,4 +1,8 @@
-import { getCreatedProjectDesignDetail } from "@/api/project-design";
+import {
+  getCreatedProjectDesignDetail,
+  getProjectDesignRow,
+} from "@/api/project-design";
+import { usesProjectFile } from "@/mock/shared/project-file";
 import {
   LANE_LINE_PROJECT_CODE,
   laneLineProjectDesignSeed,
@@ -188,6 +192,9 @@ const LOCAL_PROJECT_DETAILS: Record<string, ProjectDetailDisplay> = {
 export async function getLocalProjectDetail(
   projectCode: string,
 ): Promise<ProjectDetailDisplay | null> {
+  const row = await getProjectDesignRow(projectCode);
+  // 历史直达地址仍可读取详情，正常项目则必须存在于同一列表快照。
+  if (!row && projectCode !== "PJ202609210001") return null;
   const detail =
     (await getCreatedProjectDesignDetail(projectCode)) ??
     LOCAL_PROJECT_DETAILS[projectCode] ??
@@ -203,5 +210,8 @@ export async function getLocalProjectDetail(
     preAnnotationEnabled: false,
     ...detail,
     ...(await getProjectDetailDesignChanges(projectCode)),
+    ...(usesProjectFile("project-design-v1") && row
+      ? { projectDesc: row.projectDesc ?? "" }
+      : {}),
   });
 }

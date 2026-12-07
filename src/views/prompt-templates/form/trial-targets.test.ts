@@ -1,7 +1,92 @@
 import { describe, expect, it } from "vitest";
-import { parseTrialTargets } from "./trial-targets";
+import { formatDetectionOutput, parseTrialTargets } from "./trial-targets";
+
+describe("detection trial output", () => {
+  it("copies the canonical label and box values without extra fields", () => {
+    const output = formatDetectionOutput(
+      '```json\n[{"bbox_2d": 218, 100, 300, 423], "labelName": "人体", "bbox": [218,100,300,423], "score": 0.9}, {"label":"人脸","bbox_2d":[232,117,251,162]}]\n```',
+    );
+    expect(output).toBe(
+      JSON.stringify(
+        [
+          { labelName: "人体", bbox: [218, 100, 300, 423] },
+          { labelName: "人脸", bbox: [232, 117, 251, 162] },
+        ],
+        null,
+        2,
+      ),
+    );
+  });
+
+  it("preserves an empty result and accepts a legacy objects wrapper", () => {
+    expect(formatDetectionOutput("[]")).toBe("[]");
+    expect(formatDetectionOutput('{"objects":[]}')).toBe("[]");
+    expect(formatDetectionOutput("{}")).toBeUndefined();
+  });
+
+  it.each([
+    '[{"labelName":"人体","bbox":[0,0,10,10]}',
+    '[{"labelName":"人体","bbox":[0,0,10]}]',
+    '[{"labelName":"人体","bbox":[0,0,"10",10]}]',
+    '[{"labelName":"人体","bbox":[0,0,1e400,10]}]',
+    '[{"labelName":" ","bbox":[0,0,10,10]}]',
+    '[{"labelName":"人体","bbox":[0,0,10,10]},{}]',
+  ])("rejects an incomplete or invalid result: %s", (output) => {
+    expect(formatDetectionOutput(output)).toBeUndefined();
+  });
+});
 
 describe("prompt trial targets", () => {
+  it.each([
+    { width: 756, height: 420 },
+    { width: 392, height: 756 },
+  ])("uses the same grid for a structured result at %j", (input) => {
+    const output = JSON.stringify({
+      caption: "一辆汽车",
+      objects: [
+        {
+          label: "汽车",
+          bbox_2d: [200, 250, 600, 750],
+          attributes: { 颜色: "白色" },
+        },
+        { label: "边缘", bbox: [900, 800, 1000, 1000] },
+      ],
+    });
+    const boxes = parseTrialTargets(output, input, 1000);
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).toMatchObject({
+      label: "汽车",
+      attributes: [["颜色", "白色"]],
+      style: { left: "20%", top: "25%", width: "40%", height: "50%" },
+    });
+    expect(boxes[1]?.style).toEqual({
+      left: "90%",
+      top: "80%",
+      width: "10%",
+      height: "20%",
+    });
+  });
+
+  it("maps the demo model's normalized face box to the original image preview", () => {
+    // A 16:9 original is sent as a 756×420 request, then shown at its original ratio.
+    const input = { width: 756, height: 420 };
+    const output = formatDetectionOutput(
+      '[{"labelName":"人脸","bbox":[232,117,251,162]},{"labelName":"人体","bbox":[932,820,1000,1000]}]',
+      { ...input, grid: 1000 },
+    );
+    expect(output).toBeDefined();
+    const boxes = parseTrialTargets(output ?? "", input);
+    expect(boxes).toHaveLength(2);
+    const face = boxes[0]!.style;
+    expect(parseFloat(face.left)).toBeCloseTo(23.2);
+    expect(parseFloat(face.top)).toBeCloseTo(11.7);
+    expect(parseFloat(face.width)).toBeCloseTo(1.9);
+    expect(parseFloat(face.height)).toBeCloseTo(4.5);
+    const edge = boxes[1]!.style;
+    expect(parseFloat(edge.left) + parseFloat(edge.width)).toBeCloseTo(100);
+    expect(parseFloat(edge.top) + parseFloat(edge.height)).toBeCloseTo(100);
+  });
+
   it("maps valid boxes in fenced JSON and skips reversed and out-of-bounds boxes", () => {
     const output =
       "```json\n" +

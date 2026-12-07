@@ -1,4 +1,4 @@
-import { onScopeDispose, readonly, ref, shallowRef } from "vue";
+import { computed, onScopeDispose, readonly, ref, shallowRef } from "vue";
 
 import { defineStore } from "pinia";
 
@@ -29,7 +29,13 @@ export const useDatasetStore = defineStore("dataset", () => {
   const datasets = shallowRef<Dataset[]>([]);
   const referenceCopies = shallowRef<DatasetReferenceCopy[]>([]);
   // 新导入设计记录独立维护，既有服务数据仍按原模型加载。
-  const importDesignRecords = shallowRef<ImportDesignRecord[]>([]);
+  const importRecords = shallowRef<ImportDesignRecord[]>([]);
+  const deletedLocalIds = shallowRef<number[]>([]);
+  const importDesignRecords = computed(() =>
+    importRecords.value.filter(
+      ({ dataset }) => !deletedLocalIds.value.includes(dataset.id),
+    ),
+  );
   const status = ref<DatasetLoadStatus>("uninitialized");
   const searchStatus = ref<"loading" | "ready" | "failed">("loading");
   let loadingPromise: Promise<void> | null = null;
@@ -116,7 +122,7 @@ export const useDatasetStore = defineStore("dataset", () => {
       }),
       refreshSearchDatasets(),
       getUnifiedImportState().then(({ records }) => {
-        importDesignRecords.value = records;
+        importRecords.value = records;
         publishDatasets();
       }),
       refreshCatalog(),
@@ -167,26 +173,30 @@ export const useDatasetStore = defineStore("dataset", () => {
       getUnifiedImportState(),
       getDatasetCatalog(),
     ]);
-    importDesignRecords.value = state.records;
-    catalog = nextCatalog;
-    referenceCopies.value = catalog.copies;
-    publishDatasets();
+    importRecords.value = state.records;
+    publishCatalog(nextCatalog);
   }
 
   /** 副本保存后仅刷新目录，不因无关服务不可用隐藏已成功保存的记录。 */
   async function refreshCatalog(): Promise<void> {
-    catalog = await getDatasetCatalog();
-    referenceCopies.value = catalog.copies;
+    publishCatalog(await getDatasetCatalog());
+  }
+
+  /** 列表和详情同时采用新目录中的删除状态。 */
+  function publishCatalog(next: DatasetCatalog): void {
+    catalog = next;
+    deletedLocalIds.value = next.deletedLocalIds ?? [];
+    referenceCopies.value = next.copies.filter(
+      ({ dataset }) => !deletedLocalIds.value.includes(dataset.id),
+    );
     publishDatasets();
   }
 
   /** 强制重新获取数据集，供配置变更后同步所有使用方。 */
   async function refresh(): Promise<void> {
     clearRefreshTimer();
-    if (loadingPromise) {
-      await loadingPromise;
-      return;
-    }
+    // 已在进行的读取可能早于导入完成，提交后仍需发起新读取。
+    await loadingPromise?.catch(() => undefined);
     status.value = "uninitialized";
     await initialize();
   }

@@ -182,6 +182,7 @@ onMounted(load);
       :table-title="t('promptTemplates.title')"
       :columns="columns"
       :data-source="filtered"
+      :pagination-reset-key="keyword"
       :loading="loading"
     >
       <template #titleTool>

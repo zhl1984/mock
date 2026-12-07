@@ -71,6 +71,9 @@ export async function writeTestMockRecord(
   records.set(key, utils.cloneDeep(value));
 }
 /** 只拒绝后续保存，保留上次成功快照供失败分支验证。 */
-export function failMockFileWrites(): void {
+export function failMockFileWrites(): () => void {
   rejectWrites = true;
+  return () => {
+    rejectWrites = false;
+  };
 }

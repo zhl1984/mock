@@ -18,6 +18,7 @@ const loading = ref(false);
 const keyword = ref("");
 const data = ref<Merchant[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+let latestLoad = 0;
 const columns = computed<DmTableColumn<Merchant>[]>(() => [
   {
     title: t("merchantManagement.table.name"),
@@ -55,23 +56,35 @@ const columns = computed<DmTableColumn<Merchant>[]>(() => [
 ]);
 /** 按搜索、排序和分页条件加载商户。 */
 async function load() {
+  const request = ++latestLoad;
+  const query = {
+    keyword: keyword.value || undefined,
+    pageNo: pagination.current,
+    pageSize: pagination.pageSize,
+  };
   loading.value = true;
   try {
-    const result = await getMerchantListApi({
-      keyword: keyword.value || undefined,
-      pageNo: pagination.current,
-      pageSize: pagination.pageSize,
-    });
+    let result = await getMerchantListApi(query);
+    if (request !== latestLoad) return;
+    const lastPage = Math.max(1, Math.ceil(result.total / query.pageSize));
+    const page = Math.min(query.pageNo, lastPage);
+    // 末页为空时先查询有效页，再一起更新页码与记录。
+    if (page !== query.pageNo) {
+      result = await getMerchantListApi({ ...query, pageNo: page });
+      if (request !== latestLoad) return;
+    }
+    pagination.current = page;
     data.value = result.list;
     pagination.total = result.total;
   } catch (e) {
+    if (request !== latestLoad) return;
     message.error(
       e instanceof Error
         ? e.message
         : t("merchantManagement.feedback.loadFailed"),
     );
   } finally {
-    loading.value = false;
+    if (request === latestLoad) loading.value = false;
   }
 }
 function search() {

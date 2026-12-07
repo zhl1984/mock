@@ -12,6 +12,11 @@ const apiMocks = vi.hoisted(() => ({
   getWorkGroupDetailApi: vi.fn(),
   updateWorkGroupApi: vi.fn(),
 }));
+const refresh = vi.hoisted(() => vi.fn());
+
+vi.mock("@/stores/member", () => ({
+  useMemberStore: () => ({ refresh }),
+}));
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>();
@@ -98,6 +103,28 @@ afterEach(() => {
 });
 
 describe("分组成员选择", () => {
+  it("保存后刷新列表使用的组织数据", async () => {
+    apiMocks.createWorkGroupApi.mockResolvedValue({ id: 101 });
+    refresh.mockResolvedValue(undefined);
+    const container = mountGroupForm();
+    await flushUi();
+    const input = container.querySelector<HTMLInputElement>(
+      "input:not([type=checkbox])",
+    )!;
+    input.value = "新建分组";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const save = container.querySelector<HTMLButtonElement>(
+      "button.ant-btn-primary",
+    );
+    expect(save).toBeDefined();
+    save?.click();
+    await flushUi();
+    expect(apiMocks.createWorkGroupApi).toHaveBeenCalledWith(
+      expect.objectContaining({ groupName: "新建分组" }),
+    );
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it("移除本页成员行并支持从已选列表删除成员", async () => {
     const container = mountGroupForm();
     await flushUi();

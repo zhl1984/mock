@@ -23,10 +23,7 @@ import type {
   DmTableColumn,
   DmTableQuery,
 } from "@/components/Table/types";
-import {
-  getProjectDesignRows,
-  deleteProjectDesign,
-} from "@/api/project-design";
+import { getProjectDesignRows } from "@/api/project-design";
 import { EMBODIED_OPEN_PROJECT_CODE } from "@/api/project-design-seed";
 import { downloadProjectStandardExport } from "@/api/embodied-annotation-workbench/export-standard";
 import { getAnnotationTypePageApi } from "@/api/development-config";
@@ -532,15 +529,17 @@ function handleConfirmExport(format: ProjectExportFormat) {
   exportTarget.value = undefined;
 }
 
-/** 从当前本地项目列表和统计中移除指定项目。 */
+/** 从当前会话的 Mock 数据、项目列表和统计中移除指定项目。 */
 async function deleteProjectLocally(record: ProjectListItem) {
   const nextTableData = tableData.value.filter(
     (item) => item.projectCode !== record.projectCode,
   );
   if (nextTableData.length === tableData.value.length) return;
 
-  // 写入成功后才更新页面，失败时保留原列表供重试。
-  await deleteProjectDesign(record.projectCode);
+  // 通过统一删除入口同步清理关联任务，成功后再更新列表和统计。
+  if (!(await deleteProjectApi(record.projectCode))) {
+    throw new Error(t("projectManagement.feedback.deleteFailed"));
+  }
   tableData.value = nextTableData;
   pagination.total = Math.max(0, pagination.total - 1);
   stats.value = {

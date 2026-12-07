@@ -128,7 +128,7 @@ describe("getGroupedMenus", () => {
     expect(zhCN.navigation.menus.scenarioConfig).toBe("场景列表");
   });
 
-  it("数据总览分组暂不展示工作总览入口", () => {
+  it("数据总览只保留数据总览和项目总览", () => {
     const permitted = getRoutes(MENU_TREE);
     const overview = getGroupedMenus(MENU_TREE, permitted, (key) => key).find(
       (group) => group.permissionKey === "dashboard",
@@ -138,15 +138,9 @@ describe("getGroupedMenus", () => {
       "executive-dashboard",
       "project-overview",
     ]);
-    expect(
-      permitted.find((route) => route.name === "work-overview"),
-    ).toMatchObject({
-      path: "/work-overview",
-      meta: {
-        menu: false,
-        titleKey: "navigation.menus.workOverview",
-      },
-    });
+    expect(permitted.some((route) => route.name === "work-overview")).toBe(
+      false,
+    );
   });
 
   it("生产中心依次提供工作台、项目管理、任务管理和数据集管理入口", () => {
@@ -353,7 +347,7 @@ describe("getGroupedMenus", () => {
       loginName: "admin",
       userName: "系统管理员",
       roleId: 1,
-      roleCode: "R1",
+      roleCode: "R0",
       roleName: "系统管理员",
       workGroupId: null,
       workGroupName: null,

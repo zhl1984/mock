@@ -1,4 +1,4 @@
-import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
+import { compareAndSwapMockStorage, readMockStorage } from "@/api/mock-storage";
 import { getLlmProjectStatusMap } from "@/api/llm-image-project/project-status";
 import {
   projectDesignSeeds,
@@ -120,9 +120,11 @@ function isSnapshot(value: unknown): value is ProjectDesignSnapshot {
 }
 
 /** 首次无项目文件记录才提供源码样例，每次读取返回独立快照供调用方使用。 */
-async function readSnapshot(): Promise<ProjectDesignSnapshot> {
+async function readSnapshot(
+  stored = readMockStorage(STORAGE_KEY, isSnapshot),
+): Promise<ProjectDesignSnapshot> {
   const snapshot = structuredClone(
-    (await readMockStorage(STORAGE_KEY, isSnapshot)) ?? {
+    (await stored) ?? {
       rows: projectDesignSeeds,
       createdDetails: [
         embodiedOpenProjectDesignSeed,
@@ -132,19 +134,15 @@ async function readSnapshot(): Promise<ProjectDesignSnapshot> {
     },
   );
   // Upgrade the original demo identity only; preserve deletions and user edits.
-  let renamed = false;
   for (const row of [...snapshot.rows, ...snapshot.createdDetails]) {
     if (row.projectCode !== "PJ202609230001") continue;
     if (row.projectName === "医学影像项目") {
       row.projectName = "道路2D项目";
-      renamed = true;
     }
     if (row.projectDesc === "医学影像目标检测任务") {
       row.projectDesc = "城市道路2D图片标注";
-      renamed = true;
     }
   }
-  if (renamed) await writeMockStorage(STORAGE_KEY, snapshot);
   // 只扩充初始样例一次；已删除的项目不会在后续读取中重新出现。
   if (!snapshot.supplementalSamplesAdded) {
     const existingCodes = new Set(snapshot.rows.map((row) => row.projectCode));
@@ -156,6 +154,45 @@ async function readSnapshot(): Promise<ProjectDesignSnapshot> {
     snapshot.supplementalSamplesAdded = true;
   }
   return snapshot;
+}
+
+/** 保存前校验读取版本，阻止其他标签页的旧快照覆盖删除结果。 */
+async function changeSnapshot<T>(
+  update: (snapshot: ProjectDesignSnapshot) => T,
+): Promise<T> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const stored = readMockStorage(STORAGE_KEY, isSnapshot);
+    const snapshot = await readSnapshot(stored);
+    const result = update(snapshot);
+    if (await compareAndSwapMockStorage(STORAGE_KEY, await stored, snapshot))
+      return result;
+  }
+  throw new Error("项目数据已更新，请重试");
+}
+
+/** 返回未应用状态覆盖的项目列表记录，供详情校验和描述回显。 */
+export async function getProjectDesignRow(
+  projectCode: string,
+): Promise<ProjectListItem | undefined> {
+  return (await readSnapshot()).rows.find(
+    (row) => row.projectCode === projectCode,
+  );
+}
+
+/** 将描述写入列表和新建详情共用的快照，空字符串代表清空。 */
+export async function saveProjectDesignDescription(
+  projectCode: string,
+  description: string,
+): Promise<void> {
+  await changeSnapshot((snapshot) => {
+    const row = snapshot.rows.find((item) => item.projectCode === projectCode);
+    if (!row) throw new Error("未找到项目");
+    row.projectDesc = description;
+    const detail = snapshot.createdDetails.find(
+      (item) => item.projectCode === projectCode,
+    );
+    if (detail) detail.projectDesc = description;
+  });
 }
 
 /**
@@ -210,18 +247,18 @@ export async function createProjectDesign(
 async function persistProjectDesign(
   detail: Parameters<typeof createProjectDesign>[0],
 ): Promise<ProjectDetailDisplay> {
-  const snapshot = await readSnapshot();
-  const created: ProjectDetailDisplay = {
-    ...detail,
-    projectId: snapshot.nextId,
-    projectCode: `PJLOCAL${snapshot.nextId}`,
-    projectStatus: "PROCESSING",
-  };
-  snapshot.nextId += 1;
-  snapshot.rows.unshift(created);
-  snapshot.createdDetails.push(created);
-  await writeMockStorage(STORAGE_KEY, snapshot);
-  return structuredClone(created);
+  return changeSnapshot((snapshot) => {
+    const created: ProjectDetailDisplay = {
+      ...detail,
+      projectId: snapshot.nextId,
+      projectCode: `PJLOCAL${snapshot.nextId}`,
+      projectStatus: "PROCESSING",
+    };
+    snapshot.nextId += 1;
+    snapshot.rows.unshift(created);
+    snapshot.createdDetails.push(created);
+    return structuredClone(created);
+  });
 }
 
 /** 仅有效项目详情构成删除拦截，历史任务继续持有独立正文。 */
@@ -238,18 +275,18 @@ export async function hasProjectPromptTemplate(id: string): Promise<boolean> {
 }
 
 /**
- * 删除指定项目列表和新建详情，先写入成功再交由页面刷新。
- * 保留编号序列及有效空集合，不删除旧任务记录来伪造保存成功。
+ * 从共享快照移除项目列表记录及新建详情，本地刷新后仍保留删除结果。
+ * 保留编号序列及有效空集合。
  */
 export async function deleteProjectDesign(projectCode: string): Promise<void> {
-  const snapshot = await readSnapshot();
-  snapshot.rows = snapshot.rows.filter(
-    (item) => item.projectCode !== projectCode,
-  );
-  snapshot.createdDetails = snapshot.createdDetails.filter(
-    (item) => item.projectCode !== projectCode,
-  );
-  await writeMockStorage(STORAGE_KEY, snapshot);
+  await changeSnapshot((snapshot) => {
+    snapshot.rows = snapshot.rows.filter(
+      (item) => item.projectCode !== projectCode,
+    );
+    snapshot.createdDetails = snapshot.createdDetails.filter(
+      (item) => item.projectCode !== projectCode,
+    );
+  });
 }
 
 /** 旧项目唯一解析模板引用时仅需稳定编号及历史列表名称。 */
@@ -307,12 +344,23 @@ export async function getCreatedProjectDesignDetail(
   }
   // 重名或不存在时保留原数据，由工作台给出明确的未绑定提示。
   if (candidates.length !== 1) return project;
-  binding.id = candidates[0]!.id;
-  snapshot.rows = snapshot.rows.map((row) =>
-    row.projectCode === projectCode
-      ? { ...row, labelTemplate: { ...binding } }
-      : row,
-  );
-  await writeMockStorage(STORAGE_KEY, snapshot);
-  return project;
+  const templateId = candidates[0]!.id;
+  return changeSnapshot((latest) => {
+    const detail = latest.createdDetails.find(
+      (item) => item.projectCode === projectCode,
+    );
+    // 读取模板期间，其他标签页可能已删除项目或写入绑定。
+    if (
+      detail?.labelTemplate?.name === binding.name &&
+      !detail.labelTemplate.id
+    ) {
+      detail.labelTemplate.id = templateId;
+      latest.rows = latest.rows.map((row) =>
+        row.projectCode === projectCode
+          ? { ...row, labelTemplate: { ...detail.labelTemplate! } }
+          : row,
+      );
+    }
+    return detail ?? null;
+  });
 }
