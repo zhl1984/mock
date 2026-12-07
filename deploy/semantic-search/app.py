@@ -42,6 +42,7 @@ def create_app(service):
     app.state.rerank_tasks=tasks
     origins=['http://127.0.0.1:3000','http://localhost:3000','http://ui.sc.test.whdei.com:8191',
              'http://sc.test.whdei.com:8191','http://sc.dev.whdei.com:8190',
+             'http://ui2.sc.dev.whdei.com:8190',
              'https://u619798-ys2v-7eafc909.weste.seetacloud.com:8443']
     app.add_middleware(CORSMiddleware,allow_origins=origins,allow_methods=['GET','POST','PUT','DELETE','OPTIONS'],
                        allow_headers=['Content-Type'],expose_headers=['Upload-Offset'])

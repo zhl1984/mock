@@ -86,23 +86,14 @@ export async function remoteRequest<T>(
   data?: unknown,
   transport?: RemoteRequestTransport,
 ): Promise<T> {
-  // 部署站仅代理两个页面共用的只读初始化请求。
-  const useDeployedStateProxy =
-    import.meta.env.PROD &&
-    !__WF1002_LOCAL__ &&
-    method === "GET" &&
-    path === "/state" &&
-    (!transport?.baseURL || transport.baseURL === liveSearchRoot);
   try {
     const response = await client.request<Result<T>>({
       method,
       url: path,
       data,
-      ...(useDeployedStateProxy
-        ? { baseURL: seetaCloudProxy }
-        : transport?.baseURL
-          ? { baseURL: resolveSeetaCloudBaseUrl(transport.baseURL) }
-          : {}),
+      ...(transport?.baseURL
+        ? { baseURL: resolveSeetaCloudBaseUrl(transport.baseURL) }
+        : {}),
       ...(transport?.timeout !== undefined
         ? { timeout: transport.timeout }
         : {}),
