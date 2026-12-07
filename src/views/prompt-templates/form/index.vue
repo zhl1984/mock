@@ -35,6 +35,9 @@ const typeOptions = computed(() =>
     label: t(`promptTemplates.types.${value}`),
   })),
 );
+const detectionTrial = computed(
+  () => form.types.length === 1 && form.types[0] === "objectDetection",
+);
 const loading = ref(false);
 const saving = ref(false);
 const trialBusy = ref(false);
@@ -249,6 +252,7 @@ watch(
           <PromptTrialPanel
             :key="route.fullPath"
             :prompt="form.prompt"
+            :detection="detectionTrial"
             :disabled="saving"
             stacked
             @busy-change="trialBusy = $event"
@@ -313,6 +317,7 @@ watch(
           v-if="!readonly && !loading"
           :key="route.fullPath"
           :prompt="form.prompt"
+          :detection="detectionTrial"
           :disabled="saving"
           class="ptf-trial"
           @busy-change="trialBusy = $event"

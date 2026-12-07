@@ -13,6 +13,7 @@ import {
   type MemberRecordDto,
   type WorkGroupType,
 } from "@/api/member-management";
+import { useMemberStore } from "@/stores/member";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
@@ -24,6 +25,7 @@ const SELECTED_PAGE_SIZE = 8;
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const memberStore = useMemberStore();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
@@ -81,7 +83,6 @@ const pagedSelectedMembers = computed(() => {
   const start = (selectedPage.value - 1) * SELECTED_PAGE_SIZE;
   return selectedMembers.value.slice(start, start + SELECTED_PAGE_SIZE);
 });
-
 
 /** 重置表单；编辑模式等待详情回填。 */
 function formReset(): void {
@@ -164,15 +165,16 @@ function selectAllMembers(): void {
   form.memberIds = availableMembers.value.map((member) => String(member.id));
 }
 
-
 /** 清空已选成员。 */
 function clearSelected(): void {
   form.memberIds = [];
   selectedPage.value = 1;
 }
 
-/** 校验并提交；新增沿用先创建后补成员的两段式流程，编辑直接调用更新接口。 */
+/** 保存分组与成员后刷新列表使用的组织数据。 */
 async function handleSubmit(): Promise<void> {
+  if (submitting.value || (mode.value === "edit" && groupId.value === null))
+    return;
   try {
     await formRef.value?.validate();
   } catch {
@@ -184,10 +186,7 @@ async function handleSubmit(): Promise<void> {
     const groupName = form.name.trim();
     const memberIds = form.memberIds.map(Number);
     if (mode.value === "create") {
-      const saved = await createWorkGroupApi({ groupName });
-      if (memberIds.length) {
-        await updateWorkGroupApi(saved.id, { groupName, memberIds });
-      }
+      await createWorkGroupApi({ groupName, memberIds });
     } else if (groupId.value !== null) {
       await updateWorkGroupApi(groupId.value, {
         groupName,
@@ -195,6 +194,7 @@ async function handleSubmit(): Promise<void> {
         memberIds,
       });
     }
+    await memberStore.refresh();
     message.success(t("memberManagement.feedback.groupSaved"));
     handleBack();
   } catch (error: unknown) {

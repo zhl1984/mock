@@ -1,6 +1,5 @@
 import { removeProjectTasks } from "@/mock/annotation/tasks";
 import {
-  getCreatedProjectDesignDetail,
   getProjectDesignRows,
   createProjectDesign,
   deleteProjectDesign,
@@ -15,6 +14,7 @@ import type {
   ProjectStatistics,
 } from "@/api/project";
 import { listDatasets } from "@/mock/datasets/datasets";
+import { getDatasetCatalog } from "@/api/dataset-catalog";
 import utils from "@/utils";
 
 /** 项目管理页和项目 API 从同一快照读取，筛选后再分页。 */
@@ -72,9 +72,7 @@ export async function findProject(code: string): Promise<ProjectDetail> {
     (item) => item.projectCode === code,
   );
   if (!row) throw new Error("未找到项目");
-  const detail =
-    (await getCreatedProjectDesignDetail(code)) ??
-    (await getLocalProjectDetail(code));
+  const detail = await getLocalProjectDetail(code);
   if (!detail) throw new Error("未找到项目详情");
   return { ...detail, projectStatus: row.projectStatus };
 }
@@ -85,7 +83,14 @@ export async function addProject(
 ): Promise<boolean> {
   const name = params.projectName.trim();
   if (!name || params.batchSize < 1) throw new Error("项目名称和批次大小无效");
-  const dataset = listDatasets().find((row) => row.id === params.datasetId);
+  const [rows, catalog] = await Promise.all([
+    listDatasets(),
+    getDatasetCatalog(),
+  ]);
+  const dataset = rows.find(
+    (row) =>
+      row.id === params.datasetId && !catalog.deletedLocalIds?.includes(row.id),
+  );
   if (!dataset) throw new Error("未找到项目引用的数据集");
   await createProjectDesign({
     ...utils.cloneDeep(params),

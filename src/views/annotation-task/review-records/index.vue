@@ -144,6 +144,7 @@ setLayoutPath?.(() => [
       mode="client"
       :columns="columns"
       :data-source="filteredRows"
+      :pagination-reset-key="keyword"
       :scroll="{ x: 980 }"
     >
       <template #bodyCell="{ column }">

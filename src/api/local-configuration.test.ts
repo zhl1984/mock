@@ -3,8 +3,7 @@ import {
   getAnnotationDesignerListApi,
   getAnnotationTypePageApi,
 } from "./development-config";
-import { getModelConfigPageApi, getModelConfigDetailApi } from "./model-config";
-import { getLabelDetailApi } from "./label";
+import { getModelConfigPageApi } from "./model-config";
 import { getQualityPlanListApi } from "./quality-plan";
 import { getScenarioListApi } from "./scenario";
 import { getRuleListApi } from "./rule";
@@ -27,20 +26,12 @@ describe("UI 配置样例", () => {
     ).toBe(true);
   });
 
-  it("模型先筛选再分页，且输出标签关联有效", async () => {
-    const page = await getModelConfigPageApi({
-      selfIterationEnabled: true,
-      pageSize: 2,
-    });
-    expect(page.total).toBeGreaterThan(2);
-    for (const row of page.list) {
-      expect(row.selfIterationEnabled).toBe(true);
-      expect(await getModelConfigDetailApi(row.modelId)).toEqual(row);
-      for (const label of row.labels) {
-        expect((await getLabelDetailApi(label.platformLabelId)).id).toBe(
-          label.platformLabelId,
-        );
-      }
+  it("重新加载模型数据时没有预置样例", async () => {
+    for (const params of [{}, { keyword: "模型", pageNo: 2 }]) {
+      expect(await getModelConfigPageApi(params)).toMatchObject({
+        list: [],
+        total: 0,
+      });
     }
   });
 

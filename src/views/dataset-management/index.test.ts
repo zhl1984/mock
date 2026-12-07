@@ -1,5 +1,5 @@
 import { createApp, nextTick } from "vue";
-import Antd from "ant-design-vue";
+import Antd, { Modal } from "ant-design-vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 const mocks = vi.hoisted(() => ({
@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   copy: vi.fn(),
   catalog: vi.fn(),
+  remove: vi.fn(),
 }));
 vi.mock("@/stores/user", () => ({
   useUserStore: () => ({
@@ -16,11 +17,14 @@ vi.mock("@/stores/user", () => ({
 vi.mock("@/api/dataset-catalog", async (original) => ({
   ...(await original<typeof import("@/api/dataset-catalog")>()),
   copyDatasetReference: mocks.copy,
+  deleteLocalDataset: mocks.remove,
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/stores/dataset", () => ({
   useDatasetStore: () => ({
     status: "initialized",
+    initialize: async () => undefined,
+    refreshSearchDatasets: mocks.refresh,
     refreshCatalog: mocks.catalog,
     importDesignRecords: [],
     datasets: [
@@ -78,6 +82,7 @@ beforeEach(() => {
   mocks.refresh.mockResolvedValue(undefined);
   mocks.catalog.mockResolvedValue(undefined);
   mocks.copy.mockResolvedValue({ id: 20261106130000 });
+  mocks.remove.mockResolvedValue(undefined);
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn(() => ({
@@ -103,6 +108,9 @@ describe("数据集列表操作", () => {
       container.remove();
     };
     await nextTick();
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("图像数据集"),
+    );
     const buttons = [
       ...container.querySelectorAll<HTMLButtonElement>("button"),
     ];
@@ -155,5 +163,20 @@ describe("数据集列表操作", () => {
       name: "dataset-detail",
       params: { id: 101 },
     });
+    const confirm = vi.spyOn(Modal, "confirm");
+    const remove = container.querySelector<HTMLButtonElement>(
+      '[aria-label="删除 图像数据集"]',
+    )!;
+    expect(remove.disabled).toBe(false);
+    remove.click();
+    expect(mocks.remove).not.toHaveBeenCalled();
+    const config = confirm.mock.calls[0]?.[0];
+    expect(config?.onOk).toBeDefined();
+    await config?.onOk?.();
+    expect(mocks.remove).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 101 }),
+    );
+    expect(mocks.catalog).toHaveBeenCalledTimes(2);
+    Modal.destroyAll();
   });
 });

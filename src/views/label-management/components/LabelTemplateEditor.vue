@@ -35,6 +35,7 @@ import {
 } from "../rule-bindings";
 
 import { checkModelLabelMatchingAuthorizationMock } from "@/api/label-template-editor";
+import { getLabelTemplateMock } from "../mock-data";
 import {
   cloneEditorData,
   getLabelTemplateEditorData,
@@ -637,6 +638,11 @@ async function save(): Promise<void> {
     ) {
       message.error(t("genericRules.bindings.invalid"));
       activeLabelTab.value = "rules";
+      return;
+    }
+    // 其他页面可能已删除模板，不再写入该模板的编辑数据。
+    if (!(await getLabelTemplateMock(props.templateId))) {
+      emit("close");
       return;
     }
     await saveLabelTemplateEditorData(props.templateId, draft.value);

@@ -46,7 +46,7 @@ yarn dev
 
 本地固定使用 `http://127.0.0.1:3000/`。启动器只复用当前项目目录的开发服务；其他项目占用3000端口时明确报错，不自动切换端口。请先结束占用端口的开发服务，再启动当前项目，避免误看其他项目的菜单和数据。详见 [本地预览身份校验](docs/requirements/development/local-preview.md)。
 
-UI 设计 mock 样例维护在项目 `mock/data/`。本地开发通过文件保存；构建预览和远端静态页面直接使用随构建内置的样例，无需 mock 接口。远端操作仅当前页面生效，刷新恢复样例。运行方式见 [Mock 文件说明](mock/README.md)。
+UI 设计 Mock 样例维护在 `src/mock/fixtures/`。本机开发的业务快照保存在 `mock/data/`，由现有 Vite 进程读写。构建预览和静态部署使用内置样例及当前页面会话。运行方式见 [Mock 文件说明](mock/README.md)。
 
 常用检查命令：
 
@@ -254,4 +254,4 @@ PRD现在直接挂载在原业务页面，继续访问 `/login`、`/admin/login`
 
 ## UI 分支数据模式
 
-UI 分支固定为纯本地模拟模式：页面 → src/api → src/mock。业务接口、认证、导入和推理均不依赖后端或独立 mock 服务。样例源码随 Vite 构建发布，操作在当前页面会话内生效，刷新恢复初始数据；业务数据不写浏览器持久化。登录演示账号见 docs/requirements/ui-local-organization.md。新增功能必须提供超过默认一页的样例及完整交互，运行 yarn check:local-api 防止重新引入网络入口。规范见 docs/requirements/local-mock-persistence.md。
+UI 分支使用本地 Mock，页面通过 src/api 调用 src/mock。样例源码随 Vite 构建发布。本机开发时，业务增删改经 Vite 写入工程 JSON，刷新优先读取已保存的快照。登录演示账号见 docs/requirements/ui-local-organization.md。规范见 docs/requirements/local-mock-persistence.md。

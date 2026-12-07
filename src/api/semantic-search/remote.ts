@@ -207,9 +207,20 @@ export interface ConnectionTest {
   elapsedMs?: number;
   operations?: string[];
 }
+/** 兼容本项目演示目录的旧地址，只在探针参数中补齐部署端口。 */
+function resolveProbeEndpoint(endpoint: string, path = ""): string {
+  if (endpoint.replace(/\/+$/, "") !== `${liveSearchRoot}${path}`)
+    return endpoint;
+  const deployed = new URL(`${liveSearchRoot}${path}`);
+  deployed.port = "8443";
+  return deployed.href;
+}
+
 /** Vector testing performs actual text encoding and verifies returned dimension. */
 export const testVectorConnection = (endpoint: string) =>
-  remoteRequest<ConnectionTest>("POST", "/test/vector", { endpoint });
+  remoteRequest<ConnectionTest>("POST", "/test/vector", {
+    endpoint: resolveProbeEndpoint(endpoint),
+  });
 /** Storage testing performs a write/read/delete probe against the configured S3 bucket. */
 export const testStorageConnection = (
   connection: SearchSettings["connections"][number],
@@ -220,10 +231,10 @@ export interface GenerationConnectionTest {
   model: string;
   elapsedMs: number;
 }
-/** 兼容仍要求模型名称的探针；只向平台读取当前部署身份。 */
+/** 读取平台报告的部署模型，供需要模型名称的探针使用。 */
 async function loadProbeModel(
   service: "generation" | "reranker" | "multimodal",
-  model: string,
+  model = "",
 ): Promise<string> {
   if (model.trim()) return model;
   const info = await remoteRequest<{ model?: unknown }>("GET", `/${service}`);
@@ -231,14 +242,19 @@ async function loadProbeModel(
     throw new Error(i18n.global.t("semanticSearch.invalidResponse"));
   return info.model.trim();
 }
-/** 提交生成配置执行真实连接测试；目标白名单由服务端约束。 */
+
+/** 按服务地址和部署返回的模型名运行生成探针，返回模型名称和耗时。 */
 export async function testGenerationConnection(
-  config: GenerationSettings,
+  endpoint: string,
 ): Promise<GenerationConnectionTest> {
   const result = await remoteRequest<GenerationConnectionTest>(
     "POST",
     "/test/generation",
-    { ...config, model: await loadProbeModel("generation", config.model) },
+    {
+      endpoint: resolveProbeEndpoint(endpoint, "/generation"),
+      enabled: true,
+      model: await loadProbeModel("generation"),
+    },
   );
   // 业务成功仍需检查载荷，避免缺失模型或耗时被误展示为测试成功。
   if (
@@ -265,7 +281,11 @@ export async function testRerankerConnection(
   const result = await remoteRequest<RerankerConnectionTest>(
     "POST",
     "/test/reranker",
-    { ...config, model: await loadProbeModel("reranker", config.model) },
+    {
+      ...config,
+      endpoint: resolveProbeEndpoint(config.endpoint, "/reranker"),
+      model: await loadProbeModel("reranker", config.model),
+    },
   );
   // 成功业务码不能替代载荷校验，避免未评分响应显示为模型可用。
   if (
@@ -464,7 +484,11 @@ export async function testMultimodalConnection(
   const result = await remoteRequest<MultimodalConnectionTest>(
     "POST",
     "/test/multimodal",
-    { ...config, model: await loadProbeModel("multimodal", config.model) },
+    {
+      ...config,
+      endpoint: resolveProbeEndpoint(config.endpoint, "/multimodal"),
+      model: await loadProbeModel("multimodal", config.model),
+    },
   );
   if (
     !result ||

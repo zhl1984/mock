@@ -7,64 +7,25 @@ import type {
   UpdateModelConfigInput,
 } from "@/api/model-config";
 import { i18n } from "@/locales";
-import utils from "@/utils";
 import { getLabel } from "./labels";
 import { matches, pageOf, requireRecord } from "./collection";
+import { createLocalSnapshot } from "@/mock/shared/local-snapshot";
 
-const createdAt = "2026-10-20T09:00:00+08:00";
-const subjects = [
-  "道路车辆",
-  "园区行人",
-  "肺部结节",
-  "工业表面缺陷",
-  "交通信号灯",
-  "遥感水域",
-];
-const models: ModelConfigRecord[] = Array.from({ length: 24 }, (_, index) => {
-  const modelId = index + 1;
-  const subject = subjects[index % subjects.length]!;
-  const label = getLabel([1, 2, 7, 13, 6, 20][index % subjects.length]!);
-  const versionId = modelId * 100 + 2;
-  return {
-    accuracy: index % 3 ? 0.75 + (index % 20) / 100 : null,
-    apiEndpoint: `https://mock.invalid/models/${modelId}`,
-    apiKey: null,
-    apiProtocol: "HTTP_JSON",
-    createdAt,
-    updatedAt: createdAt,
-    createdBy: 1,
-    updatedBy: 1,
-    latestVersionId: versionId,
-    versionId,
-    labels: [
-      {
-        outputLabelName: subject,
-        platformLabelId: label.id,
-        platformLabelName: label.labelName,
-      },
-    ],
-    modelDesc: index % 5 ? `${subject}预标注样例` : null,
-    modelId,
-    modelName: `${subject}模型 ${Math.floor(index / subjects.length) + 1}`,
-    selfIterationEnabled: index % 4 === 0,
-    selfIterationSupported: index % 2 === 0,
-    status: index % 5 === 0 ? "DISABLED" : "ENABLED",
-    versionNo: "v2",
-  };
-});
-let nextModelId = models.length + 1;
-const versionHistory = new Map(
-  models.map((model) => [
-    model.modelId,
-    [
-      {
-        ...toVersion(model),
-        versionId: model.latestVersionId - 1,
-        versionNo: "v1",
-        status: "DISABLED",
-      },
-    ],
-  ]),
+type ModelCatalog = { models: ModelConfigRecord[]; nextModelId: number };
+const catalog = createLocalSnapshot(
+  "model-config-v1",
+  { models: [], nextModelId: 25 } as ModelCatalog,
+  (value): value is ModelCatalog => {
+    const state = value as Partial<ModelCatalog> | null;
+    return (
+      Array.isArray(state?.models) &&
+      Number.isSafeInteger(state.nextModelId) &&
+      state.models.every(
+        (row) =>
+          Number.isSafeInteger(row?.modelId) && Array.isArray(row.labels),
+      )
+    );
+  },
 );
 
 /** 构造版本页所需的独立记录。 */
@@ -83,15 +44,17 @@ function toVersion(model: ModelConfigRecord): ModelVersionRecord {
 }
 
 /** 关联标签名称随标签重命名一起更新。 */
-function withLabelNames(labels: ModelOutputLabelInput[]) {
-  return labels.map((label) => ({
-    ...label,
-    platformLabelName: getLabel(label.platformLabelId).labelName,
-  }));
+async function withLabelNames(labels: ModelOutputLabelInput[]) {
+  return Promise.all(
+    labels.map(async (label) => ({
+      ...label,
+      platformLabelName: (await getLabel(label.platformLabelId)).labelName,
+    })),
+  );
 }
 
 /** 查询同一会话中的模型记录。 */
-function requireModel(id: string | number) {
+function requireModel(models: ModelConfigRecord[], id: string | number) {
   return requireRecord(
     models,
     (model) => model.modelId === Number(id),
@@ -100,12 +63,20 @@ function requireModel(id: string | number) {
 }
 
 /** 返回具有实时标签名称的副本。 */
-function snapshot(model: ModelConfigRecord): ModelConfigRecord {
-  return { ...model, labels: withLabelNames(model.labels) };
+async function snapshot(model: ModelConfigRecord): Promise<ModelConfigRecord> {
+  const labels = await Promise.all(
+    model.labels.map(async (label) => {
+      // A label can be removed independently. Keep the saved name for that mapping.
+      const live = await getLabel(label.platformLabelId, true);
+      return live ? { ...label, platformLabelName: live.labelName } : label;
+    }),
+  );
+  return { ...model, labels };
 }
 
 /** 查询已关联模型的去重标签 ID。 */
-export function listAssociatedModelLabelIds() {
+export async function listAssociatedModelLabelIds() {
+  const { models } = await catalog.read();
   return [
     ...new Set(
       models.flatMap((model) =>
@@ -116,7 +87,8 @@ export function listAssociatedModelLabelIds() {
 }
 
 /** 查询模型列表，先过滤再分页。 */
-export function listModels(params: ModelConfigPageParams) {
+export async function listModels(params: ModelConfigPageParams) {
+  const { models } = await catalog.read();
   const rows = models.filter(
     (model) =>
       matches(params.keyword, model.modelName, model.modelDesc) &&
@@ -126,16 +98,20 @@ export function listModels(params: ModelConfigPageParams) {
         model.selfIterationSupported === params.selfIterationSupported),
   );
   const page = pageOf(rows, params.pageNo, params.pageSize, 10);
-  return { ...page, list: page.list.map(snapshot) };
+  return { ...page, list: await Promise.all(page.list.map(snapshot)) };
 }
 
 /** 查询模型详情及输出标签。 */
-export function getModel(id: string | number) {
-  return snapshot(requireModel(id));
+export async function getModel(id: string | number) {
+  return snapshot(requireModel((await catalog.read()).models, id));
 }
 
 /** 保存前校验名称、关联标签和自迭代组合。 */
-function normalize(input: UpdateModelConfigInput, currentId?: number) {
+function normalize(
+  models: ModelConfigRecord[],
+  input: UpdateModelConfigInput,
+  currentId?: number,
+) {
   const modelName = input.modelName.trim();
   if (
     !modelName ||
@@ -146,57 +122,62 @@ function normalize(input: UpdateModelConfigInput, currentId?: number) {
     )
   )
     throw new Error(i18n.global.t("modelConfig.feedback.operationFailed"));
-  return { ...input, modelName, labels: withLabelNames(input.labels) };
+  return { ...input, modelName };
 }
 
 /** 创建模型与第一个版本。 */
-export function createModel(input: CreateModelConfigInput) {
-  const fields = normalize(input);
-  const modelId = nextModelId++;
-  const versionId = modelId * 100 + 1;
-  const now = new Date().toISOString();
-  models.unshift({
-    ...fields,
-    apiProtocol: input.apiProtocol,
-    accuracy: null,
-    modelId,
-    latestVersionId: versionId,
-    versionId,
-    versionNo: "v1",
-    status: "ENABLED",
-    createdBy: 1,
-    updatedBy: 1,
-    createdAt: now,
-    updatedAt: now,
+export async function createModel(input: CreateModelConfigInput) {
+  const labels = await withLabelNames(input.labels);
+  return catalog.update((state) => {
+    const fields = normalize(state.models, input);
+    const modelId = state.nextModelId++;
+    const versionId = modelId * 100 + 1;
+    const now = new Date().toISOString();
+    state.models.unshift({
+      ...fields,
+      labels,
+      apiProtocol: input.apiProtocol,
+      accuracy: null,
+      modelId,
+      latestVersionId: versionId,
+      versionId,
+      versionNo: "v1",
+      status: "ENABLED",
+      createdBy: 1,
+      updatedBy: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return true;
   });
-  return true;
 }
 
 /** 更新当前版本参数并保留旧模型编号。 */
-export function updateModel(
+export async function updateModel(
   id: string | number,
   input: UpdateModelConfigInput,
 ) {
-  const model = requireModel(id);
-  Object.assign(model, normalize(input, model.modelId), {
-    updatedAt: new Date().toISOString(),
+  const labels = await withLabelNames(input.labels);
+  return catalog.update(({ models }) => {
+    const model = requireModel(models, id);
+    Object.assign(model, normalize(models, input, model.modelId), {
+      labels,
+      updatedAt: new Date().toISOString(),
+    });
+    return true;
   });
-  return true;
 }
 
-/** 移除模型与对应历史信息。 */
+/** 从当前会话移除模型。 */
 export function deleteModel(id: string | number) {
-  const model = requireModel(id);
-  models.splice(models.indexOf(model), 1);
-  versionHistory.delete(model.modelId);
-  return true;
+  return catalog.update(({ models }) => {
+    const model = requireModel(models, id);
+    models.splice(models.indexOf(model), 1);
+    return true;
+  });
 }
 
-/** 返回当前版本及可用的历史版本。 */
-export function listModelVersions(id: string | number) {
-  const model = requireModel(id);
-  return utils.cloneDeep([
-    toVersion(model),
-    ...(versionHistory.get(model.modelId) ?? []),
-  ]);
+/** 返回当前模型版本供版本列表展示。 */
+export async function listModelVersions(id: string | number) {
+  return [toVersion(requireModel((await catalog.read()).models, id))];
 }

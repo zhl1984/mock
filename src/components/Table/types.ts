@@ -78,6 +78,8 @@ export interface DmAppTableProps<
   columns: DmTableColumn<RecordType>[];
   mode?: DmTableMode;
   pagination?: boolean | TablePaginationConfig;
+  /** 外部搜索条件变化时将客户端分页重置到首页。 */
+  paginationResetKey?: string | number;
   tableTitle?: string | false;
   columnManager?: boolean | DmTableColumnManagerConfig;
 }

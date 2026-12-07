@@ -154,6 +154,8 @@ export const useMemberStore = defineStore("member", () => {
 
   /** CRUD 成功后整体刷新成员、分组、完整树和角色选择树，确保调用方数据一致。 */
   async function refresh(): Promise<void> {
+    // 旧请求可能在写入前已读到数据，等待它结束后再读取。
+    await loadingPromise?.catch(() => undefined);
     status.value = "uninitialized";
     await initialize();
   }

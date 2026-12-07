@@ -1,8 +1,4 @@
-import {
-  readMockStorage,
-  writeMockStorage,
-  compareAndSwapMockStorage,
-} from "./mock-storage";
+import { readMockStorage, compareAndSwapMockStorage } from "./mock-storage";
 import { validGenericRuleInput } from "./generic-rule-validation";
 import { i18n } from "@/locales";
 import type { Rule, RuleInput } from "./rule";
@@ -100,11 +96,9 @@ async function saveRule(input: RuleInput, id?: number): Promise<Rule> {
     rules: [rule, ...state.rules.filter((item) => item.id !== rule.id)],
     deletedIds: state.deletedIds,
   };
-  if (stored) {
-    // 比较并写避免不同标签页覆盖刚保存的规则；冲突保留草稿并提示重试。
-    if (!(await compareAndSwapMockStorage(KEY, stored, next)))
-      throw new Error(i18n.global.t("genericRules.conflict"));
-  } else await writeMockStorage(KEY, next);
+  // 文件未创建时也比较空快照，防止两个标签页同时首次保存。
+  if (!(await compareAndSwapMockStorage(KEY, stored, next)))
+    throw new Error(i18n.global.t("genericRules.conflict"));
   return rule;
 }
 

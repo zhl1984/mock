@@ -126,6 +126,7 @@ function handleEdit(record: AnnotationTypeRecord): void {
       :table-title="t('developmentConfig.annotationType.tableTitle')"
       :columns="columns"
       :data-source="filteredRecords"
+      :pagination-reset-key="searchKeyword"
       :loading="loading"
       :scroll="{ x: 1010 }"
     >

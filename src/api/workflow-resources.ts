@@ -13,13 +13,10 @@ import { getDatasetCatalog } from "./dataset-catalog";
 import { getLlmDesignDataset } from "./llm-image-project/demo-dataset";
 import { getScenarioDesignListApi } from "./scenario-design";
 import { getQualityPlanListApi } from "./quality-plan";
-import { loadSearchState } from "./semantic-search";
-import {
-  liveSearchRoot,
-  loadRemoteState,
-  toSeetaCloudFetchUrl,
-} from "./semantic-search/remote";
-import { listPilotModels, type PilotModel } from "./ops-workflows";
+import { toSeetaCloudFetchUrl } from "./semantic-search/remote";
+import { getLocalModelSearchSettings } from "./model-search-settings";
+import { loadModelCardOverrides } from "./model-card-overrides";
+import type { PilotModel } from "./ops-workflows";
 import { i18n } from "@/locales";
 import { getLabelTemplateMocks } from "@/views/label-management/mock-data";
 import { getLabelTemplateEditorData } from "@/views/label-management/editor-model";
@@ -205,37 +202,25 @@ export async function getWorkflowTemplateLabels(id: string) {
   }));
 }
 
-/** Resolve model capabilities from the existing model services, without exposing credentials. */
+/** Read configured workflow options locally; only an explicit trial calls a model. */
 export async function getWorkflowModels() {
-  // Keep the prompt trial and the model selector on the same service, including in the pilot.
-  const transport = import.meta.env.VITE_LLM_PREVIEW_API_BASE
-    ? { baseURL: import.meta.env.VITE_LLM_PREVIEW_API_BASE }
-    : { baseURL: liveSearchRoot };
-  const [search, annotation, pilot] = await Promise.allSettled([
-    loadSearchState(),
-    loadRemoteState(transport),
-    listPilotModels(),
-  ]);
-  const vision =
-    annotation.status === "fulfilled"
-      ? annotation.value.settings.multimodal
-      : undefined;
-  const reranker =
-    search.status === "fulfilled" ? search.value.settings.reranker : undefined;
-  const baseRerankers: PilotModel[] =
-    reranker?.enabled && reranker.model
+  const { multimodal, reranker } = await getLocalModelSearchSettings();
+  const overrides = await loadModelCardOverrides();
+  const rerank: PilotModel[] =
+    overrides["search-reranker"] !== null &&
+    (overrides["search-reranker"] ?? reranker?.enabled) &&
+    reranker?.model
       ? [{ model: reranker.model, input: "image", revision: "" }]
       : [];
   return {
     multimodal:
-      vision?.enabled && vision.model
-        ? [{ value: vision.model, label: vision.model }]
+      overrides["search-multimodal"] !== null &&
+      (overrides["search-multimodal"] ?? multimodal?.enabled) &&
+      multimodal?.model
+        ? [{ value: multimodal.model, label: multimodal.model }]
         : [],
-    rerank:
-      pilot.status === "fulfilled" && pilot.value !== undefined
-        ? pilot.value
-        : baseRerankers,
-    partial: search.status === "rejected" || annotation.status === "rejected",
+    rerank,
+    partial: false,
   };
 }
 

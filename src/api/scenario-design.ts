@@ -1,13 +1,32 @@
-import { readMockStorage, writeMockStorage } from "./mock-storage";
+import { compareAndSwapMockStorage, readMockStorage } from "./mock-storage";
+import type { Scenario } from "./scenario";
+
+type ScenarioConfiguration = Omit<
+  Scenario,
+  "sceneId" | "sceneName" | "sceneDesc" | "labelModelMappings" | "ruleMappings"
+> & {
+  labelModelMappings: Omit<Scenario["labelModelMappings"][number], "sceneId">[];
+  ruleMappings: Omit<
+    NonNullable<Scenario["ruleMappings"]>[number],
+    "sceneId"
+  >[];
+};
+type SavedScenarioConfiguration = ScenarioConfiguration & {
+  labelModelMappings: Scenario["labelModelMappings"];
+  ruleMappings: NonNullable<Scenario["ruleMappings"]>;
+};
 
 /** 简化场景表单；独立于生产场景的标注配置契约。 */
 export interface ScenarioDesignInput {
   name: string;
   description: string;
+  configuration?: ScenarioConfiguration;
 }
 
 /** 场景列表的基础信息及四项关联数量，后续由新场景接口提供。 */
-export interface ScenarioDesign extends ScenarioDesignInput {
+export interface ScenarioDesign
+  extends Omit<ScenarioDesignInput, "configuration"> {
+  configuration?: SavedScenarioConfiguration;
   id: number;
   dataAssetCount: number;
   projectCount: number;
@@ -100,10 +119,25 @@ function isScenario(value: unknown): value is ScenarioDesign {
     Number.isInteger(item.id) &&
     typeof item.name === "string" &&
     typeof item.description === "string" &&
+    (item.configuration === undefined || isConfiguration(item.configuration)) &&
     counts.every(
       (count) =>
         typeof count === "number" && Number.isInteger(count) && count >= 0,
     )
+  );
+}
+
+/** 关联项和基础信息一起保存，旧场景允许缺省配置。 */
+function isConfiguration(value: unknown): value is SavedScenarioConfiguration {
+  const config = value as Partial<ScenarioConfiguration> | null;
+  return (
+    !!config &&
+    typeof config.annotationTypeId === "number" &&
+    typeof config.annotationTypeName === "string" &&
+    typeof config.qualityPlanId === "number" &&
+    typeof config.qualityPlanName === "string" &&
+    Array.isArray(config.labelModelMappings) &&
+    Array.isArray(config.ruleMappings)
   );
 }
 
@@ -123,17 +157,53 @@ function isSnapshot(
   );
 }
 
-/** 读取本地场景，兼容旧会话列表；空列表不恢复预置数据。 */
-async function readSnapshot(): Promise<ScenarioSnapshot> {
-  const stored = await readMockStorage(STORAGE_KEY, isSnapshot);
-  if (stored && !Array.isArray(stored)) return stored;
-  const list = stored ?? initialScenarios.map((item) => ({ ...item }));
-  return { list, nextId: Math.max(3, ...list.map((item) => item.id)) + 1 };
+/** 将旧列表迁移为带编号的快照，保留已删除场景的编号边界。 */
+function normalizeSnapshot(
+  stored: ScenarioSnapshot | ScenarioDesign[] | null,
+): ScenarioSnapshot {
+  if (stored === null)
+    return {
+      list: structuredClone(initialScenarios),
+      nextId: initialScenarios.length + 1,
+    };
+  if (!Array.isArray(stored)) return stored;
+  return {
+    list: stored,
+    nextId:
+      Math.max(initialScenarios.length, ...stored.map((item) => item.id)) + 1,
+  };
+}
+
+/** 比较原始快照，兼容首次保存及旧数组格式。 */
+async function changeScenarios<T>(
+  change: (snapshot: ScenarioSnapshot) => T,
+): Promise<T> {
+  const previous = await readMockStorage(STORAGE_KEY, isSnapshot);
+  const next = normalizeSnapshot(structuredClone(previous));
+  const result = change(next);
+  if (!(await compareAndSwapMockStorage(STORAGE_KEY, previous, next)))
+    throw new Error("本地场景已变更，请重试");
+  return result;
+}
+
+/** 同步关联记录的场景编号，由存储层完成新场景 ID 分配。 */
+function bindConfiguration(
+  config: ScenarioConfiguration,
+  sceneId: number,
+): SavedScenarioConfiguration {
+  return {
+    ...config,
+    labelModelMappings: config.labelModelMappings.map((entry) => ({
+      ...entry,
+      sceneId,
+    })),
+    ruleMappings: config.ruleMappings.map((entry) => ({ ...entry, sceneId })),
+  };
 }
 
 /** 查询持久化场景快照，关闭会话或重启项目后继续读取用户操作。 */
 export async function getScenarioDesignListApi(): Promise<ScenarioDesign[]> {
-  return (await readSnapshot()).list;
+  return normalizeSnapshot(await readMockStorage(STORAGE_KEY, isSnapshot)).list;
 }
 
 /** 查询指定 mock 场景；删除后的记录不会回落到旧生产数据。 */
@@ -154,21 +224,23 @@ export async function createScenarioDesignApi(
   const name = input.name.trim();
   // 接口层同时拦截空名称，避免绕过表单写入无名称记录。
   if (!name) throw new Error("Scenario name is required");
-  const snapshot = await readSnapshot();
-  const created: ScenarioDesign = {
-    id: snapshot.nextId,
-    name,
-    description: input.description.trim(),
-    dataAssetCount: 0,
-    projectCount: 0,
-    generationTaskCount: 0,
-    generationModelCount: 0,
-  };
-  await writeMockStorage(STORAGE_KEY, {
-    list: [created, ...snapshot.list],
-    nextId: snapshot.nextId + 1,
+  return changeScenarios((snapshot) => {
+    const id = snapshot.nextId++;
+    const created: ScenarioDesign = {
+      id,
+      name,
+      description: input.description.trim(),
+      dataAssetCount: 0,
+      projectCount: 0,
+      generationTaskCount: 0,
+      generationModelCount: 0,
+      ...(input.configuration && {
+        configuration: bindConfiguration(input.configuration, id),
+      }),
+    };
+    snapshot.list.unshift(created);
+    return created;
   });
-  return created;
 }
 
 /** 更新基础信息，保持场景 ID 与关联资源计数。 */
@@ -178,24 +250,20 @@ export async function updateScenarioDesignApi(
 ): Promise<void> {
   const name = input.name.trim();
   if (!name) throw new Error("Scenario name is required");
-  const snapshot = await readSnapshot();
-  if (!snapshot.list.some((item) => item.id === id))
-    throw new Error("Scenario not found");
-  await writeMockStorage(STORAGE_KEY, {
-    ...snapshot,
-    list: snapshot.list.map((item) =>
-      item.id === id
-        ? { ...item, name, description: input.description.trim() }
-        : item,
-    ),
+  await changeScenarios(({ list }) => {
+    const row = list.find((item) => item.id === id);
+    if (!row) throw new Error("Scenario not found");
+    row.name = name;
+    row.description = input.description.trim();
+    if (input.configuration)
+      row.configuration = bindConfiguration(input.configuration, id);
   });
 }
 
 /** 删除确认后的 mock 场景并保存新列表，不修改真实场景或其关联资源。 */
 export async function deleteScenarioDesignApi(id: number): Promise<void> {
-  const snapshot = await readSnapshot();
-  await writeMockStorage(STORAGE_KEY, {
-    ...snapshot,
-    list: snapshot.list.filter((item) => item.id !== id),
+  await changeScenarios(({ list }) => {
+    const index = list.findIndex((item) => item.id === id);
+    if (index >= 0) list.splice(index, 1);
   });
 }

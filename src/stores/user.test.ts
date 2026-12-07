@@ -131,7 +131,7 @@ describe("user store local design menus", () => {
     expect(getLeafPermissionKeys(store.menus)).not.toContain("search-settings");
   });
 
-  it("平台数据集只在系统管理员菜单中出现", () => {
+  it("平台数据集默认对系统管理员开放，普通角色需显式授权", () => {
     const store = useUserStore();
     const permission: MenuTreeNode = {
       id: 81,
@@ -141,10 +141,12 @@ describe("user store local design menus", () => {
       permissionKey: "platform-datasets",
       children: [],
     };
-    store.setUser(createMember("merchant", [permission]));
+    store.setUser(createMember("merchant"));
     expect(getLeafPermissionKeys(store.menus)).not.toContain(
       "platform-datasets",
     );
+    store.setUser(createMember("merchant", [permission]));
+    expect(getLeafPermissionKeys(store.menus)).toContain("platform-datasets");
     store.setUser({ ...createMember("system"), roleCode: "R0" });
     expect(getLeafPermissionKeys(store.menus)).toContain("platform-datasets");
   });
@@ -222,7 +224,6 @@ describe("user store local design menus", () => {
         "scene-search",
         "semantic-candidates",
         "task-management",
-        "work-overview",
         "workbench",
       ].sort(),
     );

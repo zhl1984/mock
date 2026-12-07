@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { message } from "ant-design-vue";
 import {
@@ -8,7 +8,7 @@ import {
   PlayCircleOutlined,
   UploadOutlined,
 } from "@ant-design/icons-vue";
-import { parseTrialTargets } from "./trial-targets";
+import { formatDetectionOutput, parseTrialTargets } from "./trial-targets";
 import PromptTrialTargets from "./PromptTrialTargets.vue";
 import PromptStructurePreview from "@/views/project-management/components/PromptStructurePreview.vue";
 import {
@@ -16,30 +16,52 @@ import {
   type PromptStructurePreview as StructureResult,
 } from "@/api/llm-image-project/prompt-preview";
 import {
-  preparePromptTrialImage,
+  preparePromptTrialSample,
   runPromptTemplateTrial,
   type PromptTemplateTrial,
 } from "@/api/prompt-template-trial";
 import { resolvePromptSystemVariables } from "./prompt-variables";
 
 const props = withDefaults(
-  defineProps<{ prompt: string; disabled: boolean; stacked?: boolean }>(),
+  defineProps<{
+    prompt: string;
+    disabled: boolean;
+    detection: boolean;
+    stacked?: boolean;
+  }>(),
   { stacked: false },
 );
 const emit = defineEmits<{ "busy-change": [busy: boolean] }>();
 const { t } = useI18n();
-const sample = ref<{ name: string; url: string }>();
+const sample = ref<
+  Awaited<ReturnType<typeof preparePromptTrialSample>> & {
+    name: string;
+    previewUrl: string;
+  }
+>();
 const preparing = ref(false);
 const running = ref(false);
-const result = ref<PromptTemplateTrial>();
+const result = ref<PromptTemplateTrial & { displayOutput: string }>();
 const structure = ref<StructureResult>();
 const structureBusy = ref(false);
 const structureError = ref<string>();
 const imageError = ref("");
 const runError = ref("");
-const imageSize = ref({ width: 0, height: 0 });
+const previewStyle = computed(() => {
+  const original = sample.value?.original;
+  return original
+    ? { "--ptp-image-ratio": original.width / original.height }
+    : undefined;
+});
+// Always plot from model coordinates, independently of the displayed JSON.
 const targets = computed(() =>
-  parseTrialTargets(result.value?.output ?? "", imageSize.value),
+  sample.value && result.value
+    ? parseTrialTargets(
+        result.value.output,
+        sample.value,
+        result.value.detectionGrid,
+      )
+    : [],
 );
 const canRun = computed(
   () =>
@@ -63,27 +85,21 @@ function clearResult(): void {
   runError.value = "";
 }
 
-watch(() => props.prompt, clearResult, { flush: "sync" });
+watch([() => props.prompt, () => props.detection], clearResult, {
+  flush: "sync",
+});
 
 /** Drop the local sample and ignore any unfinished image decoding. */
 function removeSample(): void {
   selection++;
+  if (sample.value) URL.revokeObjectURL(sample.value.previewUrl);
   sample.value = undefined;
-  imageSize.value = { width: 0, height: 0 };
   preparing.value = false;
   imageError.value = "";
   clearResult();
 }
 
-/** Boxes use the dimensions of the same encoded image sent to the model. */
-function handleImageLoad(event: Event): void {
-  if (event.target instanceof HTMLImageElement) {
-    imageSize.value = {
-      width: event.target.naturalWidth,
-      height: event.target.naturalHeight,
-    };
-  }
-}
+onBeforeUnmount(removeSample);
 
 /** Ant Upload handles the picker and drop target; the sample stays in memory until testing. */
 function handleSelect(file: File): false {
@@ -96,9 +112,15 @@ function handleSelect(file: File): false {
   }
   const current = selection;
   preparing.value = true;
-  void preparePromptTrialImage(file)
-    .then((url) => {
-      if (current === selection) sample.value = { name: file.name, url };
+  void preparePromptTrialSample(file)
+    .then((prepared) => {
+      // Create the original-file URL only for the currently selected sample.
+      if (current !== selection) return;
+      sample.value = {
+        ...prepared,
+        name: file.name,
+        previewUrl: URL.createObjectURL(file),
+      };
     })
     .catch(() => {
       if (current === selection)
@@ -115,7 +137,28 @@ async function loadStructure(prompt: string, current: number): Promise<void> {
   structureBusy.value = true;
   try {
     const response = await getLlmPromptStructurePreview(prompt);
-    if (current === revision) structure.value = response;
+    if (current !== revision) return;
+    // Show the same field contract used by the detection result formatter.
+    structure.value = props.detection
+      ? {
+          ...response,
+          outputType: "array",
+          sections: [
+            {
+              title: t("promptTemplates.trial.targetFields"),
+              fields: [
+                { name: "labelName", type: "string", required: true },
+                {
+                  name: "bbox",
+                  type: "number[4]",
+                  description: t("promptTemplates.trial.boxCoordinates"),
+                  required: true,
+                },
+              ],
+            },
+          ],
+        }
+      : response;
   } catch (error) {
     if (current === revision) {
       structureError.value = error instanceof Error ? error.message : "";
@@ -135,14 +178,32 @@ async function handleRun(): Promise<void> {
   emit("busy-change", true);
   const prompt = resolvePromptSystemVariables(props.prompt, {
     imageName: sample.value.name,
-    width: imageSize.value.width,
-    height: imageSize.value.height,
+    width: sample.value.width,
+    height: sample.value.height,
   });
-  const imageUrl = sample.value.url;
+  const sampleInput = sample.value;
   const structureRequest = loadStructure(prompt, current);
   try {
-    const response = await runPromptTemplateTrial(prompt, imageUrl);
-    if (current === revision) result.value = response;
+    const response = await runPromptTemplateTrial(
+      prompt,
+      sampleInput.image,
+      undefined,
+      undefined,
+      true,
+    );
+    if (current !== revision) return;
+    // Only detection-only templates opt in to the two-field array contract.
+    const displayOutput = props.detection
+      ? formatDetectionOutput(
+          response.output,
+          response.detectionGrid
+            ? { ...sampleInput, grid: response.detectionGrid }
+            : undefined,
+        )
+      : response.output;
+    if (displayOutput === undefined)
+      throw new Error(t("promptTemplates.trial.invalidDetectionOutput"));
+    result.value = { ...response, displayOutput };
   } catch (error) {
     if (current === revision)
       runError.value =
@@ -157,11 +218,11 @@ async function handleRun(): Promise<void> {
   }
 }
 
-/** Copy the original response without changing its formatting. */
+/** Copy exactly the text displayed in the output field. */
 async function handleCopyOutput(): Promise<void> {
   if (!result.value) return;
   try {
-    await navigator.clipboard.writeText(result.value.output);
+    await navigator.clipboard.writeText(result.value.displayOutput);
     message.success(t("promptTemplates.trial.copied"));
   } catch {
     message.error(t("promptTemplates.trial.copyFailed"));
@@ -196,8 +257,8 @@ async function handleCopyOutput(): Promise<void> {
     </div>
     <div class="ptp-sample-area">
       <div v-if="sample" class="ptp-preview">
-        <div class="ptp-image">
-          <img :src="sample.url" :alt="sample.name" @load="handleImageLoad" />
+        <div class="ptp-image" :style="previewStyle">
+          <img :src="sample.previewUrl" :alt="sample.name" />
           <PromptTrialTargets :targets="targets" />
         </div>
         <a-button
@@ -265,7 +326,7 @@ async function handleCopyOutput(): Promise<void> {
         <div class="ptp-output-area" aria-live="polite">
           <a-textarea
             class="ptp-output-value"
-            :value="result?.output ?? ''"
+            :value="result?.displayOutput ?? ''"
             :disabled="!result"
             readonly
             :aria-label="t('promptTemplates.trial.output')"
@@ -377,12 +438,12 @@ async function handleCopyOutput(): Promise<void> {
 }
 .ptp-image {
   position: relative;
-  max-width: 100%;
+  width: min(100cqw, calc(100cqh * var(--ptp-image-ratio)));
 }
 .ptp-image img {
   display: block;
-  max-width: 100%;
-  max-height: 100cqh;
+  width: 100%;
+  height: auto;
 }
 .ptp-close {
   position: absolute;

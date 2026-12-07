@@ -19,6 +19,7 @@ const { t } = useI18n();
 const router = useRouter();
 const ruleStore = useRuleStore();
 const searchText = ref("");
+const submittedSearch = ref("");
 const filteredRules = ref<RuleRecord[]>([]);
 const copyingRuleId = ref<number>();
 
@@ -47,17 +48,14 @@ function filterRules(keyword: string): RuleRecord[] {
 }
 /** 搜索输入防抖后更新过滤集合，分页重置由 AppTable 统一处理。 */
 const handleSearchInput = utils.debounce(() => {
-  filteredRules.value = filterRules(
-    searchText.value.trim().toLocaleLowerCase(),
-  );
+  submittedSearch.value = searchText.value.trim().toLocaleLowerCase();
+  filteredRules.value = filterRules(submittedSearch.value);
 }, 100);
 
 watch(
   () => ruleStore.rules,
   () => {
-    filteredRules.value = filterRules(
-      searchText.value.trim().toLocaleLowerCase(),
-    );
+    filteredRules.value = filterRules(submittedSearch.value);
   },
   { immediate: true },
 );
@@ -145,6 +143,7 @@ onUnmounted(() => {
         :table-title="t('ruleCenter.title')"
         :columns="columns"
         :data-source="filteredRules"
+        :pagination-reset-key="submittedSearch"
         :loading="ruleStore.status === 'loading'"
         :scroll="{ x: 860 }"
       >

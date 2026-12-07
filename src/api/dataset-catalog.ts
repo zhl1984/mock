@@ -5,11 +5,7 @@ import type { SearchDataset } from "./semantic-search/types";
 import type { ImportDesignRecord } from "./dataset-import-design";
 import { getSearchDatasetSnapshot } from "./semantic-search/dataset-adapter";
 import { LLM_DEMO_DATASET_ID } from "./llm-image-project/demo-dataset";
-import {
-  readMockStorage,
-  writeMockStorage,
-  compareAndSwapMockStorage,
-} from "./mock-storage";
+import { readMockStorage, compareAndSwapMockStorage } from "./mock-storage";
 
 /** 业务编号独立于服务端主键，避免改变已有导入和项目引用协议。 */
 export interface DatasetIdentity {
@@ -35,6 +31,7 @@ export interface DatasetCatalog {
   schema: 1;
   identities: Record<string, DatasetIdentity>;
   copies: DatasetReferenceCopy[];
+  deletedLocalIds?: number[];
   /** 缺省时使用内置场景，空数组表示用户已清空关联。 */
   llmDemoSceneIds?: number[];
 }
@@ -52,6 +49,9 @@ function isCatalog(value: unknown): value is DatasetCatalog {
     typeof state.identities === "object" &&
     !Array.isArray(state.identities) &&
     Array.isArray(state.copies) &&
+    (state.deletedLocalIds === undefined ||
+      (Array.isArray(state.deletedLocalIds) &&
+        state.deletedLocalIds.every(Number.isSafeInteger))) &&
     (state.llmDemoSceneIds === undefined ||
       (Array.isArray(state.llmDemoSceneIds) &&
         state.llmDemoSceneIds.every(
@@ -149,9 +149,8 @@ async function saveCatalog(
         previous ?? { schema: 1, identities: {}, copies: [] },
       );
       change(next);
-      // 首次目录由空样例初始化；已有文件必须比较版本再写入。
-      if (previous === null) await writeMockStorage(KEY, next);
-      else if (!(await compareAndSwapMockStorage(KEY, previous, next)))
+      // 首次写入也检查快照，防止另一个页面已创建目录。
+      if (!(await compareAndSwapMockStorage(KEY, previous, next)))
         throw new Error(tr("changed"));
     });
   saving = task;
@@ -184,15 +183,38 @@ export function applyDatasetCatalog(
 ): Dataset[] {
   const rows = new Map(datasets.map((dataset) => [dataset.id, dataset]));
   for (const copy of catalog.copies) rows.set(copy.dataset.id, copy.dataset);
-  return [...rows.values()].map((dataset) => ({
-    ...dataset,
-    ...catalog.identities[dataset.id],
-    ...(dataset.id === LLM_DEMO_DATASET_ID &&
-    dataset.dataSource !== "search" &&
-    catalog.llmDemoSceneIds
-      ? { sceneIds: catalog.llmDemoSceneIds }
-      : {}),
-  }));
+  return [...rows.values()]
+    .filter(
+      (dataset) =>
+        dataset.dataSource === "search" ||
+        !catalog.deletedLocalIds?.includes(dataset.id),
+    )
+    .map((dataset) => ({
+      ...dataset,
+      ...catalog.identities[dataset.id],
+      ...(dataset.id === LLM_DEMO_DATASET_ID &&
+      dataset.dataSource !== "search" &&
+      catalog.llmDemoSceneIds
+        ? { sceneIds: catalog.llmDemoSceneIds }
+        : {}),
+    }));
+}
+
+/** 移除用户副本，并标记样例或导入记录，避免下次合并来源时恢复。 */
+export async function deleteLocalDataset(record: Dataset): Promise<void> {
+  if (record.dataSource === "search" || record.projectReferenceCount > 0)
+    throw new Error(
+      i18n.global.t("datasetManagement.feedback.actionUnavailable"),
+    );
+  await saveCatalog((state) => {
+    state.copies = state.copies.filter(
+      ({ dataset }) => dataset.id !== record.id,
+    );
+    delete state.identities[record.id];
+    state.deletedLocalIds = [
+      ...new Set([...(state.deletedLocalIds ?? []), record.id]),
+    ];
+  });
 }
 
 /** 冻结所有页的URL引用和可用元数据，不读取文件内容或向存储写入原图。 */
@@ -252,7 +274,11 @@ export async function copyDatasetReference(
   await saveCatalog((state) => {
     assertAvailable(state, identity);
     // 数字主键也不能与已登记的真实主键重叠。
-    if (state.identities[dataset.id]) throw new Error(tr("idConflict"));
+    if (
+      state.identities[dataset.id] ||
+      state.deletedLocalIds?.includes(dataset.id)
+    )
+      throw new Error(tr("idConflict"));
     state.copies.push({
       dataset,
       samples,

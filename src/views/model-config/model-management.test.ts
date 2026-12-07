@@ -23,6 +23,12 @@ const searchMocks = vi.hoisted(() => ({
   save: vi.fn(),
 }));
 
+const localSettings = vi.hoisted(() => ({ read: vi.fn() }));
+
+vi.mock("@/api/model-search-settings", () => ({
+  getLocalModelSearchSettings: localSettings.read,
+}));
+
 const modelCardMock = vi.hoisted(() => ({
   records: null as Record<string, boolean | null> | null,
 }));
@@ -132,7 +138,6 @@ import ModelManagement from "./index.vue";
 
 const fixture: ModelRecord = {
   apiKey: "secret",
-  confidence: "0.93",
   description: "甲状腺结节预标注",
   endpoint: "https://model.example/predict",
   key: 7,
@@ -227,6 +232,7 @@ async function filterEnabledModels(container: HTMLElement): Promise<void> {
 
 beforeEach(() => {
   searchMocks.admin = false;
+  localSettings.read.mockReturnValue(undefined);
   modelCardMock.records = null;
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -262,6 +268,39 @@ afterEach(() => {
 });
 
 describe("model management list", () => {
+  it("shows configured services without local replay or placeholder cards", async () => {
+    searchMocks.admin = true;
+    localSettings.read.mockReturnValue({
+      endpoint: "mock://semantic-search/vector",
+      model: "Mock vector",
+      multimodal: {
+        enabled: true,
+        endpoint: "https://model.example/multimodal",
+        model: "Configured vision",
+      },
+      reranker: {
+        enabled: false,
+        endpoint: "https://mock.invalid/reranker",
+        model: "Mock reranker",
+      },
+    });
+    getModelConfigPageApi.mockResolvedValue({
+      list: [],
+      pageNo: 1,
+      pageSize: 10,
+      total: 0,
+    });
+    const container = mount(ModelManagement);
+    await vi.waitFor(() => {
+      expect(
+        [...container.querySelectorAll("h4")].map((row) =>
+          row.textContent?.trim(),
+        ),
+      ).toEqual(["Configured vision"]);
+    });
+    expect(searchMocks.load).not.toHaveBeenCalled();
+  });
+
   it("renders all model cards when a model record has no name", async () => {
     getModelConfigPageApi.mockResolvedValueOnce({
       list: [
@@ -281,7 +320,7 @@ describe("model management list", () => {
     });
   });
 
-  it("saves only the selected search model's switch and retains its state on failure", async () => {
+  it("updates only the selected model switch using local state", async () => {
     searchMocks.admin = true;
     const initial: SearchSettings = {
       endpoint: "https://example.test/vector",
@@ -297,14 +336,7 @@ describe("model management list", () => {
         threshold: 0.72,
       },
     };
-    let settings = initial;
-    searchMocks.load.mockImplementation(async () => ({ settings }));
-    searchMocks.save.mockRejectedValueOnce(new Error("保存失败"));
-    searchMocks.save.mockImplementationOnce(
-      async (_role: string, next: SearchSettings) => {
-        settings = next;
-      },
-    );
+    localSettings.read.mockReturnValue(initial);
 
     const container = mount(ModelManagement);
     const card = (name: string) =>
@@ -331,18 +363,14 @@ describe("model management list", () => {
     expect(modelCardMock.records).toEqual({ [fixture.key]: false });
     rerankerSwitch()?.click();
     await vi.waitFor(() =>
-      expect(document.body.textContent).toContain("保存失败"),
-    );
-    expect(rerankerSwitch()?.getAttribute("aria-checked")).toBe("false");
-    expect(rerankerSwitch()?.disabled).toBe(false);
-    rerankerSwitch()?.click();
-    await vi.waitFor(() =>
       expect(rerankerSwitch()?.getAttribute("aria-checked")).toBe("true"),
     );
-    expect(settings).toEqual({
-      ...initial,
-      reranker: { ...initial.reranker, enabled: true },
+    expect(modelCardMock.records).toEqual({
+      [fixture.key]: false,
+      "search-reranker": true,
     });
+    expect(searchMocks.load).not.toHaveBeenCalled();
+    expect(searchMocks.save).not.toHaveBeenCalled();
     deleteButton?.click();
     await vi.waitFor(() => {
       expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
@@ -357,7 +385,7 @@ describe("model management list", () => {
       [fixture.key]: false,
       "search-reranker": null,
     });
-    expect(container.textContent).toContain("共 4 条");
+    expect(container.textContent).toContain("共 3 条");
   });
 
   it("renders the model fields and keeps model creation available", async () => {
@@ -378,6 +406,7 @@ describe("model management list", () => {
             models: [fixture],
             pageNo: 1,
             pageSize: 10,
+            selfIterationEnabled: undefined,
             total: 1,
             onCreate: () => (pageEvents.create += 1),
             onDelete: () => (pageEvents.delete += 1),
@@ -396,9 +425,10 @@ describe("model management list", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("描述");
     expect(text).not.toContain("模型用途");
-    expect(text).toContain("自迭代状态");
+    expect(text).toContain("SALT状态");
+    expect(text).toContain("SALT自主学习");
     expect(text).toContain("接入时间");
-    expect(text).toContain("平均置信度");
+    expect(text).not.toContain("平均置信度");
     expect(
       container.querySelector('[role="group"][aria-label="操作"]'),
     ).not.toBeNull();
@@ -406,7 +436,6 @@ describe("model management list", () => {
     expect(text).toContain(fixture.description);
     expect(text).toContain("开启");
     expect(text).toContain(fixture.updatedAt);
-    expect(text).toContain(fixture.confidence);
 
     const heading = container.querySelector<HTMLElement>("h4");
     heading?.click();

@@ -7,7 +7,7 @@ import { getModelConfigPageApi } from "@/api/model-config";
 import { loadModelCardOverrides } from "@/api/model-card-overrides";
 import { listPromptTemplates } from "@/api/prompt-templates";
 import { getQualityPlanListApi } from "@/api/quality-plan";
-import { RERANK_TEXT_ID } from "@/api/rerank-workflow";
+import { getRerankValidationModel } from "@/api/rerank-workflow";
 import { getScenarioDesignListApi } from "@/api/scenario-design";
 import { loadSearchState } from "@/api/semantic-search";
 import {
@@ -96,7 +96,7 @@ async function datasets() {
 async function models() {
   const admin = useSearchSettingsAccess().admin.value;
   const overrides = await loadModelCardOverrides();
-  const [configured, supplemental] = await Promise.allSettled([
+  const [configured, supplemental, replay] = await Promise.allSettled([
     (async () => {
       const first = await getModelConfigPageApi({ pageSize: 100 });
       const rows = [...first.list];
@@ -112,7 +112,8 @@ async function models() {
       }
       return rows;
     })(),
-    loadSupplementalModels(admin, overrides),
+    admin ? loadSupplementalModels(overrides) : { rows: [] },
+    admin ? getRerankValidationModel() : null,
   ]);
   if (supplemental.status === "rejected") throw supplemental.reason;
   const rows = configured.status === "fulfilled" ? configured.value : [];
@@ -129,7 +130,6 @@ async function models() {
     "search-reranker": "imageRerank",
     "search-multimodal": "vision",
     "search-generation": "text",
-    [RERANK_TEXT_ID]: "textRerank",
   };
   const fixed = supplemental.value.rows.map((row) => ({
     id: String(row.key),
@@ -138,13 +138,29 @@ async function models() {
     enabled: row.enabled ?? false,
     profile: profiles[row.key] ?? "",
   }));
+  // 文本重排回放是工作流验证资源，独立于模型管理列表。
+  const local = replay.status === "fulfilled" ? replay.value : null;
   return {
-    rows: [...fixed, ...regular],
+    rows: [
+      ...(local
+        ? [
+            {
+              id: String(local.modelId),
+              name: local.modelName,
+              version: local.versionNo,
+              enabled: local.status === "ENABLED",
+              profile: "textRerank",
+            },
+          ]
+        : []),
+      ...fixed,
+      ...regular,
+    ],
     partial:
       configured.status === "rejected" ||
-      Boolean(
-        supplemental.value.searchError || supplemental.value.validationError,
-      ),
+      replay.status === "rejected" ||
+      ("searchError" in supplemental.value &&
+        Boolean(supplemental.value.searchError)),
   };
 }
 

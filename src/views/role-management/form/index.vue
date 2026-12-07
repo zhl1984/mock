@@ -11,126 +11,38 @@ import {
   saveRoleApi,
 } from "@/api/member-management";
 import { useMemberStore } from "@/stores/member";
+import { getRoutes } from "@/router";
 import { MENU_TREE } from "@/router/menuTree";
+import { getGroupedMenus } from "@/layouts/main/menu";
+import { deepEach } from "@/utils/tree";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 
-/** 菜单树节点的页面内类型描述，与 router/menuTree.ts 的数据结构一致。 */
-interface MenuTreeNode {
-  id: number;
-  parentId: number;
-  menuName: string;
-  menuType: number;
-  permissionKey: string;
-  children: MenuTreeNode[];
-}
-
 interface PermissionItem {
   key: string;
-  titleKey: string;
+  title: string;
 }
 
 interface PermissionGroup {
   key: string;
-  titleKey: string;
+  title: string;
   items: PermissionItem[];
 }
 
-const WORKBENCH_PERMISSION_KEY = "work-overview";
-
-/** 顶级菜单组标题的国际化键映射。 */
-const GROUP_TITLE_KEYS: Record<string, string> = {
-  dashboard: "navigation.groups.overview",
-  config: "navigation.groups.configuration",
-  "configuration-management": "navigation.groups.configurationManagement",
-  project: "navigation.groups.production",
-  "production-center": "navigation.groups.production",
-  "system-management": "navigation.groups.merchant",
-  member: "navigation.groups.members",
-  merchant: "navigation.groups.merchant",
-};
-
-/** 各菜单 permissionKey 对应的标题国际化键映射。 */
-const MENU_TITLE_KEYS: Record<string, string> = {
-  workbench: "navigation.menus.workbench",
-  "executive-dashboard": "navigation.menus.executiveDashboard",
-  "project-overview": "navigation.menus.projectOverview",
-  "work-overview": "navigation.menus.workbench",
-  "scene-dashboard": "navigation.menus.sceneDashboard",
-  "scenario-config": "navigation.menus.scenarioConfig",
-  "scene-search": "semanticSearch.title",
-  "label-management": "navigation.menus.labelManagement",
-  "prompt-templates": "promptTemplates.title",
-  "model-config": "navigation.menus.modelManagement",
-  "rule-center": "navigation.menus.ruleManagement",
-  "quality-plan": "navigation.menus.qualityPlan",
-  "development-config": "navigation.menus.developmentConfig",
-  "project-management": "navigation.menus.projectManagement",
-  "task-management": "navigation.menus.taskManagement",
-  "dataset-management": "navigation.menus.datasetManagement",
-  "member-management": "navigation.menus.memberManagement",
-  "group-management": "navigation.menus.groupManagement",
-  "permission-management": "navigation.menus.roleManagement",
-  "merchant-management": "navigation.menus.merchantManagement",
-  "search-settings": "semanticSearch.settings",
-};
-
-/** 将菜单树展开为权限项；仅收录页面级菜单（menuType 2），按钮级权限不进入功能权限分配。 */
-function collectItems(nodes: MenuTreeNode[]): PermissionItem[] {
-  const items: PermissionItem[] = [];
-  nodes.forEach((node) => {
-    const titleKey = MENU_TITLE_KEYS[node.permissionKey];
-    if (node.menuType === 2 && titleKey) {
-      items.push({ key: node.permissionKey, titleKey });
-    }
-    items.push(...collectItems(node.children));
-  });
-  return items;
-}
-
-/** 将工作台和检索配置投影到设计稿指定的权限分组。 */
-const permissionGroups: PermissionGroup[] = (
-  MENU_TREE as readonly MenuTreeNode[]
-)
-  .filter((group) => group.permissionKey !== "designers")
-  .map((group) => {
-    const items = collectItems(group.children).filter(
-      (item) => item.key !== WORKBENCH_PERMISSION_KEY,
-    );
-    if (group.permissionKey === "production-center") {
-      items.unshift({
-        key: WORKBENCH_PERMISSION_KEY,
-        titleKey: MENU_TITLE_KEYS[WORKBENCH_PERMISSION_KEY],
-      });
-    }
-    if (group.permissionKey === "system-management") {
-      items.push({
-        key: "search-settings",
-        titleKey: MENU_TITLE_KEYS["search-settings"],
-      });
-    }
-    return {
-      key: group.permissionKey,
-      titleKey: GROUP_TITLE_KEYS[group.permissionKey] ?? "",
-      items,
-    };
-  });
-
-/** 从权限树节点中收集页面级菜单 permissionKey，用于编辑回填。 */
-function collectMenuKeys(nodes: MenuTreeNode[]): string[] {
-  const keys: string[] = [];
-  nodes.forEach((node) => {
-    if (node.menuType === 2 || node.permissionKey === "search-settings") {
-      keys.push(node.permissionKey);
-    }
-    keys.push(...collectMenuKeys(node.children));
-  });
-  return keys;
-}
-
 const { t } = useI18n();
+const menuRoutes = getRoutes(MENU_TREE);
+/** 角色可选项使用完整侧栏菜单的名称、顺序及入口层级。 */
+const permissionGroups = computed<PermissionGroup[]>(() =>
+  getGroupedMenus(MENU_TREE, menuRoutes, (key) => t(key)).map((group) => ({
+    key: group.permissionKey,
+    title: group.title,
+    items: group.children
+      .filter((item) => item.path)
+      .map((item) => ({ key: item.permissionKey, title: item.title })),
+  })),
+);
 const route = useRoute();
 const router = useRouter();
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
@@ -264,11 +176,13 @@ async function load(): Promise<void> {
     form.name = role.roleName;
     form.remark = role.description ?? "";
     const permissions = await getRolePermissionsApi(roleId.value);
-    const grantedKeys = new Set(collectMenuKeys(permissions.menuTree));
-    const loadedKeys = permissionGroups
+    const grantedKeys = new Set<string>();
+    deepEach(permissions.menuTree, (node) => {
+      grantedKeys.add(node.permissionKey);
+    });
+    selectedKeys.value = permissionGroups.value
       .flatMap((group) => group.items.map((item) => item.key))
       .filter((key) => grantedKeys.has(key));
-    selectedKeys.value = loadedKeys;
   } catch {
     loadFailed.value = true;
     message.error(t("roleManagement.feedback.actionUnavailable"));
@@ -409,7 +323,7 @@ watch(
                           'rfp-tree-switcher--collapsed':
                             !isPermissionGroupExpanded(group.key),
                         }"
-                        :aria-label="t(group.titleKey)"
+                        :aria-label="group.title"
                         @click="togglePermissionGroup(group.key)"
                       />
                       <a-checkbox
@@ -417,9 +331,7 @@ watch(
                         :indeterminate="isGroupIndeterminate(group)"
                         @change="handleGroupCheck(group, $event)"
                       >
-                        <span class="rfp-tree-title">{{
-                          t(group.titleKey)
-                        }}</span>
+                        <span class="rfp-tree-title">{{ group.title }}</span>
                       </a-checkbox>
                     </div>
                     <div
@@ -437,9 +349,7 @@ watch(
                           :checked="isPermissionChecked(item.key)"
                           @change="handlePermissionCheck(item.key, $event)"
                         >
-                          <span class="rfp-tree-title">{{
-                            t(item.titleKey)
-                          }}</span>
+                          <span class="rfp-tree-title">{{ item.title }}</span>
                         </a-checkbox>
                       </div>
                     </div>

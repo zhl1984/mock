@@ -6,11 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import DmAppFormPageShell from "@/components/Form/FormPageShell.vue";
 import { i18n } from "@/locales";
+import {
+  getRoleListApi,
+  getRolePermissionsApi,
+  saveRoleApi,
+} from "@/api/member-management";
 
 const routeState = vi.hoisted(() => ({
   fullPath: "/role-management/create",
   name: "role-management-create",
-  params: {},
+  params: {} as { id?: string },
 }));
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -68,6 +73,10 @@ function findPermissionNode(
 }
 
 beforeEach(() => {
+  routeState.name = "role-management-create";
+  routeState.fullPath = "/role-management/create";
+  routeState.params = {};
+  vi.clearAllMocks();
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -135,7 +144,7 @@ describe("角色功能权限", () => {
     const productionText = text.slice(productionStart, configurationStart);
 
     expect(productionStart).toBeGreaterThanOrEqual(0);
-    expect(productionText).toContain("工作台");
+    expect(productionText.match(/工作台/g)).toHaveLength(1);
     expect(productionText).toContain("项目管理");
     expect(productionText).toContain("任务管理");
     expect(productionText).toContain("数据集管理");
@@ -150,31 +159,87 @@ describe("角色功能权限", () => {
     );
   });
 
-  it("运维管理支持独立选择检索服务配置及父组联动", async () => {
+  it("编辑旧角色时清理已退役的工作总览授权", async () => {
+    routeState.name = "role-management-edit";
+    routeState.fullPath = "/role-management/7/edit";
+    routeState.params = { id: "7" };
+    const role = { id: 7, roleName: "已有角色", roleCode: "R7", createdAt: "" };
+    vi.mocked(getRoleListApi).mockResolvedValue([role]);
+    vi.mocked(getRolePermissionsApi).mockResolvedValue({
+      ...role,
+      menuTree: [
+        {
+          id: 12,
+          parentId: 1,
+          menuName: "工作总览",
+          menuType: 2,
+          permissionKey: "work-overview",
+          children: [],
+        },
+      ],
+    });
+    const container = mountRoleForm();
+    await vi.waitFor(() => {
+      expect(getRolePermissionsApi).toHaveBeenCalledWith(7);
+      expect(container.querySelector(".ant-spin-spinning")).toBeNull();
+    });
+    const workbench = findPermissionNode(
+      container,
+      "工作台",
+    ).querySelector<HTMLInputElement>("input")!;
+    expect(workbench.checked).toBe(false);
+    workbench.click();
+    await nextTick();
+    expect(workbench.checked).toBe(true);
+    const submit = [
+      ...container.querySelectorAll<HTMLButtonElement>(".afp-actions button"),
+    ].find((button) => button.textContent?.replace(/\s/g, "") === "确认");
+    expect(submit).toBeDefined();
+    submit!.click();
+    await vi.waitFor(() => {
+      expect(saveRoleApi).toHaveBeenCalledWith(7, "已有角色", "", [
+        "workbench",
+      ]);
+    });
+  });
+
+  it("运维权限与侧栏一致并支持父组联动", async () => {
     const container = mountRoleForm();
     await nextTick();
     const operations = findPermissionNode(container, "运维管理");
-    const search = findPermissionNode(container, "检索服务配置");
-    expect(operations.closest("section")?.contains(search)).toBe(true);
+    const section = operations.closest("section");
+    const items = [...(section?.querySelectorAll(".rfp-tree-leaf") ?? [])];
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      "商户列表",
+      "数据集",
+      "模型管理",
+      "工作流",
+    ]);
+    expect(container.textContent).not.toContain("检索服务配置");
 
-    search.querySelector<HTMLInputElement>("input")?.click();
+    const dataset = findPermissionNode(
+      container,
+      "数据集",
+    ).querySelector<HTMLInputElement>("input")!;
+    dataset.click();
     await nextTick();
-    expect(search.querySelector<HTMLInputElement>("input")?.checked).toBe(true);
+    expect(dataset.checked).toBe(true);
     expect(
       operations.querySelector(".ant-checkbox-indeterminate"),
     ).not.toBeNull();
 
-    operations.querySelector<HTMLInputElement>("input")?.click();
+    const group = operations.querySelector<HTMLInputElement>("input")!;
+    group.click();
     await nextTick();
-    expect(operations.querySelector<HTMLInputElement>("input")?.checked).toBe(
+    expect(group.checked).toBe(true);
+    expect(items.every((item) => item.querySelector("input")?.checked)).toBe(
       true,
     );
-    expect(search.querySelector<HTMLInputElement>("input")?.checked).toBe(true);
 
-    operations.querySelector<HTMLInputElement>("input")?.click();
+    group.click();
     await nextTick();
-    expect(search.querySelector<HTMLInputElement>("input")?.checked).toBe(
-      false,
+    expect(items.every((item) => !item.querySelector("input")?.checked)).toBe(
+      true,
     );
   });
 

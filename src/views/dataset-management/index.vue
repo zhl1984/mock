@@ -4,6 +4,7 @@ import { PlusOutlined, SearchOutlined } from "@ant-design/icons-vue";
 import {
   copyDatasetReference,
   createDatasetIdentity,
+  deleteLocalDataset,
 } from "@/api/dataset-catalog";
 import { useUserStore } from "@/stores/user";
 import { Modal, message } from "ant-design-vue";
@@ -202,7 +203,10 @@ function isViewDisabled(record: DatasetDisplayRow): boolean {
 
 /** 删除入口按设计稿在校验中、处理中、已就绪状态下禁用；当前对应后端 SUCCESS。 */
 function isDeleteDisabled(record: DatasetDisplayRow): boolean {
-  return record.status === "SUCCESS";
+  return (
+    record.projectReferenceCount > 0 ||
+    (record.dataSource === "search" && record.status === "SUCCESS")
+  );
 }
 
 /** 仅已就绪记录可复制，期间禁用所有复制入口以阻止重复请求。 */
@@ -239,7 +243,7 @@ async function handleCopyDataset(record: DatasetDisplayRow): Promise<void> {
   }
 }
 
-/** 删除数据集；后端暂未提供删除接口，二次确认后明确提示。 */
+/** 确认后保存本地删除状态，并刷新当前目录。 */
 function handleDeleteDataset(record: DatasetDisplayRow): void {
   Modal.confirm({
     title: t("datasetManagement.deleteConfirm.title"),
@@ -251,8 +255,18 @@ function handleDeleteDataset(record: DatasetDisplayRow): void {
     okButtonProps: { danger: true },
     centered: true,
     onOk: async () => {
-      // TODO: 后端暂未提供数据集删除接口，接口就绪后在此调用并刷新列表。
-      message.warning(t("datasetManagement.feedback.actionUnavailable"));
+      if (record.dataSource === "search") {
+        message.warning(t("datasetManagement.feedback.actionUnavailable"));
+        return;
+      }
+      try {
+        await deleteLocalDataset(record);
+        await datasetStore.refreshCatalog();
+        message.success(t("datasetManagement.feedback.deleteSuccess"));
+      } catch {
+        message.error(t("datasetManagement.feedback.deleteFailed"));
+        throw new Error(t("datasetManagement.feedback.deleteFailed"));
+      }
     },
   });
 }
@@ -278,6 +292,7 @@ function handleReload(): void {
       :table-title="t('datasetManagement.title')"
       :columns="columns"
       :data-source="filteredRows"
+      :pagination-reset-key="keyword"
       :loading="initialLoading"
       row-key="id"
       :scroll="{ x: 1690 }"

@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
+import type { MenuTreeNode } from "@/api/auth";
 import { getRoutes } from "./index";
 
 describe("project task route separation", () => {
+  it("已有角色的退役权限无法匹配旧路由", () => {
+    const oldMenus: MenuTreeNode[] = [
+      "work-overview",
+      "annotation-task",
+      "quality-task",
+    ].map((permissionKey, index) => ({
+      id: index + 1,
+      parentId: 0,
+      menuName: permissionKey,
+      menuType: 2,
+      permissionKey,
+      children: [],
+    }));
+    expect(getRoutes(oldMenus)).toEqual([]);
+  });
+
   it("新增标签模板沿用列表权限，并与动态详情路由区分", () => {
     const routes = getRoutes([{ permissionKey: "label-management" }] as never);
     const route = routes.find(

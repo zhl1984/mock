@@ -9,6 +9,7 @@ import type {
 } from "@/api/dataset";
 import type { DatasetStorageFolders } from "@/api/dataset-storage";
 import utils from "@/utils";
+import { createLocalSnapshot } from "@/mock/shared/local-snapshot";
 
 const archives = ["zip", "rar", "7z", "tar.gz"];
 const types: DatasetTypeOption[] = [
@@ -64,27 +65,20 @@ const types: DatasetTypeOption[] = [
   },
 ];
 
-const datasets: Dataset[] = Array.from({ length: 29 }, (_, index) => {
-  const type = types[index % types.length]!;
-  const id = index === 28 ? 9020261121 : index + 1;
-  return {
-    id,
-    name:
-      index === 0
-        ? "医学影像样本集"
-        : index === 28
-          ? "车道线点云样本集"
-          : `${type.name}样本集 ${id}`,
-    dataType: index === 28 ? "POINT_CLOUD" : type.code,
+const datasets: Dataset[] = [
+  {
+    id: 9020261121,
+    name: "车道线点云样本集",
+    dataType: "POINT_CLOUD",
     status: "SUCCESS",
-    itemCount: index === 28 ? 20 : 18 + index,
-    projectReferenceCount: index % 5,
-    description: index % 3 ? null : "数据清洗与标注示例",
+    itemCount: 20,
+    projectReferenceCount: 3,
+    description: null,
     isDeleted: false,
     createdAt: "2026-10-19T08:00:00Z",
     updatedAt: null,
-  };
-});
+  },
+];
 
 const imports = new Map<
   number,
@@ -95,7 +89,31 @@ const imports = new Map<
     started: boolean;
   }
 >();
-let nextId = 710001;
+interface DatasetSnapshot {
+  rows: Dataset[];
+  nextId: number;
+}
+
+/** 检查已保存的导入目录，编号在重启后继续递增。 */
+function isDatasetSnapshot(value: unknown): value is DatasetSnapshot {
+  const state = value as Partial<DatasetSnapshot> | null;
+  return (
+    Array.isArray(state?.rows) &&
+    typeof state.nextId === "number" &&
+    Number.isSafeInteger(state.nextId) &&
+    state.nextId >= 710001 &&
+    state.rows.every(
+      (row) =>
+        row && Number.isSafeInteger(row.id) && typeof row.name === "string",
+    )
+  );
+}
+
+const directory = createLocalSnapshot(
+  "dataset-local-imports-v1",
+  { rows: datasets, nextId: 710001 },
+  isDatasetSnapshot,
+);
 
 /** 获取独立的类型与导入配置副本。 */
 export function listDatasetTypes(): DatasetTypeOption[] {
@@ -103,16 +121,16 @@ export function listDatasetTypes(): DatasetTypeOption[] {
 }
 
 /** 返回已就绪摘要，已上传但未启动的记录不进入目录。 */
-export function listDatasets(): Dataset[] {
-  return utils.cloneDeep(
-    datasets.filter((row) => row.status === "SUCCESS" && !row.isDeleted),
+export async function listDatasets(): Promise<Dataset[]> {
+  return (await directory.read()).rows.filter(
+    (row) => row.status === "SUCCESS" && !row.isDeleted,
   );
 }
 
 /** 分配会话内上传目标，用文件名称和大小关联后续确认。 */
-export function prepareDatasetImport(
+export async function prepareDatasetImport(
   input: CreateDatasetImportInput,
-): CreateDatasetImportResult {
+): Promise<CreateDatasetImportResult> {
   const type = types.find((row) => row.code === input.dataType);
   if (
     !input.datasetName.trim() ||
@@ -125,12 +143,13 @@ export function prepareDatasetImport(
     input.source.sizeBytes > 5_000_000_000
   )
     throw new Error("导入文件必须大于 0 字节且不超过 5GB");
-  const id = nextId++;
+  const id = await directory.update((state) => state.nextId++);
   imports.set(id, {
     dataset: {
       id,
       name: input.datasetName.trim(),
       dataType: input.dataType,
+      dataFormat: input.dataFormat,
       status: null,
       itemCount: 18,
       projectReferenceCount: 0,
@@ -169,29 +188,32 @@ export function confirmDatasetSource(target: UploadTarget, file: File): void {
 }
 
 /** 上传确认后登记样例，重复启动不会生成重复数据集。 */
-export function finishDatasetImport(id: number): StartDatasetImportResult {
+export async function finishDatasetImport(
+  id: number,
+): Promise<StartDatasetImportResult> {
   const item = imports.get(id);
   if (!item?.uploaded) throw new Error("请先上传导入文件");
   if (!item.started) {
-    item.started = true;
-    datasets.unshift({
-      ...item.dataset,
-      status: "SUCCESS",
-      updatedAt: new Date().toISOString(),
+    await directory.update(({ rows }) => {
+      if (rows.some((row) => row.id === id)) return;
+      rows.unshift({
+        ...item.dataset,
+        status: "SUCCESS",
+        updatedAt: new Date().toISOString(),
+      });
     });
+    item.started = true;
   }
   return { importId: id, status: "SUCCESS", phase: "COMPLETED" };
 }
 
 /** 按实际摘要数量分页，预览复用随应用部署的图片。 */
-export function listDatasetSamples(
+export async function listDatasetSamples(
   id: number,
   page: number,
   pageSize: number,
-): DatasetSampleListResult {
-  const dataset = datasets.find(
-    (row) => row.id === id && !row.isDeleted && row.status === "SUCCESS",
-  );
+): Promise<DatasetSampleListResult> {
+  const dataset = (await listDatasets()).find((row) => row.id === id);
   if (!dataset) throw new Error("未找到数据集样本");
   const start = (page - 1) * pageSize;
   const list = Array.from(

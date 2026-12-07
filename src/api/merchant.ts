@@ -44,16 +44,16 @@ export async function getMerchantDetailApi(id: number): Promise<Merchant> {
 }
 /** 创建商户。 */
 export async function createMerchantApi(params: MerchantForm): Promise<void> {
-  addMerchant(params);
+  await addMerchant(params);
 }
 /** 更新商户。 */
 export async function updateMerchantApi(
   id: number,
   params: MerchantForm,
 ): Promise<void> {
-  changeMerchant(id, params);
+  await changeMerchant(id, params);
 }
 /** 删除商户。 */
 export async function deleteMerchantApi(id: number): Promise<void> {
-  removeMerchant(id);
+  await removeMerchant(id);
 }

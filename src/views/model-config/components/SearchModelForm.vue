@@ -59,7 +59,7 @@ async function handleTest() {
   const config = { endpoint, model: "", enabled: true };
   const probe = {
     "search-vector": () => testVectorConnection(endpoint),
-    "search-generation": () => testGenerationConnection(config),
+    "search-generation": () => testGenerationConnection(endpoint),
     "search-multimodal": () => testMultimodalConnection(config),
     "search-reranker": () => testRerankerConnection(config),
   }[modelId];

@@ -10,5 +10,5 @@ dist
 .temp
 .yarn
 
-# Platform dataset design imports may contain local files.
-/mock/data/platform-dataset-catalog-v1.json
+# Local business snapshots may contain user data.
+/mock/data/*.json

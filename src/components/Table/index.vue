@@ -42,14 +42,16 @@ const props = withDefaults(defineProps<DmTableProps<RecordType>>(), {
 const { t } = useI18n();
 const attrs = useAttrs();
 const slots = useSlots();
-const initialPagination =
+const paginationConfig = computed(() =>
   props.pagination && typeof props.pagination === "object"
     ? props.pagination
-    : undefined;
+    : undefined,
+);
 const appTablePropsKeys = [
   "columns",
   "mode",
   "pagination",
+  "paginationResetKey",
   "tableTitle",
   "columnManager",
 ] as const satisfies ReadonlyArray<keyof DmAppTableProps>;
@@ -67,23 +69,27 @@ const query = ref<DmTableQuery>({
   filters: {},
   sorter: {},
   pagination: {
-    current: initialPagination?.current ?? 1,
-    pageSize: initialPagination?.pageSize ?? TABLE_PAGE_SIZE,
+    current: paginationConfig.value?.current ?? 1,
+    pageSize: paginationConfig.value?.pageSize ?? TABLE_PAGE_SIZE,
   },
 });
 const filterConfigMap = ref(new Map());
 
-/** 受控分页变化时同步内部查询状态，避免外部重置页码后控件仍停留在旧页。 */
+/** 只在外部明确更新页码或页大小时同步查询，避免总数变化覆盖当前页。 */
 watch(
-  () => props.pagination,
-  (pagination) => {
-    if (!pagination || typeof pagination !== "object") return;
+  [
+    () => paginationConfig.value?.current,
+    () => paginationConfig.value?.pageSize,
+  ],
+  ([current, pageSize]) => {
+    if (!paginationConfig.value) return;
     query.value.pagination = {
-      current: pagination.current ?? 1,
-      pageSize: pagination.pageSize ?? query.value.pagination.pageSize,
+      current: current ?? 1,
+      pageSize: pageSize ?? query.value.pagination.pageSize,
     };
+    // 客户端切片须和外部指定的页码同步更新。
+    if (props.mode === "client") onFilter();
   },
-  { deep: true },
 );
 
 /** 默认让表体使用容器剩余高度滚动，同时保留调用方的横向滚动配置。 */
@@ -354,7 +360,14 @@ function onFilter(queryValue: DmTableQuery = query.value): void {
     // 排序
     dataSource = handleSort(dataSource, sorter);
     currentDataSource.value = dataSource;
-    // 分页
+    // 记录减少后按筛选结果校正页码，确保控件和切片落在同一有效页。
+    if (pagination.pageSize) {
+      const lastPage = Math.max(
+        1,
+        Math.ceil(dataSource.length / pagination.pageSize),
+      );
+      pagination.current = Math.min(pagination.current ?? 1, lastPage);
+    }
     displaySourceData.value = handlePage(dataSource, pagination);
   } else {
     // 外部处理
@@ -490,17 +503,12 @@ watch(props, () => {
     throw new Error(`DmAppTable 已弃用 ${found}，请统一使用 filter 事件。`);
 });
 
-/* 更新数据源 */
+/** 数据变更保留页码，外部搜索条件变化时才主动回到首页。 */
 watch(
-  () => props.dataSource,
-  () => {
+  [() => props.dataSource, () => props.paginationResetKey],
+  ([, resetKey], [, previousResetKey]) => {
     if (props.mode === "client") {
-      // 非受控客户端表格在数据集替换后回到第一页，避免旧页码超出新数据范围。
-      const isControlledPage =
-        props.pagination !== false &&
-        typeof props.pagination === "object" &&
-        props.pagination.current !== undefined;
-      if (!isControlledPage) {
+      if (resetKey !== previousResetKey) {
         query.value.pagination.current = 1;
       }
       onFilter();

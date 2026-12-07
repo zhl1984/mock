@@ -132,7 +132,7 @@ function handleModelStatusChange(
         </a-input>
         <a-select
           class="mlp-iteration-filter"
-          :aria-label="t('modelConfig.modelList.selfIterationStatus')"
+          :aria-label="t('modelConfig.modelList.iterationFilterPlaceholder')"
           :value="iterationFilter"
           :options="iterationOptions"
           size="large"

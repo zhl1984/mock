@@ -188,6 +188,7 @@ function handleDelete(record: LabelTemplateMock): void {
       :table-title="t('labelManagement.templateList.title')"
       :columns="columns"
       :data-source="filteredTemplates"
+      :pagination-reset-key="keyword"
       :loading="loading"
       row-key="id"
       mode="client"

@@ -3,7 +3,10 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
-import { isMockStorageKey } from "../src/api/mock-storage-keys.js";
+import {
+  isMockFileKey,
+  isMockStorageKey,
+} from "../src/api/mock-storage-keys.js";
 
 interface ImportRecord {
   key: string;
@@ -53,7 +56,7 @@ async function writeJson(directory: string, filename: string, value: unknown) {
   if (json === undefined) throw new Error("Invalid JSON value");
   await mkdir(directory, { recursive: true });
   const temporary = join(directory, `.${randomUUID()}.tmp`);
-  await writeFile(temporary, `${json}\n`, "utf8");
+  await writeFile(temporary, `${json}\n`, { encoding: "utf8", mode: 0o600 });
   await rename(temporary, join(directory, filename));
 }
 
@@ -189,17 +192,34 @@ export function mockFileStoragePlugin(): Plugin {
     next: () => void,
   ) => {
     const path = (request.url ?? "").split("?")[0];
-    if (!path?.startsWith("/__mock-data/")) return next();
+    const prefix = "/__mock-data/records/";
+    if (!path.startsWith(prefix)) return next();
     response.setHeader("Content-Type", "application/json; charset=utf-8");
     response.setHeader("Cache-Control", "no-store");
     try {
-      const method = request.method ?? "GET";
-      const key = path.startsWith("/__mock-data/records/")
-        ? decodeURIComponent(path.slice("/__mock-data/records/".length))
-        : undefined;
-      if (!key && !(method === "POST" && path === "/__mock-data/import")) {
+      const key = decodeURIComponent(path.slice(prefix.length));
+      if (!isMockFileKey(key)) {
         response.statusCode = 404;
-        response.end(JSON.stringify({ message: "Unknown mock endpoint" }));
+        response.end(JSON.stringify({ message: "Unknown mock file" }));
+        return;
+      }
+      // Newly persisted management data can contain account details or model keys.
+      if (
+        key !== "project-design-v1" &&
+        !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+          request.socket.remoteAddress ?? "",
+        )
+      ) {
+        response.statusCode = 403;
+        response.end(
+          JSON.stringify({ message: "Local mock files require loopback" }),
+        );
+        return;
+      }
+      const method = request.method ?? "GET";
+      if (method !== "GET" && method !== "PUT") {
+        response.statusCode = 405;
+        response.end(JSON.stringify({ message: "Unsupported mock method" }));
         return;
       }
       const body = method === "GET" ? {} : await readBody(request);
@@ -208,7 +228,6 @@ export function mockFileStoragePlugin(): Plugin {
         key,
         data: body.data,
         expectedData: body.expectedData,
-        records: body.records,
         origin: request.headers.origin,
         host: request.headers.host,
         fetchSite: request.headers["sec-fetch-site"] as string | undefined,

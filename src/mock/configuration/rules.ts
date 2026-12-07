@@ -11,13 +11,14 @@ import {
   saveGenericRule,
 } from "@/api/generic-rule-design";
 import { i18n } from "@/locales";
+import { createLocalSnapshot } from "@/mock/shared/local-snapshot";
 import utils from "@/utils";
 import { matches, pageOf } from "./collection";
-import { getLabel } from "./labels";
+import { getInitialLabel, getLabel } from "./labels";
 
 const labeled = new Map<number, Rule>();
 for (let labelId = 1; labelId <= 24; labelId++) {
-  const label = getLabel(labelId);
+  const label = getInitialLabel(labelId);
   const condition = {
     labelAttributeId: labelId * 10,
     attributeName: "已确认",
@@ -41,7 +42,25 @@ for (let labelId = 1; labelId <= 24; labelId++) {
     },
   });
 }
-let nextId = 124;
+const initialCatalog = { rules: [...labeled.values()], nextId: 124 };
+type Catalog = typeof initialCatalog;
+const catalog = createLocalSnapshot(
+  "labeled-rules-v1",
+  initialCatalog,
+  (value): value is Catalog => {
+    const record = value as Partial<Catalog> | null;
+    return (
+      Array.isArray(record?.rules) &&
+      Number.isSafeInteger(record.nextId) &&
+      record.rules.every(
+        (row) =>
+          Number.isSafeInteger(row?.id) &&
+          typeof row.ruleName === "string" &&
+          Array.isArray(row.ruleContent?.then?.conditions),
+      )
+    );
+  },
+);
 
 /** 保留规则调用方读取的业务响应。 */
 function success<T>(data: T): ApiResponse<T> {
@@ -52,14 +71,17 @@ function success<T>(data: T): ApiResponse<T> {
 export async function listRules(
   params: RuleListParams,
 ): Promise<ApiResponse<RuleListResult>> {
-  const state = await readGenericRuleState();
+  const [state, local] = await Promise.all([
+    readGenericRuleState(),
+    catalog.read(),
+  ]);
   const hidden = new Set([
     ...state.deletedIds,
     ...state.rules.map(({ id }) => id),
   ]);
   const rows = [
     ...state.rules,
-    ...[...labeled.values()].filter(({ id }) => !hidden.has(id)),
+    ...local.rules.filter(({ id }) => !hidden.has(id)),
   ].filter(
     (row) =>
       (!params.ruleType || params.ruleType === row.ruleType) &&
@@ -70,8 +92,13 @@ export async function listRules(
 
 /** 查询完整规则，优先保留现有通用规则对旧 ID 的覆盖。 */
 export async function getRule(id: number): Promise<ApiResponse<Rule>> {
-  const state = await readGenericRuleState();
-  const row = state.rules.find((item) => item.id === id) ?? labeled.get(id);
+  const [state, local] = await Promise.all([
+    readGenericRuleState(),
+    catalog.read(),
+  ]);
+  const row =
+    state.rules.find((item) => item.id === id) ??
+    local.rules.find((item) => item.id === id);
   if (!row || state.deletedIds.includes(id))
     throw new Error(i18n.global.t("genericRules.notFound"));
   return success(utils.cloneDeep(row));
@@ -95,26 +122,33 @@ export async function saveRule(
       !input.ruleContent.while?.conditions.length)
   )
     throw new Error(i18n.global.t("genericRules.invalid"));
-  const label = getLabel(input.labelId);
-  const row: Rule = {
-    ...utils.cloneDeep(input),
-    id: id ?? nextId++,
-    ruleName,
-    labelName: label.labelName,
-    ruleDescription: input.ruleDescription?.trim() || null,
-    conditionSummary: input.ruleContent.then.conditions
-      .map(
-        (item) =>
-          item.attributeName ??
-          label.attributes.find(
-            (attribute) => attribute.id === item.labelAttributeId,
-          )?.attributeName ??
-          String(item.labelAttributeId),
-      )
-      .join("、"),
-  };
-  labeled.set(row.id, row);
-  return success(utils.cloneDeep(row));
+  const label = await getLabel(input.labelId);
+  return catalog.update((state) => {
+    const index =
+      id === undefined ? -1 : state.rules.findIndex((rule) => rule.id === id);
+    if (id !== undefined && index === -1)
+      throw new Error(i18n.global.t("genericRules.notFound"));
+    const row: Rule = {
+      ...utils.cloneDeep(input),
+      id: id ?? state.nextId++,
+      ruleName,
+      labelName: label.labelName,
+      ruleDescription: input.ruleDescription?.trim() || null,
+      conditionSummary: input.ruleContent.then.conditions
+        .map(
+          (item) =>
+            item.attributeName ??
+            label.attributes.find(
+              (attribute) => attribute.id === item.labelAttributeId,
+            )?.attributeName ??
+            String(item.labelAttributeId),
+        )
+        .join("、"),
+    };
+    if (index === -1) state.rules.push(row);
+    else state.rules[index] = row;
+    return success(utils.cloneDeep(row));
+  });
 }
 
 /** 按现有命名约定复制完整规则并独立分配 ID。 */
@@ -129,7 +163,10 @@ export async function copyRule(id: number): Promise<ApiResponse<Rule>> {
 /** 删除规则及旧标签规则的映射。 */
 export async function removeRule(id: number): Promise<ApiResponse<null>> {
   await getRule(id);
-  await deleteGenericRule(id);
-  labeled.delete(id);
+  if (!(await deleteGenericRule(id))) {
+    await catalog.update((state) => {
+      state.rules = state.rules.filter((row) => row.id !== id);
+    });
+  }
   return success(null);
 }

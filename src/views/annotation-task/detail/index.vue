@@ -561,8 +561,8 @@ async function loadDetail() {
     route.meta.title = baseDetail.displayName;
     setLayoutPath?.(() => [
       {
-        path: "/annotation-task",
-        title: t("navigation.menus.annotationTask"),
+        path: "/task-management",
+        title: t("navigation.menus.taskManagement"),
       },
       {
         path: route.fullPath,
@@ -984,7 +984,7 @@ function handleBack() {
     });
     return;
   }
-  void router.push({ name: "annotation-task" });
+  void router.push({ name: "task-management" });
 }
 
 /** 翻页后仅请求当前样本页。 */

@@ -91,7 +91,7 @@ describe("label template editor model", () => {
     data.labels[0]!.attributes = [];
     data.globalLabels[0]!.attributes = [];
     const json = JSON.stringify(data);
-    sessionStorage.setItem("label-template-editor:0001", json);
+    await writeTestMockRecord("label-template-editor:0001", data);
     expect(
       (await getLabelTemplateEditorData("0001")).labels[0]!.attributes,
     ).toHaveLength(0);
@@ -111,47 +111,44 @@ describe("label template editor model", () => {
   });
 
   it("将旧版单选属性迁移为枚举，并复用原子级选项", async () => {
-    sessionStorage.setItem(
-      "label-template-editor:legacy",
-      JSON.stringify({
-        name: "旧模板",
-        labels: [],
-        globalLabels: [
-          {
-            id: "global-1",
-            displayName: "车头",
-            exportName: "headstock",
-            color: "#13a987",
-            attributes: [
-              {
-                id: "attribute-1",
-                displayName: "是否车头",
-                exportName: "is_headstock",
-                type: "single",
-                children: [
-                  {
-                    id: "yes",
-                    displayName: "是",
-                    exportName: "yes",
-                    isDefault: true,
-                  },
-                ],
-              },
-            ],
-            keypointAttributes: [],
-            constraintMode: "range",
-            constraints: {
-              length: ["", ""],
-              width: ["", ""],
-              area: ["", ""],
-              points: ["", ""],
+    await writeTestMockRecord("label-template-editor:legacy", {
+      name: "旧模板",
+      labels: [],
+      globalLabels: [
+        {
+          id: "global-1",
+          displayName: "车头",
+          exportName: "headstock",
+          color: "#13a987",
+          attributes: [
+            {
+              id: "attribute-1",
+              displayName: "是否车头",
+              exportName: "is_headstock",
+              type: "single",
+              children: [
+                {
+                  id: "yes",
+                  displayName: "是",
+                  exportName: "yes",
+                  isDefault: true,
+                },
+              ],
             },
+          ],
+          keypointAttributes: [],
+          constraintMode: "range",
+          constraints: {
+            length: ["", ""],
+            width: ["", ""],
+            area: ["", ""],
+            points: ["", ""],
           },
-        ],
-        modelMatchingEnabled: false,
-        modelLabelMatches: [],
-      }),
-    );
+        },
+      ],
+      modelMatchingEnabled: false,
+      modelLabelMatches: [],
+    });
 
     const attribute = (await getLabelTemplateEditorData("legacy"))
       .globalLabels[0]!.attributes[0]!;
@@ -173,33 +170,30 @@ describe("label template editor model", () => {
       type,
       children: [],
     });
-    sessionStorage.setItem(
-      "label-template-editor:legacy-types",
-      JSON.stringify({
-        name: "旧模板",
-        labels: [
-          {
-            id: "label-1",
-            displayName: "目标",
-            exportName: "target",
-            color: "#1677ff",
-            tool: "rectangle",
-            attributes: [createAttribute("multiple"), createAttribute("input")],
-            keypointAttributes: [],
-            constraintMode: "range",
-            constraints: {
-              length: ["", ""],
-              width: ["", ""],
-              area: ["", ""],
-              points: ["", ""],
-            },
+    await writeTestMockRecord("label-template-editor:legacy-types", {
+      name: "旧模板",
+      labels: [
+        {
+          id: "label-1",
+          displayName: "目标",
+          exportName: "target",
+          color: "#1677ff",
+          tool: "rectangle",
+          attributes: [createAttribute("multiple"), createAttribute("input")],
+          keypointAttributes: [],
+          constraintMode: "range",
+          constraints: {
+            length: ["", ""],
+            width: ["", ""],
+            area: ["", ""],
+            points: ["", ""],
           },
-        ],
-        globalLabels: [],
-        modelMatchingEnabled: false,
-        modelLabelMatches: [],
-      }),
-    );
+        },
+      ],
+      globalLabels: [],
+      modelMatchingEnabled: false,
+      modelLabelMatches: [],
+    });
 
     const [multiple, input] = (await getLabelTemplateEditorData("legacy-types"))
       .labels[0]!.attributes;
@@ -220,13 +214,11 @@ describe("label template editor persistence", () => {
     expect(await getLabelTemplateEditorData("0001")).toEqual(data);
   });
 
-  it("旧编辑数据只在首次读取时迁移并保留主动清空的列表", async () => {
+  it("已有编辑快照保留主动清空的列表", async () => {
     const data = await getLabelTemplateEditorData("0001");
     data.labels = [];
     data.globalLabels = [];
-    sessionStorage.setItem("label-template-editor:0001", JSON.stringify(data));
-    expect(await getLabelTemplateEditorData("0001")).toEqual(data);
-    sessionStorage.clear();
+    await writeTestMockRecord("label-template-editor:0001", data);
     expect(await getLabelTemplateEditorData("0001")).toEqual(data);
   });
 

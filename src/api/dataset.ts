@@ -121,7 +121,7 @@ export async function createDatasetImportApi(
   input: CreateDatasetImportInput,
 ): Promise<ApiResponse<CreateDatasetImportResult>> {
   try {
-    return { code: "0", data: prepareDatasetImport(input) };
+    return { code: "0", data: await prepareDatasetImport(input) };
   } catch (error) {
     return {
       code: "INVALID_IMPORT",
@@ -135,7 +135,7 @@ export async function startDatasetImportApi(
   importId: number,
 ): Promise<ApiResponse<StartDatasetImportResult>> {
   try {
-    return { code: "0", data: finishDatasetImport(importId) };
+    return { code: "0", data: await finishDatasetImport(importId) };
   } catch (error) {
     return {
       code: "UPLOAD_REQUIRED",
@@ -148,7 +148,12 @@ export async function startDatasetImportApi(
 export async function getDatasetListApi(
   _includeImportFormat = false,
 ): Promise<ApiResponse<DatasetListResult | null>> {
-  return { code: "0", data: { list: listDatasets(), hasRunningImport: false } };
+  const [rows, catalog] = await Promise.all([
+    listDatasets(),
+    getDatasetCatalog(),
+  ]);
+  const list = rows.filter((row) => !catalog.deletedLocalIds?.includes(row.id));
+  return { code: "0", data: { list, hasRunningImport: false } };
 }
 
 /** 详情页样本图库默认每页展示 10 条。 */
@@ -203,6 +208,11 @@ export async function getDatasetSamplesApi(
       );
     return result;
   }
+  const catalog = await getDatasetCatalog();
+  if (catalog.deletedLocalIds?.includes(params.datasetId))
+    throw new Error(
+      i18n.global.t("datasetManagement.error.samplesDescription"),
+    );
   if (params.datasetId === LLM_DEMO_DATASET_ID)
     return getLlmDesignSamples(page, pageSize);
   if (params.datasetId === LLM_VIDEO_DEMO_DATASET_ID)
@@ -217,7 +227,7 @@ export async function getDatasetSamplesApi(
   if (multiSourceSample) return multiSourceSample;
   // 副本沿用复制时保存的原始样本快照。
   if (params.datasetId >= 10_000_000_000_000) {
-    const copy = (await getDatasetCatalog()).copies.find(
+    const copy = catalog.copies.find(
       (entry) => entry.dataset.id === params.datasetId,
     );
     if (copy)

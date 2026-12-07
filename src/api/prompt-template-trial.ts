@@ -5,10 +5,14 @@ import {
   remoteRequest,
 } from "@/api/semantic-search/remote";
 
+/** Coordinate grid used by the demo grounding model for both axes. */
+export const DEMO_DETECTION_GRID = 1000;
+
 export interface PromptTemplateTrial {
   output: string;
   model: string;
   elapsedMs: number;
+  detectionGrid?: number;
 }
 
 /** Match the scene annotation service's visual input grid to prevent a second resize. */
@@ -50,6 +54,7 @@ export async function runPromptTemplateTrial(
   image: string,
   expectedModel?: string,
   canRun?: () => boolean,
+  templatePreview = false,
 ): Promise<PromptTemplateTrial> {
   const t = (key: string) => i18n.global.t(`promptTemplates.trial.${key}`);
   if (!prompt.trim())
@@ -81,6 +86,15 @@ export async function runPromptTemplateTrial(
   if (canRun && !canRun())
     throw new Error(i18n.global.t("opsWorkflows.platform.writebackFailed"));
 
+  // Template previews share a coordinate contract across all template types.
+  const detectionGrid =
+    templatePreview &&
+    config.model.trim().toLowerCase() === "qwen4-35b-a3b-ud-iq4_xs"
+      ? DEMO_DETECTION_GRID
+      : undefined;
+  const requestPrompt = detectionGrid
+    ? `${prompt}\n\n如果本次任务要求输出目标框，bbox 或 bbox_2d 必须使用归一化坐标：横轴和纵轴分别从 0 到 ${detectionGrid}，顺序为 [xmin, ymin, xmax, ymax]。此坐标约定优先于正文对目标框的像素坐标要求。保留正文要求的输出结构、字段和属性。如果正文不要求目标框，请按原要求输出。`
+    : prompt;
   const start = performance.now();
   const response = await remoteRequest<{
     model?: unknown;
@@ -94,7 +108,7 @@ export async function runPromptTemplateTrial(
         {
           role: "user",
           content: [
-            { type: "text", text: prompt },
+            { type: "text", text: requestPrompt },
             { type: "image_url", image_url: { url: image } },
           ],
         },
@@ -118,5 +132,6 @@ export async function runPromptTemplateTrial(
     output,
     model: response.model,
     elapsedMs: Math.round(performance.now() - start),
+    ...(detectionGrid ? { detectionGrid } : {}),
   };
 }

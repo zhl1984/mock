@@ -22,9 +22,9 @@ import {
 } from "@/views/image-annotation-workbench/annotationAttributes";
 import utils from "@/utils";
 import { isMaskData } from "@/views/image-annotation-workbench/mask";
-import { readMockStorage } from "@/api/mock-storage";
+import { readMockStorage, writeMockStorage } from "@/api/mock-storage";
 
-// 标注业务状态只在当前页面会话保存，刷新恢复源码样例。
+// 查看位置和未提交草稿分别保存，显式提交另写项目文件。
 const positionStorageKey = "image-annotation-position:v1";
 const sessionSnapshots = new Map<string, ImageAnnotationSnapshot>();
 
@@ -305,14 +305,7 @@ export async function readImageAnnotationMock(
     comments: createInitialImageAnnotationComments(),
     status: "draft",
   };
-  // 旧文件可能存有已删除的批注，演示初始状态始终恢复固定的两张审核卡片。
-  const snapshot = normalizeGlobalSnapshot({
-    ...initialSnapshot,
-    comments: createInitialImageAnnotationComments(),
-    activeReview: undefined,
-  });
-  sessionSnapshots.set(sampleId, utils.cloneDeep(snapshot));
-  return snapshot;
+  return normalizeGlobalSnapshot(initialSnapshot);
 }
 
 /** 同步暂存完整快照，当前页面内保留修改；失败不覆盖内存中的上次成功数据。 */
@@ -324,10 +317,11 @@ export function saveImageAnnotationDraft(
   sessionSnapshots.set(sampleId, copy);
 }
 
-/** 显式保存与自动暂存共用存储，保留现有异步 API 接口。 */
+/** 显式保存等待文件写入；自动暂存仍只覆盖当前页面的草稿。 */
 export async function saveImageAnnotationMock(
   sampleId: string,
   snapshot: ImageAnnotationSnapshot,
 ): Promise<void> {
+  await writeMockStorage(`image-annotation-mock:${sampleId}`, snapshot);
   saveImageAnnotationDraft(sampleId, snapshot);
 }
