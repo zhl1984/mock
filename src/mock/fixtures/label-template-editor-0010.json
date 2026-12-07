@@ -1,0 +1,266 @@
+{
+  "name": "2D场景标签",
+  "labels": [
+    {
+      "id": "label-1796440126625-1",
+      "displayName": "人体",
+      "exportName": "人体",
+      "color": "#ff0000",
+      "tool": "rectangle",
+      "attributes": [
+        {
+          "id": "1796440168873001",
+          "displayName": "上身颜色",
+          "exportName": "上身颜色",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "attributes-option-1796440201128-3",
+              "displayName": "黑色",
+              "exportName": "1",
+              "value": "1",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440205245-4",
+              "displayName": "白色",
+              "exportName": "2",
+              "value": "2",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440205672-5",
+              "displayName": "灰色",
+              "exportName": "3",
+              "value": "3",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440206017-6",
+              "displayName": "红色",
+              "exportName": "4",
+              "value": "4",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "1796440177239002",
+          "displayName": "下身颜色",
+          "exportName": "下身颜色",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": true,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "attributes-option-1796440226922-7",
+              "displayName": "黑色",
+              "exportName": "1",
+              "value": "1",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440242741-8",
+              "displayName": "白色",
+              "exportName": "2",
+              "value": "2",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440242905-9",
+              "displayName": "灰色",
+              "exportName": "3",
+              "value": "3",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440243098-10",
+              "displayName": "黄色",
+              "exportName": "4",
+              "value": "4",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "label-1796440132217-2",
+      "displayName": "机动车",
+      "exportName": "机动车",
+      "color": "#ffff00",
+      "tool": "rectangle",
+      "attributes": [
+        {
+          "id": "1796440274416001",
+          "displayName": "车牌",
+          "exportName": "车牌",
+          "type": "text",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": []
+        },
+        {
+          "id": "1796440286177002",
+          "displayName": "车辆类型",
+          "exportName": "车辆类型",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "attributes-option-1796440294952-3",
+              "displayName": "小轿车",
+              "exportName": "",
+              "value": "",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440301113-4",
+              "displayName": "公交车",
+              "exportName": "",
+              "value": "",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440301259-5",
+              "displayName": "SUV",
+              "exportName": "",
+              "value": "",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440324977-7",
+              "displayName": "货车",
+              "exportName": "",
+              "value": "",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440339356-8",
+              "displayName": "卡车",
+              "exportName": "",
+              "value": "",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    },
+    {
+      "id": "label-1796440354851-3",
+      "displayName": "非机动车",
+      "exportName": "非机动车",
+      "color": "#92d050",
+      "tool": "rectangle",
+      "attributes": [
+        {
+          "id": "1796440369644001",
+          "displayName": "头盔",
+          "exportName": "头盔",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "attributes-option-1796440379005-2",
+              "displayName": "戴头盔",
+              "exportName": "1",
+              "value": "1",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440387843-3",
+              "displayName": "未戴",
+              "exportName": "2",
+              "value": "2",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        },
+        {
+          "id": "1796440400458004",
+          "displayName": "载人",
+          "exportName": "载人",
+          "type": "enum",
+          "unit": "",
+          "readonly": false,
+          "required": false,
+          "optionsMultiple": false,
+          "children": [
+            {
+              "id": "attributes-option-1796440406113-5",
+              "displayName": "有载人",
+              "exportName": "1",
+              "value": "1",
+              "description": "",
+              "isDefault": false
+            },
+            {
+              "id": "attributes-option-1796440415998-6",
+              "displayName": "未载人",
+              "exportName": "2",
+              "value": "2",
+              "description": "",
+              "isDefault": false
+            }
+          ]
+        }
+      ],
+      "keypointAttributes": [],
+      "constraintMode": "range",
+      "constraints": {
+        "length": ["", ""],
+        "width": ["", ""],
+        "area": ["", ""],
+        "points": ["", ""]
+      }
+    }
+  ],
+  "globalLabels": [],
+  "modelMatchingEnabled": false,
+  "modelLabelMatches": []
+}

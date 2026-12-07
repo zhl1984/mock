@@ -1,174 +1,109 @@
 [
   {
-    "id": "WF-1001",
-    "name": "自动驾驶",
+    "id": "WF-360c5d2a-7432-4579-8ad5-b0995a467c4a",
+    "name": "图像向量",
     "description": "",
-    "creator": "系统管理员",
-    "createdAt": "2026-11-24T02:35:00.000Z",
-    "enabled": true,
     "graph": {
+      "editor": "node-config",
       "nodes": [
         {
-          "id": "9",
-          "type": "SaveImage",
-          "x": 1280,
-          "y": 320,
-          "params": {
-            "filename_prefix": "ComfyUI"
+          "id": "1",
+          "type": "manual",
+          "x": 28,
+          "y": 26,
+          "params": {},
+          "bindings": {
+            "sources": {},
+            "literals": {},
+            "resources": {}
           }
         },
         {
-          "id": "62",
-          "type": "CLIPLoader",
-          "x": -240,
-          "y": 420,
+          "id": "2",
+          "type": "media",
+          "x": 28,
+          "y": 250,
           "params": {
-            "clip_name": "qwen_3_4b.safetensors",
-            "type": "lumina2",
-            "device": "default"
+            "数据类型": "image"
+          },
+          "bindings": {
+            "sources": {},
+            "literals": {},
+            "resources": {}
           }
         },
         {
-          "id": "63",
-          "type": "VAELoader",
-          "x": 660,
-          "y": 700,
-          "params": {
-            "vae_name": "ae.safetensors"
+          "id": "3",
+          "type": "dataset",
+          "x": 325,
+          "y": 26,
+          "params": {},
+          "bindings": {
+            "sources": {},
+            "literals": {},
+            "resources": {}
           }
         },
         {
-          "id": "65",
-          "type": "VAEDecode",
-          "x": 1020,
-          "y": 320,
-          "params": {}
-        },
-        {
-          "id": "66",
-          "type": "UNETLoader",
-          "x": -240,
-          "y": 110,
+          "id": "4",
+          "type": "model",
+          "x": 622,
+          "y": 26,
           "params": {
-            "unet_name": "z_image_turbo_bf16.safetensors",
-            "weight_dtype": "default"
+            "profile": "vector",
+            "model": "search-vector"
+          },
+          "bindings": {
+            "sources": {},
+            "literals": {},
+            "resources": {}
           }
         },
         {
-          "id": "67",
-          "type": "CLIPTextEncode",
-          "x": 170,
-          "y": 290,
+          "id": "5",
+          "type": "output",
+          "x": 919,
+          "y": 26,
           "params": {
-            "text": "anime RPG game style, cute anime girl with gigantic fennec ears and a big fluffy fox tail with long wavy blonde hair and large blue eyes blonde colored eyelashes wearing a pink sweater a large oversized gold trimmed black winter coat and a long blue maxi skirt and a red scarf, she is sitting beside a campfire in the wilderness at night playing guitar with a milky way galaxy sky"
-          }
-        },
-        {
-          "id": "68",
-          "type": "EmptySD3LatentImage",
-          "x": 310,
-          "y": 700,
-          "params": {
-            "width": 1024,
-            "height": 1024,
-            "batch_size": 1
-          }
-        },
-        {
-          "id": "69",
-          "type": "ModelSamplingAuraFlow",
-          "x": 220,
-          "y": 110,
-          "params": {
-            "shift": 3
-          }
-        },
-        {
-          "id": "70",
-          "type": "KSampler",
-          "x": 660,
-          "y": 320,
-          "params": {
-            "seed": 42,
-            "steps": 8,
-            "cfg": 1,
-            "sampler_name": "res_multistep",
-            "scheduler": "simple",
-            "denoise": 1
-          }
-        },
-        {
-          "id": "71",
-          "type": "CLIPTextEncode",
-          "x": 170,
-          "y": 520,
-          "params": {
-            "text": "low quality, bad anatomy, extra digits, missing digits, extra limbs, missing limbs"
+            "去向": "回写来源数据集",
+            "记录字段": "vector"
+          },
+          "bindings": {
+            "sources": {},
+            "literals": {},
+            "resources": {}
           }
         }
       ],
       "links": [
         {
-          "from": "66",
-          "output": "MODEL",
-          "to": "69",
-          "input": "model"
+          "from": "1",
+          "output": "start",
+          "to": "3",
+          "input": "start"
         },
         {
-          "from": "70",
-          "output": "LATENT",
-          "to": "65",
-          "input": "samples"
+          "from": "2",
+          "output": "media",
+          "to": "3",
+          "input": "media"
         },
         {
-          "from": "63",
-          "output": "VAE",
-          "to": "65",
-          "input": "vae"
-        },
-        {
-          "from": "69",
-          "output": "MODEL",
-          "to": "70",
-          "input": "model"
-        },
-        {
-          "from": "67",
-          "output": "CONDITIONING",
-          "to": "70",
-          "input": "positive"
-        },
-        {
-          "from": "68",
-          "output": "LATENT",
-          "to": "70",
-          "input": "latent_image"
-        },
-        {
-          "from": "62",
-          "output": "CLIP",
-          "to": "67",
-          "input": "clip"
-        },
-        {
-          "from": "65",
-          "output": "IMAGE",
-          "to": "9",
+          "from": "3",
+          "output": "images",
+          "to": "4",
           "input": "images"
         },
         {
-          "from": "62",
-          "output": "CLIP",
-          "to": "71",
-          "input": "clip"
-        },
-        {
-          "from": "71",
-          "output": "CONDITIONING",
-          "to": "70",
-          "input": "negative"
+          "from": "4",
+          "output": "vectors",
+          "to": "5",
+          "input": "value"
         }
       ]
-    }
+    },
+    "creator": "本地设计管理员",
+    "createdAt": "2026-12-05T04:23:09.652Z",
+    "enabled": false
   }
 ]
