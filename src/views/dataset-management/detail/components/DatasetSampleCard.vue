@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
+import ImageLoader from "@/components/Image/ImageLoader.vue";
 import { useI18n } from "vue-i18n";
 
 import type { DatasetSample } from "@/api/dataset";
@@ -16,8 +17,6 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-/** 图片加载失败时切换为占位块，避免浏览器展示破图图标。 */
-const imageFailed = ref(false);
 
 /**
  * 列表优先加载缩略图，预览使用样本原始 imagePath。
@@ -28,8 +27,8 @@ const imageUrl = computed(
     resolveSampleImageUrl(props.sample.thumbnailPath) ||
     resolveSampleImageUrl(props.sample.imagePath),
 );
-/** 地址为空或加载失败时都需要展示占位块。 */
-const showPlaceholder = computed(() => !imageUrl.value || imageFailed.value);
+/** 空地址显示业务占位；请求失败交给公共组件展示重试入口。 */
+const showPlaceholder = computed(() => !imageUrl.value);
 /** 优先显示样本名称；空名称仍可通过数据集内的编号识别。 */
 const label = computed(
   () =>
@@ -54,13 +53,13 @@ function handleOpen(): void {
     @click="handleOpen"
   >
     <div class="dsc-thumb">
-      <img
+      <ImageLoader
         v-if="!showPlaceholder"
         class="dsc-thumb__image"
         :src="imageUrl"
-        alt=""
-        loading="lazy"
-        @error="imageFailed = true"
+        :alt="label"
+        load-mode="direct"
+        transition="skeleton"
       />
       <div v-else class="dsc-thumb__placeholder font-sm">
         {{ t("datasetManagement.detail.thumbnailEmpty") }}
@@ -114,6 +113,10 @@ function handleOpen(): void {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+/* 卡片保持 cover，公共加载器的其他使用场景仍默认 contain。 */
+.dsc-thumb__image :deep(img) {
   object-fit: cover;
 }
 
