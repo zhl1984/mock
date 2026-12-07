@@ -5,6 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import { getScenarioOptionsApi } from "@/api/scenario";
 import SearchHistoryDrawer from "./components/SearchHistoryDrawer.vue";
+import SearchResultThumbnail from "./components/SearchResultThumbnail.vue";
 import SearchImageDetail from "./components/SearchImageDetail.vue";
 import {
   HistoryOutlined,
@@ -164,6 +165,12 @@ async function loadPage(restore = false) {
   }
 }
 
+/** 选中推荐词后，按当前筛选条件提交一次新检索。 */
+function handleSuggestion(word: string) {
+  draft.value.keyword = word;
+  handleSearch();
+}
+
 /** 新检索清除历史记录 ID，分页参数使用独立的提交快照。 */
 function handleSearch() {
   if (!draft.value.datasetIds.length) {
@@ -287,7 +294,7 @@ onMounted(async () => {
 <template>
   <router-view v-if="route.name === 'scenario-search-config'" />
   <div v-else class="scenario-search flex-column gap-16">
-    <section class="ss-panel pd-20 flex-column gap-20">
+    <section class="ss-panel pd-20 flex-column gap-16">
       <div class="flex-between flex-wrap gap-12">
         <h1 class="m-0 font-xl">{{ label("title") }}</h1>
         <div class="flex items-center flex-wrap gap-8">
@@ -341,7 +348,7 @@ onMounted(async () => {
         </div>
       </div>
       <form
-        class="ss-query flex items-center gap-8 pd-b-4"
+        class="ss-query flex items-center gap-8 pd-t-4 pd-b-4"
         @submit.prevent="handleSearch"
       >
         <a-input
@@ -381,13 +388,13 @@ onMounted(async () => {
           :key="word"
           type="link"
           size="small"
-          @click="draft.keyword = word"
+          :disabled="loading"
+          @click="handleSuggestion(word)"
           >{{ word }}</a-button
         >
         <a-tooltip :title="label('refresh')"
           ><a-button
             class="icon-btn"
-            size="small"
             type="text"
             :disabled="generatingWords || !canRecommend"
             :aria-label="label('refresh')"
@@ -436,27 +443,25 @@ onMounted(async () => {
             :class="{ 'ss-card--selected': selected.has(item.id) }"
           >
             <div class="ss-preview">
-              <button
-                type="button"
-                class="ss-open"
-                @click="handlePreview(index)"
-              >
-                <img loading="lazy" :src="item.url" :alt="item.name" /></button
-              ><a-checkbox
+              <SearchResultThumbnail
+                :src="item.url"
+                :name="item.name"
+                @preview="handlePreview(index)"
+              />
+              <a-checkbox
                 class="ss-check"
                 :aria-label="item.name"
                 :checked="selected.has(item.id)"
                 @change="handleToggle(item.id)"
               /><strong class="ss-score font-xs">{{ item.similarity }}%</strong>
             </div>
-            <div class="flex items-center pd-x-8 pd-y-6 gap-4">
+            <div class="flex items-center pd-12 gap-4">
               <span class="ss-name flex-1" :title="item.name">{{
                 item.name
               }}</span
               ><a-tooltip :title="label('add')"
                 ><a-button
                   class="icon-btn"
-                  size="small"
                   type="text"
                   :aria-label="label('add')"
                   aria-disabled="true"
@@ -546,7 +551,8 @@ onMounted(async () => {
   animation: ss-flow 1.4s linear infinite;
 }
 .ss-skeleton-caption {
-  height: 36px;
+  /* 与结果卡片标题行一致：上下 12px 内边距 + 32px 加入候选按钮。 */
+  height: 56px;
 }
 .ss-skeleton-line {
   width: 72%;
@@ -585,20 +591,6 @@ onMounted(async () => {
   position: relative;
   aspect-ratio: 16/9;
 }
-.ss-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.ss-open {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  cursor: pointer;
-}
 .ss-check,
 .ss-score {
   position: absolute;
@@ -619,7 +611,7 @@ onMounted(async () => {
   border-radius: 50%;
 }
 .ss-name {
-  color: var(--dm-primary);
+  color: var(--dm-text);
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
