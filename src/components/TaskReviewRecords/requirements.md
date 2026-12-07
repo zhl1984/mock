@@ -33,7 +33,7 @@
 
 ## 接口依赖
 
-- `getTaskReviewRecordsApi(taskId, query)`（`src/api/task.ts`）：`GET /task/{taskId}/review-records`，`query` 含 `pageNo`/`pageSize` 与样本名称模糊查询 `sampleName`（空字符串不传）；后端协议字段（`itemName`/`submitterId`/`submitterName`/`operatorId`/`operatorName`/`createdAt`/`reviewResult`(`PASS`/`FAIL`) 等）在 API 层逐字段校验并转换为业务模型（`reviewResult` → `passed`/`rejected`；姓名为可选字段，缺失或空串归一为 `null`）。接口处于联调期，已配置 `redirectOnNotFound: false`，联调稳定后移除。
+- `getTaskReviewRecordsApi(taskId, query)`（`src/api/task.ts`）：`GET /task/{taskId}/review-records`，`query` 含 `pageNo`/`pageSize` 与样本名称模糊查询 `sampleName`（空字符串不传）；业务码非 `0` 时提示错误，成功响应的列表缺失或不是数组时按空列表处理。后端字段转换为业务模型（`reviewResult` → `passed`/`rejected`；姓名缺失或空串归一为 `null`）。接口处于联调期，已配置 `redirectOnNotFound: false`，联调稳定后移除。
 
 ## 验收标准
 
