@@ -709,3 +709,4 @@ export async function resolveScenePrompt(
     throw new Error(t("semanticSearch.scenePromptInvalid"));
   return prompt;
 }
+export { optimizeMockPrompt as optimizePromptTemplate } from "@/mock/configuration/prompt-optimization";

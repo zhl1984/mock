@@ -1,5 +1,70 @@
 import { describe, expect, it } from "vitest";
-import { formatDetectionOutput, parseTrialTargets } from "./trial-targets";
+import {
+  formatCocoOutput,
+  formatDetectionOutput,
+  parseTrialTargets,
+} from "./trial-targets";
+
+describe("COCO trial output", () => {
+  const sample = {
+    name: "road.jpg",
+    width: 756,
+    height: 420,
+    original: { width: 2000, height: 1000 },
+  };
+
+  it("keeps object attributes and image tags when converting normalized boxes", () => {
+    const result = JSON.parse(
+      formatCocoOutput(
+        JSON.stringify({
+          objects: [
+            {
+              label: "汽车",
+              bbox: [200, 250, 600, 750],
+              attributes: { color: "白色" },
+            },
+          ],
+          tags: { lighting: "白天" },
+          caption: "道路上有汽车",
+        }),
+        sample,
+        1000,
+      ),
+    );
+    expect(result.images).toEqual([
+      {
+        id: 1,
+        file_name: "road.jpg",
+        width: 2000,
+        height: 1000,
+        tags: { lighting: "白天" },
+      },
+    ]);
+    expect(result.categories).toEqual([{ id: 1, name: "汽车" }]);
+    expect(result.annotations).toEqual([
+      {
+        id: 1,
+        image_id: 1,
+        category_id: 1,
+        bbox: [400, 250, 800, 500],
+        area: 400000,
+        iscrowd: 0,
+        attributes: { color: "白色" },
+      },
+    ]);
+    expect(result.captions).toEqual([
+      { id: 1, image_id: 1, caption: "道路上有汽车" },
+    ]);
+  });
+
+  it("links plain-text descriptions to an image without inventing boxes", () => {
+    const result = JSON.parse(formatCocoOutput("一条道路", sample));
+    expect(result.annotations).toEqual([]);
+    expect(result.captions).toEqual([
+      { id: 1, image_id: 1, caption: "一条道路" },
+    ]);
+  });
+});
 
 describe("detection trial output", () => {
   it("copies the canonical label and box values without extra fields", () => {

@@ -193,6 +193,12 @@ const MENU_TREE_SOURCE: MenuTreeSourceNode[] = [
         children: [],
       },
       {
+        menuName: "模型测试",
+        menuType: 2,
+        permissionKey: "model-test",
+        children: [],
+      },
+      {
         menuName: "工作流",
         menuType: 2,
         permissionKey: "ops-workflows",

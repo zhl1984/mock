@@ -1,5 +1,6 @@
 import platformDatasets from "./platform-datasets";
 import opsWorkflows from "./ops-workflows";
+import modelTest from "./model-test";
 import opsCanvas from "./ops-canvas";
 import opsDriving from "./ops-driving";
 import promptTemplates from "./prompt-templates";
@@ -26,6 +27,7 @@ export default {
   promptTemplates,
   platformDatasets,
   opsWorkflows,
+  modelTest,
   opsCanvas,
   opsDriving,
   llmImageProject,
@@ -1615,6 +1617,7 @@ export default {
       developmentConfig: "开发配置",
       modelConfig: "模型配置",
       modelManagement: "模型管理",
+      modelTest: "模型测试",
       labelManagement: "标签模板",
       ruleCenter: "规则列表",
       ruleManagement: "规则管理",

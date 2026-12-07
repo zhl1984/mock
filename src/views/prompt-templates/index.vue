@@ -250,4 +250,14 @@ onMounted(load);
   border-radius: 8px;
   background: var(--dm-bg-container);
 }
+
+/* 下拉层挂在分页选项内，向上定位可避免占用列表滚动空间。 */
+.prompt-template-list :deep(.ant-pagination-options) {
+  position: relative;
+}
+
+.prompt-template-list :deep(.ant-pagination-options .ant-select-dropdown) {
+  top: -4px !important;
+  translate: 0 -100%;
+}
 </style>

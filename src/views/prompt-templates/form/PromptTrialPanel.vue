@@ -8,7 +8,7 @@ import {
   PlayCircleOutlined,
   UploadOutlined,
 } from "@ant-design/icons-vue";
-import { formatDetectionOutput, parseTrialTargets } from "./trial-targets";
+import { formatCocoOutput, parseTrialTargets } from "./trial-targets";
 import PromptTrialTargets from "./PromptTrialTargets.vue";
 import PromptStructurePreview from "@/views/project-management/components/PromptStructurePreview.vue";
 import {
@@ -21,12 +21,16 @@ import {
   type PromptTemplateTrial,
 } from "@/api/prompt-template-trial";
 import { resolvePromptSystemVariables } from "./prompt-variables";
+import {
+  readCategorySections,
+  readTrialSchema,
+  schemaCategorySections,
+} from "./trial-structure";
 
 const props = withDefaults(
   defineProps<{
     prompt: string;
     disabled: boolean;
-    detection: boolean;
     stacked?: boolean;
   }>(),
   { stacked: false },
@@ -85,7 +89,7 @@ function clearResult(): void {
   runError.value = "";
 }
 
-watch([() => props.prompt, () => props.detection], clearResult, {
+watch(() => props.prompt, clearResult, {
   flush: "sync",
 });
 
@@ -136,29 +140,29 @@ function handleSelect(file: File): false {
 async function loadStructure(prompt: string, current: number): Promise<void> {
   structureBusy.value = true;
   try {
+    const fields = readTrialSchema(prompt);
+    const categories = readCategorySections(prompt);
+    if (fields.length || categories.length) {
+      structure.value = {
+        source: "model",
+        systemConfigVersion: 1,
+        outputType: fields.length ? "object" : "array",
+        sections: [
+          ...categories,
+          ...schemaCategorySections(fields),
+          ...fields.map((field) => ({
+            title: field.name,
+            fields: field.children?.length ? field.children : [field],
+          })),
+        ],
+        rules: [],
+        issues: [],
+      };
+      return;
+    }
     const response = await getLlmPromptStructurePreview(prompt);
     if (current !== revision) return;
-    // Show the same field contract used by the detection result formatter.
-    structure.value = props.detection
-      ? {
-          ...response,
-          outputType: "array",
-          sections: [
-            {
-              title: t("promptTemplates.trial.targetFields"),
-              fields: [
-                { name: "labelName", type: "string", required: true },
-                {
-                  name: "bbox",
-                  type: "number[4]",
-                  description: t("promptTemplates.trial.boxCoordinates"),
-                  required: true,
-                },
-              ],
-            },
-          ],
-        }
-      : response;
+    structure.value = response;
   } catch (error) {
     if (current === revision) {
       structureError.value = error instanceof Error ? error.message : "";
@@ -192,17 +196,11 @@ async function handleRun(): Promise<void> {
       true,
     );
     if (current !== revision) return;
-    // Only detection-only templates opt in to the two-field array contract.
-    const displayOutput = props.detection
-      ? formatDetectionOutput(
-          response.output,
-          response.detectionGrid
-            ? { ...sampleInput, grid: response.detectionGrid }
-            : undefined,
-        )
-      : response.output;
-    if (displayOutput === undefined)
-      throw new Error(t("promptTemplates.trial.invalidDetectionOutput"));
+    const displayOutput = formatCocoOutput(
+      response.output,
+      sampleInput,
+      response.detectionGrid,
+    );
     result.value = { ...response, displayOutput };
   } catch (error) {
     if (current === revision)
@@ -308,7 +306,7 @@ async function handleCopyOutput(): Promise<void> {
       show-icon
       :message="runError"
     />
-    <div class="ptp-results gap-12 m-t-16">
+    <div class="ptp-results m-t-16">
       <div class="ptp-output-column">
         <div class="ptp-label flex-between items-center font-base font-bold">
           <span>{{ t("promptTemplates.trial.output") }}</span>
@@ -349,6 +347,10 @@ async function handleCopyOutput(): Promise<void> {
   display: flex;
   flex-direction: column;
 }
+.prompt-trial-panel--stacked {
+  width: 100%;
+  max-width: 816px;
+}
 /* 保留样本区原本的 240px，剩余高度由样本区和输出框均分。 */
 .ptp-sample-area {
   position: relative;
@@ -357,14 +359,15 @@ async function handleCopyOutput(): Promise<void> {
 /* Keep long output and expanded fields within their own scrollable column. */
 .ptp-results {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 400px));
+  gap: 16px;
   flex: 1 0 0;
   min-height: 110px;
 }
 /* 仅垂直单卡预览布局使用固定高度，避免影响其他模板的左右分栏自适应高度。 */
 .prompt-trial-panel--stacked .ptp-sample-area {
   flex: none;
-  height: 260px;
+  height: 520px;
 }
 .prompt-trial-panel--stacked .ptp-results {
   flex: none;

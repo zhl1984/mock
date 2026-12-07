@@ -11,6 +11,7 @@ import {
   getPromptTemplate,
   listPromptTemplates,
   listProjectPromptTemplates,
+  optimizePromptTemplate,
   savePromptTemplate,
   saveDatasetPromptSettings,
   submitDatasetAnnotation,
@@ -69,6 +70,15 @@ afterEach(() => {
 });
 
 describe("提示词模板库", () => {
+  it("优化后的正文可重复优化，并在保存后原样读取", async () => {
+    const input = "标注 {image} 中的小轿车，遮挡填写未知。";
+    const optimized = optimizePromptTemplate(input);
+    expect(optimized).not.toBe(input);
+    expect(optimized).toContain(input);
+    expect(optimizePromptTemplate(optimized)).toBe(optimized);
+    const saved = await savePromptTemplate({ ...draft, prompt: optimized });
+    expect((await getPromptTemplate(saved.id)).prompt).toBe(optimized);
+  });
   it("拒绝空类型，允许旧模板读取并补选多个类型", async () => {
     snapshots.set("prompt-templates-v1:40", [
       { id: "legacy", name: "旧模板", prompt: "旧正文", description: "" },
