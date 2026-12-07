@@ -44,6 +44,9 @@ export default {
   },
   table: {
     title: "测试结果列表",
+    exportExcel: "导出 Excel",
+    exported: "已导出 {count} 条测试结果",
+    exportEmpty: "暂无可导出的测试结果",
     clearResults: "清空结果",
     clearConfirmTitle: "清空当前测试结果",
     clearConfirmContent: "确定清空下方表格中的所有测试结果吗？",

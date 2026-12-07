@@ -1,4 +1,8 @@
-import type { DynamicJsonTableData, ParsedAnnotationTarget } from "./types";
+import type {
+  DynamicJsonTableData,
+  ModelTestTableRow,
+  ParsedAnnotationTarget,
+} from "./types";
 
 interface ImageDimensions {
   width: number;
@@ -29,12 +33,46 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-/** 兼容多种常见模型返回包装，提取结构化对象数组。 */
+/** 构建 COCO category_id 到类别名称的映射。 */
+function buildCocoCategoryMap(
+  categories: unknown,
+): Map<number | string, string> {
+  const map = new Map<number | string, string>();
+  if (!Array.isArray(categories)) return map;
+  for (const item of categories) {
+    if (!isPlainRecord(item)) continue;
+    const id = item.id;
+    const name = item.name;
+    if (
+      (typeof id === "number" || typeof id === "string") &&
+      typeof name === "string" &&
+      name.trim()
+    ) {
+      map.set(id, name.trim());
+    }
+  }
+  return map;
+}
+
+/** 兼容多种常见模型返回包装及标准 COCO JSON，提取结构化对象数组。 */
 function extractObjectArray(parsed: unknown): Record<string, unknown>[] {
   if (Array.isArray(parsed)) {
     return parsed.filter(isPlainRecord);
   }
   if (!isPlainRecord(parsed)) return [];
+  if (Array.isArray(parsed.annotations)) {
+    const categoryMap = buildCocoCategoryMap(parsed.categories);
+    return parsed.annotations.filter(isPlainRecord).map((annotation) => {
+      const categoryId = annotation.category_id;
+      const categoryName =
+        typeof categoryId === "number" || typeof categoryId === "string"
+          ? categoryMap.get(categoryId)
+          : undefined;
+      return categoryName && annotation.categoryName === undefined
+        ? { ...annotation, categoryName }
+        : annotation;
+    });
+  }
   const candidateKeys = ["objects", "detections", "results", "items", "data"];
   for (const key of candidateKeys) {
     const nested = parsed[key];
@@ -45,19 +83,28 @@ function extractObjectArray(parsed: unknown): Record<string, unknown>[] {
   return [parsed];
 }
 
-/** 尝试解析模型返回文本为 JSON 对象数组，兼容常见的 bbox_2d 缺括号异常。 */
-export function parseRawJsonObjects(raw: string): Record<string, unknown>[] {
-  if (!raw.trim()) return [];
+/** 解析标准 JSON 文本，兼容常见的 bbox_2d 缺左括号异常。 */
+function parseSanitizedJson(raw: string): unknown {
+  if (!raw.trim()) return undefined;
   const sanitized = unwrapMarkdownJson(raw).replace(
     /("bbox_2d"\s*:\s*)(?=-?\d[^{}[\]"]*\])|"(?:[^"\\]|\\.)*"/g,
     (token, prefix: string | undefined) => (prefix ? `${prefix}[` : token),
   );
   try {
-    return extractObjectArray(JSON.parse(sanitized));
+    return JSON.parse(sanitized) as unknown;
   } catch {
+    return undefined;
+  }
+}
+
+/** 尝试解析模型返回文本为 JSON 对象数组，兼容常见的 bbox_2d 缺括号异常。 */
+export function parseRawJsonObjects(raw: string): Record<string, unknown>[] {
+  const parsed = parseSanitizedJson(raw);
+  if (parsed === undefined) {
     // 非法 JSON 文本不阻断页面展示，返回空列表由原始视图兜底。
     return [];
   }
+  return extractObjectArray(parsed);
 }
 
 /** 格式化标量或嵌套属性值为可读文本。 */
@@ -69,13 +116,120 @@ function stringifyAttributeValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** 将模型返回的 JSON 解析为可绘制的目标框及属性列表。 */
+/** 从单条记录提取纯展示用的属性键值对列表。 */
+function buildTargetAttributes(
+  restFields: Record<string, unknown>,
+  attributes: unknown,
+): Array<readonly [string, string]> {
+  const mergedAttributes = {
+    ...restFields,
+    ...(isPlainRecord(attributes) ? attributes : {}),
+  };
+  return Object.entries(mergedAttributes)
+    .filter(([, value]) => value != null)
+    .map(([key, value]) => [key, stringifyAttributeValue(value)] as const);
+}
+
+/** 解析标准 COCO JSON 对象（bbox 为原图 [x, y, width, height]）为绘制目标列表。 */
+function parseCocoTargets(
+  parsed: Record<string, unknown>,
+  imageSize: ImageDimensions,
+): ParsedAnnotationTarget[] {
+  const annotations = Array.isArray(parsed.annotations)
+    ? parsed.annotations
+    : [];
+  const images = Array.isArray(parsed.images) ? parsed.images : [];
+  const firstImage = isPlainRecord(images[0]) ? images[0] : undefined;
+  const cocoWidth = isFiniteNumber(firstImage?.width)
+    ? firstImage.width
+    : imageSize.width;
+  const cocoHeight = isFiniteNumber(firstImage?.height)
+    ? firstImage.height
+    : imageSize.height;
+  if (
+    cocoWidth <= 0 ||
+    cocoHeight <= 0 ||
+    imageSize.width <= 0 ||
+    imageSize.height <= 0
+  ) {
+    return [];
+  }
+  const scaleX = imageSize.width / cocoWidth;
+  const scaleY = imageSize.height / cocoHeight;
+  const categoryMap = buildCocoCategoryMap(parsed.categories);
+
+  const targets: ParsedAnnotationTarget[] = [];
+  for (const item of annotations) {
+    if (!isPlainRecord(item)) continue;
+    const {
+      bbox,
+      labelName,
+      category_id: categoryId,
+      image_id: imageId,
+      id: annotationId,
+      area,
+      iscrowd,
+      attributes,
+      ...restFields
+    } = item;
+    // 跳过内部引用字段未使用的警告绑定。
+    void imageId;
+    void annotationId;
+    void area;
+    void iscrowd;
+    if (!Array.isArray(bbox) || bbox.length !== 4) continue;
+    const [rawX, rawY, rawW, rawH] = bbox;
+    if (
+      !isFiniteNumber(rawX) ||
+      !isFiniteNumber(rawY) ||
+      !isFiniteNumber(rawW) ||
+      !isFiniteNumber(rawH) ||
+      rawW <= 0 ||
+      rawH <= 0
+    ) {
+      continue;
+    }
+    const x1 = Math.max(0, Math.min(imageSize.width, rawX * scaleX));
+    const y1 = Math.max(0, Math.min(imageSize.height, rawY * scaleY));
+    const x2 = Math.max(0, Math.min(imageSize.width, (rawX + rawW) * scaleX));
+    const y2 = Math.max(0, Math.min(imageSize.height, (rawY + rawH) * scaleY));
+    if (x1 >= x2 || y1 >= y2) continue;
+
+    const mappedCategory =
+      typeof categoryId === "number" || typeof categoryId === "string"
+        ? categoryMap.get(categoryId)
+        : undefined;
+    const resolvedLabel =
+      (typeof labelName === "string" && labelName.trim()) ||
+      mappedCategory ||
+      "";
+
+    targets.push({
+      label: resolvedLabel,
+      bbox: [Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2)],
+      attributes: buildTargetAttributes(restFields, attributes),
+      raw: item,
+    });
+  }
+  return targets;
+}
+
+/** 将模型返回的 JSON（支持原模型输出及标准 COCO JSON）解析为可绘制的目标框及属性列表。 */
 export function parseModelAnnotationTargets(
   output: string,
   imageSize: ImageDimensions = { width: 1280, height: 720 },
   grid?: number,
 ): ParsedAnnotationTarget[] {
-  const objects = parseRawJsonObjects(output);
+  const parsed = parseSanitizedJson(output);
+  if (
+    isPlainRecord(parsed) &&
+    Array.isArray(parsed.annotations) &&
+    Array.isArray(parsed.images)
+  ) {
+    return parseCocoTargets(parsed, imageSize);
+  }
+
+  const objects = parsed !== undefined ? extractObjectArray(parsed) : [];
   if (!objects.length) return [];
 
   const maxX = grid ?? imageSize.width;
@@ -139,18 +293,10 @@ export function parseModelAnnotationTargets(
         typeof candidate === "string" && candidate.trim().length > 0,
     );
 
-    const mergedAttributes = {
-      ...restFields,
-      ...(isPlainRecord(attributes) ? attributes : {}),
-    };
-    const attributeEntries = Object.entries(mergedAttributes)
-      .filter(([, value]) => value != null)
-      .map(([key, value]) => [key, stringifyAttributeValue(value)] as const);
-
     targets.push({
       label: resolvedLabel?.trim() || "",
       bbox: [Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2)],
-      attributes: attributeEntries,
+      attributes: buildTargetAttributes(restFields, attributes),
       raw: item,
     });
   }
@@ -356,4 +502,41 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+/** 按 RFC 4180 转义 CSV 单元格，包含逗号、双引号或换行符时加双引号包裹。 */
+function escapeCsvCell(value: string): string {
+  if (!/[",\r\n]/.test(value)) return value;
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+/**
+ * 将测试结果导出为带 UTF-8 BOM 的 CSV 文本（适配 Excel 直接打开）。
+ * 按要求将「提示词」置于「序号」前一列，标注信息列输出标准 COCO JSON。
+ */
+export function buildModelTestCsv(rows: readonly ModelTestTableRow[]): string {
+  const header = [
+    "提示词",
+    "序号",
+    "模型名称",
+    "图片名称",
+    "标注信息（json）",
+    "耗时",
+  ];
+  const lines = [
+    header.map(escapeCsvCell).join(","),
+    ...rows.map((row, index) =>
+      [
+        row.prompt,
+        String(index + 1),
+        row.modelName,
+        row.filePath,
+        row.annotationJson,
+        row.elapsedMsDisplay,
+      ]
+        .map(escapeCsvCell)
+        .join(","),
+    ),
+  ];
+  return `\uFEFF${lines.join("\r\n")}`;
 }

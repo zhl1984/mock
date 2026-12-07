@@ -66,3 +66,23 @@ it("accepts varied headings and unwraps outer markdown code fences", async () =>
   expect(result).toContain('"tags"');
   expect(result).toContain('"caption"');
 });
+
+it("accepts non-detection caption-only or partial protocol keys in compiled output", async () => {
+  const captionCompiled = [
+    "【角色与输入声明】输入 {image} 完成自动驾驶图片中文描述",
+    "【检测目标与属性清单】本任务无需目标检测",
+    "【全局标签与描述定义】用 2-4 句话客观描述道路、天气、光照与主体状态",
+    "【业务边界与判定规则】只写画面确认依据",
+    '【输出模板与自检红线】{"objects":[],"caption":"道路晴朗，前方行驶两辆小轿车"}',
+  ].join("\n\n");
+  vi.mocked(runPromptTextReview).mockResolvedValue(captionCompiled);
+  await expect(reviewPromptTemplate("请用2-4句话描述画面")).resolves.toBe(
+    captionCompiled,
+  );
+});
+
+it("strips leading <think> reasoning tags before unwrapping compiled output", async () => {
+  const withThink = `<think>\n先分析一下如何组织结构...\n</think>\n\n\`\`\`markdown\n${compiled}\n\`\`\``;
+  vi.mocked(runPromptTextReview).mockResolvedValue(withThink);
+  await expect(reviewPromptTemplate("框出行人")).resolves.toBe(compiled);
+});

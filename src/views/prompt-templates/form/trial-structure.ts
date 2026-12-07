@@ -1,7 +1,10 @@
-import type {
-  PromptPreviewField,
-  PromptPreviewSection,
+import {
+  getLlmPromptStructurePreview,
+  type PromptPreviewField,
+  type PromptPreviewSection,
+  type PromptStructurePreview,
 } from "@/api/llm-image-project/prompt-preview";
+import { resolvePromptSystemVariables } from "./prompt-variables";
 
 interface Schema {
   type?: string | string[];
@@ -119,4 +122,47 @@ export function schemaCategorySections(
       },
     ];
   });
+}
+
+/**
+ * Extract structured sections synchronously from explicit schemas or category headings.
+ * Expands `{schema}` upfront so prompts referencing the system schema resolve even before upload.
+ */
+export function extractLocalPromptStructure(
+  prompt: string,
+): PromptStructurePreview | undefined {
+  const expanded = resolvePromptSystemVariables(prompt, {
+    imageName: "",
+    width: 0,
+    height: 0,
+  });
+  const fields = readTrialSchema(expanded);
+  const categories = readCategorySections(expanded);
+  if (!fields.length && !categories.length) return undefined;
+  return {
+    source: "model",
+    systemConfigVersion: 1,
+    outputType: fields.length ? "object" : "array",
+    sections: [
+      ...categories,
+      ...schemaCategorySections(fields),
+      ...fields.map((field) => ({
+        title: field.name,
+        fields: field.children?.length ? field.children : [field],
+      })),
+    ],
+    rules: [],
+    issues: [],
+  };
+}
+
+/**
+ * Resolve annotation structure from explicit prompt syntax first, falling back to local mock preview.
+ */
+export async function resolvePromptStructure(
+  prompt: string,
+): Promise<PromptStructurePreview> {
+  const local = extractLocalPromptStructure(prompt);
+  if (local) return local;
+  return getLlmPromptStructurePreview(prompt);
 }

@@ -5,12 +5,12 @@ import { message, Modal } from "ant-design-vue";
 import {
   CopyOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   EyeOutlined,
 } from "@ant-design/icons-vue";
 import DmAppTable from "@/components/Table/index.vue";
 import type { DmTableColumn, DmTableQuery } from "@/components/Table/types";
 import {
-  getInitialModelTestRecordsApi,
   isLiveMultimodalModel,
   listTestableModelsApi,
   runModelImageTestApi,
@@ -22,6 +22,7 @@ import {
 import ModelTestFormCard from "./components/ModelTestFormCard.vue";
 import AnnotationResultModal from "./components/AnnotationResultModal.vue";
 import type { LocalUploadImageItem, ModelTestTableRow } from "./types";
+import { formatCocoOutput } from "@/views/prompt-templates/form/trial-targets";
 import {
   formatElapsedDisplay,
   formatFileSize,
@@ -29,6 +30,7 @@ import {
   renderAnnotatedImageDataUrl,
   summarizeJsonOutput,
 } from "./utils";
+import { buildModelTestXlsx, loadImageForXlsx } from "./xlsx-export";
 
 const { t } = useI18n();
 
@@ -37,13 +39,15 @@ const modelsLoading = ref(false);
 const selectedModelKey = ref<string | undefined>();
 const modelName = ref("");
 const apiEndpoint = ref("");
-const prompt = ref(t("modelTest.form.samplePrompt"));
+// 默认提示词留空，需由用户输入或按需点击示例填充。
+const prompt = ref("");
 const localFiles = ref<LocalUploadImageItem[]>([]);
 const testingConnection = ref(false);
 const connectionResult = ref<ModelApiConnectionResult | null>(null);
 const connectionError = ref("");
 
 const running = ref(false);
+const exporting = ref(false);
 const testProgress = ref({ current: 0, total: 0 });
 
 const records = shallowRef<ModelTestResultRecord[]>([]);
@@ -86,13 +90,6 @@ const columns = computed<DmTableColumn<ModelTestTableRow>[]>(() => [
     width: 76,
     align: "center",
     configurable: false,
-  },
-  {
-    title: t("modelTest.table.filePath"),
-    dataIndex: "filePath",
-    key: "filePath",
-    width: 220,
-    ellipsis: true,
   },
   {
     title: t("modelTest.table.originalImage"),
@@ -184,42 +181,9 @@ async function loadModels(): Promise<void> {
   }
 }
 
-/** 加载初始样例并异步完成标注框 Canvas 绘制。 */
-async function loadInitialSeeds(): Promise<void> {
-  tableLoading.value = true;
-  try {
-    const seeds = await getInitialModelTestRecordsApi();
-    records.value = seeds;
-    // 异步为初始样例生成带框和属性的预览图，不阻塞首屏表格展示。
-    void Promise.all(
-      seeds.map(async (seed) => {
-        const annotated = await buildAnnotatedPreview(
-          seed.originalImageUrl,
-          seed.annotationJson,
-          seed.imageSize,
-          seed.detectionGrid,
-        );
-        if (annotated !== seed.originalImageUrl) {
-          patchRecord(seed.id, (prev) => ({
-            ...prev,
-            annotatedImageUrl: annotated,
-          }));
-        }
-      }),
-    );
-  } catch (error: unknown) {
-    message.error(
-      error instanceof Error
-        ? error.message
-        : t("modelTest.table.loadSeedsFailed"),
-    );
-  } finally {
-    tableLoading.value = false;
-  }
-}
-
+// 结果列表仅保存在当前会话内存中，页面加载时保持空列表并在刷新后自动清空。
 onMounted(() => {
-  void Promise.all([loadModels(), loadInitialSeeds()]);
+  void loadModels();
 });
 
 /** 切换下拉模型时同步更新模型名称与 API 地址，并重置上次连通性结果。 */
@@ -361,7 +325,7 @@ function handleClearFiles(): void {
 /** 重置表单输入与当前待测文件（不清空下方已有历史结果）。 */
 function handleReset(): void {
   handleClearFiles();
-  prompt.value = t("modelTest.form.samplePrompt");
+  prompt.value = "";
   connectionResult.value = null;
   connectionError.value = "";
 }
@@ -428,14 +392,25 @@ async function handleStartTest(): Promise<void> {
         response.imageSize,
         response.detectionGrid,
       );
+      // 统一将模型输出转换为标准 COCO JSON，确保详情与导出结构一致。
+      const cocoJson = formatCocoOutput(
+        response.output,
+        {
+          name: fileItem.filePath,
+          width: response.imageSize.width,
+          height: response.imageSize.height,
+          original: response.imageSize,
+        },
+        response.detectionGrid,
+      );
       patchRecord(rowId, (prev) => ({
         ...prev,
         modelName: response.model,
-        annotationJson: response.output,
+        annotationJson: cocoJson,
         annotatedImageUrl: annotatedUrl,
         elapsedMs: response.elapsedMs,
         mode: response.mode,
-        detectionGrid: response.detectionGrid,
+        detectionGrid: undefined,
         imageSize: response.imageSize,
         status: "success",
       }));
@@ -478,6 +453,52 @@ async function handleCopyJson(jsonText: string): Promise<void> {
     message.success(t("modelTest.table.copied"));
   } catch {
     message.error(t("modelTest.table.copyFailed"));
+  }
+}
+
+/** 将当前表格中的测试结果导出为含内嵌图片的 Excel（.xlsx）文件。 */
+async function handleExportExcel(): Promise<void> {
+  if (exporting.value) return;
+  if (!tableRows.value.length) {
+    message.warning(t("modelTest.table.exportEmpty"));
+    return;
+  }
+  exporting.value = true;
+  try {
+    const exportRows = await Promise.all(
+      tableRows.value.map(async (row, index) => {
+        const [originalImage, annotatedImage] = await Promise.all([
+          loadImageForXlsx(row.originalImageUrl, false),
+          loadImageForXlsx(row.annotatedImageUrl, true),
+        ]);
+        return {
+          prompt: row.prompt,
+          index: index + 1,
+          originalImage,
+          annotatedImage,
+          annotationJson: row.annotationJson,
+          elapsedMsDisplay: row.elapsedMsDisplay,
+        };
+      }),
+    );
+    const bytes = buildModelTestXlsx(exportRows);
+    const blob = new Blob([bytes], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    link.href = downloadUrl;
+    link.download = `model-test-results-${stamp}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(downloadUrl);
+    message.success(
+      t("modelTest.table.exported", { count: exportRows.length }),
+    );
+  } finally {
+    exporting.value = false;
   }
 }
 
@@ -554,8 +575,16 @@ onBeforeUnmount(() => {
       >
         <template #titleTool>
           <a-button
+            :loading="exporting"
+            :disabled="running || exporting || !tableRows.length"
+            @click="handleExportExcel"
+          >
+            <template #icon><DownloadOutlined /></template>
+            {{ t("modelTest.table.exportExcel") }}
+          </a-button>
+          <a-button
             danger
-            :disabled="running || !tableRows.length"
+            :disabled="running || exporting || !tableRows.length"
             @click="handleClearResults"
           >
             <template #icon><DeleteOutlined /></template>
@@ -567,14 +596,6 @@ onBeforeUnmount(() => {
           <span v-if="column.key === 'index'" class="font-bold">
             {{ resolveRowNumber(index) }}
           </span>
-
-          <div
-            v-else-if="column.key === 'filePath'"
-            class="mtp-file-cell"
-            :title="record.filePath"
-          >
-            {{ record.filePath }}
-          </div>
 
           <div
             v-else-if="column.key === 'originalImageUrl'"
@@ -675,12 +696,6 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   background: var(--dm-bg-container);
   min-height: 520px;
-}
-
-.mtp-file-cell {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mtp-thumb :deep(img) {

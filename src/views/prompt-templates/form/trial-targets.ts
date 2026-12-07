@@ -38,6 +38,206 @@ function readTrialJson(output: string): unknown {
   }
 }
 
+/** 尽量提取模型输出中的 JSON 主体，兼容代码块包裹、前导未闭合围栏、bbox 缺左括号与尾逗号。 */
+function extractJsonCandidate(output: string): string {
+  const trimmed = output.trim();
+  const fenced = /```(?:json)?\s*([\s\S]*?)\s*```/i.exec(trimmed);
+  const unwrapped = fenced?.[1]
+    ? fenced[1].trim()
+    : trimmed.replace(/^```(?:json)?\s*/i, "");
+  // 修复缺失左方括号的 bbox/bbox_2d 数组（跳过引号内字符串字面量）。
+  const fixedBoxes = unwrapped.replace(
+    /("(?:bbox|bbox_2d)"\s*:\s*)(?=-?\d[^{}[\]"]*\])|"(?:[^"\\]|\\.)*"/g,
+    (token, key: string | undefined) => (key ? key + "[" : token),
+  );
+  // 移除对象或数组结束符前的多余尾逗号，同样跳过字符串字面量。
+  return fixedBoxes.replace(
+    /"(?:[^"\\]|\\.)*"|,\s*([}\]])/g,
+    (token, closer: string | undefined) => closer ?? token,
+  );
+}
+
+/** 按 JSON 字符串与大括号配对扫描完整对象片段，未闭合（被截断）时返回 undefined。 */
+function extractBalancedObject(
+  source: string,
+  openBraceIndex: number,
+): { json: string; endIndex: number } | undefined {
+  if (source[openBraceIndex] !== "{") return undefined;
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = openBraceIndex; i < source.length; i++) {
+    const ch = source[i]!;
+    if (inString) {
+      if (escape) {
+        escape = false;
+      } else if (ch === "\\") {
+        escape = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === "{") {
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0) {
+        return { json: source.slice(openBraceIndex, i + 1), endIndex: i + 1 };
+      }
+    }
+  }
+  return undefined;
+}
+
+/** 从截断或不完整的模型 JSON 响应中抢救已完整的 objects、tags 与 caption 字段。 */
+function recoverPartialTrialObject(
+  source: string,
+): Record<string, unknown> | undefined {
+  const objectsMatch = /"objects"\s*:\s*\[/.exec(source);
+  const trimmedStart = source.trimStart();
+  const arrayStart = objectsMatch
+    ? objectsMatch.index + objectsMatch[0].length
+    : trimmedStart.startsWith("[")
+      ? source.length - trimmedStart.length + 1
+      : -1;
+
+  const objects: unknown[] = [];
+  let objectsEnd = arrayStart;
+  if (arrayStart >= 0) {
+    let i = arrayStart;
+    while (i < source.length) {
+      const ch = source[i]!;
+      if (ch === "]") {
+        objectsEnd = i + 1;
+        break;
+      }
+      if (ch === "{") {
+        const balanced = extractBalancedObject(source, i);
+        if (!balanced) {
+          objectsEnd = i;
+          break;
+        }
+        try {
+          const item = JSON.parse(balanced.json) as unknown;
+          if (isRecord(item)) objects.push(item);
+        } catch {
+          // 跳过语法异常的单项，继续检查后续已完整闭合的目标对象。
+        }
+        i = balanced.endIndex;
+        objectsEnd = i;
+        continue;
+      }
+      i++;
+    }
+  }
+
+  let tags: Record<string, unknown> | undefined;
+  const tagsMatch = /"tags"\s*:\s*\{/.exec(source);
+  if (tagsMatch) {
+    const balancedTags = extractBalancedObject(
+      source,
+      tagsMatch.index + tagsMatch[0].length - 1,
+    );
+    if (balancedTags) {
+      try {
+        const parsedTags = JSON.parse(balancedTags.json) as unknown;
+        if (isRecord(parsedTags)) tags = parsedTags;
+      } catch {
+        // 忽略损坏的 tags 块。
+      }
+    }
+  }
+
+  const parseTopStringField = (key: "caption" | "description") => {
+    const pattern = new RegExp(`"${key}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`, "g");
+    for (const match of source.matchAll(pattern)) {
+      const idx = match.index ?? 0;
+      if (arrayStart >= 0 && idx >= arrayStart && idx < objectsEnd) continue;
+      try {
+        const val = JSON.parse(match[1]!) as unknown;
+        if (typeof val === "string") return val;
+      } catch {
+        // 忽略无法解码的字符串字面量。
+      }
+    }
+    return undefined;
+  };
+
+  const caption = parseTopStringField("caption");
+  const description = parseTopStringField("description");
+
+  if (
+    !objects.length &&
+    !tags &&
+    caption === undefined &&
+    description === undefined
+  ) {
+    return undefined;
+  }
+
+  return {
+    ...(objects.length ? { objects } : {}),
+    ...(tags ? { tags } : {}),
+    ...(caption !== undefined ? { caption } : {}),
+    ...(description !== undefined ? { description } : {}),
+  };
+}
+
+/** 安全尝试解析 JSON，失败时返回 undefined。 */
+function tryParseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 若模型返回了双重 JSON 编码的字符串，则进一步解包其内部对象或数组。 */
+function unwrapDoubleEncodedJson(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return value;
+  const nested = tryParseJson(extractJsonCandidate(trimmed));
+  return nested !== undefined ? nested : value;
+}
+
+/** 宽松解析模型测试输出：兼容围栏、说明文字、尾逗号、双重编码字符串以及截断 JSON 抢救。 */
+function readResilientTrialJson(output: string): unknown {
+  const direct = readTrialJson(output);
+  if (direct !== undefined) return unwrapDoubleEncodedJson(direct);
+
+  const candidate = extractJsonCandidate(output);
+  const parsed = tryParseJson(candidate);
+  if (parsed !== undefined) return unwrapDoubleEncodedJson(parsed);
+
+  const braceStart = candidate.indexOf("{");
+  const bracketStart = candidate.indexOf("[");
+  const containerStart =
+    braceStart >= 0 && bracketStart >= 0
+      ? Math.min(braceStart, bracketStart)
+      : Math.max(braceStart, bracketStart);
+  if (containerStart >= 0) {
+    const closeChar = candidate[containerStart] === "{" ? "}" : "]";
+    const containerEnd = candidate.lastIndexOf(closeChar);
+    if (containerEnd > containerStart) {
+      const sliced = tryParseJson(
+        candidate.slice(containerStart, containerEnd + 1),
+      );
+      if (sliced !== undefined) return unwrapDoubleEncodedJson(sliced);
+    }
+  }
+
+  return recoverPartialTrialObject(candidate);
+}
+
+/** 将转换后的原始图像坐标保留两位小数，消除浮点运算尾差并保持整数不变。 */
+function roundCoordinate(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 /** Read the object list without changing model coordinates. */
 function readTrialObjects(output: string): unknown[] | undefined {
   return readObjects(readTrialJson(output));
@@ -49,7 +249,7 @@ export function formatCocoOutput(
   sample: ImageSize & { name: string; original: ImageSize },
   grid?: number,
 ): string {
-  const value = readTrialJson(output);
+  const value = readResilientTrialJson(output);
   const { objects, caption, description, ...imageFields } = isRecord(value)
     ? value
     : {};
@@ -82,7 +282,12 @@ export function formatCocoOutput(
         return [];
       const sx = sample.original.width / width;
       const sy = sample.original.height / height;
-      box = [x1 * sx, y1 * sy, (x2 - x1) * sx, (y2 - y1) * sy] as const;
+      box = [
+        roundCoordinate(x1 * sx),
+        roundCoordinate(y1 * sy),
+        roundCoordinate((x2 - x1) * sx),
+        roundCoordinate((y2 - y1) * sy),
+      ] as const;
     }
     const categoryId = categories.get(name) ?? categories.size + 1;
     categories.set(name, categoryId);
@@ -92,7 +297,9 @@ export function formatCocoOutput(
         ...(typeof labelName === "string" ? { labelName } : {}),
         image_id: 1,
         category_id: categoryId,
-        ...(box ? { bbox: box, area: box[2] * box[3], iscrowd: 0 } : {}),
+        ...(box
+          ? { bbox: box, area: roundCoordinate(box[2] * box[3]), iscrowd: 0 }
+          : {}),
       },
     ];
   });
@@ -179,7 +386,7 @@ export function parseTrialTargets(
   const width = grid ?? input.width;
   const height = grid ?? input.height;
   if (!output || !width || !height) return [];
-  const objects = readTrialObjects(output) ?? [];
+  const objects = readObjects(readResilientTrialJson(output)) ?? [];
   return objects.flatMap((object) => {
     if (!isRecord(object)) return [];
     const { bbox, bbox_2d, label, attributes, ...fields } = object;

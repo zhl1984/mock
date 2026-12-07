@@ -10,22 +10,20 @@ import {
 } from "@ant-design/icons-vue";
 import { formatCocoOutput, parseTrialTargets } from "./trial-targets";
 import PromptTrialTargets from "./PromptTrialTargets.vue";
-import PromptStructurePreview from "@/views/project-management/components/PromptStructurePreview.vue";
-import {
-  getLlmPromptStructurePreview,
-  type PromptStructurePreview as StructureResult,
-} from "@/api/llm-image-project/prompt-preview";
+import { type PromptStructurePreview as StructureResult } from "@/api/llm-image-project/prompt-preview";
 import {
   preparePromptTrialSample,
   runPromptTemplateTrial,
   type PromptTemplateTrial,
 } from "@/api/prompt-template-trial";
 import { resolvePromptSystemVariables } from "./prompt-variables";
-import {
-  readCategorySections,
-  readTrialSchema,
-  schemaCategorySections,
-} from "./trial-structure";
+import { resolvePromptStructure } from "./trial-structure";
+
+export interface PromptTrialStructureState {
+  result?: StructureResult;
+  busy: boolean;
+  error?: string;
+}
 
 const props = withDefaults(
   defineProps<{
@@ -35,7 +33,10 @@ const props = withDefaults(
   }>(),
   { stacked: false },
 );
-const emit = defineEmits<{ "busy-change": [busy: boolean] }>();
+const emit = defineEmits<{
+  "busy-change": [busy: boolean];
+  "structure-change": [state: PromptTrialStructureState];
+}>();
 const { t } = useI18n();
 const sample = ref<
   Awaited<ReturnType<typeof preparePromptTrialSample>> & {
@@ -100,7 +101,15 @@ function removeSample(): void {
   sample.value = undefined;
   preparing.value = false;
   imageError.value = "";
+  // 仅当试跑面板自身曾产生结构状态时才通知父级清空，避免选图覆盖一键优化提取的结构。
+  const hadStructure =
+    structure.value !== undefined ||
+    structureBusy.value ||
+    structureError.value !== undefined;
   clearResult();
+  if (hadStructure) {
+    emit("structure-change", { busy: false });
+  }
 }
 
 onBeforeUnmount(removeSample);
@@ -139,33 +148,20 @@ function handleSelect(file: File): false {
 /** Load the complete prompt structure independently of sample detections. */
 async function loadStructure(prompt: string, current: number): Promise<void> {
   structureBusy.value = true;
+  structureError.value = undefined;
+  emit("structure-change", { busy: true });
   try {
-    const fields = readTrialSchema(prompt);
-    const categories = readCategorySections(prompt);
-    if (fields.length || categories.length) {
-      structure.value = {
-        source: "model",
-        systemConfigVersion: 1,
-        outputType: fields.length ? "object" : "array",
-        sections: [
-          ...categories,
-          ...schemaCategorySections(fields),
-          ...fields.map((field) => ({
-            title: field.name,
-            fields: field.children?.length ? field.children : [field],
-          })),
-        ],
-        rules: [],
-        issues: [],
-      };
-      return;
-    }
-    const response = await getLlmPromptStructurePreview(prompt);
+    const response = await resolvePromptStructure(prompt);
     if (current !== revision) return;
     structure.value = response;
+    structureBusy.value = false;
+    emit("structure-change", { result: response, busy: false });
   } catch (error) {
     if (current === revision) {
-      structureError.value = error instanceof Error ? error.message : "";
+      const messageText = error instanceof Error ? error.message : "";
+      structureError.value = messageText;
+      structureBusy.value = false;
+      emit("structure-change", { busy: false, error: messageText });
     }
   } finally {
     // An older request cannot update a newer trial's loading state.
@@ -234,82 +230,73 @@ async function handleCopyOutput(): Promise<void> {
     :class="{ 'prompt-trial-panel--stacked': stacked }"
     :aria-label="t('promptTemplates.trial.sample')"
   >
-    <div class="ptp-toolbar items-center gap-8 m-b-8">
-      <h2 class="ptp-title font-lg font-bold m-0">
-        {{ t("promptTemplates.trial.sample") }}
-      </h2>
-      <span class="font-sm ptp-filename" :title="sample?.name">{{
-        sample?.name
-      }}</span>
-      <a-button
-        type="text"
-        size="small"
-        :title="t('promptTemplates.trial.run')"
-        :aria-label="t('promptTemplates.trial.run')"
-        :loading="running"
-        :disabled="!canRun"
-        @click="handleRun"
-      >
-        <template #icon><PlayCircleOutlined /></template>
-      </a-button>
-    </div>
-    <div class="ptp-sample-area">
-      <div v-if="sample" class="ptp-preview">
-        <div class="ptp-image" :style="previewStyle">
-          <img :src="sample.previewUrl" :alt="sample.name" />
-          <PromptTrialTargets :targets="targets" />
+    <div class="ptp-split-grid">
+      <div class="ptp-column">
+        <div class="ptp-toolbar items-center gap-8 m-b-8">
+          <h2 class="ptp-title font-lg font-bold m-0">
+            {{ t("promptTemplates.trial.sample") }}
+          </h2>
+          <span class="font-sm ptp-filename" :title="sample?.name">{{
+            sample?.name
+          }}</span>
+          <a-button
+            type="text"
+            size="small"
+            :title="t('promptTemplates.trial.run')"
+            :aria-label="t('promptTemplates.trial.run')"
+            :loading="running"
+            :disabled="!canRun"
+            @click="handleRun"
+          >
+            <template #icon><PlayCircleOutlined /></template>
+          </a-button>
         </div>
-        <a-button
-          class="ptp-close"
-          size="small"
-          :title="t('promptTemplates.trial.remove')"
-          :aria-label="t('promptTemplates.trial.remove')"
-          :disabled="disabled"
-          @click="removeSample"
-        >
-          <template #icon><CloseOutlined /></template>
-        </a-button>
-      </div>
-      <a-spin v-else :spinning="preparing">
-        <a-upload-dragger
-          class="ptp-upload"
-          :aria-disabled="disabled"
-          height="100%"
-          accept="image/jpeg,image/png,image/webp"
-          :before-upload="handleSelect"
-          :show-upload-list="false"
-          :disabled="disabled"
-        >
-          <div class="ptp-upload-content">
-            <UploadOutlined />
-            <div class="font-base m-t-8">
-              {{ t("promptTemplates.trial.select") }}
+        <div class="ptp-sample-area">
+          <div v-if="sample" class="ptp-preview">
+            <div class="ptp-image" :style="previewStyle">
+              <img :src="sample.previewUrl" :alt="sample.name" />
+              <PromptTrialTargets :targets="targets" />
             </div>
-            <div class="font-sm ptp-secondary">
-              {{ t("promptTemplates.trial.formats") }}
-            </div>
+            <a-button
+              class="ptp-close"
+              size="small"
+              :title="t('promptTemplates.trial.remove')"
+              :aria-label="t('promptTemplates.trial.remove')"
+              :disabled="disabled"
+              @click="removeSample"
+            >
+              <template #icon><CloseOutlined /></template>
+            </a-button>
           </div>
-        </a-upload-dragger>
-      </a-spin>
-    </div>
-    <a-alert
-      v-if="imageError"
-      class="m-t-8"
-      type="error"
-      show-icon
-      :message="imageError"
-    />
-    <a-alert
-      v-if="runError"
-      class="m-t-12"
-      type="error"
-      show-icon
-      :message="runError"
-    />
-    <div class="ptp-results m-t-16">
-      <div class="ptp-output-column">
-        <div class="ptp-label flex-between items-center font-base font-bold">
-          <span>{{ t("promptTemplates.trial.output") }}</span>
+          <a-spin v-else :spinning="preparing">
+            <a-upload-dragger
+              class="ptp-upload"
+              :aria-disabled="disabled"
+              height="100%"
+              accept="image/jpeg,image/png,image/webp"
+              :before-upload="handleSelect"
+              :show-upload-list="false"
+              :disabled="disabled"
+            >
+              <div class="ptp-upload-content">
+                <UploadOutlined />
+                <div class="font-base m-t-8">
+                  {{ t("promptTemplates.trial.select") }}
+                </div>
+                <div class="font-sm ptp-secondary">
+                  {{ t("promptTemplates.trial.formats") }}
+                </div>
+              </div>
+            </a-upload-dragger>
+          </a-spin>
+        </div>
+      </div>
+
+      <div class="ptp-column">
+        <div class="ptp-output-header flex-between items-center m-b-8">
+          <h2 class="ptp-title font-lg font-bold m-0">
+            {{ t("promptTemplates.trial.output") }}
+          </h2>
           <a-button
             v-if="result"
             type="text"
@@ -331,14 +318,22 @@ async function handleCopyOutput(): Promise<void> {
           />
         </div>
       </div>
-      <PromptStructurePreview
-        :result="structure"
-        :busy="structureBusy"
-        :failed="structureError !== undefined"
-        :error-message="structureError"
-        :stale="false"
-      />
     </div>
+
+    <a-alert
+      v-if="imageError"
+      class="m-t-8"
+      type="error"
+      show-icon
+      :message="imageError"
+    />
+    <a-alert
+      v-if="runError"
+      class="m-t-12"
+      type="error"
+      show-icon
+      :message="runError"
+    />
   </section>
 </template>
 
@@ -346,46 +341,31 @@ async function handleCopyOutput(): Promise<void> {
 .prompt-trial-panel {
   display: flex;
   flex-direction: column;
-}
-.prompt-trial-panel--stacked {
   width: 100%;
-  max-width: 816px;
 }
-/* 保留样本区原本的 240px，剩余高度由样本区和输出框均分。 */
-.ptp-sample-area {
-  position: relative;
-  flex: 1 0 240px;
-}
-/* Keep long output and expanded fields within their own scrollable column. */
-.ptp-results {
+/* 测试样本与模型输出在背景卡片内各占 50% 宽度，高度与上下对齐一致。 */
+.ptp-split-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 400px));
-  gap: 16px;
-  flex: 1 0 0;
-  min-height: 110px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+  width: 100%;
 }
-/* 仅垂直单卡预览布局使用固定高度，避免影响其他模板的左右分栏自适应高度。 */
-.prompt-trial-panel--stacked .ptp-sample-area {
-  flex: none;
-  height: 520px;
-}
-.prompt-trial-panel--stacked .ptp-results {
-  flex: none;
-  min-height: 240px;
-}
-.ptp-output-column {
+.ptp-column {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
+.ptp-sample-area,
 .ptp-output-area {
   position: relative;
-  flex: 1 0 0;
-  min-height: 60px;
+  box-sizing: border-box;
+  height: 520px;
 }
 .ptp-output-area .ptp-output-value {
   position: absolute;
   inset: 0;
+  width: 100%;
   height: 100%;
   background: var(--dm-bg-container);
   color: var(--dm-text);
@@ -397,15 +377,15 @@ async function handleCopyOutput(): Promise<void> {
 .ptp-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  height: 24px;
   min-height: 24px;
 }
 .ptp-toolbar > :last-child {
   justify-self: end;
 }
-.ptp-label {
-  min-height: 30px;
-  line-height: 22px;
-  padding-bottom: 5px;
+.ptp-output-header {
+  height: 24px;
+  min-height: 24px;
 }
 .ptp-secondary {
   color: var(--dm-text-3);
@@ -459,5 +439,10 @@ async function handleCopyOutput(): Promise<void> {
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: center;
+}
+@media (max-width: 960px) {
+  .ptp-split-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

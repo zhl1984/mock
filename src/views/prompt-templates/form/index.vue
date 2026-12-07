@@ -5,7 +5,14 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
 import PromptContentEditor from "./PromptContentEditor.vue";
-import PromptTrialPanel from "./PromptTrialPanel.vue";
+import PromptTrialPanel, {
+  type PromptTrialStructureState,
+} from "./PromptTrialPanel.vue";
+import PromptStructurePreview from "@/views/project-management/components/PromptStructurePreview.vue";
+import {
+  extractLocalPromptStructure,
+  resolvePromptStructure,
+} from "./trial-structure";
 import { reviewPromptTemplate } from "@/api/prompt-template-review";
 import {
   getPromptTemplate,
@@ -34,24 +41,26 @@ const typeOptions = computed(() =>
 const loading = ref(false);
 const saving = ref(false);
 const trialBusy = ref(false);
-const optimizedPrompt = ref<string>();
+const trialStructure = ref<PromptTrialStructureState>({ busy: false });
 const optimizing = ref(false);
 const error = ref("");
 const id = computed(() =>
   typeof route.params.id === "string" ? route.params.id : undefined,
 );
 const readonly = computed(() => route.name === "prompt-templates-detail");
-const requiresOptimization = computed(
-  () =>
-    !readonly.value &&
-    (!form.prompt.trim() || optimizedPrompt.value !== form.prompt),
-);
 
-// 每次编辑正文都使当前优化结果失效，包括改回此前的内容。
+let structureVersion = 0;
+let applyingOptimizedPrompt = false;
+
+// 人工修改正文时同步清空旧结构，避免保留过期标注信息。
 watch(
-  [() => form.prompt, () => form.types.join(",")],
-  () => {
-    optimizedPrompt.value = undefined;
+  () => form.prompt,
+  (nextPrompt, prevPrompt) => {
+    // 回填一键优化结果时保留已提取的标注信息结构，避免被同步监听清空。
+    if (nextPrompt !== prevPrompt && !applyingOptimizedPrompt) {
+      structureVersion++;
+      trialStructure.value = { busy: false };
+    }
   },
   { flush: "sync" },
 );
@@ -95,10 +104,11 @@ let loadVersion = 0;
 /** Reset shared form state when navigating between modes or records. */
 async function load(): Promise<void> {
   const version = ++loadVersion;
-  optimizedPrompt.value = undefined;
+  structureVersion++;
   optimizing.value = false;
   const recordId = id.value;
   trialBusy.value = false;
+  trialStructure.value = { busy: false };
   error.value = "";
   loading.value = Boolean(recordId);
   Object.assign(form, { name: "", prompt: "", description: "", types: [] });
@@ -129,7 +139,41 @@ function back(): void {
   void router.push({ name: "prompt-templates" });
 }
 
-/** 优化当前正文，先回填结果，再标记本次保存可用。 */
+/** 同步试跑面板解析出的标注信息结构，供提示词右侧面板实时展示。 */
+function handleStructureChange(next: PromptTrialStructureState): void {
+  structureVersion++;
+  trialStructure.value = next;
+}
+
+/** 同步提取提示词的标注信息结构；无显式结构或类别时回退本地结构解析。 */
+function extractStructure(prompt: string): { hasLocal: boolean } {
+  const version = ++structureVersion;
+  const currentLoad = loadVersion;
+  const local = extractLocalPromptStructure(prompt);
+  if (local) {
+    trialStructure.value = { result: local, busy: false };
+    return { hasLocal: true };
+  }
+  trialStructure.value = { busy: true };
+  void resolvePromptStructure(prompt)
+    .then((result) => {
+      // 仅在版本未过期且仍在当前页面记录时回写异步解析结果。
+      if (version === structureVersion && currentLoad === loadVersion) {
+        trialStructure.value = { result, busy: false };
+      }
+    })
+    .catch((cause) => {
+      if (version === structureVersion && currentLoad === loadVersion) {
+        trialStructure.value = {
+          busy: false,
+          error: cause instanceof Error ? cause.message : "",
+        };
+      }
+    });
+  return { hasLocal: false };
+}
+
+/** 优化当前正文，先同步提取用户输入结构，再回填结果并标记本次保存可用。 */
 async function handleOptimize(): Promise<void> {
   if (
     !form.prompt.trim() ||
@@ -143,8 +187,9 @@ async function handleOptimize(): Promise<void> {
   const current = loadVersion;
   const candidate = form.prompt;
   const types = [...form.types];
+  // 点击一键优化时立即基于用户输入提取并展示标注信息结构。
+  const { hasLocal } = extractStructure(candidate);
   optimizing.value = true;
-  optimizedPrompt.value = undefined;
   try {
     const result = await reviewPromptTemplate(candidate);
     // 路由或待审输入变化后，旧响应不能解锁当前表单。
@@ -154,8 +199,20 @@ async function handleOptimize(): Promise<void> {
       types.join(",") !== form.types.join(",")
     )
       return;
-    form.prompt = result;
-    optimizedPrompt.value = result;
+    applyingOptimizedPrompt = true;
+    try {
+      form.prompt = result;
+    } finally {
+      applyingOptimizedPrompt = false;
+    }
+    // 原输入未含显式结构或类别时，若优化结果输出了显式结构则同步升级展示。
+    if (!hasLocal) {
+      const compiledLocal = extractLocalPromptStructure(result);
+      if (compiledLocal) {
+        structureVersion++;
+        trialStructure.value = { result: compiledLocal, busy: false };
+      }
+    }
     message.success(t("promptTemplates.optimized"));
   } catch (cause) {
     if (current === loadVersion)
@@ -176,7 +233,8 @@ async function submit(): Promise<void> {
     readonly.value ||
     loading.value ||
     saving.value ||
-    requiresOptimization.value ||
+    optimizing.value ||
+    trialBusy.value ||
     error.value
   )
     return;
@@ -184,14 +242,8 @@ async function submit(): Promise<void> {
   const current = loadVersion;
   try {
     await formRef.value.validate();
-    const prompt = optimizedPrompt.value;
-    if (
-      current !== loadVersion ||
-      requiresOptimization.value ||
-      prompt === undefined
-    )
-      return;
-    await savePromptTemplate({ ...form, prompt }, id.value);
+    if (current !== loadVersion || optimizing.value || trialBusy.value) return;
+    await savePromptTemplate({ ...form, prompt: form.prompt }, id.value);
     if (current === loadVersion) {
       message.success(t("promptTemplates.saved"));
       back();
@@ -266,16 +318,27 @@ watch(
           </section>
 
           <section class="ptf-standard-section">
-            <a-form-item
-              class="ptf-standard-prompt-field ptf-standard-last-item"
-              name="prompt"
-            >
-              <PromptContentEditor
-                v-model="form.prompt"
-                :disabled="trialBusy || saving || optimizing"
-                required
+            <div class="ptf-prompt-split">
+              <a-form-item
+                class="ptf-standard-prompt-field ptf-standard-last-item"
+                name="prompt"
+              >
+                <PromptContentEditor
+                  v-model="form.prompt"
+                  :disabled="trialBusy || saving || optimizing"
+                  :optimizing="optimizing"
+                  required
+                />
+              </a-form-item>
+              <PromptStructurePreview
+                class="ptf-structure-panel"
+                :result="trialStructure.result"
+                :busy="trialStructure.busy"
+                :failed="trialStructure.error !== undefined"
+                :error-message="trialStructure.error"
+                :stale="false"
               />
-            </a-form-item>
+            </div>
             <a-button
               class="m-t-8"
               :loading="optimizing"
@@ -303,6 +366,7 @@ watch(
             :disabled="saving || optimizing"
             stacked
             @busy-change="trialBusy = $event"
+            @structure-change="handleStructureChange"
           />
         </section>
       </div>
@@ -358,7 +422,7 @@ watch(
       <a-button
         v-if="!readonly"
         type="primary"
-        :disabled="loading || !!error || requiresOptimization"
+        :disabled="loading || !!error || optimizing || trialBusy"
         :loading="saving"
         @click="submit"
         >{{ t("common.confirm") }}</a-button
@@ -453,13 +517,58 @@ watch(
   color: var(--dm-text);
 }
 
-.ptf-standard-last-item.ant-form-item {
+.ptf-standard-page :deep(.ptf-standard-last-item.ant-form-item) {
   margin-bottom: 0;
 }
 
+.ptf-standard-page .ptf-prompt-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+  width: 100%;
+}
+
+.ptf-standard-page :deep(.ptf-standard-prompt-field),
+.ptf-standard-page :deep(.ptf-standard-prompt-field .ant-form-item-row),
 .ptf-standard-page
   :deep(.ptf-standard-prompt-field .ant-form-item-control-input-content) {
   width: 100%;
-  max-width: 816px;
+  max-width: none;
+  min-width: 0;
+}
+
+/* 四个面板统一采用 24px 标题行 + 8px 下间距 + 520px 主体高度，避免受表单底部间距或校验提示拉伸。 */
+.ptf-standard-page .ptf-structure-panel :deep(.psp-frame) {
+  position: static;
+  height: auto;
+}
+
+.ptf-standard-page .ptf-structure-panel :deep(.psp-header) {
+  height: 24px;
+  min-height: 24px;
+  padding-bottom: 0;
+  margin-bottom: 8px;
+}
+
+.ptf-standard-page .ptf-structure-panel :deep(.psp-body) {
+  flex: none;
+  box-sizing: border-box;
+  height: 520px;
+}
+
+/* 去除标注信息结构各分组顶部分割线，保持清爽的分组留白。 */
+.ptf-standard-page .ptf-structure-panel :deep(.psp-section) {
+  border-top: none;
+}
+
+.ptf-standard-page .ptf-structure-panel :deep(.psp-section:first-child) {
+  margin-top: 0;
+}
+
+@media (max-width: 960px) {
+  .ptf-standard-page .ptf-prompt-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

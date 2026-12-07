@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDynamicJsonTable,
+  buildModelTestCsv,
   formatElapsedDisplay,
   formatJsonOutput,
   parseModelAnnotationTargets,
@@ -94,5 +95,78 @@ describe("model-test utils", () => {
     );
     expect(summarizeJsonOutput('{"a":1}', 20)).toBe('{ "a": 1 }');
     expect(summarizeJsonOutput("", 20)).toBe("-");
+  });
+
+  it("解析标准 COCO JSON 坐标并在动态表格中关联类别名称", () => {
+    const coco = JSON.stringify({
+      images: [{ id: 1, file_name: "road.jpg", width: 800, height: 600 }],
+      annotations: [
+        {
+          id: 1,
+          image_id: 1,
+          category_id: 1,
+          labelName: "小轿车1",
+          bbox: [100, 120, 200, 180],
+          area: 36000,
+          iscrowd: 0,
+          attributes: { color: "白色" },
+        },
+      ],
+      categories: [{ id: 1, name: "小轿车" }],
+    });
+
+    const targets = parseModelAnnotationTargets(coco, {
+      width: 800,
+      height: 600,
+    });
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toMatchObject({
+      label: "小轿车1",
+      bbox: [100, 120, 300, 300],
+      attributes: [["color", "白色"]],
+    });
+
+    const table = buildDynamicJsonTable(coco);
+    expect(table.rows).toHaveLength(1);
+    expect(table.rows[0].categoryName).toBe("小轿车");
+    expect(table.rows[0].attr_color).toBe("白色");
+  });
+
+  it("生成带 UTF-8 BOM 的 CSV，将提示词置于序号前一列并正确转义引号与换行", () => {
+    const coco = JSON.stringify({
+      images: [{ id: 1, file_name: "sample.png", width: 100, height: 100 }],
+      annotations: [],
+      categories: [],
+    });
+    const csv = buildModelTestCsv([
+      {
+        id: "row-1",
+        filePath: "sample.png",
+        originalImageUrl: "blob:sample",
+        annotatedImageUrl: "blob:sample",
+        annotationJson: coco,
+        elapsedMs: 320,
+        elapsedMsDisplay: "320 ms",
+        annotationJsonDisplay: "{...}",
+        targetCount: 0,
+        modelName: "Qwen4-35B",
+        apiEndpoint: "https://example.com/v1",
+        prompt: '第一行\n包含"引号",和逗号',
+        status: "success",
+        mode: "live",
+      },
+    ]);
+
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    const body = csv.slice(1);
+    expect(
+      body.startsWith(
+        "提示词,序号,模型名称,图片名称,标注信息（json）,耗时\r\n",
+      ),
+    ).toBe(true);
+    expect(body).toContain(
+      '"第一行\n包含""引号"",和逗号",1,Qwen4-35B,sample.png,',
+    );
+    expect(body).toContain('"{""images"":');
   });
 });

@@ -64,6 +64,77 @@ describe("COCO trial output", () => {
       { id: 1, image_id: 1, caption: "一条道路" },
     ]);
   });
+
+  it("recovers complete COCO annotations from truncated objects JSON instead of stuffing raw JSON into captions", () => {
+    const truncated =
+      '{"objects":[{"label":"人体","labelName":"人体1","bbox":[180,290,340,895],"score":0.95,"attributes":{"性别":"女性"}},{"label":"机动车","labelName":"机动车1","bbox":[400,500,700,900],"score":0.9,"attributes":{"车门状态":"关闭"}},{"label":"人体","labelName":"人体2","bbox":[10,20,30,40],"attributes":{"是否有手提物';
+    const result = JSON.parse(formatCocoOutput(truncated, sample, 1000));
+    expect(result.captions).toBeUndefined();
+    expect(result.categories).toEqual([
+      { id: 1, name: "人体" },
+      { id: 2, name: "机动车" },
+    ]);
+    expect(result.annotations).toHaveLength(2);
+    expect(result.annotations[0]).toMatchObject({
+      id: 1,
+      image_id: 1,
+      category_id: 1,
+      labelName: "人体1",
+      bbox: [360, 290, 320, 605],
+      iscrowd: 0,
+    });
+    expect(
+      parseTrialTargets(truncated, { width: 756, height: 420 }, 1000),
+    ).toHaveLength(2);
+  });
+
+  it("handles trailing commas and prose wrappers cleanly into COCO annotations and overlays", () => {
+    const wrapped = [
+      "以下是识别结果：",
+      "```json",
+      "{",
+      '  "objects": [',
+      '    { "label": "行人", "bbox": [100, 200, 300, 600], "attributes": { "性别": "男", }, },',
+      "  ],",
+      '  "tags": { "weather": "晴天", },',
+      "}",
+      "```",
+      "已按要求输出。",
+    ].join("\n");
+    const result = JSON.parse(formatCocoOutput(wrapped, sample, 1000));
+    expect(result.captions).toBeUndefined();
+    expect(result.images[0]?.tags).toEqual({ weather: "晴天" });
+    expect(result.categories).toEqual([{ id: 1, name: "行人" }]);
+    expect(result.annotations).toEqual([
+      {
+        id: 1,
+        image_id: 1,
+        category_id: 1,
+        bbox: [200, 200, 400, 400],
+        area: 160000,
+        iscrowd: 0,
+        attributes: { 性别: "男" },
+      },
+    ]);
+    expect(
+      parseTrialTargets(wrapped, { width: 756, height: 420 }, 1000),
+    ).toHaveLength(1);
+  });
+
+  it("unwraps double-encoded JSON strings into COCO annotations and categories", () => {
+    const doubleEncoded = JSON.stringify(
+      JSON.stringify({
+        objects: [{ label: "小轿车", bbox: [100, 100, 500, 500] }],
+        caption: "车辆画面",
+      }),
+    );
+    const result = JSON.parse(formatCocoOutput(doubleEncoded, sample, 1000));
+    expect(result.categories).toEqual([{ id: 1, name: "小轿车" }]);
+    expect(result.annotations).toHaveLength(1);
+    expect(result.captions).toEqual([
+      { id: 1, image_id: 1, caption: "车辆画面" },
+    ]);
+  });
 });
 
 describe("detection trial output", () => {
