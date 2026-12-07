@@ -112,6 +112,10 @@ export const imageAnnotationSettings = {
   timeline: "时间轴",
   continuousAnnotation: "连续标注",
   clear: "清除数据",
+  testGroup: "测试用",
+  testQuality: "审核模式（测试用）",
+  testTimeline: "时间轴（测试用）",
+  testClear: "清除数据（测试用）",
 };
 
 export const imageAnnotationTimeline = {

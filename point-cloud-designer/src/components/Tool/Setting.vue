@@ -148,6 +148,9 @@
                     :aria-label="$$('setting_continuous_annotation')"
                 />
             </div>
+        </section>
+        <section class="pcs-section">
+            <h3>{{ $$('setting_test_group') }}</h3>
             <div class="pcs-row">
                 <span>{{ $$('setting_qc_mode') }}</span>
                 <a-switch

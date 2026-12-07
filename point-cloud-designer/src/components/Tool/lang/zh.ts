@@ -1,3 +1,4 @@
+import { imageAnnotationSettings } from '@/locales/messages/image-annotation-workbench';
 import { ILocale } from './type';
 
 const zh: ILocale = {
@@ -30,11 +31,12 @@ const zh: ILocale = {
     setting_delete_measure: '删除辅助线',
     setting_workspace: '工作台配置',
     setting_work_mode: '工作模式',
-    setting_qc_mode: '质检模式',
+    setting_test_group: imageAnnotationSettings.testGroup,
+    setting_qc_mode: imageAnnotationSettings.testQuality,
     setting_annotate_mode: '标注模式',
-    setting_timeline: '显示时间轴',
+    setting_timeline: imageAnnotationSettings.testTimeline,
     setting_continuous_annotation: '连续标注',
-    setting_clear_all: '清除所有数据',
+    setting_clear_all: imageAnnotationSettings.testClear,
     setting_clear_title: '确认清除所有数据？',
     setting_clear_description:
         '将清空当前任务所有样本、所有帧的标注及当前审核批注，保留两条历史审核、点云和图片，并恢复默认显示设置。清除后无法撤销，刷新也不会恢复示例标注。',
