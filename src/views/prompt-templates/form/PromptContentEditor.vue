@@ -2,16 +2,19 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { splitPromptHighlightSegments } from "./prompt-variables";
+import PromptMatrixOverlay from "./PromptMatrixOverlay.vue";
 
 const props = withDefaults(
   defineProps<{
     modelValue: string;
     disabled?: boolean;
     required?: boolean;
+    optimizing?: boolean;
   }>(),
   {
     disabled: false,
     required: true,
+    optimizing: false,
   },
 );
 
@@ -95,6 +98,7 @@ function handleInput(event: Event): void {
           @input="handleInput"
           @scroll="handleScroll"
         />
+        <PromptMatrixOverlay :active="optimizing" />
       </div>
 
       <footer class="pce-footer flex-between items-center font-xs">
@@ -118,9 +122,12 @@ function handleInput(event: Event): void {
   width: 100%;
 }
 
+/* 与标注信息结构、测试样本、模型输出保持一致的标题行高（24px）与 8px 下间距。 */
 .pce-header {
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  height: 24px;
+  min-height: 24px;
+  margin-bottom: 8px;
 }
 
 .pce-title-wrap {
@@ -138,7 +145,12 @@ function handleInput(event: Event): void {
   color: var(--dm-text);
 }
 
+/* 主体与另外三块面板统一为 520px 边框盒高度，代码区弹性撑满剩余空间。 */
 .pce-surface {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 520px;
   overflow: hidden;
   border: 1px solid #2b3446;
   border-radius: 8px;
@@ -152,9 +164,10 @@ function handleInput(event: Event): void {
 
 .pce-code-stage {
   position: relative;
+  flex: 1;
+  min-height: 0;
+  height: auto;
   --pce-gutter-width: 46px;
-  height: 308px;
-  min-height: 220px;
 }
 
 .pce-gutter {
@@ -240,6 +253,7 @@ function handleInput(event: Event): void {
 }
 
 .pce-footer {
+  flex-shrink: 0;
   padding: 8px 16px;
   border-top: 1px solid #252c3b;
   background: #141923;

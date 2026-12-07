@@ -1,7 +1,12 @@
 import { expect, it } from "vitest";
 import templates from "@/mock/fixtures/prompt-templates-v1-single-merchant-2b3d1a4f.json";
 import { resolvePromptSystemVariables } from "./prompt-variables";
-import { readCategorySections, readTrialSchema } from "./trial-structure";
+import {
+  extractLocalPromptStructure,
+  readCategorySections,
+  readTrialSchema,
+  resolvePromptStructure,
+} from "./trial-structure";
 
 it("keeps the road template's category, object attributes and global option values", () => {
   const prompt = resolvePromptSystemVariables("输出格式：\n{schema}", {
@@ -69,5 +74,24 @@ it("extracts compiled Markdown category headings and compact slash options", () 
   ]);
   expect(sections[1]?.fields).toEqual([
     { name: "车门状态", type: "string", enumValues: ["关闭", "打开", "未知"] },
+  ]);
+});
+
+it("extracts {schema} synchronously via extractLocalPromptStructure before image upload", () => {
+  const result = extractLocalPromptStructure("请按以下结构输出：\n{schema}");
+  expect(result?.outputType).toBe("object");
+  expect(result?.sections.some(({ title }) => title === "小轿车")).toBe(true);
+  expect(result?.sections.some(({ title }) => title === "objects")).toBe(true);
+});
+
+it("returns undefined locally for plain prose and falls back via resolvePromptStructure", async () => {
+  const prose =
+    '请描述道路画面中的天气与行人，并输出 JSON："weather": "", "caption": ""';
+  expect(extractLocalPromptStructure(prose)).toBeUndefined();
+  const resolved = await resolvePromptStructure(prose);
+  expect(resolved.outputType).toBe("object");
+  expect(resolved.sections[0]?.fields.map(({ name }) => name)).toEqual([
+    "weather",
+    "caption",
   ]);
 });

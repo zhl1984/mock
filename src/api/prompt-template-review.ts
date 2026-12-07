@@ -21,6 +21,8 @@ export const compilerInstruction = `你是数清标注平台「2D 图像工作�
      • 凡属于判断依据、排除理由、备注（如 \`note\`），统一使用以 \`说明\` 或 \`备注\` 结尾的中文字段名（如 \`判定说明\`、\`排除备注\`），以便工作台整行展示。
    - 【画面整体描述 → 映射至顶层 \`caption\` 字符串】：
      若客户要求输出图文描述，保留其描述维度要求写入 \`caption\`；若客户未要求，约定 \`caption\` 用一句话简述画面可见主体与核心状态（无内容填 \`""\`，严禁输出 \`null\`）。
+   - 【纯图文描述/非检测任务】：
+     若客户原文仅要求图文描述或全局标签而无需画框检测，则在【检测目标与属性清单】中注明“本任务无需目标检测，objects 固定输出空数组 []”，完整保留全部描述要素写入【全局标签与描述定义】，并在【输出模板与自检红线】中仍给出包含 "objects"、"tags"、"caption" 的合法 JSON 示例。
 2. 100% 无损保留业务语义与兼容极简输入：
    - 客户原始提示词中的**枚举可选值**、**困难/负样本排除规则**、**召回优先级**与**遮挡兜底词**（如 \`"无法判断"\`、\`"不确定"\`、\`"其他"\`、\`"未知"\`），必须完整保留，严禁擅自删改或合并词表。
    - 若客户原文包含视频/连续帧字段（如 \`track_id\`、起止帧），约定单帧无法判定时填 \`"单帧无法判断"\` 或 \`"1"\`，不得丢弃客户字段。
@@ -64,11 +66,16 @@ export const compilerInstruction = `你是数清标注平台「2D 图像工作�
 【输出模板与自检红线】
 ……（给出1条包含 \`"objects"\`、\`"tags"\`、\`"caption"\` 的极简合法 JSON 示例，注明“示例坐标仅作格式参考，严禁照抄”）`;
 
-/** 剥离模型偶发在外层包裹的 ```markdown / ```text 代码围栏，避免污染正文回填。 */
+/** 剥离推理模型前导的 `<think>` 块及外层代码围栏，避免思考过程或围栏污染正文回填。 */
 function unwrapOuterFence(text: string): string {
-  const trimmed = text.trim();
-  const match = /^```(?:markdown|md|text)?\s*\n([\s\S]*?)\n```$/i.exec(trimmed);
-  return match ? match[1]!.trim() : trimmed;
+  const withoutThink = text
+    .trim()
+    .replace(/^<think>[\s\S]*?<\/think>\s*/i, "")
+    .trim();
+  const match = /^```[a-zA-Z0-9_-]*\s*\r?\n([\s\S]*?)\r?\n```$/.exec(
+    withoutThink,
+  );
+  return match ? match[1]!.trim() : withoutThink;
 }
 
 /** 判断响应是否为纯 JSON 文本（如旧版审核结果 {"decision":"PASS"} 或 []）。 */
@@ -82,21 +89,14 @@ function isPureJsonResponse(text: string): boolean {
   }
 }
 
-/** 校验编译结果具备本地 2D 工作台所需的三段式协议契约，避免因标题微调误报错。 */
+/** 校验编译结果具备本地 2D 工作台协议输出键，兼容纯图文描述等非检测模板。 */
 function isValidCompiledPrompt(answer: string): boolean {
   // 空文本或旧版纯 JSON 审核结果均不能作为编译后的提示词回填。
   if (!answer || isPureJsonResponse(answer)) return false;
-  // 必须明确包含完整的三段式协议模板键，确保后续标注结果可被本地 2D 工作台解析回显。
-  const hasObjectsKey = /"objects"\s*:/.test(answer);
-  const hasTagsKey = /"tags"\s*:/.test(answer);
-  const hasCaptionKey = /"caption"\s*:/.test(answer);
-  return (
-    hasObjectsKey &&
-    hasTagsKey &&
-    hasCaptionKey &&
-    answer.includes("{") &&
-    answer.includes("}")
-  );
+  // 必须包含 JSON 结构示例及至少一个核心输出协议键，兼容纯 caption/tags/description 等非检测模板。
+  const hasProtocolKey =
+    /"(?:objects|tags|caption|description|answer)"\s*:/.test(answer);
+  return hasProtocolKey && answer.includes("{") && answer.includes("}");
 }
 
 /** 将当前正文交给编译器，返回符合本地 2D 工作台协议的标准化标注提示词。 */
