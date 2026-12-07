@@ -1,0 +1,23 @@
+{
+  "rows": [
+    {
+      "id": 40,
+      "merchantName": "前端验证",
+      "expireDate": "2027-12-31",
+      "contact": "周敏",
+      "contactWay": "13800000040",
+      "loginName": "frontend-demo",
+      "loginPassword": null
+    },
+    {
+      "id": 41,
+      "merchantName": "智驾数据1中心",
+      "expireDate": "2025-01-20",
+      "contact": "孟晓",
+      "contactWay": "13800000100",
+      "loginName": "merchant-1",
+      "loginPassword": null
+    }
+  ],
+  "nextId": 100
+}

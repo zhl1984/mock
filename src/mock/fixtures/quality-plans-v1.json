@@ -1,0 +1,50 @@
+{
+  "plans": [
+    {
+      "id": 25,
+      "name": "二级审核",
+      "description": "",
+      "levels": [
+        {
+          "draftKey": "quality-plan-level-300",
+          "name": "一审",
+          "levelOrder": 1,
+          "scope": "sample",
+          "sampleRate": 100,
+          "executionMode": "single",
+          "assignmentMode": "original",
+          "id": 300
+        },
+        {
+          "draftKey": "quality-plan-level-301",
+          "name": "二审",
+          "levelOrder": 2,
+          "scope": "sample",
+          "sampleRate": 20,
+          "executionMode": "single",
+          "assignmentMode": "original",
+          "id": 301
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "一级审核",
+      "description": "",
+      "levels": [
+        {
+          "id": 1,
+          "draftKey": "quality-plan-level-1",
+          "name": "初检",
+          "levelOrder": 1,
+          "scope": "full",
+          "sampleRate": 100,
+          "executionMode": "single",
+          "assignmentMode": "original"
+        }
+      ]
+    }
+  ],
+  "nextPlanId": 26,
+  "nextLevelId": 302
+}

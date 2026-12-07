@@ -1,0 +1,673 @@
+{
+  "members": [
+    {
+      "id": 1103,
+      "loginName": "wangwu",
+      "userName": "wangwu",
+      "phone": "13100001111",
+      "email": "",
+      "createdAt": "2026-12-05T04:09:40.786Z",
+      "roleId": 2,
+      "roleCode": "R2",
+      "roleName": "项目经理",
+      "workGroupId": 101,
+      "workGroupName": "项目组"
+    },
+    {
+      "id": 1102,
+      "loginName": "lisi",
+      "userName": "lisi",
+      "phone": "13443211234",
+      "email": "",
+      "createdAt": "2026-12-05T04:09:17.437Z",
+      "roleId": 4,
+      "roleCode": "R4",
+      "roleName": "审核员",
+      "workGroupId": 100,
+      "workGroupName": "审核组"
+    },
+    {
+      "id": 1101,
+      "loginName": "zhangsan",
+      "userName": "zhangsan",
+      "phone": "13412345678",
+      "email": "",
+      "createdAt": "2026-12-05T04:08:09.380Z",
+      "roleId": 3,
+      "roleCode": "R3",
+      "roleName": "标注员",
+      "workGroupId": 102,
+      "workGroupName": "标注组"
+    },
+    {
+      "id": 1100,
+      "loginName": "admin",
+      "userName": "admin",
+      "phone": "13800138000",
+      "email": "",
+      "createdAt": "2026-12-05T03:20:48.529Z",
+      "roleId": 1,
+      "roleCode": "R1",
+      "roleName": "系统管理员",
+      "workGroupId": null,
+      "workGroupName": null
+    }
+  ],
+  "groups": [
+    {
+      "id": 102,
+      "groupName": "标注组",
+      "groupType": "ANNOTATION",
+      "createdAt": "2026-12-05T03:53:26.655Z"
+    },
+    {
+      "id": 101,
+      "groupName": "项目组",
+      "groupType": "ANNOTATION",
+      "createdAt": "2026-12-05T03:53:18.344Z"
+    },
+    {
+      "id": 100,
+      "groupName": "审核组",
+      "groupType": "ANNOTATION",
+      "createdAt": "2026-12-05T03:52:43.293Z"
+    }
+  ],
+  "roles": [
+    {
+      "id": 1,
+      "roleCode": "R1",
+      "roleName": "系统管理员",
+      "createdAt": "2026-09-23T09:30:00",
+      "menuTree": [
+        {
+          "menuName": "数据总览",
+          "menuType": 1,
+          "permissionKey": "dashboard",
+          "children": [
+            {
+              "menuName": "数据总览",
+              "menuType": 2,
+              "permissionKey": "executive-dashboard",
+              "children": [],
+              "id": 2,
+              "parentId": 1
+            },
+            {
+              "menuName": "项目总览",
+              "menuType": 2,
+              "permissionKey": "project-overview",
+              "children": [],
+              "id": 3,
+              "parentId": 1
+            },
+            {
+              "menuName": "工作总览",
+              "menuType": 2,
+              "permissionKey": "work-overview",
+              "children": [],
+              "id": 4,
+              "parentId": 1
+            }
+          ],
+          "id": 1,
+          "parentId": 0
+        },
+        {
+          "menuName": "场景中心",
+          "menuType": 1,
+          "permissionKey": "config",
+          "children": [
+            {
+              "menuName": "场景看板",
+              "menuType": 2,
+              "permissionKey": "scene-dashboard",
+              "children": [],
+              "id": 6,
+              "parentId": 5
+            },
+            {
+              "menuName": "场景列表",
+              "menuType": 2,
+              "permissionKey": "scenario-config",
+              "children": [
+                {
+                  "menuName": "开发配置",
+                  "menuType": 3,
+                  "permissionKey": "development-config",
+                  "children": [],
+                  "id": 8,
+                  "parentId": 7
+                }
+              ],
+              "id": 7,
+              "parentId": 5
+            },
+            {
+              "menuName": "场景检索",
+              "menuType": 2,
+              "permissionKey": "scene-search",
+              "children": [
+                {
+                  "menuName": "检索配置",
+                  "menuType": 3,
+                  "permissionKey": "search-settings",
+                  "children": [],
+                  "id": 10,
+                  "parentId": 9
+                },
+                {
+                  "menuName": "候选库",
+                  "menuType": 3,
+                  "permissionKey": "semantic-candidates",
+                  "children": [
+                    {
+                      "menuName": "导出清单",
+                      "menuType": 3,
+                      "permissionKey": "semantic-candidates-export",
+                      "children": [],
+                      "id": 12,
+                      "parentId": 11
+                    }
+                  ],
+                  "id": 11,
+                  "parentId": 9
+                }
+              ],
+              "id": 9,
+              "parentId": 5
+            }
+          ],
+          "id": 5,
+          "parentId": 0
+        },
+        {
+          "menuName": "生产中心",
+          "menuType": 1,
+          "permissionKey": "production-center",
+          "children": [
+            {
+              "menuName": "工作台",
+              "menuType": 2,
+              "permissionKey": "workbench",
+              "children": [],
+              "id": 14,
+              "parentId": 13
+            },
+            {
+              "menuName": "项目管理",
+              "menuType": 2,
+              "permissionKey": "project-management",
+              "children": [],
+              "id": 15,
+              "parentId": 13
+            },
+            {
+              "menuName": "任务管理",
+              "menuType": 2,
+              "permissionKey": "task-management",
+              "children": [],
+              "id": 16,
+              "parentId": 13
+            },
+            {
+              "menuName": "数据集管理",
+              "menuType": 2,
+              "permissionKey": "dataset-management",
+              "children": [],
+              "id": 17,
+              "parentId": 13
+            }
+          ],
+          "id": 13,
+          "parentId": 0
+        },
+        {
+          "menuName": "配置管理",
+          "menuType": 1,
+          "permissionKey": "configuration-management",
+          "children": [
+            {
+              "menuName": "标签模板",
+              "menuType": 2,
+              "permissionKey": "label-management",
+              "children": [],
+              "id": 19,
+              "parentId": 18
+            },
+            {
+              "menuName": "提示词模板",
+              "menuType": 2,
+              "permissionKey": "prompt-templates",
+              "children": [],
+              "id": 20,
+              "parentId": 18
+            },
+            {
+              "menuName": "规则管理",
+              "menuType": 2,
+              "permissionKey": "rule-center",
+              "children": [],
+              "id": 21,
+              "parentId": 18
+            },
+            {
+              "menuName": "质检方案",
+              "menuType": 2,
+              "permissionKey": "quality-plan",
+              "children": [],
+              "id": 22,
+              "parentId": 18
+            }
+          ],
+          "id": 18,
+          "parentId": 0
+        },
+        {
+          "menuName": "团队管理",
+          "menuType": 1,
+          "permissionKey": "member",
+          "children": [
+            {
+              "menuName": "成员管理",
+              "menuType": 2,
+              "permissionKey": "member-management",
+              "children": [],
+              "id": 24,
+              "parentId": 23
+            },
+            {
+              "menuName": "分组管理",
+              "menuType": 2,
+              "permissionKey": "group-management",
+              "children": [],
+              "id": 25,
+              "parentId": 23
+            },
+            {
+              "menuName": "角色权限",
+              "menuType": 2,
+              "permissionKey": "permission-management",
+              "children": [],
+              "id": 26,
+              "parentId": 23
+            }
+          ],
+          "id": 23,
+          "parentId": 0
+        },
+        {
+          "menuName": "运维管理",
+          "menuType": 1,
+          "permissionKey": "system-management",
+          "children": [
+            {
+              "menuName": "商户列表",
+              "menuType": 2,
+              "permissionKey": "merchant-management",
+              "children": [],
+              "id": 28,
+              "parentId": 27
+            },
+            {
+              "menuName": "数据集",
+              "menuType": 2,
+              "permissionKey": "platform-datasets",
+              "children": [],
+              "id": 29,
+              "parentId": 27
+            },
+            {
+              "menuName": "模型管理",
+              "menuType": 2,
+              "permissionKey": "model-config",
+              "children": [],
+              "id": 30,
+              "parentId": 27
+            },
+            {
+              "menuName": "工作流",
+              "menuType": 2,
+              "permissionKey": "ops-workflows",
+              "children": [],
+              "id": 31,
+              "parentId": 27
+            }
+          ],
+          "id": 27,
+          "parentId": 0
+        },
+        {
+          "menuName": "设计器",
+          "menuType": 1,
+          "permissionKey": "designers",
+          "children": [
+            {
+              "menuName": "2D图像标注",
+              "menuType": 2,
+              "permissionKey": "image-annotation-workbench",
+              "children": [],
+              "id": 33,
+              "parentId": 32
+            },
+            {
+              "menuName": "点云设计器",
+              "menuType": 2,
+              "permissionKey": "point-cloud-designer",
+              "children": [],
+              "id": 34,
+              "parentId": 32
+            }
+          ],
+          "id": 32,
+          "parentId": 0
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "roleCode": "R2",
+      "roleName": "项目经理",
+      "createdAt": "2026-09-23T09:30:00",
+      "description": "",
+      "menuTree": [
+        {
+          "menuName": "数据总览",
+          "menuType": 1,
+          "permissionKey": "dashboard",
+          "children": [
+            {
+              "menuName": "项目总览",
+              "menuType": 2,
+              "permissionKey": "project-overview",
+              "children": [],
+              "id": 3,
+              "parentId": 1
+            },
+            {
+              "menuName": "工作总览",
+              "menuType": 2,
+              "permissionKey": "work-overview",
+              "children": [],
+              "id": 4,
+              "parentId": 1
+            }
+          ],
+          "id": 1,
+          "parentId": 0
+        },
+        {
+          "menuName": "场景中心",
+          "menuType": 1,
+          "permissionKey": "config",
+          "children": [
+            {
+              "menuName": "场景看板",
+              "menuType": 2,
+              "permissionKey": "scene-dashboard",
+              "children": [],
+              "id": 6,
+              "parentId": 5
+            },
+            {
+              "menuName": "场景列表",
+              "menuType": 2,
+              "permissionKey": "scenario-config",
+              "children": [
+                {
+                  "menuName": "开发配置",
+                  "menuType": 3,
+                  "permissionKey": "development-config",
+                  "children": [],
+                  "id": 8,
+                  "parentId": 7
+                }
+              ],
+              "id": 7,
+              "parentId": 5
+            },
+            {
+              "menuName": "场景检索",
+              "menuType": 2,
+              "permissionKey": "scene-search",
+              "children": [
+                {
+                  "menuName": "检索配置",
+                  "menuType": 3,
+                  "permissionKey": "search-settings",
+                  "children": [],
+                  "id": 10,
+                  "parentId": 9
+                },
+                {
+                  "menuName": "候选库",
+                  "menuType": 3,
+                  "permissionKey": "semantic-candidates",
+                  "children": [
+                    {
+                      "menuName": "导出清单",
+                      "menuType": 3,
+                      "permissionKey": "semantic-candidates-export",
+                      "children": [],
+                      "id": 12,
+                      "parentId": 11
+                    }
+                  ],
+                  "id": 11,
+                  "parentId": 9
+                }
+              ],
+              "id": 9,
+              "parentId": 5
+            }
+          ],
+          "id": 5,
+          "parentId": 0
+        },
+        {
+          "menuName": "生产中心",
+          "menuType": 1,
+          "permissionKey": "production-center",
+          "children": [
+            {
+              "menuName": "工作台",
+              "menuType": 2,
+              "permissionKey": "workbench",
+              "children": [],
+              "id": 14,
+              "parentId": 13
+            },
+            {
+              "menuName": "项目管理",
+              "menuType": 2,
+              "permissionKey": "project-management",
+              "children": [],
+              "id": 15,
+              "parentId": 13
+            },
+            {
+              "menuName": "任务管理",
+              "menuType": 2,
+              "permissionKey": "task-management",
+              "children": [],
+              "id": 16,
+              "parentId": 13
+            },
+            {
+              "menuName": "数据集管理",
+              "menuType": 2,
+              "permissionKey": "dataset-management",
+              "children": [],
+              "id": 17,
+              "parentId": 13
+            }
+          ],
+          "id": 13,
+          "parentId": 0
+        },
+        {
+          "menuName": "配置管理",
+          "menuType": 1,
+          "permissionKey": "configuration-management",
+          "children": [
+            {
+              "menuName": "标签模板",
+              "menuType": 2,
+              "permissionKey": "label-management",
+              "children": [],
+              "id": 19,
+              "parentId": 18
+            },
+            {
+              "menuName": "提示词模板",
+              "menuType": 2,
+              "permissionKey": "prompt-templates",
+              "children": [],
+              "id": 20,
+              "parentId": 18
+            },
+            {
+              "menuName": "规则管理",
+              "menuType": 2,
+              "permissionKey": "rule-center",
+              "children": [],
+              "id": 21,
+              "parentId": 18
+            },
+            {
+              "menuName": "质检方案",
+              "menuType": 2,
+              "permissionKey": "quality-plan",
+              "children": [],
+              "id": 22,
+              "parentId": 18
+            }
+          ],
+          "id": 18,
+          "parentId": 0
+        },
+        {
+          "menuName": "团队管理",
+          "menuType": 1,
+          "permissionKey": "member",
+          "children": [
+            {
+              "menuName": "成员管理",
+              "menuType": 2,
+              "permissionKey": "member-management",
+              "children": [],
+              "id": 24,
+              "parentId": 23
+            },
+            {
+              "menuName": "分组管理",
+              "menuType": 2,
+              "permissionKey": "group-management",
+              "children": [],
+              "id": 25,
+              "parentId": 23
+            },
+            {
+              "menuName": "角色权限",
+              "menuType": 2,
+              "permissionKey": "permission-management",
+              "children": [],
+              "id": 26,
+              "parentId": 23
+            }
+          ],
+          "id": 23,
+          "parentId": 0
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "roleCode": "R3",
+      "roleName": "标注员",
+      "createdAt": "2026-09-23T09:30:00",
+      "description": "",
+      "menuTree": [
+        {
+          "menuName": "数据总览",
+          "menuType": 1,
+          "permissionKey": "dashboard",
+          "children": [
+            {
+              "menuName": "工作总览",
+              "menuType": 2,
+              "permissionKey": "work-overview",
+              "children": [],
+              "id": 4,
+              "parentId": 1
+            }
+          ],
+          "id": 1,
+          "parentId": 0
+        },
+        {
+          "menuName": "生产中心",
+          "menuType": 1,
+          "permissionKey": "production-center",
+          "children": [
+            {
+              "menuName": "工作台",
+              "menuType": 2,
+              "permissionKey": "workbench",
+              "children": [],
+              "id": 14,
+              "parentId": 13
+            },
+            {
+              "menuName": "任务管理",
+              "menuType": 2,
+              "permissionKey": "task-management",
+              "children": [],
+              "id": 16,
+              "parentId": 13
+            }
+          ],
+          "id": 13,
+          "parentId": 0
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "roleCode": "R4",
+      "roleName": "审核员",
+      "createdAt": "2026-09-23T09:30:00",
+      "menuTree": [
+        {
+          "menuName": "生产中心",
+          "menuType": 1,
+          "permissionKey": "production-center",
+          "children": [
+            {
+              "menuName": "工作台",
+              "menuType": 2,
+              "permissionKey": "workbench",
+              "children": [],
+              "id": 13,
+              "parentId": 12
+            },
+            {
+              "menuName": "任务管理",
+              "menuType": 2,
+              "permissionKey": "task-management",
+              "children": [],
+              "id": 15,
+              "parentId": 12
+            }
+          ],
+          "id": 12,
+          "parentId": 0
+        }
+      ],
+      "description": ""
+    }
+  ],
+  "nextMemberId": 1104,
+  "nextGroupId": 104,
+  "nextRoleId": 100
+}
