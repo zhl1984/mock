@@ -43,7 +43,7 @@ const rules = computed<Record<string, Rule[]>>(() => {
         type: "integer",
         required: true,
         min: 1,
-        max: 3650,
+        max: 30,
         message: label("daysRange"),
       },
     ],
@@ -108,7 +108,7 @@ async function handleSave() {
             v-model:value="model.retention"
             class="w-full"
             :min="1"
-            :max="3650"
+            :max="30"
             :precision="0"
         /></a-form-item>
       </section>

@@ -108,10 +108,10 @@ export interface SceneSearchConfig {
 /** 返回新的默认值，避免表单编辑修改 Mock 存储。 */
 export function defaultSearchConfig(): SceneSearchConfig {
   return {
-    retention: 30,
+    retention: 7,
     similarity: 0.55,
     deduplicate: false,
-    relevance: 0.6,
+    relevance: 0.5,
     recall: 20,
     multimodal: false,
   };
@@ -119,10 +119,10 @@ export function defaultSearchConfig(): SceneSearchConfig {
 let saved: ConfigRecord = {
   id: 1001,
   config: {
-    historyDays: 30,
+    historyDays: 7,
     vectorSimilarity: 0.8,
     enableSimilarityDeduplication: 1,
-    rearrangeSimilarity: 0.7,
+    rearrangeSimilarity: 0.5,
     rearrangeRecallNum: 50,
     enableMultimodal: 1,
     promptTemplateId: 2001,

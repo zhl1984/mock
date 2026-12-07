@@ -5,6 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import { getScenarioOptionsApi } from "@/api/scenario";
 import SearchHistoryDrawer from "./components/SearchHistoryDrawer.vue";
+import SearchImageDetail from "./components/SearchImageDetail.vue";
 import {
   HistoryOutlined,
   InboxOutlined,
@@ -48,6 +49,11 @@ const words = ref<string[]>([]);
 const generatingWords = ref(false);
 const searchStage = ref<SearchStage>("understand");
 const items = shallowRef<SceneImage[]>([]);
+const previewIndex = ref<number>();
+/** 从被点击的结果进入预览，勾选状态独立保留。 */
+function handlePreview(index: number) {
+  previewIndex.value = index;
+}
 const selected = ref(new Set<number>());
 const total = ref(0),
   page = ref(1),
@@ -424,13 +430,19 @@ onMounted(async () => {
         </div>
         <div v-else class="ss-grid gap-16">
           <article
-            v-for="item in items"
+            v-for="(item, index) in items"
             :key="item.id"
             class="ss-card"
             :class="{ 'ss-card--selected': selected.has(item.id) }"
           >
             <div class="ss-preview">
-              <img loading="lazy" :src="item.url" :alt="item.name" /><a-checkbox
+              <button
+                type="button"
+                class="ss-open"
+                @click="handlePreview(index)"
+              >
+                <img loading="lazy" :src="item.url" :alt="item.name" /></button
+              ><a-checkbox
                 class="ss-check"
                 :aria-label="item.name"
                 :checked="selected.has(item.id)"
@@ -473,6 +485,16 @@ onMounted(async () => {
       :remove="handleRemoveHistory"
       @view="handleHistory"
       @close="panel = undefined"
+    />
+    <SearchImageDetail
+      v-if="previewIndex !== undefined && recordId !== undefined"
+      :items="items"
+      :initial-index="previewIndex"
+      :record-id="recordId"
+      :load-detail="api.detail"
+      :offset="(page - 1) * size"
+      :total="total"
+      @close="previewIndex = undefined"
     />
   </div>
 </template>
@@ -569,6 +591,14 @@ onMounted(async () => {
   object-fit: cover;
   display: block;
 }
+.ss-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
 .ss-check,
 .ss-score {
   position: absolute;
@@ -579,6 +609,7 @@ onMounted(async () => {
 }
 .ss-score {
   right: 10px;
+  pointer-events: none;
   display: grid;
   place-items: center;
   width: 36px;
