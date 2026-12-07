@@ -359,9 +359,14 @@ onBeforeUnmount(() => {
                   @change="emit('continuousAnnotationChange', Boolean($event))"
                 />
               </div>
+            </section>
+            <section class="aws-section">
+              <h3 class="font-sm">
+                {{ t("imageAnnotationSettings.testGroup") }}
+              </h3>
               <div class="aws-row">
                 <label for="aws-quality-mode" class="font-sm">{{
-                  t("imageAnnotationSettings.quality")
+                  t("imageAnnotationSettings.testQuality")
                 }}</label>
                 <Switch
                   id="aws-quality-mode"
@@ -373,7 +378,7 @@ onBeforeUnmount(() => {
               </div>
               <div v-if="!medical" class="aws-row">
                 <label for="aws-timeline" class="font-sm">{{
-                  t("imageAnnotationSettings.timeline")
+                  t("imageAnnotationSettings.testTimeline")
                 }}</label>
                 <Switch
                   id="aws-timeline"
@@ -387,7 +392,7 @@ onBeforeUnmount(() => {
                 :disabled="busy || clearDisabled"
                 block
                 @click="emit('clearData')"
-                >{{ t("imageAnnotationSettings.clear") }}</Button
+                >{{ t("imageAnnotationSettings.testClear") }}</Button
               >
             </section>
           </div>
