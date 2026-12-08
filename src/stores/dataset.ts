@@ -37,11 +37,12 @@ export const useDatasetStore = defineStore("dataset", () => {
     status.value = "loading";
     loadingPromise = getDatasetListApi()
       .then((result) => {
-        if (result.code !== "0") throw new Error(result.message);
+        if (result.code !== "0") throw new Error(result.message ?? undefined);
         const data = result.data;
         datasets.value = data?.list ?? [];
         status.value = "initialized";
-        if (data?.hasRunningImport === true) {
+        // 导入和向量处理任一未结束时持续刷新，直到两者均完成。
+        if (data?.hasRunningImport || data?.hasPendingVectorProcessing) {
           scheduleRefresh();
         } else {
           clearRefreshTimer();

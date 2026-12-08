@@ -188,12 +188,14 @@ type DatasetListResponse = {
   pageSize: number;
   total: number;
   hasRunningImport: boolean;
+  hasPendingVectorProcessing?: boolean | null;
   list: DatasetListItem[];
 };
 
 export type DatasetListResult = {
   list: Dataset[];
   hasRunningImport: boolean;
+  hasPendingVectorProcessing: boolean;
 };
 
 /** 数据集列表查询参数；均为可选项，缺省时保持原有全量查询行为。 */
@@ -555,6 +557,7 @@ export async function getDatasetListApi(
     data: {
       list: datasetList,
       hasRunningImport: data?.hasRunningImport === true,
+      hasPendingVectorProcessing: data?.hasPendingVectorProcessing === true,
     },
   };
 }
