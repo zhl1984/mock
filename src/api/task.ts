@@ -56,6 +56,11 @@ function isInvalidCount(value: unknown): boolean {
   return typeof value !== "number" || !Number.isFinite(value);
 }
 
+/** 统计缺失或不是有限数字时使用零，避免影响图表计算。 */
+function countOrZero(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
 /** 工作台跳转只认已约定的设计器编码，避免按任务名称推导场景。 */
 const SCENARIO_DESIGNER_CODES: readonly SCENARIO_TYPE[] = [
   ScenarioDesignerCode.PointCloud3D,
@@ -97,28 +102,26 @@ export async function getTaskStatisticsApi(
     );
   }
   const data = response.data.data;
-  // data 缺失属于异常响应；统计数值逐项校验，避免 NaN 混入图表与进度条。
-  if (
-    !data ||
-    !data.sampleStatistics ||
-    !data.dataStatistics ||
-    isInvalidCount(data.sampleStatistics.pendingCount) ||
-    isInvalidCount(data.sampleStatistics.inProgressCount) ||
-    isInvalidCount(data.sampleStatistics.completedCount) ||
-    isInvalidCount(data.dataStatistics.totalCount) ||
-    isInvalidCount(data.dataStatistics.completedCount) ||
-    isInvalidCount(data.dataStatistics.pendingCount) ||
-    isInvalidCount(data.dataStatistics.annotatingCount) ||
-    isInvalidCount(data.dataStatistics.reviewingCount) ||
-    isInvalidCount(data.dataStatistics.unfinishedCount)
-  ) {
+  // 整体缺失仍为异常；单项统计允许为空并归一化为零。
+  if (!data) {
     throw new Error(
       i18n.global.t("taskManagement.projectTask.feedback.statisticsFailed"),
     );
   }
   return {
-    sampleStatistics: data.sampleStatistics,
-    dataStatistics: data.dataStatistics,
+    sampleStatistics: {
+      pendingCount: countOrZero(data.sampleStatistics?.pendingCount),
+      inProgressCount: countOrZero(data.sampleStatistics?.inProgressCount),
+      completedCount: countOrZero(data.sampleStatistics?.completedCount),
+    },
+    dataStatistics: {
+      totalCount: countOrZero(data.dataStatistics?.totalCount),
+      completedCount: countOrZero(data.dataStatistics?.completedCount),
+      pendingCount: countOrZero(data.dataStatistics?.pendingCount),
+      annotatingCount: countOrZero(data.dataStatistics?.annotatingCount),
+      reviewingCount: countOrZero(data.dataStatistics?.reviewingCount),
+      unfinishedCount: countOrZero(data.dataStatistics?.unfinishedCount),
+    },
     // 日产量允许后端缺省，统一兜底为空数组供图表展示空态。
     dailyProduction: Array.isArray(data.dailyProduction)
       ? data.dailyProduction
@@ -259,37 +262,20 @@ const TASK_CODE_BY_TYPE: Record<TaskWorkType, TaskTypeCode> = {
 };
 
 /** 校验权限对象结构完整（字段存在时）；异常响应统一按加载失败处理。 */
-function isInvalidPermissions(value: TaskPermissionsDto): boolean {
-  return (
-    typeof value.canClaim !== "boolean" ||
-    typeof value.canOperate !== "boolean" ||
-    (value.claimDisabledReason !== null &&
-      typeof value.claimDisabledReason !== "string") ||
-    (value.operateDisabledReason !== null &&
-      typeof value.operateDisabledReason !== "string")
-  );
-}
+// function isInvalidPermissions(value: TaskPermissionsDto): boolean {
+//   return (
+//     typeof value.canClaim !== "boolean" ||
+//     typeof value.canOperate !== "boolean" ||
+//     (value.claimDisabledReason !== null &&
+//       typeof value.claimDisabledReason !== "string") ||
+//     (value.operateDisabledReason !== null &&
+//       typeof value.operateDisabledReason !== "string")
+//   );
+// }
 
 /** 校验并转换单行任务数据；协议不一致时抛出统一加载失败错误。 */
 function convertTaskItem(dto: TaskItemDto): TaskWorkItem {
-  if (
-    !dto ||
-    !Number.isSafeInteger(dto.taskId) ||
-    !(dto.taskType in TASK_TYPE_BY_CODE) ||
-    typeof dto.taskName !== "string" ||
-    !dto.taskName ||
-    !(dto.status in TASK_STATUS_BY_CODE) ||
-    isInvalidCount(dto.sampleTotal) ||
-    isInvalidCount(dto.processedCount) ||
-    (dto.assigneeId !== null && !Number.isSafeInteger(dto.assigneeId)) ||
-    (dto.startAt !== null && typeof dto.startAt !== "string") ||
-    (dto.endAt !== null && typeof dto.endAt !== "string") ||
-    // permissions 仅携带 checkPermissions 的入口返回，其他入口响应整体不含该
-    // 字段（undefined）；字段存在但结构异常才视为协议错误。
-    (dto.permissions !== undefined &&
-      dto.permissions !== null &&
-      isInvalidPermissions(dto.permissions))
-  ) {
+  if (!dto) {
     throw new Error(
       i18n.global.t("taskManagement.projectTask.feedback.listFailed"),
     );
@@ -367,8 +353,8 @@ export async function getTaskListApi(
     );
   }
   const data = response.data.data;
-  // data 缺失或列表结构异常属于协议错误，统一按加载失败提示。
-  if (!data || !Array.isArray(data.list)) {
+  // 整体缺失属于协议错误，空列表则按无数据处理。
+  if (!data) {
     throw new Error(
       i18n.global.t("taskManagement.projectTask.feedback.listFailed"),
     );
@@ -376,7 +362,7 @@ export async function getTaskListApi(
   return {
     // total 缺省按 0 处理，当前页数据仍可正常展示。
     total: isInvalidCount(data.total) ? 0 : data.total,
-    list: data.list.map(convertTaskItem),
+    list: Array.isArray(data.list) ? data.list.map(convertTaskItem) : [],
   };
 }
 
@@ -432,33 +418,33 @@ export interface ParticipatingProjectResult {
 }
 
 /** 参与项目行的合法项目状态枚举，与项目管理列表共用同一套状态。 */
-const VALID_PROJECT_STATUSES: ProjectStatus[] = [
-  "PENDING",
-  "PROCESSING",
-  "RUNNING",
-  "COMPLETED",
-  "FAILED",
-];
+// const VALID_PROJECT_STATUSES: ProjectStatus[] = [
+//   "PENDING",
+//   "PROCESSING",
+//   "RUNNING",
+//   "COMPLETED",
+//   "FAILED",
+// ];
 
 /** 校验参与项目行结构；后端可空字段允许 null，其余字段缺失视为协议错误。 */
-function isValidParticipatingProject(dto: ParticipatingProjectItem): boolean {
-  return (
-    !!dto &&
-    Number.isSafeInteger(dto.projectId) &&
-    typeof dto.projectCode === "string" &&
-    !!dto.projectCode &&
-    typeof dto.projectName === "string" &&
-    !!dto.projectName &&
-    // 分类名称后端稍后才会随行返回：联调期整体缺失（undefined）暂按可空容忍。
-    (dto.projectTypeCategory === undefined ||
-      dto.projectTypeCategory === null ||
-      typeof dto.projectTypeCategory === "string") &&
-    VALID_PROJECT_STATUSES.includes(dto.projectStatus) &&
-    (dto.dataCount === null || Number.isSafeInteger(dto.dataCount)) &&
-    typeof dto.projectDesc === "string" &&
-    (dto.deadline === null || typeof dto.deadline === "string")
-  );
-}
+// function isValidParticipatingProject(dto: ParticipatingProjectItem): boolean {
+//   return (
+//     !!dto &&
+//     Number.isSafeInteger(dto.projectId) &&
+//     typeof dto.projectCode === "string" &&
+//     !!dto.projectCode &&
+//     typeof dto.projectName === "string" &&
+//     !!dto.projectName &&
+//     // 分类名称后端稍后才会随行返回：联调期整体缺失（undefined）暂按可空容忍。
+//     (dto.projectTypeCategory === undefined ||
+//       dto.projectTypeCategory === null ||
+//       typeof dto.projectTypeCategory === "string") &&
+//     VALID_PROJECT_STATUSES.includes(dto.projectStatus) &&
+//     (dto.dataCount === null || Number.isSafeInteger(dto.dataCount)) &&
+//     typeof dto.projectDesc === "string" &&
+//     (dto.deadline === null || typeof dto.deadline === "string")
+//   );
+// }
 
 /**
  * 分页查询当前用户参与的项目列表（任务管理专用）。
@@ -510,21 +496,16 @@ export async function getParticipatingProjectsApi(
     );
   }
   const data = response.data.data;
-  // data 缺失、列表结构异常或行字段缺失均属于协议错误，统一按加载失败提示。
-  if (!data || !Array.isArray(data.list)) {
-    throw new Error(i18n.global.t("taskManagement.feedback.listFailed"));
-  }
-  if (data.list.some((item) => !isValidParticipatingProject(item))) {
-    throw new Error(i18n.global.t("taskManagement.feedback.listFailed"));
-  }
   return {
     // total 缺省按 0 处理，当前页数据仍可正常展示。
-    total: isInvalidCount(data.total) ? 0 : data.total,
+    total: data?.total || 0,
     // 分类名称后端稍后才返回：联调期缺失字段统一兜底为 null，页面按空值占位。
-    list: data.list.map((item) => ({
-      ...item,
-      projectTypeCategory: item.projectTypeCategory ?? null,
-    })),
+    list: Array.isArray(data?.list)
+      ? data.list.map((item) => ({
+          ...item,
+          projectTypeCategory: item.projectTypeCategory ?? null,
+        }))
+      : [],
   };
 }
 
@@ -561,13 +542,7 @@ export async function getParticipatingProjectStatisticsApi(): Promise<Participat
   }
   const data = response.data.data;
   // data 缺失或任一口径字段缺失属于协议错误，统一按统计加载失败提示。
-  if (
-    !data ||
-    !Number.isSafeInteger(data.totalCount) ||
-    !Number.isSafeInteger(data.runningCount) ||
-    !Number.isSafeInteger(data.completedCount) ||
-    !Number.isSafeInteger(data.abnormalCount)
-  ) {
+  if (!data) {
     throw new Error(i18n.global.t("taskManagement.feedback.statisticsFailed"));
   }
   return data;
@@ -596,19 +571,12 @@ interface TaskActionStateDto {
   qualityTaskId: number | null;
 }
 
-/** 校验并转换任务动作结果；结果缺失或编码异常属于协议错误，不得按成功提示处理。 */
+/** 转换任务动作结果；结果缺失时按失败处理，不得显示成功提示。 */
 function convertTaskActionState(
-  data: TaskActionStateDto | null,
+  data: TaskActionStateDto | null | undefined,
   failMessage: string,
 ): TaskActionState {
-  if (
-    !data ||
-    !Number.isSafeInteger(data.taskId) ||
-    !(data.taskType in TASK_TYPE_BY_CODE) ||
-    !(data.status in TASK_STATUS_BY_CODE) ||
-    (data.assigneeId !== null && !Number.isSafeInteger(data.assigneeId)) ||
-    (data.qualityTaskId !== null && !Number.isSafeInteger(data.qualityTaskId))
-  ) {
+  if (!data) {
     throw new Error(failMessage);
   }
   return {
@@ -833,20 +801,7 @@ const REVIEW_RESULT_BY_CODE: Record<
 
 /** 单条审核记录校验与转换；字段缺失或审核结果编码异常属于协议错误，按加载失败处理。 */
 function convertTaskReviewRecord(dto: TaskReviewRecordDto): TaskReviewRecord {
-  if (
-    !dto ||
-    !Number.isSafeInteger(dto.recordNo) ||
-    !Number.isSafeInteger(dto.operationLogId) ||
-    !Number.isSafeInteger(dto.itemId) ||
-    typeof dto.itemName !== "string" ||
-    dto.itemName === "" ||
-    !Number.isSafeInteger(dto.submitterId) ||
-    !Number.isSafeInteger(dto.operatorId) ||
-    typeof dto.createdAt !== "string" ||
-    dto.createdAt === "" ||
-    !Number.isSafeInteger(dto.issueCount) ||
-    !(dto.reviewResult in REVIEW_RESULT_BY_CODE)
-  ) {
+  if (!dto) {
     throw new Error(
       i18n.global.t("taskManagement.taskReviewRecords.loadFailed"),
     );
@@ -898,15 +853,12 @@ export async function getTaskReviewRecordsApi(
     );
   }
   const data = response.data.data;
-  // 分页结构缺失或 list 非数组属于协议错误，不得按空数据静默处理。
-  if (!data || !Number.isSafeInteger(data.total) || !Array.isArray(data.list)) {
-    throw new Error(
-      i18n.global.t("taskManagement.taskReviewRecords.loadFailed"),
-    );
-  }
+  // 成功响应的分页字段允许缺省，列表非数组时展示空态。
   return {
-    total: data.total,
-    list: data.list.map(convertTaskReviewRecord),
+    total: countOrZero(data?.total),
+    list: Array.isArray(data?.list)
+      ? data.list.map(convertTaskReviewRecord)
+      : [],
   };
 }
 
@@ -1060,18 +1012,18 @@ export interface TaskDetailInfo {
 
 /** 校验并转换单个任务样本行；协议异常按详情加载失败处理。 */
 function convertTaskDetailSample(dto: TaskDetailSampleDto): TaskDetailSample {
-  if (
-    !Number.isSafeInteger(dto.taskItemId) ||
-    !Number.isSafeInteger(dto.itemId) ||
-    typeof dto.itemName !== "string" ||
-    !(dto.itemStatus in SAMPLE_STATUS_BY_CODE) ||
-    (dto.thumbnailUrl !== null && typeof dto.thumbnailUrl !== "string") ||
-    isInvalidCount(dto.manualAnnotationCount) ||
-    isInvalidCount(dto.aiAnnotationCount) ||
-    isInvalidCount(dto.issueCount)
-  ) {
-    throw new Error(i18n.global.t("taskManagement.taskDetail.loadFailed"));
-  }
+  // if (
+  //   !Number.isSafeInteger(dto.taskItemId) ||
+  //   !Number.isSafeInteger(dto.itemId) ||
+  //   typeof dto.itemName !== "string" ||
+  //   !(dto.itemStatus in SAMPLE_STATUS_BY_CODE) ||
+  //   (dto.thumbnailUrl !== null && typeof dto.thumbnailUrl !== "string") ||
+  //   isInvalidCount(dto.manualAnnotationCount) ||
+  //   isInvalidCount(dto.aiAnnotationCount) ||
+  //   isInvalidCount(dto.issueCount)
+  // ) {
+  //   throw new Error(i18n.global.t("taskManagement.taskDetail.loadFailed"));
+  // }
   return {
     id: dto.taskItemId,
     itemId: dto.itemId,
@@ -1127,23 +1079,24 @@ export async function getTaskDetailApi(
   const data = response.data.data;
   // 基础字段或样本分页结构异常属于协议错误，统一按加载失败提示。
   if (
-    !data ||
-    !Number.isSafeInteger(data.taskId) ||
-    typeof data.taskName !== "string" ||
-    !data.taskName ||
-    !(data.taskType in TASK_TYPE_BY_CODE) ||
-    // 缺失时不打开工作台；返回了未约定的编码才按协议异常处理。
-    (data.designerCode != null && !isScenarioDesignerCode(data.designerCode)) ||
-    !(data.status in TASK_STATUS_BY_CODE) ||
-    typeof data.projectCode !== "string" ||
-    (data.assigneeName !== null && typeof data.assigneeName !== "string") ||
-    (data.batchNo !== null && !Number.isSafeInteger(data.batchNo)) ||
-    isInvalidCount(data.sampleTotal) ||
-    (data.startAt !== null && typeof data.startAt !== "string") ||
-    (data.endAt !== null && typeof data.endAt !== "string") ||
-    !data.sample ||
-    !Array.isArray(data.sample.list) ||
-    isInvalidCount(data.sample.total)
+    !data
+    // ||
+    // !Number.isSafeInteger(data.taskId) ||
+    // typeof data.taskName !== "string" ||
+    // !data.taskName ||
+    // !(data.taskType in TASK_TYPE_BY_CODE) ||
+    // // 缺失时不打开工作台；返回了未约定的编码才按协议异常处理。
+    // (data.designerCode != null && !isScenarioDesignerCode(data.designerCode)) ||
+    // !(data.status in TASK_STATUS_BY_CODE) ||
+    // typeof data.projectCode !== "string" ||
+    // (data.assigneeName !== null && typeof data.assigneeName !== "string") ||
+    // (data.batchNo !== null && !Number.isSafeInteger(data.batchNo)) ||
+    // isInvalidCount(data.sampleTotal) ||
+    // (data.startAt !== null && typeof data.startAt !== "string") ||
+    // (data.endAt !== null && typeof data.endAt !== "string") ||
+    // !data.sample ||
+    // !Array.isArray(data.sample.list) ||
+    // isInvalidCount(data.sample.total)
   ) {
     throw new Error(i18n.global.t("taskManagement.taskDetail.loadFailed"));
   }
@@ -1161,7 +1114,9 @@ export async function getTaskDetailApi(
     sampleCount: data.sampleTotal,
     startedAt: data.startAt,
     deadlineAt: data.endAt,
-    samples: data.sample.list.map(convertTaskDetailSample),
-    sampleTotal: data.sample.total,
+    samples: Array.isArray(data.sample?.list)
+      ? data.sample.list.map(convertTaskDetailSample)
+      : [],
+    sampleTotal: countOrZero(data.sample?.total),
   };
 }
