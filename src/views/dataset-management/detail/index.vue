@@ -63,7 +63,6 @@ const previewImages = computed(() => {
     {
       thumbnail: resolveSampleImageUrl(sample.thumbnailPath) || original,
       src: original,
-      original,
       name: sample.name?.trim() || undefined,
     },
   ];

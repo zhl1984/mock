@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ImageLoadMode, ImageTransition } from "@/components/Image/types";
-import { computed, ref, watch, onBeforeUnmount, nextTick } from "vue";
+import { computed, ref, watch, nextTick } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   Button as AButton,
@@ -55,13 +55,11 @@ const busy = ref(false);
 const original = ref(false);
 const originalSize = ref<{ width: number; height: number }>();
 const current = computed(() => images.value[index.value]);
-const source = computed(() =>
-  original.value ? current.value?.original : current.value?.src,
-);
+const source = computed(() => current.value?.src);
 const multiple = computed(() => Array.isArray(props.data));
 const percent = computed(() => Math.round(scale.value * 100) + "%");
 const imageStyle = computed(() => ({
-  transform: `translate(${x.value}px, calc(${y.value}px + 28px)) rotate(${angle.value}deg) scale(${scale.value})`,
+  transform: `translate(${x.value}px, ${y.value + 28}px) rotate(${angle.value}deg) scale(${scale.value})`,
   width: originalSize.value
     ? originalSize.value.width + "px"
     : "calc(100% - 100px)",
@@ -71,7 +69,7 @@ const imageStyle = computed(() => ({
 }));
 
 let drag: { x: number; y: number; left: number; top: number } | undefined;
-/** External indices are clamped; object inputs always use index zero. */
+/** 外部索引限制在有效范围，单图始终使用索引零。 */
 watch(
   [() => props.value, () => props.data],
   () => {
@@ -81,7 +79,7 @@ watch(
   },
   { immediate: true },
 );
-/** Image changes invalidate pending original requests and reset all transforms. */
+/** 切换图片时清理尺寸与变换，避免沿用上一张的状态。 */
 watch(
   [index, () => props.data],
   () => {
@@ -89,7 +87,7 @@ watch(
     angle.value = 0;
     x.value = 0;
     y.value = 0;
-    // Original resolution is a persistent viewing mode across image changes.
+    // 原图模式在切换图片时保持。
     originalSize.value = undefined;
     ready.value = false;
     busy.value = false;
@@ -97,7 +95,7 @@ watch(
   },
   { flush: "sync" },
 );
-/** Never wrap navigation at collection boundaries. */
+/** 切换限制在集合边界内，不循环跳转。 */
 function select(value: number) {
   const next = clampIndex(value, images.value.length);
   if (next === index.value) return;
@@ -105,43 +103,56 @@ function select(value: number) {
   emit("update:value", next);
   emit("change", next);
 }
-/** Bound visual zoom to a usable range. */
+/** 将缩放限制在可操作范围内。 */
 function zoom(factor: number) {
   if (ready.value)
     scale.value = Math.max(0.1, Math.min(10, scale.value * factor));
 }
-/** Rotate clockwise by a quarter turn. */
+/** 先适应窗口，再顺时针旋转九十度。 */
 async function rotate() {
   fullscreen();
-  // Commit the fitted position before applying a centered clockwise turn.
+  // 先提交适应窗口的位置，再围绕中心旋转。
   await nextTick();
   angle.value = (angle.value + 90) % 360;
 }
-/** Report asynchronous failures without leaving an unhandled promise. */
+/** 提示异步操作失败并通知调用方。 */
 function report(error: unknown) {
   emit("error", error);
   message.error(t("imageViewer.failed"));
 }
-/** Toggle original resolution while preserving the selected mode across navigation. */
+/** 切换原图模式，开启时立即使用百分之百比例并居中。 */
 function showOriginal() {
   if (!current.value) return;
   original.value = !original.value;
-  fullscreen();
+  // 开启原图立即恢复原始像素比例，不受容器尺寸限制。
+  if (original.value) {
+    scale.value = 1;
+    x.value = 0;
+    y.value = 0;
+  } else fullscreen();
 }
-/** Restore initial fitted size and translation without using browser fullscreen. */
+/** 根据容器计算适配比例并居中，不调用浏览器全屏。 */
 function fullscreen() {
-  scale.value = 1;
+  const size = originalSize.value;
+  const box = viewport.value;
+  // 以图片真实像素为基准计算适配比例，此逻辑仅用于适应窗口。
+  scale.value =
+    size && box
+      ? Math.min(
+          Math.max(1, box.clientWidth - 100) / size.width,
+          Math.max(1, box.clientHeight - 100) / size.height,
+        )
+      : 1;
   x.value = 0;
   y.value = 0;
-  originalSize.value = undefined;
 }
-/** Download original bytes, including cross-origin resources when CORS permits. */
+/** 下载原图字节，跨域资源需要服务器允许跨域访问。 */
 async function download() {
   if (!current.value || busy.value) return;
   const image = current.value;
   busy.value = true;
   try {
-    const url = URL.createObjectURL(await downloadImageApi(image.original));
+    const url = URL.createObjectURL(await downloadImageApi(image.src));
     const link = document.createElement("a");
     link.href = url;
     link.download = image.name || "image";
@@ -153,27 +164,27 @@ async function download() {
     busy.value = false;
   }
 }
-/** Pointer capture preserves the drag even when leaving the picture. */
+/** 捕获指针，保证移出图片后仍能继续拖动。 */
 function startDrag(event: PointerEvent) {
   if (!ready.value || event.button !== 0) return;
   drag = { x: event.clientX, y: event.clientY, left: x.value, top: y.value };
   viewport.value?.setPointerCapture(event.pointerId);
 }
-/** Apply displacement relative to the original pointer position. */
+/** 根据拖动起点计算图片位移。 */
 function moveDrag(event: PointerEvent) {
   if (!drag) return;
   x.value = drag.left + event.clientX - drag.x;
   y.value = drag.top + event.clientY - drag.y;
 }
-/** Release temporary drag state on cancellation as well as release. */
+/** 指针释放或取消时结束拖动。 */
 function endDrag() {
   drag = undefined;
 }
-/** Wheel movement zooms the image rather than the host page. */
+/** 滚轮用于图片缩放，避免滚动宿主页面。 */
 function wheel(event: WheelEvent) {
   zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2);
 }
-/** Preload display images only; full originals remain on demand. */
+/** 后台预加载展示图，原图仍按需加载。 */
 function preload() {
   if (props.loadStrategy !== "preload" || !ready.value) return;
   images.value.forEach((image, i) => {
@@ -183,13 +194,15 @@ function preload() {
     }
   });
 }
-/** Loading completion enables transformations and starts optional background work. */
-function loaded() {
+/** 解码完成后保存真实尺寸，设置显示比例并启动预加载。 */
+function loaded(size: { width: number; height: number }) {
+  originalSize.value = size;
+  if (original.value) scale.value = 1;
+  else fullscreen();
   ready.value = true;
   preload();
 }
 watch(() => props.loadStrategy, preload);
-onBeforeUnmount(() => {});
 </script>
 <template>
   <section ref="root" class="image-viewer">
@@ -264,7 +277,7 @@ onBeforeUnmount(() => {});
         <ImageLoader
           :key="index"
           :src="source || ''"
-          :thumbnail="current.thumbnail"
+          :thumbnail="current.thumbnail || current.src"
           :load-mode="loadMode"
           :transition="transition"
           retain-previous
@@ -306,7 +319,11 @@ onBeforeUnmount(() => {});
         :class="{ 'iv-thumbnail--selected': i === index }"
         @click="select(i)"
       >
-        <img :src="image.thumbnail" :alt="image.name || ''" loading="lazy" />
+        <img
+          :src="image.thumbnail || image.src"
+          :alt="image.name || ''"
+          loading="lazy"
+        />
       </button>
     </div>
   </section>
@@ -387,7 +404,7 @@ onBeforeUnmount(() => {});
   width: 44px;
   height: 44px;
   color: inherit;
-  background: var(--iv-control-background, var(--dm-bg-container));
+  background: var(--iv-control-background, var(--dm-fill-2));
 }
 .iv-prev {
   left: 16px;
@@ -424,6 +441,11 @@ onBeforeUnmount(() => {});
 }
 .iv-thumbnails .iv-thumbnail--selected {
   border: 2px solid var(--dm-primary);
+}
+.iv-prev:not(:disabled):hover,
+.iv-next:not(:disabled):hover {
+  color: var(--iv-control-hover-color, var(--dm-primary));
+  background: var(--iv-control-hover-background, var(--dm-fill-3));
 }
 .iv-prev:disabled,
 .iv-next:disabled {

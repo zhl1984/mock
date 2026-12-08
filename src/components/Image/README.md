@@ -12,7 +12,6 @@ const images: ImageSource[] = [
   {
     thumbnail: "/thumb.jpg",
     src: "/display.jpg",
-    original: "/original.jpg",
     name: "photo.jpg",
   },
   "/another.jpg",
@@ -40,4 +39,4 @@ const images: ImageSource[] = [
 
 `ImageLoader` 可单独使用 `:load="false"` 延迟请求，切换为 true 后启动。支持 `load` / `error` 事件；展示区域需由父级指定大小。`retainPrevious` 用于同一图片从展示图升级到原图时保留旧画面。
 
-查看器默认 `loadStrategy="on-demand"`；`preload` 在当前图完成后预加载其他展示图。原图仅点击按钮时加载，下载始终使用 original。跨域原图下载需要远端 CORS 许可，不向图片服务器发送平台鉴权头。
+查看器默认 `loadStrategy="on-demand"`；`preload` 在当前图完成后预加载其他展示图。src 为原图地址，正文和下载均使用 src；原图按钮仅切换适应窗口与 100% 原始像素尺寸。thumbnail 可选，缺省回退 src，不改变过渡模式。跨域原图下载需要远端 CORS 许可，不向图片服务器发送平台鉴权头。

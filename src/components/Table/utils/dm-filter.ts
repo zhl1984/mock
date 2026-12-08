@@ -1,4 +1,4 @@
-import type { SelectValue } from "ant-design-vue/es/select";
+﻿import type { SelectValue } from "ant-design-vue/es/select";
 import type { DmFilterConfig, DmFilterOption } from "../types";
 
 const DATE_PATTERN = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[T\s])/;
@@ -18,6 +18,10 @@ export function matchesDmFilter(
   const currentInput = input[0];
   if (isEmptyFilterInput(currentInput, filter.type)) return true;
   if (filter.type === "enum") {
+    // 数组业务字段按任意元素命中；标量继续沿用原来的匹配规则。
+    if (Array.isArray(value)) {
+      return value.some((item) => matchesDmFilter(item, filter, input));
+    }
     return (filter.multiple ?? true)
       ? Array.isArray(currentInput) && currentInput.includes(value as never)
       : !Array.isArray(currentInput) && value === currentInput;

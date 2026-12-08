@@ -23,7 +23,10 @@ const props = withDefaults(
     alt: "",
   },
 );
-const emit = defineEmits<{ load: []; error: [] }>();
+const emit = defineEmits<{
+  load: [size: { width: number; height: number }];
+  error: [];
+}>();
 const { t } = useI18n();
 const displayed = ref("");
 const loading = ref(false);
@@ -32,7 +35,7 @@ const failed = ref(false);
 let sequence = 0;
 let objectUrl = "";
 let loadedSource = "";
-/** Automatic transitions use blur only with a distinct thumbnail resource. */
+/** 缩略图模式使用模糊过渡，不自动切换为骨架。 */
 const transitionName = computed(() =>
   showThumbnail.value ? "il-blur" : "il-fade",
 );
@@ -42,13 +45,13 @@ const showThumbnail = computed(
     props.thumbnail &&
     true,
 );
-/** Revoke only URLs owned by this loader. */
+/** 仅释放当前加载器创建的临时地址。 */
 function releaseUrl() {
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = "";
 }
 
-/** Decode before replacing the placeholder; ignore obsolete requests. */
+/** 解码完成后替换占位图，并丢弃过期请求结果。 */
 async function start() {
   if (!props.load || !props.src) return;
   const ticket = ++sequence;
@@ -74,7 +77,7 @@ async function start() {
     objectUrl = candidate;
     displayed.value = image.src;
     loadedSource = props.src;
-    emit("load");
+    emit("load", { width: image.naturalWidth, height: image.naturalHeight });
   } catch {
     if (candidate) URL.revokeObjectURL(candidate);
     if (ticket === sequence) {
@@ -87,13 +90,13 @@ async function start() {
     }
   }
 }
-/** A new URL invalidates previous work, including delayed indicators. */
+/** 地址或加载模式变化时使之前的请求失效。 */
 watch(
   [() => props.src, () => props.loadMode],
   () => {
     sequence++;
 
-    // Original-resolution upgrades retain the already decoded display image.
+    // 升级原图时保留已解码的展示图，避免空白。
     if (!props.retainPrevious) {
       displayed.value = "";
       releaseUrl();
@@ -122,7 +125,7 @@ onBeforeUnmount(() => {
     :class="{ 'il-static': transition === 'none' }"
     :aria-busy="loading"
   >
-    <!-- The outgoing skeleton fades while the decoded image enters. -->
+    <!-- 骨架退出和图片进入同时淡入淡出。 -->
     <Transition name="il-fade" :css="transition !== 'none'">
       <SkeletonImage
         v-if="loading && !displayed && transition === 'skeleton'"
@@ -160,7 +163,7 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
 }
-/* Both decoded images and thumbnails stay within the host's explicit size. */
+/* 清晰图和缩略图均受宿主尺寸约束。 */
 .il-image,
 .il-placeholder {
   position: absolute;
@@ -173,7 +176,7 @@ onBeforeUnmount(() => {
 .il-placeholder {
   filter: blur(4px);
 }
-/* Fill the host while retaining Ant Design's image icon and native animation. */
+/* 骨架铺满容器，保留组件库图标和原生动画。 */
 .il-skeleton {
   position: absolute;
   inset: 0;
@@ -185,10 +188,8 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
 }
-/* Keep the placeholder icon subtle without dimming the skeleton animation. */
-/* Percentage dimensions resolve against the same image box; aspect-ratio keeps the icon square. */
-.il-skeleton :deep(.ant-skeleton-image) {
-}
+/* 仅弱化占位图标，不影响骨架背景动画。 */
+/* 图标使用容器百分比尺寸，内部图形保持等比居中。 */
 .il-skeleton :deep(.ant-skeleton-image-svg) {
   width: 50% !important;
   height: 50% !important;
