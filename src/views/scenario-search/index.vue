@@ -69,6 +69,16 @@ const route = useRoute();
 function handleConfig() {
   void router.push({ name: "scenario-search-config" });
 }
+/** 在检索模块中进入候选库二级页，保留父页查询快照。 */
+function handleLibrary() {
+  void router.push({ name: "candidate-library" });
+}
+/** 当前路由是否停留在场景检索的子页面。 */
+const isChildRoute = computed(
+  () =>
+    route.name === "scenario-search-config" ||
+    route.name === "candidate-library",
+);
 const tools = [
   { key: "current", icon: CheckSquareOutlined },
   { key: "selectAll", icon: SelectOutlined },
@@ -292,7 +302,7 @@ onMounted(async () => {
 });
 </script>
 <template>
-  <router-view v-if="route.name === 'scenario-search-config'" />
+  <router-view v-if="isChildRoute" />
   <div v-else class="scenario-search flex-column gap-16">
     <section class="ss-panel pd-20 flex-column gap-16">
       <div class="flex-between flex-wrap gap-12">
@@ -335,7 +345,7 @@ onMounted(async () => {
             ><a-button
               class="icon-btn"
               :aria-label="label('library')"
-              aria-disabled="true"
+              @click="handleLibrary"
               ><InboxOutlined /></a-button
           ></a-tooltip>
           <a-tooltip :title="label('config')"

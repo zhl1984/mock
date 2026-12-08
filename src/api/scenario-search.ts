@@ -1,4 +1,9 @@
-import { createSearchMock, datasets, terms } from "@/api/scenario-search-mock";
+import {
+  createCandidateLibraryMock,
+  createSearchMock,
+  datasets,
+  terms,
+} from "@/api/scenario-search-mock";
 import http, { getHttpResponseMessage } from "@/api/http";
 import { i18n } from "@/locales";
 
@@ -514,6 +519,115 @@ export function createSceneSearchApi() {
               requestOptions,
             ),
       );
+    },
+  };
+}
+
+/** 候选库卡片展示项，兼容检索页图片详情模型。 */
+export interface CandidateLibraryItem extends SceneImage {
+  generated: boolean;
+  datasetName: string;
+}
+
+/** 候选库分页查询响应模型，附带当前筛选条件下的全量 ID 便于跨页全选。 */
+export interface CandidateLibraryPage {
+  pageNo: number;
+  pageSize: number;
+  total: number;
+  items: CandidateLibraryItem[];
+  allIds: number[];
+}
+
+/** 创建候选库业务 API（当前阶段采用局部前端 Mock，保持对外函数与类型稳定）。 */
+export function createCandidateLibraryApi() {
+  const mock = createCandidateLibraryMock();
+
+  return {
+    /**
+     * 分页查询候选库样本列表。
+     * @param keyword 来源或文件名搜索关键词
+     * @param page 分页参数（pageNo、pageSize）
+     */
+    async list(
+      keyword: string,
+      page: PageParams,
+    ): Promise<CandidateLibraryPage> {
+      const response = success(mock.list(keyword, page));
+      const data = readData(response);
+      validatePage(data);
+      return {
+        pageNo: data.pageNo,
+        pageSize: data.pageSize,
+        total: data.total,
+        allIds: data.allIds,
+        items: data.list.map(
+          (entry): CandidateLibraryItem => ({
+            ...entry.image,
+            id: entry.image.itemId,
+            name: entry.image.itemName,
+            url: entry.image.thumbnailPath || entry.image.itemPath,
+            similarity: Math.round(entry.image.score * 100),
+            generated: entry.generated,
+            datasetName: entry.datasetName,
+          }),
+        ),
+      };
+    },
+    /**
+     * 按样本 ID 查询图片详情，供图片详情预览弹窗展示。
+     * @param itemId 样本 ID
+     */
+    async detail(itemId: number): Promise<ImageDetail> {
+      const response = success(mock.detail(itemId));
+      const detail = readData(response);
+      if (!validImage(detail) || detail.itemId !== itemId) {
+        throw new Error(i18n.global.t("scenarioSearch.error"));
+      }
+      return detail;
+    },
+    /**
+     * 移除单条候选库样本。
+     * @param itemId 样本 ID
+     */
+    async remove(itemId: number): Promise<void> {
+      readData(success(mock.remove(itemId)));
+    },
+    /** 清空候选库中的全部样本。 */
+    async clear(): Promise<void> {
+      readData(success(mock.clear()));
+    },
+    /**
+     * 读取待导出样本明细（支持已勾选样本或整个候选库），供前端导出 CSV/JSON 清单。
+     * @param itemIds 指定样本 ID 列表；传 undefined 时导出整个候选库
+     */
+    async exportItems(itemIds?: number[]): Promise<CandidateLibraryItem[]> {
+      const picked =
+        itemIds === undefined ? mock.allRecords() : mock.pickByIds(itemIds);
+      return picked.map(
+        (entry): CandidateLibraryItem => ({
+          ...entry.image,
+          id: entry.image.itemId,
+          name: entry.image.itemName,
+          url: entry.image.thumbnailPath || entry.image.itemPath,
+          similarity: Math.round(entry.image.score * 100),
+          generated: entry.generated,
+          datasetName: entry.datasetName,
+        }),
+      );
+    },
+    /**
+     * Mock 将已选样本导入已有数据集，并返回处理数量。
+     * @param itemIds 已选样本 ID 列表
+     */
+    async importToDataset(itemIds: number[]): Promise<number> {
+      return readData(success(mock.markGenerated(itemIds)));
+    },
+    /**
+     * Mock 使用已选样本生成新数据集，并返回处理数量。
+     * @param itemIds 已选样本 ID 列表
+     */
+    async generateDataset(itemIds: number[]): Promise<number> {
+      return readData(success(mock.markGenerated(itemIds)));
     },
   };
 }

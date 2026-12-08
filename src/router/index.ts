@@ -54,6 +54,19 @@ const businessRoutes: RouteRecordRaw[] = [
           titleKey: "scenarioSearch.config",
         },
       },
+      {
+        path: "candidate-library",
+        name: "candidate-library",
+        component: () =>
+          import("@/views/scenario-search/candidate-library/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          permissionKeys: ["scenario-search"],
+          titleKey: "scenarioSearch.library",
+        },
+      },
     ],
     meta: {
       layout: "main",

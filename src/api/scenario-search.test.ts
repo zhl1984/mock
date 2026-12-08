@@ -225,3 +225,45 @@ it("五个请求使用协议指定的路径、请求体和 query 参数", async 
     options,
   );
 });
+
+// 候选库 Mock 应支持搜索、分页、详情查询、标记已生成、单条删除与清空。
+it("候选库 Mock 支持检索过滤、详情查询、生成状态更新及删除清空", async () => {
+  const { createCandidateLibraryApi } = await import("./scenario-search");
+  const api = createCandidateLibraryApi();
+
+  const firstPage = await api.list("", { pageNo: 1, pageSize: 20 });
+  expect(firstPage.total).toBe(95);
+  expect(firstPage.items).toHaveLength(20);
+  expect(firstPage.allIds).toHaveLength(95);
+
+  const firstItem = firstPage.items[0];
+  const detail = await api.detail(firstItem.id);
+  expect(detail).toMatchObject({
+    itemId: firstItem.id,
+    itemName: firstItem.name,
+    datasetName: firstItem.datasetName,
+  });
+
+  const filtered = await api.list(firstItem.name.slice(0, 8), {
+    pageNo: 1,
+    pageSize: 20,
+  });
+  expect(filtered.items.some((item) => item.id === firstItem.id)).toBe(true);
+
+  await expect(api.exportItems()).resolves.toHaveLength(95);
+  await expect(api.exportItems([firstItem.id])).resolves.toHaveLength(1);
+
+  await expect(api.generateDataset([firstItem.id])).resolves.toBe(1);
+  const updated = await api.list("", { pageNo: 1, pageSize: 20 });
+  expect(updated.items[0].generated).toBe(true);
+
+  await api.remove(firstItem.id);
+  const afterRemove = await api.list("", { pageNo: 1, pageSize: 20 });
+  expect(afterRemove.total).toBe(94);
+  await expect(api.detail(firstItem.id)).rejects.toThrow();
+
+  await api.clear();
+  const afterClear = await api.list("", { pageNo: 1, pageSize: 20 });
+  expect(afterClear.total).toBe(0);
+  expect(afterClear.items).toEqual([]);
+});

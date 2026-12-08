@@ -60,6 +60,144 @@ function paginate<T>(
   };
 }
 
+export interface CandidateRecord {
+  image: ResultImage;
+  generated: boolean;
+  datasetName: string;
+  queryText: string;
+  vectorSimilarity: number;
+  resolution: string;
+}
+
+/** 生成与设计稿一致的候选库初始 Mock 数据（共 95 条，复用检索图资源）。 */
+function buildCandidateRecords(): CandidateRecord[] {
+  const hashSeeds = [
+    "9058745e0dc8fa5f",
+    "b5e785c1fc446ed0",
+    "b67de2c85620cf60",
+    "6c7ffc65dfef4e01",
+    "052a0713d2d1efa6",
+    "a3eaac81ac3ff81d",
+    "a4d990355c36474a",
+    "c0b1a80d2392173a",
+    "e1215f586d353b92",
+    "4f8a92c17d0e3b56",
+  ];
+  const prefixNumbers = [
+    "0495",
+    "0145",
+    "0225",
+    "0136",
+    "0475",
+    "0087",
+    "0404",
+    "0403",
+    "0017",
+    "0174",
+  ];
+  return Array.from({ length: 95 }, (_, index) => {
+    const itemPath = `${import.meta.env.BASE_URL}images/scenario-search/road-${index % 10}.jpg`;
+    const datasetIndex = index % datasets.length;
+    const prefix =
+      index < prefixNumbers.length
+        ? prefixNumbers[index]
+        : String(1000 + index).padStart(4, "0");
+    const hash = hashSeeds[index % hashSeeds.length];
+    const month = String((index % 12) + 1).padStart(2, "0");
+    const day = String((index % 28) + 1).padStart(2, "0");
+    const itemName = `${prefix}_${hash}_2018-${month}-${day}.jpg`;
+    return {
+      image: {
+        itemId: 50001 + index,
+        datasetId: datasetIndex,
+        score: Math.max(55, 92 - (index % 35)) / 100,
+        itemName,
+        itemPath,
+        thumbnailPath: null,
+      },
+      generated: false,
+      datasetName: datasets[datasetIndex].label,
+      queryText: terms[index % terms.length],
+      vectorSimilarity: 0.55,
+      resolution: "1280 × 720",
+    };
+  });
+}
+
+/** 创建候选库局部 Mock 状态，支持筛选、分页、详情、删除、清空与批量生成标记。 */
+export function createCandidateLibraryMock() {
+  let records = buildCandidateRecords();
+
+  /** 按关键词匹配文件名、来源数据集或检索词（忽略大小写）。 */
+  function filterRecords(keyword: string) {
+    const trimmed = keyword.trim().toLowerCase();
+    // 空关键词直接返回全量候选样本。
+    if (!trimmed) return records;
+    return records.filter(
+      (record) =>
+        record.image.itemName.toLowerCase().includes(trimmed) ||
+        record.datasetName.toLowerCase().includes(trimmed) ||
+        record.queryText.toLowerCase().includes(trimmed),
+    );
+  }
+
+  return {
+    /** 分页查询候选库，同时返回全量匹配 ID 便于跨页全选。 */
+    list(keyword: string, page: PageParams) {
+      const matched = filterRecords(keyword);
+      const paged = paginate(matched, page);
+      return {
+        ...paged,
+        allIds: matched.map((record) => record.image.itemId),
+      };
+    },
+    /** 读取候选库单张样本的图片详情，复用与检索页一致的详情模型。 */
+    detail(itemId: number): ImageDetail {
+      const target = records.find((record) => record.image.itemId === itemId);
+      if (!target) throw new Error(i18n.global.t("scenarioSearch.error"));
+      return {
+        ...target.image,
+        storagePath: target.image.itemPath.slice(
+          import.meta.env.BASE_URL.length,
+        ),
+        resolution: target.resolution,
+        datasetName: target.datasetName,
+        queryText: target.queryText,
+        vectorSimilarity: target.vectorSimilarity,
+      };
+    },
+    /** 从候选库移除单条样本。 */
+    remove(itemId: number) {
+      records = records.filter((record) => record.image.itemId !== itemId);
+      return null;
+    },
+    /** 清空全部候选库样本。 */
+    clear() {
+      records = [];
+      return null;
+    },
+    /** 读取候选库全部样本（忽略筛选），供导出整个候选库使用。 */
+    allRecords() {
+      return [...records];
+    },
+    /** 按指定 ID 读取样本清单，供导出清单使用。 */
+    pickByIds(itemIds: number[]) {
+      const idSet = new Set(itemIds);
+      return records.filter((record) => idSet.has(record.image.itemId));
+    },
+    /** 标记已选样本为“已生成”状态（用于导入已有数据集与生成数据集 Mock）。 */
+    markGenerated(itemIds: number[]) {
+      const idSet = new Set(itemIds);
+      let updated = 0;
+      records = records.map((record) => {
+        if (!idSet.has(record.image.itemId)) return record;
+        updated += 1;
+        return { ...record, generated: true };
+      });
+      return updated;
+    },
+  };
+}
 /** 每个页面实例独立保存记录，与页面会话生命周期一致。 */
 export function createSearchMock() {
   const records = new Map<number, Snapshot>();
