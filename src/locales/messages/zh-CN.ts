@@ -1,3 +1,4 @@
+import promptTemplate from "./prompt-template";
 import labelTemplate from "./label-template";
 import scenarioRoad from "./scenario-road";
 import scenarioWorkbench from "./scenario-workbench";
@@ -20,6 +21,7 @@ export default {
     zoomOut: "缩小",
   },
   labelTemplate,
+  promptTemplate,
   scenarioRoad,
   scenarioWorkbench,
   scenarioQuality: {

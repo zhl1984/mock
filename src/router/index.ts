@@ -1,4 +1,4 @@
-import {
+﻿import {
   createRouter,
   createWebHistory,
   type Router,
@@ -408,6 +408,63 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 30,
       order: 20,
       icon: DeploymentUnitOutlined,
+    },
+  },
+  {
+    path: "/prompt-template",
+    name: "prompt-template",
+    component: () => import("@/views/prompt-template/index.vue"),
+    children: [
+      {
+        path: "create",
+        name: "prompt-template-create",
+        component: () => import("@/views/prompt-template/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          developing: true,
+          permissionKeys: ["prompt-template"],
+          titleKey: "promptTemplate.createTitle",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "prompt-template-edit",
+        component: () => import("@/views/prompt-template/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          developing: true,
+          permissionKeys: ["prompt-template"],
+          titleKey: "promptTemplate.editTitle",
+        },
+      },
+      {
+        path: ":id/view",
+        name: "prompt-template-view",
+        component: () => import("@/views/prompt-template/view/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          developing: true,
+          permissionKeys: ["prompt-template"],
+          titleKey: "promptTemplate.viewTitle",
+        },
+      },
+    ],
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "promptTemplate.title",
+      groupKey: "navigation.groups.configuration",
+      groupOrder: 30,
+      order: 32,
+      icon: CodeOutlined,
+      developing: true,
     },
   },
   {
