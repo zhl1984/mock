@@ -36,6 +36,7 @@ export default {
     nuscenes: "nuScenes",
     kitti: "KITTI",
     images: "普通图片（PNG / JPG / JPEG）",
+    "image-sequence": "连续帧图片（PNG / JPG / JPEG）",
     coco: "COCO",
     mp4: "MP4",
   },

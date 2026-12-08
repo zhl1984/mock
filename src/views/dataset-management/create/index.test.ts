@@ -297,6 +297,9 @@ describe("统一新建数据集", () => {
       const options = [
         ...document.querySelectorAll<HTMLElement>(".ant-select-item-option"),
       ].map((item) => item.title);
+      const ordinaryIndex = options.indexOf("普通图片（PNG / JPG / JPEG）");
+      expect(ordinaryIndex).toBeGreaterThanOrEqual(0);
+      expect(options[ordinaryIndex + 1]).toBe("连续帧图片（PNG / JPG / JPEG）");
       expect(options).toContain("Pascal VOC 图片数据集");
       expect(options).toContain("YOLO 图片数据集");
       expect(options).not.toContain("图片数据集（自动识别）");
