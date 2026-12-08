@@ -3,8 +3,8 @@ export default {
   detail: {
     title: "图片详情",
     file: "文件信息",
-    itemName: "文件名称",
-    storagePath: "存储路径",
+    frameName: "文件名称",
+    framePath: "存储路径",
     resolution: "分辨率",
     datasetName: "来源数据集",
     queryText: "检索词",

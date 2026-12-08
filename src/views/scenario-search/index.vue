@@ -21,9 +21,11 @@ import {
 } from "@ant-design/icons-vue";
 import {
   getSceneDefaults,
+  getSceneDatasetOptions,
   createSceneSearchApi,
   type SearchHistoryEntry,
   getSceneSuggestions,
+  type SceneDatasetOption,
   type SceneQuery,
   type SceneImage,
   type SearchStage,
@@ -32,7 +34,9 @@ import {
 const { t } = useI18n();
 /** 将本页短键映射到场景检索语言包。 */
 const label = (key: string) => t("scenarioSearch." + key);
-const datasets = shallowRef<{ label: string; value: number }[]>([]);
+const datasets = shallowRef<SceneDatasetOption[]>([]);
+const loadingDatasets = ref(false);
+let datasetRequest = 0;
 const sceneOptions = shallowRef<{ label: string; value: number }[]>([]);
 const selectedSceneId = ref<number>();
 const loadingScenes = ref(false);
@@ -142,22 +146,19 @@ async function loadPage(restore = false) {
       if (request !== resultRequest) return;
       // 仅在打开历史时恢复条件，之后翻页保留用户未提交的编辑。
       if (restore) {
+        const sceneChanged = selectedSceneId.value !== result.query.sceneId;
         submitted.value = result.query;
         draft.value = {
           ...result.query,
           datasetIds: [...result.query.datasetIds],
         };
         selectedSceneId.value = result.query.sceneId;
+        if (sceneChanged) {
+          void loadDatasetOptions(result.query.sceneId, "restore");
+        }
       }
     } else if (submitted.value) {
-      result = await api.search(
-        submitted.value,
-        params,
-        recordId.value,
-        (stage) => {
-          if (request === resultRequest) searchStage.value = stage;
-        },
-      );
+      result = await api.search(submitted.value, params, recordId.value);
     } else return;
     if (request !== resultRequest) return;
     recordId.value = result.recordId;
@@ -268,6 +269,58 @@ function showTotal(count: number, range: [number, number]) {
     total: count,
   });
 }
+/** 按当前场景一次拉取全部数据集选项（pageSize=100），并按触发时机同步勾选状态。 */
+async function loadDatasetOptions(
+  sceneId: number | undefined,
+  mode: "initial" | "switch" | "restore",
+) {
+  const request = ++datasetRequest;
+  // 无有效场景 ID 时清空选项；历史回放不清空已恢复的条件。
+  if (sceneId === undefined) {
+    datasets.value = [];
+    loadingDatasets.value = false;
+    if (mode !== "restore") draft.value.datasetIds = [];
+    return;
+  }
+  loadingDatasets.value = true;
+  try {
+    const options = await getSceneDatasetOptions({
+      sceneId,
+      pageNo: 1,
+      pageSize: 100,
+    });
+    // 忽略旧场景迟到的响应，避免覆盖当前场景选项。
+    if (request !== datasetRequest) return;
+    datasets.value = options;
+    const enabledIds = options
+      .filter((item) => !item.disabled)
+      .map((item) => item.value);
+    if (mode === "initial") {
+      // 首屏默认选中当前场景下所有可选（SUCCESS）数据集。
+      draft.value.datasetIds = enabledIds;
+    } else if (mode === "switch") {
+      // 切换场景后仅保留新场景下仍可选的数据集 ID。
+      const enabledSet = new Set(enabledIds);
+      draft.value.datasetIds = draft.value.datasetIds.filter((id) =>
+        enabledSet.has(id),
+      );
+    }
+  } catch (error) {
+    if (request === datasetRequest) {
+      datasets.value = [];
+      if (mode !== "restore") draft.value.datasetIds = [];
+      message.error(error instanceof Error ? error.message : label("error"));
+    }
+  } finally {
+    if (request === datasetRequest) loadingDatasets.value = false;
+  }
+}
+
+/** 切换场景时重新查询该场景下的可选数据集。 */
+function handleSceneChange() {
+  void loadDatasetOptions(selectedSceneId.value, "switch");
+}
+
 /** 独立加载当前商户的场景，保留接口顺序并默认选中首项。 */
 async function loadSceneOptions() {
   loadingScenes.value = true;
@@ -286,16 +339,24 @@ async function loadSceneOptions() {
   }
 }
 
-/** 加载设计样例后使用与手动提交相同的检索入口。 */
+/** 加载场景与对应数据集后使用与手动提交相同的检索入口。 */
 onMounted(async () => {
   try {
     const [defaults] = await Promise.all([
       getSceneDefaults(),
       loadSceneOptions(),
     ]);
-    datasets.value = defaults.datasets;
-    draft.value = defaults.query;
-    if (selectedSceneId.value !== undefined) handleSearch();
+    draft.value = {
+      ...defaults.query,
+      datasetIds: [],
+    };
+    if (selectedSceneId.value !== undefined) {
+      await loadDatasetOptions(selectedSceneId.value, "initial");
+      // 仅在存在可选数据集且有默认检索词时自动触发首屏检索。
+      if (draft.value.datasetIds.length > 0 && draft.value.keyword.trim()) {
+        handleSearch();
+      }
+    }
   } catch {
     message.error(label("error"));
   }
@@ -315,6 +376,7 @@ onMounted(async () => {
             class="ss-filter"
             :options="sceneOptions"
             :loading="loadingScenes"
+            @change="handleSceneChange"
           />
           <label for="ss-status">{{ label("status") }}</label
           ><a-select
@@ -330,8 +392,10 @@ onMounted(async () => {
             class="ss-datasets"
             mode="multiple"
             allow-clear
+            option-filter-prop="label"
             :max-tag-count="1"
             :options="datasets"
+            :loading="loadingDatasets"
             :placeholder="label('choose')"
           />
           <a-tooltip :title="label('history')"

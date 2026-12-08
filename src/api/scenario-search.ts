@@ -1,6 +1,5 @@
 import {
   createCandidateLibraryMock,
-  createSearchMock,
   datasets,
   terms,
 } from "@/api/scenario-search-mock";
@@ -21,16 +20,21 @@ export interface PageParams {
 export interface SearchRequest extends SearchCondition, PageParams {
   recordId?: number;
 }
-export interface ResultImage {
-  itemId: number;
+/** 列表与详情共用的帧图片基础字段。 */
+export interface FrameImage {
+  frameId: number;
   datasetId: number;
   score: number;
-  itemName: string;
-  itemPath: string;
+  frameName: string;
+  framePath: string;
   thumbnailPath: string | null;
 }
-export interface ImageDetail extends ResultImage {
-  storagePath: string;
+/** 检索结果与历史结果列表项，包含是否在候选库中的标记。 */
+export interface ResultImage extends FrameImage {
+  inCandidate: boolean;
+}
+export interface ImageDetail extends FrameImage {
+  inCandidate?: boolean;
   resolution: string;
   datasetName: string;
   queryText: string;
@@ -49,11 +53,11 @@ export interface ConfigSnapshot {
 export interface RecordRow extends Omit<SearchCondition, "datasetIds"> {
   recordId: number;
   operationType: "VECTOR_SEARCH" | "RERANK";
-  datasets: { datasetId: number; datasetName: string }[];
-  selectedCount: number;
-  searchCount: number;
-  createdAt: string;
-  config: ConfigSnapshot;
+  datasets: { datasetId: number; datasetName: string | null }[] | null;
+  selectedCount: number | null;
+  searchCount: number | null;
+  createdAt: string | null;
+  config: ConfigSnapshot | null;
 }
 export interface ResultPage<T> extends PageParams {
   total: number;
@@ -64,7 +68,7 @@ export interface SearchPage extends ResultPage<ResultImage> {
 }
 export interface HistoryPage extends SearchPage {
   condition: SearchCondition;
-  config: ConfigSnapshot;
+  config: ConfigSnapshot | null;
 }
 
 // 仅影响本模块的场景检索接口，设计验收默认使用 Mock。
@@ -235,6 +239,100 @@ export interface SceneImage extends ResultImage {
   url: string;
   similarity: number;
 }
+/** 数据集向量生成任务状态。 */
+export type VectorGenerationStatus =
+  | "QUEUED"
+  | "SUBMITTING"
+  | "RUNNING"
+  | "SUCCESS"
+  | "FAILED"
+  | "PARTIAL_FAILED";
+
+/** 数据集向量生成进度信息。 */
+export interface DatasetVectorGenerationInfo {
+  jobId: number;
+  status: VectorGenerationStatus;
+  finished: boolean;
+  generatedCount: number;
+  failedCount: number;
+  totalCount: number;
+}
+
+/** 根据场景查询数据集选项的后端条目结构。 */
+export interface SceneDatasetItem {
+  id: number;
+  name: string;
+  vectorGeneration: DatasetVectorGenerationInfo | null;
+}
+
+/** 根据场景查询数据集选项的请求参数。 */
+export interface SceneDatasetOptionsParams {
+  sceneId: number;
+  keyword?: string;
+  pageNo?: number;
+  pageSize?: number;
+}
+
+/** 场景检索数据集下拉选项模型。 */
+export interface SceneDatasetOption {
+  value: number;
+  label: string;
+  disabled: boolean;
+  name: string;
+  vectorGeneration: DatasetVectorGenerationInfo | null;
+}
+
+/**
+ * 按场景查询数据集下拉选项，前端默认一次拉取最多 100 条。
+ * 仅向量生成状态为 SUCCESS 的数据集可选，其余选项禁用。
+ * @param params 查询参数（sceneId、可选 keyword/pageNo/pageSize）
+ * @returns 适配 Select 组件的数据集选项列表
+ */
+export async function getSceneDatasetOptions(
+  params: SceneDatasetOptionsParams,
+): Promise<SceneDatasetOption[]> {
+  const queryParams: {
+    sceneId: number;
+    keyword?: string;
+    pageNo: number;
+    pageSize: number;
+  } = {
+    sceneId: params.sceneId,
+    pageNo: params.pageNo ?? 1,
+    pageSize: params.pageSize ?? 100,
+    ...(params.keyword?.trim() ? { keyword: params.keyword.trim() } : {}),
+  };
+  const response = await http.get<SearchResponse<ResultPage<SceneDatasetItem>>>(
+    "/datasets/scene-options",
+    { ...requestOptions, params: queryParams },
+  );
+  const data = readData(response);
+  validatePage(data);
+  return data.list.map((item) => {
+    // 校验每项基础标识与名称，防止异常结构导致渲染错误。
+    if (
+      !item ||
+      !Number.isSafeInteger(item.id) ||
+      typeof item.name !== "string"
+    )
+      throw new Error(i18n.global.t("scenarioSearch.error"));
+    const vector = item.vectorGeneration ?? null;
+    const generatedCount = Number.isFinite(vector?.generatedCount)
+      ? vector!.generatedCount
+      : 0;
+    const totalCount = Number.isFinite(vector?.totalCount)
+      ? vector!.totalCount
+      : 0;
+    return {
+      value: item.id,
+      label: `${item.name} ${generatedCount}/${totalCount}`,
+      disabled: vector?.status !== "SUCCESS",
+      name: item.name,
+      vectorGeneration: vector,
+    };
+  });
+}
+
 /** 返回本页可选的 Mock 数据集与初始示例查询。 */
 export async function getSceneDefaults() {
   return {
@@ -294,13 +392,7 @@ export async function getSceneSuggestions(
   return words;
 }
 
-const searchStages = [
-  "understand",
-  "recall",
-  "rankImages",
-  "organize",
-] as const;
-export type SearchStage = (typeof searchStages)[number];
+export type SearchStage = "understand" | "recall" | "rankImages" | "organize";
 export interface SearchHistoryEntry {
   id: number;
   query: SceneQuery;
@@ -326,22 +418,29 @@ function validatePage<T>(data: ResultPage<T>) {
   )
     throw new Error(i18n.global.t("scenarioSearch.error"));
 }
-/** 列表和详情共用相同的图片标识、分数和路径协议。 */
-function validImage(item: ResultImage) {
+/** 列表和详情共用相同的帧图片标识、分数和路径协议。 */
+function validFrameImage(item: FrameImage) {
   return (
     item &&
-    Number.isSafeInteger(item.itemId) &&
+    Number.isSafeInteger(item.frameId) &&
     Number.isSafeInteger(item.datasetId) &&
     Number.isFinite(item.score) &&
-    typeof item.itemName === "string" &&
-    typeof item.itemPath === "string" &&
+    typeof item.frameName === "string" &&
+    typeof item.framePath === "string" &&
     (item.thumbnailPath === null || typeof item.thumbnailPath === "string")
   );
 }
-/** 校验记录 ID，并将后端图片映射为网格所需的业务模型。 */
+/** 校验检索/历史列表中的帧条目，要求包含候选库状态标记。 */
+function validResultImage(item: ResultImage) {
+  return validFrameImage(item) && typeof item.inCandidate === "boolean";
+}
+/** 校验记录 ID，并将后端帧图片映射为网格所需的业务模型。 */
 function imagePage(data: SearchPage) {
   validatePage(data);
-  if (!Number.isSafeInteger(data.recordId) || !data.list.every(validImage))
+  if (
+    !Number.isSafeInteger(data.recordId) ||
+    !data.list.every(validResultImage)
+  )
     throw new Error(i18n.global.t("scenarioSearch.error"));
   return {
     recordId: data.recordId,
@@ -351,46 +450,43 @@ function imagePage(data: SearchPage) {
     items: data.list.map(
       (item): SceneImage => ({
         ...item,
-        id: item.itemId,
-        name: item.itemName,
-        url: item.thumbnailPath || item.itemPath,
+        id: item.frameId,
+        name: item.frameName,
+        url: item.thumbnailPath || item.framePath,
         similarity: Math.round(item.score * 100),
       }),
     ),
   };
 }
-/** 历史响应的后端状态还原为筛选框的业务选项。 */
-function restoreQuery(condition: SearchCondition): SceneQuery {
-  const status = (Object.keys(statuses) as SceneQuery["status"][]).find(
-    (key) => statuses[key] === condition?.candidateStatus,
-  );
-  if (
-    !status ||
-    typeof condition.queryText !== "string" ||
-    !Number.isSafeInteger(condition.sceneId) ||
-    !Array.isArray(condition.datasetIds) ||
-    !condition.datasetIds.every(Number.isSafeInteger)
-  )
-    throw new Error(i18n.global.t("scenarioSearch.error"));
+/** 历史响应的后端状态还原为筛选框的业务选项，兼容历史脏数据中的空值或大小写差异。 */
+function restoreQuery(condition?: Partial<SearchCondition> | null): SceneQuery {
+  const normalizedStatus =
+    typeof condition?.candidateStatus === "string"
+      ? condition.candidateStatus.toLowerCase()
+      : "";
+  const status =
+    (Object.keys(statuses) as SceneQuery["status"][]).find(
+      (key) => statuses[key] === normalizedStatus,
+    ) ?? "all";
+  const datasetIds = Array.isArray(condition?.datasetIds)
+    ? condition.datasetIds.filter(Number.isSafeInteger)
+    : [];
   return {
-    sceneId: condition.sceneId,
-    keyword: condition.queryText,
-    datasetIds: [...condition.datasetIds],
+    sceneId: Number.isSafeInteger(condition?.sceneId)
+      ? condition?.sceneId
+      : undefined,
+    keyword:
+      typeof condition?.queryText === "string" ? condition.queryText : "",
+    datasetIds,
     status,
   };
 }
 
-/** 每个检索页面共享一组记录，Mock 与真实请求使用相同的请求体和响应适配。 */
+/** 场景检索与历史记录业务 API，全部直接调用后端真实接口。 */
 export function createSceneSearchApi() {
-  const mock = createSearchMock();
   return {
     /** 提交新检索或按 recordId 翻页，返回当前记录 ID 和图片。 */
-    async search(
-      query: SceneQuery,
-      page: PageParams,
-      recordId?: number,
-      onStage?: (stage: SearchStage) => void,
-    ) {
+    async search(query: SceneQuery, page: PageParams, recordId?: number) {
       if (
         query.sceneId === undefined ||
         !query.datasetIds.length ||
@@ -405,83 +501,70 @@ export function createSceneSearchApi() {
         ...page,
         ...(recordId === undefined ? {} : { recordId }),
       };
-      const response = useMock
-        ? success(mock.search(body, saved.config))
-        : await http.post<SearchResponse<SearchPage>>(
-            "/semantic-search/search",
-            body,
-            requestOptions,
-          );
-      if (useMock && onStage && recordId === undefined) {
-        // 模拟检索进度仅用于首次生成结果，分页直接读取快照。
-        for (const stage of searchStages) {
-          onStage(stage);
-          await new Promise<void>((resolve) =>
-            setTimeout(resolve, 500 + Math.random() * 400),
-          );
-        }
-      }
+      const response = await http.post<SearchResponse<SearchPage>>(
+        "/semantic-search/search",
+        body,
+        requestOptions,
+      );
       return imagePage(readData(response));
     },
-    /** 按样本和记录 ID 读取当次详情，包括原图、数据源与检索阈值。 */
-    async detail(itemId: number, recordId: number): Promise<ImageDetail> {
-      const response = useMock
-        ? success(mock.detail(itemId, recordId))
-        : await http.get<SearchResponse<ImageDetail>>(
-            `/semantic-search/items/${itemId}`,
-            { ...requestOptions, params: { recordId } },
-          );
+    /** 按帧和记录 ID 读取当次详情，包括原图、数据源与检索阈值。 */
+    async detail(frameId: number, recordId: number): Promise<ImageDetail> {
+      const response = await http.get<SearchResponse<ImageDetail>>(
+        `/semantic-search/frames/${frameId}`,
+        { ...requestOptions, params: { recordId } },
+      );
       const detail = readData(response);
+      // 校验核心帧字段与查询元信息，防止不完整响应导致页面异常。
       if (
-        !validImage(detail) ||
-        detail.itemId !== itemId ||
-        ![
-          detail.storagePath,
-          detail.resolution,
-          detail.datasetName,
-          detail.queryText,
-        ].every((value) => typeof value === "string") ||
+        !validFrameImage(detail) ||
+        detail.frameId !== frameId ||
+        ![detail.resolution, detail.datasetName, detail.queryText].every(
+          (value) => typeof value === "string",
+        ) ||
         !Number.isFinite(detail.vectorSimilarity)
       )
         throw new Error(i18n.global.t("scenarioSearch.error"));
       return detail;
     },
-    /** 分页读取历史条目，保留服务端的操作类型、配置和数据集快照。 */
+    /** 分页读取历史条目，保留服务端的操作类型、配置和数据集快照，对历史空字段做兜底。 */
     async list(page: PageParams = { pageNo: 1, pageSize: 1000 }) {
-      const response = useMock
-        ? success(mock.list(page))
-        : await http.get<SearchResponse<ResultPage<RecordRow>>>(
-            "/semantic-search/record",
-            { ...requestOptions, params: page },
-          );
+      const response = await http.get<SearchResponse<ResultPage<RecordRow>>>(
+        "/semantic-search/record",
+        { ...requestOptions, params: page },
+      );
       const data = readData(response);
       validatePage(data);
       const entries = data.list.map((row) => {
-        if (
-          !row ||
-          !Number.isSafeInteger(row.recordId) ||
-          !Array.isArray(row.datasets) ||
-          !row.datasets.every(
-            (ds) => ds && typeof ds.datasetName === "string",
-          ) ||
-          !Number.isFinite(Date.parse(row.createdAt)) ||
-          !Number.isInteger(row.searchCount) ||
-          !Number.isInteger(row.selectedCount) ||
-          !row.config
-        )
+        // 仅强校验记录主键，其余历史快照字段做空值兜底避免单条旧数据阻断列表展示。
+        if (!row || !Number.isSafeInteger(row.recordId))
           throw new Error(i18n.global.t("scenarioSearch.error"));
+        const datasetsList = Array.isArray(row.datasets) ? row.datasets : [];
+        const parsedTime =
+          typeof row.createdAt === "string" ? Date.parse(row.createdAt) : NaN;
         return {
           id: row.recordId,
           operationType: row.operationType,
-          config: { ...row.config },
+          config: row.config ? { ...row.config } : null,
           query: restoreQuery({
             ...row,
-            datasetIds: row.datasets.map((ds) => ds.datasetId),
+            datasetIds: datasetsList
+              .map((ds) => ds?.datasetId)
+              .filter(Number.isSafeInteger),
           }),
-          searchedAt: Date.parse(row.createdAt),
-          recallCount: row.searchCount,
-          sampleCount: row.selectedCount,
-          datasetNames: row.datasets.map((ds) => ds.datasetName),
+          searchedAt: Number.isFinite(parsedTime) ? parsedTime : 0,
+          recallCount: Number.isInteger(row.searchCount)
+            ? (row.searchCount as number)
+            : 0,
+          sampleCount: Number.isInteger(row.selectedCount)
+            ? (row.selectedCount as number)
+            : 0,
+          datasetNames: datasetsList
+            .map((ds) => ds?.datasetName)
+            .filter(
+              (name): name is string =>
+                typeof name === "string" && name.length > 0,
+            ),
         };
       });
       return {
@@ -493,31 +576,27 @@ export function createSceneSearchApi() {
     },
     /** 按记录 ID 和分页读取历史结果与当时的查询条件。 */
     async results(id: number, page: PageParams) {
-      const response = useMock
-        ? success(mock.results(id, page))
-        : await http.get<SearchResponse<HistoryPage>>(
-            `/semantic-search/record/${id}/results`,
-            { ...requestOptions, params: page },
-          );
+      const response = await http.get<SearchResponse<HistoryPage>>(
+        `/semantic-search/record/${id}/results`,
+        { ...requestOptions, params: page },
+      );
       const data = readData(response);
       const result = imagePage(data);
-      if (data.recordId !== id || !data.config)
+      if (data.recordId !== id)
         throw new Error(i18n.global.t("scenarioSearch.error"));
       return {
         ...result,
         query: restoreQuery(data.condition),
-        config: { ...data.config },
+        config: data.config ? { ...data.config } : null,
       };
     },
     /** 删除指定记录，业务成功且 data 为 null 时正常完成。 */
     async remove(id: number): Promise<void> {
       readData(
-        useMock
-          ? success(mock.remove(id))
-          : await http.delete<SearchResponse<null>>(
-              `/semantic-search/record/${id}`,
-              requestOptions,
-            ),
+        await http.delete<SearchResponse<null>>(
+          `/semantic-search/record/${id}`,
+          requestOptions,
+        ),
       );
     },
   };
@@ -563,9 +642,9 @@ export function createCandidateLibraryApi() {
         items: data.list.map(
           (entry): CandidateLibraryItem => ({
             ...entry.image,
-            id: entry.image.itemId,
-            name: entry.image.itemName,
-            url: entry.image.thumbnailPath || entry.image.itemPath,
+            id: entry.image.frameId,
+            name: entry.image.frameName,
+            url: entry.image.thumbnailPath || entry.image.framePath,
             similarity: Math.round(entry.image.score * 100),
             generated: entry.generated,
             datasetName: entry.datasetName,
@@ -574,23 +653,23 @@ export function createCandidateLibraryApi() {
       };
     },
     /**
-     * 按样本 ID 查询图片详情，供图片详情预览弹窗展示。
-     * @param itemId 样本 ID
+     * 按帧 ID 查询图片详情，供图片详情预览弹窗展示。
+     * @param frameId 帧 ID
      */
-    async detail(itemId: number): Promise<ImageDetail> {
-      const response = success(mock.detail(itemId));
+    async detail(frameId: number): Promise<ImageDetail> {
+      const response = success(mock.detail(frameId));
       const detail = readData(response);
-      if (!validImage(detail) || detail.itemId !== itemId) {
+      if (!validFrameImage(detail) || detail.frameId !== frameId) {
         throw new Error(i18n.global.t("scenarioSearch.error"));
       }
       return detail;
     },
     /**
      * 移除单条候选库样本。
-     * @param itemId 样本 ID
+     * @param frameId 帧 ID
      */
-    async remove(itemId: number): Promise<void> {
-      readData(success(mock.remove(itemId)));
+    async remove(frameId: number): Promise<void> {
+      readData(success(mock.remove(frameId)));
     },
     /** 清空候选库中的全部样本。 */
     async clear(): Promise<void> {
@@ -598,17 +677,17 @@ export function createCandidateLibraryApi() {
     },
     /**
      * 读取待导出样本明细（支持已勾选样本或整个候选库），供前端导出 CSV/JSON 清单。
-     * @param itemIds 指定样本 ID 列表；传 undefined 时导出整个候选库
+     * @param frameIds 指定帧 ID 列表；传 undefined 时导出整个候选库
      */
-    async exportItems(itemIds?: number[]): Promise<CandidateLibraryItem[]> {
+    async exportItems(frameIds?: number[]): Promise<CandidateLibraryItem[]> {
       const picked =
-        itemIds === undefined ? mock.allRecords() : mock.pickByIds(itemIds);
+        frameIds === undefined ? mock.allRecords() : mock.pickByIds(frameIds);
       return picked.map(
         (entry): CandidateLibraryItem => ({
           ...entry.image,
-          id: entry.image.itemId,
-          name: entry.image.itemName,
-          url: entry.image.thumbnailPath || entry.image.itemPath,
+          id: entry.image.frameId,
+          name: entry.image.frameName,
+          url: entry.image.thumbnailPath || entry.image.framePath,
           similarity: Math.round(entry.image.score * 100),
           generated: entry.generated,
           datasetName: entry.datasetName,
@@ -617,17 +696,17 @@ export function createCandidateLibraryApi() {
     },
     /**
      * Mock 将已选样本导入已有数据集，并返回处理数量。
-     * @param itemIds 已选样本 ID 列表
+     * @param frameIds 已选帧 ID 列表
      */
-    async importToDataset(itemIds: number[]): Promise<number> {
-      return readData(success(mock.markGenerated(itemIds)));
+    async importToDataset(frameIds: number[]): Promise<number> {
+      return readData(success(mock.markGenerated(frameIds)));
     },
     /**
      * Mock 使用已选样本生成新数据集，并返回处理数量。
-     * @param itemIds 已选样本 ID 列表
+     * @param frameIds 已选帧 ID 列表
      */
-    async generateDataset(itemIds: number[]): Promise<number> {
-      return readData(success(mock.markGenerated(itemIds)));
+    async generateDataset(frameIds: number[]): Promise<number> {
+      return readData(success(mock.markGenerated(frameIds)));
     },
   };
 }

@@ -206,8 +206,8 @@ function handlePreview(index: number) {
 }
 
 /** 适配 SearchImageDetail 的加载签名，忽略占位 recordId 直接按样本 ID 查询。 */
-function handleLoadDetail(itemId: number): Promise<ImageDetail> {
-  return api.detail(itemId);
+function handleLoadDetail(frameId: number): Promise<ImageDetail> {
+  return api.detail(frameId);
 }
 
 /** 将当前页全部样本加入已选集合。 */
@@ -318,13 +318,13 @@ async function handleConfirmExport(payload: ExportManifestPayload) {
       // JSON 清单保留结构化字段，便于下游脚本解析。
       content = JSON.stringify(
         exported.map((item) => ({
-          itemId: item.id,
-          itemName: item.name,
+          frameId: item.id,
+          frameName: item.name,
           datasetName: item.datasetName,
           status: item.generated
             ? libraryLabel("statusGenerated")
             : libraryLabel("statusPending"),
-          itemPath: item.itemPath,
+          framePath: item.framePath,
           inheritAnnotation: payload.inheritAnnotation,
         })),
         null,
@@ -335,11 +335,11 @@ async function handleConfirmExport(payload: ExportManifestPayload) {
     } else {
       // CSV 清单添加 UTF-8 BOM，避免中文在 Excel 打开乱码。
       const header = [
-        "itemId",
-        "itemName",
+        "frameId",
+        "frameName",
         "datasetName",
         "status",
-        "itemPath",
+        "framePath",
       ];
       const rows = exported.map((item) => [
         String(item.id),
@@ -348,7 +348,7 @@ async function handleConfirmExport(payload: ExportManifestPayload) {
         item.generated
           ? libraryLabel("statusGenerated")
           : libraryLabel("statusPending"),
-        item.itemPath,
+        item.framePath,
       ]);
       content =
         "\ufeff" +

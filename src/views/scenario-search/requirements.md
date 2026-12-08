@@ -6,31 +6,33 @@
 
 ## 字段与交互
 
-- 检索历史使用右侧 600px 抽屉，按时间倒序展示检索词、时间、重排召回数量、样本数和数据集快照。Mock 检索将全部匹配样本用于重排。每次提交独立记录，翻页与查看历史不新增记录。
-- 查看会关闭抽屉、恢复数据集、候选状态和检索词，并从第一页重新请求结果。删除使用宽度为 416px 的通用危险操作确认框，标题为“删除检索历史”，正文为该条检索词；取消保留记录，确认调用 Mock 删除接口并刷新列表。Mock 历史限本页使用。
+- 检索历史使用右侧 600px 抽屉，按时间倒序展示检索词、时间、重排召回数量、样本数和数据集快照。每次提交独立记录，翻页与查看历史不新增记录。
+- 查看会关闭抽屉、恢复数据集、候选状态和检索词，并从第一页重新请求结果。删除使用宽度为 416px 的通用危险操作确认框，标题为“删除检索历史”，正文为该条检索词；取消保留记录，确认调用删除接口并刷新列表。
 - 已选场景和数据集时，调用 `POST /semantic-search/recommend-words` 查询推荐词。首次查询及切换场景、数据集或候选状态时传空的 `excludeWords`；“换一批”传当前展示的词。请求期间禁用刷新，仅读取最新响应的 `data.words`。
 - 正在请求推荐词时，用完整显示的灰白流光提示“正在生成推荐词”替换旧词条。仅最新请求可以结束提示并更新结果，清空数据集后立即恢复空态。
 - 图片右上角的相似度标记为 36 × 36px 圆形，背景色为 `rgba(0, 0, 0, 0.3)`，百分比居中显示。
-- 点击检索或按 Enter 提交后，按钮显示加载图标。Mock 请求按顺序模拟理解描述、向量召回、相似排序和整理结果，每阶段随机持续 500 至 900ms。请求期间以灰白流光阶段文案替换结果总数，并在原网格中展示同尺寸的图片和文件名骨架。返回后恢复结果或空态。
+- 点击检索或按 Enter 提交后，按钮显示加载图标。请求期间以灰白流光阶段文案替换结果总数，并在原网格中展示同尺寸的图片和文件名骨架。返回后恢复结果或空态。
 - 检索词输入框字号为 16px。
 - 未选择数据集时，在推荐检索词标签与禁用的刷新按钮之间显示“暂无推荐词”。
 - 结果工具栏的五个批量操作暂时禁用，悬停时仍显示功能名称。
 - 场景和候选状态选择框宽度均为 140px，数据集选择框宽度为 240px。
 - 页面图标按钮中的图标统一为 16 × 16 px。
-- 场景下拉框调用 `getScenarioOptionsApi`，按接口顺序展示 `sceneName`，选中值为场景 ID。默认选中首项，接口返回空列表或加载失败时留空。候选状态支持全部、未入候选、已入候选，数据集支持多选。
-- 首屏加载示例数据集和检索结果。按钮和回车提交同一查询，无数据集时提示“请选择数据集”并中止。推荐词随数据集变化或点击“换一批”刷新，点击词条回填检索框并立即按当前筛选条件提交一次检索，与点击检索按钮一致。
+- 场景下拉框调用 `getScenarioOptionsApi`，按接口顺序展示 `sceneName`，选中值为场景 ID。默认选中首项，接口返回空列表或加载失败时留空。候选状态支持全部、未入候选、已入候选，数据集支持多选；选中或切换场景时调用 `GET /datasets/scene-options`（`pageNo: 1`、`pageSize: 100`）加载该场景下的全部数据集选项，选项文案展示 `${name} ${generatedCount}/${totalCount}`，值为数据集 `id`，仅 `vectorGeneration.status === "SUCCESS"` 的选项可选，其余禁用。
+- 首屏加载场景与对应可选数据集并触发检索。按钮和回车提交同一查询，无数据集时提示“请选择数据集”并中止。推荐词随数据集变化或点击“换一批”刷新，点击词条回填检索框并立即按当前筛选条件提交一次检索，与点击检索按钮一致。
 - 历史记录可回填本页已提交的查询条件，检索配置进入[检索配置子页](./config/requirements.md)，候选库进入[候选库子页](./candidate-library/requirements.md)。每页张数由底部分页调整。图片加入候选及五个批量工具提供图标与功能提示，本期仅占位。
 - 缩略图左上角可勾选，右上角显示相似度，图下显示文件名。结果卡片中的加入候选库按钮为 32 × 32 px。结果展示总数与跨页已选数，新检索清除已选项。
 
 ## 状态与接口依赖
 
-配置、推荐词和下列五个接口默认使用与后端协议一致的局部 Mock，数据集选项使用本地示例。设置 `VITE_SCENE_SEARCH_MOCK=false` 后重启 Vite 或重新构建可切换真实请求。候选状态为 `all`、`not_selected` 或 `selected`。
+配置和推荐词接口默认使用与后端协议一致的局部 Mock；场景下拉、场景数据集选项以及检索、帧详情和检索历史相关接口直接调用真实后端接口。设置 `VITE_SCENE_SEARCH_MOCK=false` 后重启 Vite 或重新构建可将剩余接口切换为真实请求。候选状态为 `all`、`not_selected` 或 `selected`。
 
-- `POST /semantic-search/search` 使用非空检索词、已选场景、数据集和候选状态。新检索省略 recordId；翻页或更改页大小时复用上次响应的 recordId 和提交条件。图片优先展示 thumbnailPath，为空时使用 itemPath。
-- `GET /semantic-search/items/{itemId}` 使用 recordId 查询该次结果的原图、存储路径、分辨率、来源数据集、检索词、分数和阈值。
+- `GET /datasets/scene-options` 按 `sceneId`（支持可选 `keyword`、`pageNo`、`pageSize`）查询数据集选项，前端默认以 `pageNo: 1`、`pageSize: 100` 一次查询全部选项；每项映射为 `value: id`、`label: "${name} ${generatedCount}/${totalCount}"`，仅 `vectorGeneration.status === "SUCCESS"` 可选，其余置为 `disabled`。
+
+- `POST /semantic-search/search` 使用非空检索词、已选场景、数据集和候选状态。新检索省略 recordId；翻页或更改页大小时复用上次响应的 recordId 和提交条件。响应列表按帧返回 `frameId`、`frameName`、`framePath` 和 `inCandidate`（是否在候选库中），图片优先展示 `thumbnailPath`，为空时使用 `framePath`。
+- `GET /semantic-search/frames/{frameId}` 使用 recordId 查询该次结果的帧详情（`frameId`、`frameName`、`framePath`、存储路径、分辨率、来源数据集、检索词、分数和阈值）。
 - 打开历史时调用 `GET /semantic-search/record`，传 pageNo 和 pageSize。记录保留操作类型、数据集和配置快照，样本数取 selectedCount，召回数取 searchCount。
 - 查看历史或翻阅历史结果使用 `GET /semantic-search/record/{recordId}/results`，按返回的 condition 恢复场景及筛选条件，不创建新记录。
-- `DELETE /semantic-search/record/{recordId}` 成功后刷新列表，若当前结果属于该记录则清空。Mock 记录仅在当前页面实例有效。
+- `DELETE /semantic-search/record/{recordId}` 成功后刷新列表，若当前结果属于该记录则清空。
 
 ## 验收标准
 

@@ -12,7 +12,7 @@ const props = defineProps<{
   recordId: number;
   offset: number;
   total: number;
-  loadDetail: (itemId: number, recordId: number) => Promise<ImageDetail>;
+  loadDetail: (frameId: number, recordId: number) => Promise<ImageDetail>;
 }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
@@ -22,16 +22,16 @@ const item = computed(() => props.items[index.value]);
 const images = computed(() =>
   props.items.map((image) => ({
     name: image.name,
-    src: image.itemPath,
-    original: image.itemPath,
+    src: image.framePath,
+    original: image.framePath,
     thumbnail: image.url,
   })),
 );
 const detail = shallowRef<ImageDetail>();
 const loading = ref(false);
 const fileFields = [
-  "itemName",
-  "storagePath",
+  "frameName",
+  "framePath",
   "resolution",
   "datasetName",
 ] as const;
