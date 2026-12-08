@@ -1,6 +1,8 @@
 ﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import AnnotationStructure from "@/views/prompt-template/components/AnnotationStructure.vue";
+import type { AnnotationStructureModel } from "@/api/prompt-template";
 import IconFont from "@/components/IconFont.vue";
 import type { FormInstance } from "ant-design-vue";
 import type { RuleObject } from "ant-design-vue/es/form/interface";
@@ -14,6 +16,7 @@ const props = defineProps<{
   aiEnabled?: boolean;
   optimizing?: boolean;
   needsOptimization?: boolean;
+  annotationStructure?: AnnotationStructureModel;
 }>();
 // 自动提示与 hover 共用受控状态，每轮需要校验仅自动提示一次。
 const popoverOpen = ref(false);
@@ -43,6 +46,10 @@ function handlePopoverChange(open: boolean) {
   popoverOpen.value = open && !!shouldPrompt.value;
 }
 onBeforeUnmount(() => clearTimeout(promptTimer));
+const contentLength = computed(() => Array.from(model.value.content).length);
+const contentAutoSize = computed(() =>
+  props.aiEnabled ? false : { minRows: 10, maxRows: 20 },
+);
 const emit = defineEmits<{ optimize: [] }>();
 const wandDisabled = computed(
   () => props.locked || props.optimizing || !model.value.content.trim(),
@@ -137,52 +144,75 @@ defineExpose({ validate, clearValidate });
         :placeholder="t('promptTemplate.form.typesPlaceholder')"
       />
     </a-form-item>
-    <a-form-item
-      name="content"
-      class="ptd-content"
-      :label="t('promptTemplate.form.content')"
-    >
-      <div class="ptd-editor" :class="aiClasses">
-        <a-popover
-          v-if="aiEnabled"
-          :content="t('promptTemplate.ai.hint')"
-          :open="popoverOpen"
-          trigger="hover"
-          @open-change="handlePopoverChange"
-          ><span
-            role="button"
-            class="ptd-wand"
-            :class="wandClasses"
-            :aria-label="t('promptTemplate.ai.hint')"
-            :aria-disabled="wandDisabled"
-            :tabindex="wandDisabled ? -1 : 0"
-            @click="handleOptimize"
-            @keydown.enter.prevent="handleOptimize"
-            @keydown.space.prevent="handleOptimize"
-            ><IconFont name="mofabang" /></span
-        ></a-popover>
+    <template v-if="aiEnabled">
+      <a-form-item
+        name="description"
+        :label="t('promptTemplate.table.description')"
+      >
         <a-textarea
-          v-model:value="model.content"
-          :readonly="optimizing"
+          v-model:value="model.description"
           size="middle"
-          :rows="10"
-          :auto-size="{ minRows: 10, maxRows: 20 }"
-          :placeholder="t('promptTemplate.form.contentPlaceholder')"
-        />
-      </div>
-    </a-form-item>
-    <a-form-item
-      name="description"
-      :label="t('promptTemplate.table.description')"
+          :rows="1"
+          :auto-size="{ minRows: 1, maxRows: 3 }"
+          :placeholder="t('promptTemplate.form.descriptionPlaceholder')"
+        /> </a-form-item
+    ></template>
+    <div
+      class="ptd-content-row"
+      :class="{ 'ptd-content-row--edit': aiEnabled }"
     >
-      <a-textarea
-        v-model:value="model.description"
-        size="middle"
-        :rows="1"
-        :auto-size="{ minRows: 1, maxRows: 3 }"
-        :placeholder="t('promptTemplate.form.descriptionPlaceholder')"
-      />
-    </a-form-item>
+      <a-form-item
+        name="content"
+        class="ptd-content"
+        :label="t('promptTemplate.form.content')"
+      >
+        <div class="ptd-editor" :class="aiClasses">
+          <a-popover
+            v-if="aiEnabled"
+            :content="t('promptTemplate.ai.hint')"
+            :open="popoverOpen"
+            trigger="hover"
+            @open-change="handlePopoverChange"
+            ><span
+              role="button"
+              class="ptd-wand"
+              :class="wandClasses"
+              :aria-label="t('promptTemplate.ai.hint')"
+              :aria-disabled="wandDisabled"
+              :tabindex="wandDisabled ? -1 : 0"
+              @click="handleOptimize"
+              @keydown.enter.prevent="handleOptimize"
+              @keydown.space.prevent="handleOptimize"
+              ><IconFont name="mofabang" /></span
+          ></a-popover>
+          <a-textarea
+            v-model:value="model.content"
+            :readonly="optimizing"
+            size="middle"
+            :rows="10"
+            :auto-size="contentAutoSize"
+            :placeholder="t('promptTemplate.form.contentPlaceholder')"
+          />
+          <span v-if="aiEnabled" class="ptd-count">{{
+            t("promptTemplate.form.characterCount", { count: contentLength })
+          }}</span>
+        </div>
+      </a-form-item>
+      <AnnotationStructure v-if="aiEnabled" :structure="annotationStructure" />
+    </div>
+    <template v-if="!aiEnabled">
+      <a-form-item
+        name="description"
+        :label="t('promptTemplate.table.description')"
+      >
+        <a-textarea
+          v-model:value="model.description"
+          size="middle"
+          :rows="1"
+          :auto-size="{ minRows: 1, maxRows: 3 }"
+          :placeholder="t('promptTemplate.form.descriptionPlaceholder')"
+        /> </a-form-item
+    ></template>
   </a-form>
 </template>
 <style scoped>
@@ -311,5 +341,61 @@ defineExpose({ validate, clearValidate });
   .ptd-wand--busy {
     animation: none;
   }
+}
+.ptd-content-row--edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: stretch;
+}
+.ptd-content-row--edit :deep(.ptd-content) {
+  flex: 0 0 816px;
+  width: 816px;
+  max-width: none;
+}
+.ptd-structure {
+  flex: 0 0 816px;
+  width: 816px;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 24px;
+}
+.ptd-structure-label {
+  display: block;
+  padding-bottom: 8px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.ptd-structure-output {
+  box-sizing: border-box;
+  height: 520px;
+  flex: none;
+  overflow: auto;
+  padding: 12px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--dm-border);
+  border-radius: 6px;
+  font-family: inherit;
+}
+/* 编辑正文固定高度，计数不随正文内容滚动，预留底部空间。 */
+.ptd-content-row--edit .ptd-editor :deep(textarea.ant-input) {
+  height: 520px;
+  min-height: 520px;
+  max-height: 520px;
+  resize: none;
+  overflow-y: auto;
+  padding-bottom: 32px;
+}
+.ptd-count {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 0 4px;
+  background: var(--dm-bg-container);
+  color: var(--dm-text-3);
+  pointer-events: none;
 }
 </style>
