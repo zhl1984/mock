@@ -184,6 +184,8 @@ export interface ImageAnnotationComment {
   reason: string;
   type: "must-fix" | "suggestion";
   review?: ImageAnnotationReview;
+  /** 画布点位以相对底图的百分比保存，允许落在底图外的画布留白。 */
+  point?: ImageAnnotationPoint;
 }
 
 /** 用于顶部样本切换的静态样本摘要。 */

@@ -61,6 +61,7 @@ const props = defineProps<{
   isQualityMode?: boolean;
   readonly?: boolean;
   showQualityCommentAction?: boolean;
+  hideObjectCommentEditor?: boolean;
   qualityComment?: {
     reason: string;
     type: "must-fix" | "suggestion";
@@ -871,7 +872,10 @@ function handleHeaderPointerDown(event: PointerEvent): void {
         </template>
       </a-config-provider>
     </div>
-    <div v-if="props.isQualityMode" class="adp-quality-comment-section">
+    <div
+      v-if="props.isQualityMode && !hideObjectCommentEditor"
+      class="adp-quality-comment-section"
+    >
       <div class="adp-quality-comment-divider" aria-hidden="true" />
       <header class="adp-quality-comment-header">
         <strong>对象批注</strong>

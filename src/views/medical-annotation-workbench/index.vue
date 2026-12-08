@@ -126,6 +126,19 @@ const taskId = String(route.query.taskId ?? "medical-task-1");
 const labels = [t("medicalWorkbench.nodule"), t("medicalWorkbench.lesion")];
 const { currentSlice, loaded, imageUrl, loading, failed, moveToSlice, retry } =
   useMedicalSlices();
+const reviewFocus = ref<{ slice: number; result?: ImageAnnotationResult }>();
+watch(
+  [reviewFocus, currentSlice, loading, failed],
+  ([focus, slice, isLoading, loadFailed]) => {
+    if (!focus) return;
+    if (focus.slice === slice && isLoading) return;
+    reviewFocus.value = undefined;
+    if (focus.slice !== slice || loadFailed) return;
+    if (focus.result) canvas.value?.centerOnResult(focus.result);
+    else canvas.value?.centerOnPoint({ x: 50, y: 50 });
+  },
+  { flush: "post" },
+);
 const state = useMedicalAnnotations();
 const {
   annotations,
@@ -159,6 +172,9 @@ const review = useMedicalReview(
   () => currentSample.value?.id,
   resultPanel,
   select,
+  (result) => {
+    reviewFocus.value = { slice: currentSlice.value, result };
+  },
 );
 const {
   qualityMode,

@@ -64,6 +64,8 @@ export default {
   imageAnnotationValidation,
   imageAnnotationSync,
   laneLineProject: {
+    commentTool: "批注工具",
+    reviewComment: "审核批注",
     drawRectangle: "按住左键拖出矩形",
     addRectangleKeypoints: "点击框内添加关键点，按回车或空格完成",
     rotateRectangle: "旋转矩形",

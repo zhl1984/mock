@@ -28,6 +28,8 @@ const routerPush = vi.hoisted(() => vi.fn());
 const routerReplace = vi.hoisted(() => vi.fn());
 const toggleObjectDetail = vi.hoisted(() => vi.fn());
 const focusResult = vi.hoisted(() => vi.fn());
+const centerOnPoint = vi.hoisted(() => vi.fn());
+const centerOnResult = vi.hoisted(() => vi.fn());
 const startPaste = vi.hoisted(() => vi.fn());
 const cancelPaste = vi.hoisted(() => vi.fn(() => false));
 // 用户 store 仅提供审核人；认证请求及其路由依赖不在本测试范围。
@@ -63,7 +65,7 @@ vi.mock("./components/AnnotationCanvas.vue", () => ({
       "motionPaths",
     ],
     emits: ["create", "toolDrop"],
-    setup: () => ({ startPaste, cancelPaste }),
+    setup: () => ({ startPaste, cancelPaste, centerOnPoint, centerOnResult }),
     template: `<div :data-show-labels="showLabels" :data-show-measurement="showMeasurement" :data-only-selected="displaySettings.onlySelected" :data-result-count="results.length" :data-previous-ids="ghostResults.map(item => item.id).join(',')" :data-next-ids="nextGhostResults.map(item => item.id).join(',')" :data-path-ids="motionPaths.map(item => item.id).join(',')"><button :disabled="loading" @click="$emit('create', {label:'小轿车', x:10,y:10,width:20,height:20,visible:true,isAiSuggestion:false,shape:'rectangle'})">绘制测试矩形</button><button @click="$emit('toolDrop', 'move')">拖入移动工具</button></div>`,
   },
 }));
@@ -1147,6 +1149,7 @@ describe("图像标注保存操作", () => {
       review: { id: saved.activeReview!.id, reviewer: "测试审核人" },
     });
     click(page, "定位样本批注");
+    expect(centerOnPoint).toHaveBeenLastCalledWith({ x: 50, y: 50 });
     expect(message.warning).not.toHaveBeenCalled();
     click(page, "样本批注");
     await nextTick();

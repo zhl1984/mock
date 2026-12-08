@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { ConfigProvider, Spin, message } from "ant-design-vue";
-import { BranchesOutlined, CloseCircleOutlined } from "@ant-design/icons-vue";
+import {
+  BranchesOutlined,
+  CloseCircleOutlined,
+  CommentOutlined,
+} from "@ant-design/icons-vue";
 import { hasDerivedGeometry } from "./centerLine";
 import "@/styles/components/designer-modal.less";
 import { i18n } from "@/locales";
@@ -13,6 +17,7 @@ import { loadAnnotationFrame } from "@/api/image-annotation-workbench";
 
 import AnnotationCanvas from "./components/AnnotationCanvas.vue";
 import LaneLineScenePhotos from "@/views/lane-line-designer/LaneLineScenePhotos.vue";
+import LaneLineReviewMarkers from "@/views/lane-line-designer/LaneLineReviewMarkers.vue";
 import AnnotationResultPanel from "./components/AnnotationResultPanel.vue";
 import AnnotationTimeline from "./components/AnnotationTimeline.vue";
 import AnnotationWorkbenchHeader from "./components/AnnotationWorkbenchHeader.vue";
@@ -51,6 +56,7 @@ import type {
   AnnotationChoiceFields,
   AnnotationToolLabels,
   ImageAnnotationGeometry,
+  ImageAnnotationPoint,
   ImageAnnotationResult,
   ImageAnnotationReview,
   ImageAnnotationTool,
@@ -147,6 +153,7 @@ const {
   resource,
   loading,
   failed,
+  ensureFrame,
   moveToFrame,
 } = useAnnotationFrames(
   sampleId,
@@ -247,6 +254,8 @@ const editingDisabled = computed(
 const attributeSyncOpen = ref(false);
 const qualityCommentOpen = ref(false);
 const sampleCommentOpen = ref(false);
+const commentToolSelected = ref(false);
+const draftCommentPoint = ref<ImageAnnotationPoint>();
 const sampleCommentOpinion = ref("");
 const sampleCommentType = ref<"must-fix" | "suggestion">("must-fix");
 const helpOpen = ref(false);
@@ -421,8 +430,13 @@ onBeforeUnmount(() => {
 watch(isQualityMode, () => {
   // 切换模式后回到移动工具，进入标注模式时由用户主动选择绘制工具。
   activeTool.value = "move";
+  commentToolSelected.value = false;
   clearObjectSelection();
   handleSampleCommentClose();
+});
+
+watch(reviewEditable, (editable) => {
+  if (!editable) commentToolSelected.value = false;
 });
 
 // 切回已提交样本时退出上个样本的绘制工具，仍可用选择工具查看对象。
@@ -526,18 +540,55 @@ function handleValidationSelect(resultId: string): void {
   handleCanvasResultSelect(resultId);
 }
 
-/** 从审核评论定位标注对象；对象不存在时保持当前焦点并给出提示。 */
-function handleCommentSelect(labelName: string): void {
-  // 样本批注针对整张图片，不关联画布对象。
-  if (labelName === t("imageAnnotationWorkbench.sampleName")) return;
-  const result = panelResults.value.find(
-    (item) => (item.labelName ?? `${item.label}${item.order}`) === labelName,
-  );
+let commentNavigation = 0;
+
+/** 点位和样本批注直接定位到底图坐标。 */
+function handleCommentPointSelect(point: ImageAnnotationPoint): void {
+  commentNavigation++;
+  annotationCanvas.value?.centerOnPoint(point);
+}
+
+/** 对象批注定位到当前帧，或等待最近的对象帧加载后再居中。 */
+async function handleCommentSelect(labelName: string): Promise<void> {
+  if (labelName === t("imageAnnotationWorkbench.sampleName")) {
+    handleCommentPointSelect({ x: 50, y: 50 });
+    return;
+  }
+  const request = ++commentNavigation;
+  const sample = sampleId.value;
+  const matches = (item: ImageAnnotationResult) =>
+    (item.labelName ?? `${item.label}${item.order}`) === labelName;
+  let result = results.value.find(matches);
+  if (!result) {
+    const candidates = sequence.sequence.value.tracks.flatMap((track) =>
+      [track.keyframes, track.interpolated].flatMap((frames) =>
+        Object.entries(frames)
+          .filter(([, item]) => matches(item))
+          .map(([frame]) => Number(frame)),
+      ),
+    );
+    candidates.sort(
+      (a, b) => Math.abs(a - currentFrame.value) - Math.abs(b - currentFrame.value),
+    );
+    const frame = candidates[0];
+    if (frame !== undefined) {
+      moveToFrame(frame);
+      await ensureFrame(frame);
+      if (request !== commentNavigation || sample !== sampleId.value ||
+          frame !== currentFrame.value || failed.value) return;
+      result = results.value.find(matches);
+    }
+  }
   if (!result) {
     message.warning("标签对象已被删除");
     return;
   }
   handleCanvasResultSelect(result.id);
+  const frame = currentFrame.value;
+  await nextTick();
+  if (!result.isGlobalTag && request === commentNavigation &&
+      sample === sampleId.value && frame === currentFrame.value)
+    annotationCanvas.value?.centerOnResult(result);
 }
 
 /** 根据当前审核批次装载对象已有批注，切换对象时清空无关草稿。 */
@@ -743,6 +794,8 @@ async function loadCurrentSample(): Promise<void> {
   selectedResultId.value = undefined;
   qualityCommentOpen.value = false;
   sampleCommentOpen.value = false;
+  draftCommentPoint.value = undefined;
+  commentToolSelected.value = false;
   rejectModalOpen.value = false;
   try {
     const id = sampleId.value;
@@ -1253,6 +1306,7 @@ function handleToolShortcut(event: KeyboardEvent): void {
 /** 审核模式将移动工具设为默认操作，标注模式仍允许再次点击取消。 */
 function handleMoveToolClick(): void {
   if (isQualityMode.value) {
+    commentToolSelected.value = false;
     activeTool.value = "move";
     return;
   }
@@ -1284,11 +1338,12 @@ function handleQualityCommentClose(): void {
   qualityCommentType.value = "must-fix";
 }
 
-/** 对象和样本共用审核批次；同批次同名称更新，历史记录保持原样。 */
+/** 点位每次新增，样本和对象按本批次及名称更新。 */
 async function persistReviewComment(
   targetLabelName: string,
   reason: string,
   type: "must-fix" | "suggestion",
+  point?: ImageAnnotationPoint,
 ): Promise<boolean> {
   if (storageBusy.value) return false;
   const reviewer = currentReviewer.value;
@@ -1302,26 +1357,17 @@ async function persistReviewComment(
           createdAt: new Date().toISOString(),
           reviewer,
         };
-  const canUpdateExisting = Boolean(
-    previousReview && previousReview.reviewer === reviewer,
-  );
   const existingComment =
-    canUpdateExisting && previousReview
+    !point && previousReview?.reviewer === reviewer
       ? comments.value.find(
           (comment) =>
+            !comment.point &&
             comment.review?.id === previousReview.id &&
             comment.labelName === targetLabelName,
         )
       : undefined;
   const nextComments = [
-    ...comments.value.filter(
-      (comment) =>
-        !canUpdateExisting ||
-        !(
-          comment.review?.id === previousReview.id &&
-          comment.labelName === targetLabelName
-        ),
-    ),
+    ...comments.value.filter((comment) => comment !== existingComment),
     {
       id: existingComment?.id ?? `comment-${utils.createUUID()}`,
       order:
@@ -1334,6 +1380,7 @@ async function persistReviewComment(
       reason,
       type,
       review,
+      ...(point ? { point } : {}),
     },
   ];
   return persistCurrentSample({ comments: nextComments, activeReview: review });
@@ -1363,12 +1410,14 @@ async function handleQualityCommentSave(): Promise<void> {
 /** 无需选择标注对象，打开样本批注并回填本轮已有内容。 */
 function handleSampleCommentOpen(): void {
   if (!reviewEditable.value || storageBusy.value) return;
+  draftCommentPoint.value = undefined;
   const review = savedSnapshot.value?.activeReview;
   const comment =
     review?.reviewer === currentReviewer.value
       ? comments.value.find(
           (item) =>
             item.review?.id === review.id &&
+            !item.point &&
             item.labelName === t("imageAnnotationWorkbench.sampleName"),
         )
       : undefined;
@@ -1377,22 +1426,42 @@ function handleSampleCommentOpen(): void {
   sampleCommentOpen.value = true;
 }
 
+/** 选择批注模式时关闭对象选中态，等待画布落点。 */
+function handleCommentToolClick(): void {
+  if (!reviewEditable.value || storageBusy.value) return;
+  activeTool.value = "move";
+  clearObjectSelection();
+  commentToolSelected.value = true;
+}
+
+/** 画布点位共用样本批注表单，每次打开空白草稿。 */
+function handleReviewCommentPoint(point: ImageAnnotationPoint): void {
+  if (!commentToolSelected.value || !reviewEditable.value || storageBusy.value)
+    return;
+  draftCommentPoint.value = point;
+  sampleCommentOpinion.value = "";
+  sampleCommentType.value = "must-fix";
+  sampleCommentOpen.value = true;
+}
+
 /** 取消样本批注仅清空弹窗草稿，不改变已保存的审核记录。 */
 function handleSampleCommentClose(): void {
   if (storageBusy.value) return;
   sampleCommentOpen.value = false;
+  draftCommentPoint.value = undefined;
   sampleCommentOpinion.value = "";
   sampleCommentType.value = "must-fix";
 }
 
-/** 保存整张样本的审核意见；失败时保留输入以便重试。 */
+/** 保存样本或点位批注，失败时保留点位和输入以便重试。 */
 async function handleSampleCommentSave(): Promise<void> {
   if (!reviewEditable.value || storageBusy.value) return;
   if (
     !(await persistReviewComment(
-      t("imageAnnotationWorkbench.sampleName"),
+      draftCommentPoint.value ? "" : t("imageAnnotationWorkbench.sampleName"),
       sampleCommentOpinion.value,
       sampleCommentType.value,
+      draftCommentPoint.value,
     ))
   )
     return;
@@ -1532,7 +1601,7 @@ function handleToolDragStart(
             draggable="true"
             title="移动工具（1）"
             aria-label="移动工具"
-            :class="{ 'iaw-tool--active': activeTool === 'move' }"
+            :class="{ 'iaw-tool--active': activeTool === 'move' && !commentToolSelected }"
             @click="handleMoveToolClick"
             @dragstart="handleToolDragStart($event, 'move')"
           >
@@ -1540,6 +1609,18 @@ function handleToolDragStart(
               class="iaw-tool-icon iaw-tool-icon--move"
               aria-hidden="true"
             />
+          </button>
+          <button
+            v-if="isLaneLine && isQualityMode"
+            type="button"
+            :title="t('laneLineProject.commentTool')"
+            :aria-label="t('laneLineProject.commentTool')"
+            :aria-pressed="commentToolSelected"
+            :class="{ 'iaw-tool--active': commentToolSelected }"
+            :disabled="!reviewEditable || storageBusy || storageLoadFailed || loading || failed"
+            @click="handleCommentToolClick"
+          >
+            <CommentOutlined aria-hidden="true" />
           </button>
           <template v-if="!isQualityMode">
             <button
@@ -1738,6 +1819,7 @@ function handleToolDragStart(
             :show-track-id="showTrackId"
             :wheel-zoom-at-pointer="isLaneLine"
             :outline-selection="isLaneLine"
+            :placing-review-comment="commentToolSelected"
             :show-labels="showCanvasLabels"
             :show-measurement="showMeasurement"
             :display-settings="displaySettings"
@@ -1780,8 +1862,18 @@ function handleToolDragStart(
               )
             "
             @tool-drop="handleToolDrop"
+            @review-comment-point="handleReviewCommentPoint"
             @toggle-scene-photos="scenePhotosOpen = !scenePhotosOpen"
           >
+            <template #image-overlay="{ zoom }">
+              <LaneLineReviewMarkers
+                v-if="isLaneLine"
+                :comments="comments"
+                :draft-point="draftCommentPoint"
+                :zoom="zoom"
+                :light="isLightTheme"
+              />
+            </template>
             <template #overlay>
               <LaneLineScenePhotos
                 v-if="scenePhotosOpen && scenePhotos?.length"
@@ -1834,6 +1926,8 @@ function handleToolDragStart(
           :canvas-element="annotationCanvas?.element"
           :results="panelResults"
           :comments="comments"
+          :hide-comment-object-names="isLaneLine"
+          :hide-object-comment-editor="isLaneLine"
           :existing-result-names="existingCommentTargetNames"
           :is-quality-mode="reviewEditable"
           :readonly="annotationReadonly"
@@ -1857,6 +1951,7 @@ function handleToolDragStart(
           @quality-comment-save="handleQualityCommentSave"
           @sample-comment="handleSampleCommentOpen"
           @comment-select="handleCommentSelect"
+          @comment-point-select="handleCommentPointSelect"
           @validation-select="handleValidationSelect"
           @delete-comment="handleCommentDelete"
           @delete-result="handleResultDelete"
@@ -1878,7 +1973,7 @@ function handleToolDragStart(
       />
       <a-modal
         :open="sampleCommentOpen"
-        :title="t('imageAnnotationWorkbench.sampleComment')"
+        :title="draftCommentPoint ? t('laneLineProject.reviewComment') : t('imageAnnotationWorkbench.sampleComment')"
         :ok-text="t('imageAnnotationWorkbench.saveComment')"
         :cancel-text="t('common.cancel')"
         :confirm-loading="storageBusy"

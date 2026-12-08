@@ -57,6 +57,8 @@ const props = defineProps<{
   choiceFields?: readonly AnnotationChoiceField[];
   existingResultNames?: string[];
   comments?: ImageAnnotationComment[];
+  hideCommentObjectNames?: boolean;
+  hideObjectCommentEditor?: boolean;
   isQualityMode?: boolean;
   externalDetails?: boolean;
   readonly?: boolean;
@@ -80,6 +82,7 @@ const emit = defineEmits<{
   panelOpenChange: [open: boolean];
   qualityComment: [resultId: string];
   commentSelect: [labelName: string];
+  commentPointSelect: [point: NonNullable<ImageAnnotationComment["point"]>];
   validationSelect: [resultId: string];
   qualityCommentUpdate: [
     patch: { reason?: string; type?: "must-fix" | "suggestion" },
@@ -221,9 +224,10 @@ const existingResultNames = computed(
         ),
     ),
 );
-/** 样本批注独立于标签对象；其余沿用对象定位时的名称关联规则。 */
+/** 样本和画布点位批注独立于标签对象。 */
 function isCommentTargetDeleted(comment: ImageAnnotationComment): boolean {
   return (
+    !comment.point &&
     comment.labelName !== t("imageAnnotationWorkbench.sampleName") &&
     !existingResultNames.value.has(comment.labelName)
   );
@@ -479,8 +483,9 @@ function handleQualityCommentSave(): void {
   emit("qualityCommentSave");
 }
 /** 点击审核评论对象名称，交由工作台定位对应标注对象。 */
-function handleCommentSelect(labelName: string): void {
-  emit("commentSelect", labelName);
+function handleCommentSelect(comment: ImageAnnotationComment): void {
+  if (comment.point) emit("commentPointSelect", comment.point);
+  else emit("commentSelect", comment.labelName);
 }
 /** 提交校验拦截时仅打开异常功能，保留当前选择。 */
 function openValidation(): void {
@@ -522,7 +527,10 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
           :is-global-tag="selectedResult.isGlobalTag"
           :is-quality-mode="props.isQualityMode"
           :readonly="props.readonly"
-          :show-quality-comment-action="props.isQualityMode"
+          :hide-object-comment-editor="hideObjectCommentEditor"
+          :show-quality-comment-action="
+            props.isQualityMode && !hideObjectCommentEditor
+          "
           :quality-comment="props.qualityComment"
           :storage-busy="props.storageBusy"
           :required-object-name="props.showValidation"
@@ -576,7 +584,10 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
               :is-global-tag="selectedResult.isGlobalTag"
               :is-quality-mode="isQualityMode"
               :readonly="readonly"
-              :show-quality-comment-action="isQualityMode"
+              :hide-object-comment-editor="hideObjectCommentEditor"
+              :show-quality-comment-action="
+                isQualityMode && !hideObjectCommentEditor
+              "
               :quality-comment="qualityComment"
               :storage-busy="storageBusy"
               :required-object-name="showValidation"
@@ -856,12 +867,19 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
                     :class="{
                       'arp-comment--deleted': isCommentTargetDeleted(comment),
                     }"
-                    @click="handleCommentSelect(comment.labelName)"
+                    @click="handleCommentSelect(comment)"
                   >
                     <div class="arp-comment-header flex-between">
-                      <strong class="arp-comment-label font-base">{{
-                        comment.labelName
-                      }}</strong>
+                      <strong
+                        v-if="
+                          !comment.point &&
+                          (!hideCommentObjectNames ||
+                            comment.labelName ===
+                              t('imageAnnotationWorkbench.sampleName'))
+                        "
+                        class="arp-comment-label font-base"
+                        >{{ comment.labelName }}</strong
+                      >
                       <span
                         class="arp-comment-type font-xs"
                         :class="{
@@ -889,7 +907,11 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
                         class="arp-comment-delete font-sm"
                         :disabled="props.storageBusy"
                         :title="t('imageAnnotationWorkbench.deleteComment')"
-                        :aria-label="`${t('imageAnnotationWorkbench.deleteComment')} ${comment.labelName}`"
+                        :aria-label="
+                          hideCommentObjectNames
+                            ? t('imageAnnotationWorkbench.deleteComment')
+                            : `${t('imageAnnotationWorkbench.deleteComment')} ${comment.labelName}`
+                        "
                         @click.stop="handleCommentDelete(comment.id)"
                       >
                         <DeleteOutlined />

@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import type AnnotationResultPanel from "@/views/image-annotation-workbench/components/AnnotationResultPanel.vue";
 import type {
   ImageAnnotationComment,
+  ImageAnnotationResult,
   ImageAnnotationReview,
 } from "@/views/image-annotation-workbench/types";
 import type { useMedicalAnnotations } from "./useMedicalAnnotations";
@@ -15,6 +16,7 @@ export function useMedicalReview(
   sampleId: () => string | undefined,
   panel: Ref<InstanceType<typeof AnnotationResultPanel> | undefined>,
   selectObject: (id: string) => void,
+  centerComment: (result?: ImageAnnotationResult) => void,
 ) {
   const { t } = useI18n();
   const qualityMode = ref(false);
@@ -159,12 +161,18 @@ export function useMedicalReview(
   }
   /** 审核卡片定位对象所属层；已删除目标不再触发选择。 */
   function selectComment(name: string): void {
+    if (busy()) return;
+    if (name === t("imageAnnotationWorkbench.sampleName")) {
+      centerComment();
+      return;
+    }
     const item = state.annotations.value.find(
       (entry) => entry.labelName === name,
     );
     if (item) {
       selectObject(item.id);
       void panel.value?.focusResult(item, { openDetail: true });
+      if (!item.isGlobalTag) centerComment(item);
     }
   }
   /** 驳回只需确认，完成后当前审核成为历史；失败保留所有意见。 */

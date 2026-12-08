@@ -308,6 +308,12 @@ function isComment(value: unknown): value is ImageAnnotationComment {
     typeof value.labelName === "string" &&
     typeof value.reason === "string" &&
     (value.type === "must-fix" || value.type === "suggestion") &&
+    (value.point === undefined ||
+      (isRecord(value.point) &&
+        typeof value.point.x === "number" &&
+        Number.isFinite(value.point.x) &&
+        typeof value.point.y === "number" &&
+        Number.isFinite(value.point.y))) &&
     (value.review === undefined || isReview(value.review))
   );
 }

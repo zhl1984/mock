@@ -301,10 +301,12 @@ function mountEditable(toolLabels?: typeof LANE_LINE_LABELS) {
     wheelNavigation: false,
     wheelZoomAtPointer: false,
     outlineSelection: false,
+    placingReviewComment: false,
   });
   const transform = vi.fn();
   const create = vi.fn();
   const sliceStep = vi.fn();
+  const reviewCommentPoint = vi.fn();
   const select = vi.fn((id: string) => {
     state.selectedResultId = id;
   });
@@ -327,6 +329,7 @@ function mountEditable(toolLabels?: typeof LANE_LINE_LABELS) {
           onCreate: create,
           onSelect: select,
           onSliceStep: sliceStep,
+          onReviewCommentPoint: reviewCommentPoint,
           onShowLabelsChange: (value: boolean) => {
             state.showLabels = value;
           },
@@ -386,11 +389,35 @@ function mountEditable(toolLabels?: typeof LANE_LINE_LABELS) {
     create,
     select,
     sliceStep,
+    reviewCommentPoint,
     pointer,
   };
 }
 
 describe("AnnotationCanvas", () => {
+  it("审核点位可落在对象和底图外留白，且不选中对象", async () => {
+    const { container, stage, state, pointer, select, reviewCommentPoint } =
+      mountEditable(LANE_LINE_LABELS);
+    state.outlineSelection = true;
+    state.readonly = true;
+    state.placingReviewComment = true;
+    await nextTick();
+    const object = container.querySelector(".ac-outline-target")!;
+    pointer(object, "pointerdown", 90, 50);
+    pointer(object, "click", 90, 50);
+    pointer(stage, "click", 30, 60);
+    expect(select).not.toHaveBeenCalled();
+    expect(reviewCommentPoint.mock.calls).toEqual([
+      [{ x: 20, y: 20 }],
+      [{ x: -10, y: 30 }],
+    ]);
+
+    state.placingReviewComment = false;
+    await nextTick();
+    pointer(stage, "click", 30, 60);
+    expect(reviewCommentPoint).toHaveBeenCalledTimes(2);
+  });
+
   it("车道线工具按图元筛选标签和色板，所选标签用于创建对象", async () => {
     const { container, state, stage, pointer, create } =
       mountEditable(LANE_LINE_LABELS);

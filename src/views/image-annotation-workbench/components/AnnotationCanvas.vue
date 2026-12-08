@@ -107,10 +107,11 @@ const props = withDefaults(
     medicalNavigation?: boolean;
     /** 由画布上的自定义工具接管指针，滚轮和视图按钮仍由画布处理。 */
     externalPointerInteraction?: boolean;
+    placingReviewComment?: boolean;
     /** 2D显示偏好；未传入时保留医疗共享画布现有外观。 */
     displaySettings?: AnnotationDisplaySettings;
   }>(),
-  { scenePhotosOpen: undefined },
+  { scenePhotosOpen: undefined, placingReviewComment: false },
 );
 const emit = defineEmits<{
   create: [result: Omit<ImageAnnotationResult, "id" | "order">];
@@ -127,6 +128,7 @@ const emit = defineEmits<{
   onlySelectedChange: [value: boolean];
   showAnnotationsChange: [value: boolean];
   toggleScenePhotos: [];
+  reviewCommentPoint: [point: ImageAnnotationPoint];
 }>();
 const { t } = useI18n();
 const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
@@ -384,6 +386,15 @@ const selectedVertexResult = computed(() =>
     ? undefined
     : (selectedPolygon.value ?? selectedCuboid.value),
 );
+// 车道线多边形与矩形手柄共用屏幕尺寸，绘制和编辑时都保持方形。
+const lanePolygonDraft = computed(
+  () => props.outlineSelection && props.tool === "polygon",
+);
+const lanePolygonSelected = computed(
+  () =>
+    props.outlineSelection && selectedVertexResult.value?.shape === "polygon",
+);
+const squareHandleSize = computed(() => 7 / zoom.value);
 const selectedBox = computed(() =>
   props.displaySettings?.showAnnotations === false || derivedMode.value
     ? undefined
@@ -550,6 +561,44 @@ const activeLabelStyle = computed(() => ({
   "--ac-label-color": getImageAnnotationLabelColor(activeLabel.value),
 }));
 const panOffset = ref({ x: 0, y: 0 });
+let centerAnimation: number | undefined;
+
+/** Stop automatic centering when the user takes control of the viewport. */
+function stopCenterAnimation(): void {
+  if (centerAnimation === undefined) return;
+  cancelAnimationFrame(centerAnimation);
+  centerAnimation = undefined;
+}
+
+/** Move the image anchor to the center of the visible canvas without changing zoom. */
+function centerOnPoint(point: ImageAnnotationPoint): void {
+  const viewport = imageViewport.value;
+  const image = viewport?.getBoundingClientRect();
+  const stage = viewport?.parentElement?.getBoundingClientRect();
+  if (!image?.width || !image.height || !stage?.width || !stage.height) return;
+  stopCenterAnimation();
+  finishPan();
+  const start = panOffset.value;
+  const dx = stage.left + stage.width / 2 - image.left - image.width * point.x / 100;
+  const dy = stage.top + stage.height / 2 - image.top - image.height * point.y / 100;
+  if (Math.hypot(dx, dy) < 0.5) return;
+  const startedAt = performance.now();
+  const animate = (now: number) => {
+    const progress = Math.min(1, (now - startedAt) / 320);
+    const eased = progress * (2 - progress);
+    panOffset.value = { x: start.x + dx * eased, y: start.y + dy * eased };
+    centerAnimation = progress < 1 ? requestAnimationFrame(animate) : undefined;
+  };
+  centerAnimation = requestAnimationFrame(animate);
+}
+
+/** Use the geometry bounds for objects, including paths and cuboids. */
+function centerOnResult(result: ImageAnnotationResult): void {
+  const box = bounds(result, 0);
+  centerOnPoint({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+}
+
+onBeforeUnmount(stopCenterAnimation);
 const zoom = ref(1);
 const panStart = ref<{
   mode: "pan" | "zoom";
@@ -1329,6 +1378,7 @@ function bounds(
     ImageAnnotationResult,
     "x" | "y" | "width" | "height" | "points" | "shape" | "depthOffset"
   >,
+  minimumSize = 3,
 ): Rect {
   const points =
     result.shape === "cuboid" ? cuboidVertices(result) : (result.points ?? []);
@@ -1341,7 +1391,7 @@ function bounds(
     };
   // 骨骼框不使用其他图元的最小点击范围，以免窄骨骼出现额外空白。
   const minimum =
-    result.shape === "skeleton" || result.shape === "cuboid" ? 0 : 3;
+    result.shape === "skeleton" || result.shape === "cuboid" ? 0 : minimumSize;
   return pointBounds(points, minimum);
 }
 /** 标签内容与对象属性共用名称回退规则，重命名后随结果实时更新。 */
@@ -1463,6 +1513,7 @@ function completeCuboidFace(face: Rect): void {
 }
 /** 捕获视图手势起点；医疗右键缩放与平移共用指针释放及取消流程。 */
 function startPan(event: PointerEvent): void {
+  stopCenterAnimation();
   const target = event.currentTarget as HTMLElement;
   panStart.value = {
     mode:
@@ -1493,6 +1544,11 @@ function finishPan(): void {
 function handlePanPointerDown(event: PointerEvent): void {
   if (rangeDrag.value) return;
   if (props.externalPointerInteraction) return;
+  // 批注模式的左键不选中图元，也不触发移动工具平移。
+  if (props.placingReviewComment && event.button === 0) {
+    event.stopPropagation();
+    return;
+  }
   if (paste.place(event)) return;
   if (
     event.button === 0 &&
@@ -1577,6 +1633,19 @@ function handlePointerCancel(): void {
 onBeforeUnmount(finishPan);
 
 /** 分派左键的单击、平移起点或立体框确认操作；右键由捕获处理。 */
+/** 按底图坐标记录点位，超出底图的留白保留真实偏移。 */
+function handleReviewCommentClick(event: MouseEvent): void {
+  if (!props.placingReviewComment || event.button !== 0) return;
+  const bounds = imageViewport.value?.getBoundingClientRect();
+  if (props.loading || props.loadFailed || !bounds?.width || !bounds.height)
+    return;
+  event.stopPropagation();
+  emit("reviewCommentPoint", {
+    x: ((event.clientX - bounds.left) / bounds.width) * 100,
+    y: ((event.clientY - bounds.top) / bounds.height) * 100,
+  });
+}
+
 function handlePointerDown(event: PointerEvent): void {
   if (props.externalPointerInteraction) return;
   closeToolPanel();
@@ -1726,17 +1795,20 @@ const viewControlsDisabled = computed(
 /** 缩放按钮按当前倍率等比调整。 */
 function changeViewZoom(steps: number): void {
   if (viewControlsDisabled.value) return;
+  stopCenterAnimation();
   zoom.value = stepAnnotationZoom(zoom.value, steps);
 }
 /** 自适应恢复初始适配比例和中心位置，不改变标注及绘制草稿。 */
 function fitView(): void {
   if (viewControlsDisabled.value) return;
+  stopCenterAnimation();
   finishPan();
   zoom.value = 1;
   panOffset.value = { x: 0, y: 0 };
 }
 /** 滚轮按滚动量调整缩放，并限制在当前工作台的范围内。 */
 function handleWheel(event: WheelEvent): void {
+  stopCenterAnimation();
   // 医疗序列滚轮用于切层。
   if (props.wheelNavigation) {
     if (event.deltaY) emit("sliceStep", Math.sign(event.deltaY));
@@ -1789,6 +1861,7 @@ function handleToolDragOver(event: DragEvent): void {
 }
 /** 切帧清理未完成的绘制，保留用户的缩放、平移和工具配置。 */
 function resetFrameDraft(): void {
+  stopCenterAnimation();
   cancelRangeDrag();
   clearCenterLineSelection();
   paste.cancel();
@@ -2257,6 +2330,8 @@ function handlePathDoubleClick(event: MouseEvent): void {
 // 公开画布边界及工具配置入口，绘图状态仍由画布自身管理。
 defineExpose({
   element: canvasRoot,
+  centerOnPoint,
+  centerOnResult,
   openToolPanel,
   closeToolPanel,
   toggleToolPanel,
@@ -2334,7 +2409,9 @@ defineExpose({
       :aria-busy="loading"
       :data-frame="frame"
       :class="{
-        'ac-stage--pan-ready': !tool || tool === 'move',
+        'ac-stage--pan-ready':
+          !placingReviewComment && (!tool || tool === 'move'),
+        'ac-stage--review-comment': placingReviewComment,
         'ac-stage--outline-selection':
           outlineSelection && (!tool || tool === 'move'),
         'ac-stage--panning': isPanning,
@@ -2343,6 +2420,7 @@ defineExpose({
       }"
       @pointerdown="handlePointerDown"
       @pointerdown.capture="handlePanPointerDown"
+      @click.capture="handleReviewCommentClick"
       @pointermove="handlePointerMove"
       @pointermove.capture="handleStagePointerMove"
       @pointerenter="handleStagePointerMove"
@@ -2619,8 +2697,8 @@ defineExpose({
               :class="{ 'ac-rotation-handle': handle.mode === 'rotate' }"
               :x="`${handle.x}%`"
               :y="`${handle.y}%`"
-              :width="7 / zoom"
-              :height="7 / zoom"
+              :width="squareHandleSize"
+              :height="squareHandleSize"
               :data-handle="handle.mode"
               @pointerdown.stop="
                 startTransform($event, laneRectangleSelection.box, handle.mode)
@@ -2664,22 +2742,38 @@ defineExpose({
             :stroke="point.color"
             @pointerdown.stop="handleGuidePointDown($event, point.index)"
           />
-          <circle
-            v-for="(point, index) in annotationsVisible ? polygonPoints : []"
-            :key="`draft-vertex-${index}`"
-            class="ac-polygon-vertex ac-polygon-vertex--draft"
-            :cx="`${point.x}%`"
-            :cy="`${point.y}%`"
-            :r="3.5 / zoom"
-            :fill="
-              outlineSelection
-                ? '#fff'
-                : getImageAnnotationLabelColor(activeLabel)
-            "
-            :style="{
-              '--ac-point-color': getImageAnnotationLabelColor(activeLabel),
-            }"
-          />
+          <template v-if="annotationsVisible && lanePolygonDraft">
+            <rect
+              v-for="(point, index) in polygonPoints"
+              :key="`draft-polygon-handle-${index}`"
+              class="ac-polygon-vertex ac-polygon-vertex--draft ac-polygon-handle"
+              :x="`${point.x}%`"
+              :y="`${point.y}%`"
+              :width="squareHandleSize"
+              :height="squareHandleSize"
+              :style="{
+                '--ac-point-color': getImageAnnotationLabelColor(activeLabel),
+              }"
+            />
+          </template>
+          <template v-else-if="annotationsVisible">
+            <circle
+              v-for="(point, index) in polygonPoints"
+              :key="`draft-vertex-${index}`"
+              class="ac-polygon-vertex ac-polygon-vertex--draft"
+              :cx="`${point.x}%`"
+              :cy="`${point.y}%`"
+              :r="3.5 / zoom"
+              :fill="
+                outlineSelection
+                  ? '#fff'
+                  : getImageAnnotationLabelColor(activeLabel)
+              "
+              :style="{
+                '--ac-point-color': getImageAnnotationLabelColor(activeLabel),
+              }"
+            />
+          </template>
           <circle
             v-for="marker in subLineMarkers"
             :key="marker.key"
@@ -2690,7 +2784,27 @@ defineExpose({
             fill="#ff4d4f"
             :style="{ '--ac-point-color': marker.color }"
           />
-          <template v-if="selectedVertexResult">
+          <template v-if="selectedVertexResult && lanePolygonSelected">
+            <rect
+              v-for="(point, index) in selectedVertexResult.points"
+              :key="`polygon-handle-${selectedVertexResult.id}-${index}`"
+              class="ac-polygon-vertex ac-polygon-handle"
+              :x="`${point.x}%`"
+              :y="`${point.y}%`"
+              :width="squareHandleSize"
+              :height="squareHandleSize"
+              :data-vertex-index="index"
+              :style="{
+                '--ac-point-color':
+                  getImageAnnotationLabelColor(selectedVertexResult),
+              }"
+              @pointerdown.stop="
+                startTransform($event, selectedVertexResult, index)
+              "
+              @dblclick.stop="handleVertexDoubleClick($event, index)"
+            />
+          </template>
+          <template v-else-if="selectedVertexResult">
             <circle
               v-for="(point, index) in selectedVertexResult.points"
               :key="`vertex-${selectedVertexResult.id}-${index}`"
@@ -3002,6 +3116,10 @@ defineExpose({
 }
 .ac-stage--pan-ready {
   cursor: grab;
+}
+.ac-stage.ac-stage--review-comment,
+.ac-stage.ac-stage--review-comment :deep(*) {
+  cursor: crosshair;
 }
 .ac-stage.ac-stage--pasting,
 .ac-stage.ac-stage--pasting :deep(*) {
@@ -3414,7 +3532,8 @@ defineExpose({
   background: var(--atl-panel, #fff);
   transform: translate(-50%, -50%);
 }
-.ac-rectangle-handle {
+.ac-rectangle-handle,
+.ac-polygon-handle {
   fill: #fff;
   stroke-width: calc(1px / var(--ac-viewport-zoom));
   transform-box: fill-box;
@@ -3422,6 +3541,9 @@ defineExpose({
   cursor: default;
   pointer-events: all;
   touch-action: none;
+}
+.ac-polygon-handle.ac-polygon-vertex--draft {
+  pointer-events: none;
 }
 .ac-transform-edge {
   transform: translate(-50%, -50%);

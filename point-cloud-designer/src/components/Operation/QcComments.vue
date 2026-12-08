@@ -253,7 +253,16 @@
             selectedCommentId.value = comment.id;
             editor.selectByTrackId(comment.trackId);
             editor.state.config.showClassView = true;
-            if (!editor.pc.selection.length) editor.showMsg('warning', qc$('objectMissing'));
+            if (!editor.pc.selection.length) {
+                editor.showMsg('warning', qc$('objectMissing'));
+                return;
+            }
+            const object = editor.pc.getAnnotate3D().find((item) => editor.pc.selection.includes(item));
+            if (object) {
+                editor.viewManager.getMainView()?.centerOnPosition(
+                    object.getWorldPosition(object.position.clone()),
+                );
+            }
         } catch (error) {
             editor.handleErr(error, qc$('locateFailed'));
         }
