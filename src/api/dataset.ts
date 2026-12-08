@@ -37,6 +37,31 @@ export type Dataset = {
   importRecord: DatasetImportRecord | null;
 };
 
+/** 数据集处理动作由服务端返回可用性与原因。 */
+export type DatasetProcessingAction = {
+  enabled: boolean;
+  reason: string | null;
+};
+export type DatasetProcessingJob = {
+  jobId: number;
+  status: string;
+  finished: boolean;
+  failedCount: number;
+  totalCount: number;
+};
+export type DatasetDetail = Dataset & {
+  vectorGeneration?: (DatasetProcessingJob & { generatedCount: number }) | null;
+  multimodalLabeling?: {
+    promptTemplateId: number | null;
+    templateLocked: boolean;
+    latestJob: (DatasetProcessingJob & { successCount: number }) | null;
+  } | null;
+  actions?: {
+    runVector?: DatasetProcessingAction | null;
+    runMultimodal?: DatasetProcessingAction | null;
+  } | null;
+};
+
 type DatasetScene = {
   id: number;
   sceneName: string | null;
@@ -287,6 +312,56 @@ type ApiResponse<T> = {
   message?: string | null;
   data?: T | null;
 };
+
+/** 查询指定数据集的基本信息和处理状态；业务响应保留 code 与 message。 */
+export async function getDatasetDetailApi(datasetId: number): Promise<
+  ApiResponse<{
+    dataset: DatasetDetail;
+    importRecord: DatasetImportRecord | null;
+  }>
+> {
+  return (
+    await http.get<
+      ApiResponse<{
+        dataset: DatasetDetail;
+        importRecord: DatasetImportRecord | null;
+      }>
+    >(`/datasets/${datasetId}`, { redirectOnNotFound: false })
+  ).data;
+}
+
+/** 已登记的数据处理任务；后续进度以详情接口为准。 */
+export type DatasetProcessingJobReceipt = {
+  jobId: number;
+  kind: "VECTOR" | "MULTIMODAL";
+  status: string;
+};
+
+/** 启动指定数据集的向量任务；无请求体，返回业务码及任务编号。 */
+export async function startDatasetVectorJobApi(
+  datasetId: number,
+): Promise<ApiResponse<DatasetProcessingJobReceipt>> {
+  return (
+    await http.post<ApiResponse<DatasetProcessingJobReceipt>>(
+      `/datasets/${datasetId}/vector-jobs`,
+      undefined,
+      { redirectOnNotFound: false },
+    )
+  ).data;
+}
+
+/** 启动指定数据集的多模态标注任务；无请求体，返回业务码及任务编号。 */
+export async function startDatasetMultimodalJobApi(
+  datasetId: number,
+): Promise<ApiResponse<DatasetProcessingJobReceipt>> {
+  return (
+    await http.post<ApiResponse<DatasetProcessingJobReceipt>>(
+      `/datasets/${datasetId}/multimodal-jobs`,
+      undefined,
+      { redirectOnNotFound: false },
+    )
+  ).data;
+}
 
 /** 查询创建表单可用的数据类型及其导入格式选项。 */
 export async function getDatasetTypesApi(): Promise<

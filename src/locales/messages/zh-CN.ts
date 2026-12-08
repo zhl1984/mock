@@ -422,6 +422,13 @@ export default {
     detail: {
       loadFailed: "数据集不存在或加载失败",
       basicInfo: "基本信息",
+      processing: "数据处理",
+      vector: "生成向量",
+      multimodal: "多模态标注",
+      actionUnavailable: "当前不可操作",
+      processingStartFailed: "任务启动失败，请稍后重试",
+      processingStartSuccess: "任务已启动",
+      processingTemplateRequired: "请先选择提示词模板",
       name: "数据集名称",
       dataType: "数据类型",
       description: "数据集说明",

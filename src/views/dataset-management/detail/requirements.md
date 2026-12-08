@@ -2,7 +2,7 @@
 
 ## 功能目标
 
-展示单个数据集的基本信息，并把该数据集下的全部样本以缩略图卡片平铺展示。基本信息复用全局数据集 Store，样本列表通过后端分页接口按需加载。
+展示单个数据集的基本信息、数据处理状态和样本图库。基本信息与处理状态通过详情接口加载，样本列表通过后端分页接口按需加载。
 
 ## 使用场景
 
@@ -34,7 +34,9 @@
 
 ## 交互规则
 
-- 基本信息来自全局数据集 Store，不额外请求数据集详情接口。
+- 基本信息与处理状态来自 `GET /datasets/{id}`；2D 图像始终展示向量与多模态两个操作，即使对应任务记录为空。其他类型按 `vectorGeneration` 和 `multimodalLabeling` 是否非空分别展示处理状态及操作；没有任务记录时不显示进度。
+- 任务操作的可用性和原因分别读取 `actions.runVector` 和 `actions.runMultimodal`；无权限数据时禁用，非 2D 类型的 `PROCESSING_UNAVAILABLE` 隐藏运行按钮，2D 类型保留禁用按钮及原因。启动期间防止重复提交；成功登记后立即刷新详情，业务失败提示后端消息并刷新详情以同步并发启动状态。任一最新任务 `finished` 为 `false` 时每 30 秒刷新详情，均结束或未启动时停止，切换数据集和离开页面时取消定时器。
+- 多模态标注设置用于选择提示词模板；关联场景支持多选。保存模板和保存场景的接口契约尚待提供，不得构造虚假的成功结果。
 - 基本信息区参考质检详情采用 `1:2` 两列布局，右侧字段组从卡片宽度约三分之一处开始。
 - 详情页沿用主布局页头，内容区四周留白 24px。上方为带「基本信息」小标题的概览卡片，下方为图库，两块卡片间距 16px，图库延伸至内容区底部留白处。
 - 样本列表通过 `GET /datasets/samples/pageList` 按页请求，每次展示接口返回的当前页。使用 Ant Design Vue 分页组件，默认 10 条/页，可选择 10、20、50 条/页。切换每页条数时回到第一页。
@@ -66,7 +68,8 @@
 ## 接口依赖
 
 - `GET /datasets/samples/pageList`：按 `datasetId`、`pageNo`、`pageSize` 分页查询样本，返回 `list[{ itemId, imagePath, thumbnailPath, name }]`、`total`、`pageNo`、`pageSize`。
-- `GET /datasets`：由数据集 Store 提供，详情页复用其集合获取基本信息。
+- `GET /datasets/{id}`：获取数据集基本信息、场景及处理任务状态，响应内含 `dataset` 和 `importRecord`。
+- `POST /datasets/{id}/vector-jobs` 和 `POST /datasets/{id}/multimodal-jobs`：无请求体，分别登记向量和多模态任务，成功返回任务 `jobId`、`kind`、`status`；联调期配置 `redirectOnNotFound: false`。
 - API 层将 `itemId` 映射为页面模型的 `id`，`imagePath`、`thumbnailPath` 与 `name` 的 null 值原样保留；缺省缩略图归一为 null，原图含义不变。
 
 ## 验收标准
