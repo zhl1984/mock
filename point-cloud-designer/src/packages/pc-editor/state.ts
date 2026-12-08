@@ -114,6 +114,7 @@ function getDefaultConfig(): IConfig {
         showSideView: true,
         showOperationView: true,
         showTimeline: true,
+        continuousAnnotation: false,
         // showCheckView: false,
         // showCheckClassView: false,
         // showCheckViewImgMax: false,
@@ -144,6 +145,7 @@ function getDefaultConfig(): IConfig {
         // config
         pointSize: 0.1,
         heightRange: [-10000, 10000],
+        showRoi: true,
         groundEnable: true,
         // render
         edgeColor: ['#000dff', '#ff0000'],

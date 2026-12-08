@@ -26,6 +26,8 @@ export function useMedicalAnnotations() {
   const selectedId = ref<string>();
   const selectedMeasurementId = ref<string>();
   const busy = ref(false);
+  const submissionStatus = ref<MedicalSnapshot["status"]>("saved");
+  const reviewDecision = ref<MedicalSnapshot["reviewDecision"]>();
   const loadFailed = ref(false);
   const history = ref<EditingSnapshot[]>([]);
   const future = ref<EditingSnapshot[]>([]);
@@ -57,6 +59,8 @@ export function useMedicalAnnotations() {
       annotations.value = data.annotations;
       measurements.value = data.measurements ?? [];
       comments.value = data.comments ?? [];
+      submissionStatus.value = data.status;
+      reviewDecision.value = data.reviewDecision;
       saved.value = JSON.stringify(snapshot());
       history.value = [];
       future.value = [];
@@ -72,8 +76,8 @@ export function useMedicalAnnotations() {
     }
   }
   /** 编辑前记录统一快照，辅助测量与矩形操作可按实际发生顺序撤回。 */
-  function record(): boolean {
-    if (busy.value || loadFailed.value || !identity) return false;
+  function record(allowSubmitted = false): boolean {
+    if (busy.value || loadFailed.value || !identity || (!allowSubmitted && submissionStatus.value === "submitted")) return false;
     history.value = [...history.value.slice(-49), snapshot()];
     future.value = [];
     return true;
@@ -113,7 +117,7 @@ export function useMedicalAnnotations() {
   }
   /** 批注与样本统一保存，失败保留编辑；切层不改变其关联。 */
   function changeComments(next: ImageAnnotationComment[]): void {
-    if (!record()) return;
+    if (reviewDecision.value || !record(true)) return;
     comments.value = utils.cloneDeep(next);
   }
   /** 对象属性与几何更新仍保留其所属层。 */
@@ -140,19 +144,20 @@ export function useMedicalAnnotations() {
   }
   /** 撤回覆盖当前样本全部层，辅助图形也保留原层号。 */
   function undo(): void {
-    if (busy.value || !history.value.length) return;
+    if (busy.value || submissionStatus.value === "submitted" || !history.value.length) return;
     future.value.push(snapshot());
     restore(history.value.pop()!);
   }
   /** 恢复沿用同一保存基线；新编辑会清除可恢复记录。 */
   function redo(): void {
-    if (busy.value || !future.value.length) return;
+    if (busy.value || submissionStatus.value === "submitted" || !future.value.length) return;
     history.value.push(snapshot());
     restore(future.value.pop()!);
   }
   /** 两类数据在同一Mock记录内原子保存，失败不更新基线。 */
   async function save(
-    status: MedicalSnapshot["status"] = "saved",
+    status: MedicalSnapshot["status"] = submissionStatus.value,
+    decision: MedicalSnapshot["reviewDecision"] | null = reviewDecision.value,
   ): Promise<void> {
     if (!identity || busy.value || loadFailed.value)
       throw new Error("Medical sample not ready");
@@ -164,9 +169,12 @@ export function useMedicalAnnotations() {
       ...(data.measurements.length ? { measurements: data.measurements } : {}),
       ...(data.comments.length ? { comments: data.comments } : {}),
       status,
+      ...(decision ? { reviewDecision: decision } : {}),
     };
     try {
       await saveMedicalAnnotation(identity, payload);
+      submissionStatus.value = status;
+      reviewDecision.value = decision ?? undefined;
       saved.value = JSON.stringify(data);
     } finally {
       busy.value = false;
@@ -184,6 +192,8 @@ export function useMedicalAnnotations() {
     busy,
     loadFailed,
     isSaved,
+    submissionStatus,
+    reviewDecision,
     load,
     change,
     changeMeasurements,

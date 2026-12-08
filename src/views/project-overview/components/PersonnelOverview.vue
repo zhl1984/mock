@@ -13,6 +13,9 @@ const props = withDefaults(defineProps<{ period?: OverviewPeriod }>(), {
 });
 const trend = computed(() => getPersonnelTrend(props.period));
 const { t } = useI18n();
+// 按日期槽位保留柱间距，日期较少时沿用 28px 的柱宽上限。
+const personnelBarWidth = { barWidth: "68%", barMaxWidth: 28 };
+
 const chartOption = computed<EChartsOption>(() => ({
   animation: true,
   animationDuration: 600,
@@ -34,6 +37,7 @@ const chartOption = computed<EChartsOption>(() => ({
     {
       name: t("projectOverview.personnel.annotationActive"),
       type: "bar",
+      ...personnelBarWidth,
       data: trend.value.annotation,
       itemStyle: { color: "#1677ff", borderRadius: [3, 3, 0, 0] },
     },
@@ -45,6 +49,7 @@ const qualityOption = computed<EChartsOption>(() => ({
     {
       name: t("projectOverview.personnel.qualityActive"),
       type: "bar",
+      ...personnelBarWidth,
       data: trend.value.quality,
       itemStyle: { color: "#722ed1", borderRadius: [3, 3, 0, 0] },
     },

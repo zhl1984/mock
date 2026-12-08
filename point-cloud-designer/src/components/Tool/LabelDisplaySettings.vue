@@ -44,7 +44,7 @@
                         $$('setting_attribute_names')
                     }}</a-checkbox>
                     <a-checkbox
-                        v-for="field in COMMON_LABEL_FIELDS"
+                        v-for="field in commonOptions"
                         :key="field"
                         :checked="draft.commonFields.includes(field)"
                         @change="toggleCommonField(field)"
@@ -86,6 +86,11 @@
     const editor = useInjectEditor();
     const $$ = editor.bindLocale(locale);
     const settings = getLabelDisplaySettings(editor);
+    const commonOptions = computed(() =>
+        COMMON_LABEL_FIELDS.filter(
+            (field) => field !== 'trackId' || (editor.state.isSeriesFrame && editor.state.config.showTimeline),
+        ),
+    );
     const draft = ref(cloneLabelDisplaySettings(settings));
     const selectedClass = ref('general');
     const tabs = computed(() => [

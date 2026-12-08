@@ -120,7 +120,6 @@ export class ObjectClipboard {
             editor.cmdManager.execute('add-object', box);
             editor.cmdManager.execute('select-object', box);
         });
-        editor.state.config.showClassView = true;
         return box;
     }
 

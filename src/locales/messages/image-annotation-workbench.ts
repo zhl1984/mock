@@ -28,6 +28,8 @@ export const imageAnnotationValidation = {
   empty: "暂无匹配的异常信息",
   noIssues: "暂无异常信息",
   objectName: "对象名称",
+  requiredField: "请填写「{field}」",
+  submitAttributesMissing: "提交失败，请补齐必填属性后再提交",
   submitFailed: "提交失败：存在必填属性缺失，请填写对象名称后再提交",
   close: "关闭异常校验面板",
   types: {
@@ -97,6 +99,7 @@ export const imageAnnotationSettings = {
   fields: {
     label: "标签类型",
     labelName: "对象名称",
+    trackId: "追踪ID",
     occlusion: "遮挡程度",
     licensePlate: "车牌号",
     openDoors: "车门打开状态",
@@ -107,7 +110,12 @@ export const imageAnnotationSettings = {
   measurement: "测量辅助线",
   quality: "审核模式",
   timeline: "时间轴",
+  continuousAnnotation: "连续标注",
   clear: "清除数据",
+  testGroup: "测试用",
+  testQuality: "审核模式（测试用）",
+  testTimeline: "时间轴（测试用）",
+  testClear: "清除数据（测试用）",
 };
 
 export const imageAnnotationTimeline = {
@@ -160,6 +168,7 @@ export const imageAnnotationHelp = {
   groups: {
     data: "数据",
     actions: "操作",
+    laneLine: "车道线",
     tools: "工具",
     result: "结果",
     image: "图像",
@@ -173,6 +182,8 @@ export const imageAnnotationHelp = {
     paste: "粘贴对象",
     delete: "删除对象",
     finish: "完成绘制",
+    reversePolyline: "反转折线方向",
+    insertVertex: "增加控制点",
     tags: "全局标签",
     move: "微调对象",
     undo: "撤回",
@@ -199,6 +210,8 @@ export const imageAnnotationHelp = {
   },
   keys: {
     wheel: "鼠标滚轮",
+    clickPolyline: "鼠标左键单击折线",
+    doubleClickSelectedEdge: "选中后双击折线或多边形边线",
     rightClick: "鼠标右键",
   },
 };

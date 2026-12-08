@@ -3,10 +3,10 @@ import type { Editor, IUserData } from 'pc-editor';
 import type { AnnotateObject } from 'pc-render';
 import * as propertyLocale from '../components/EditClass/lang';
 
-export type CommonLabelField = 'label' | 'objectName';
+export type CommonLabelField = 'label' | 'objectName' | 'trackId';
 export type CustomLabelField = 'customProperty1' | 'customProperty2' | 'customProperty3';
 export type LabelField = CommonLabelField | CustomLabelField;
-export const COMMON_LABEL_FIELDS: CommonLabelField[] = ['label', 'objectName'];
+export const COMMON_LABEL_FIELDS: CommonLabelField[] = ['trackId', 'label', 'objectName'];
 export const CUSTOM_LABEL_FIELDS: CustomLabelField[] = [
     'customProperty1',
     'customProperty2',
@@ -50,9 +50,11 @@ export function getLabelFieldName(editor: Editor, field: LabelField): string {
     const t = editor.bindLocale(propertyLocale);
     switch (field) {
         case 'label':
-            return editor.state.lang === 'en' ? 'Label Type' : '标签类型';
+            return t('property-label');
         case 'objectName':
             return t('property-object-name');
+        case 'trackId':
+            return t('property-track-id');
         case 'customProperty1':
             return t('property-custom-1');
         case 'customProperty2':
@@ -87,7 +89,9 @@ export function formatObjectLabel(editor: Editor, object: AnnotateObject): strin
     const classKey = classType?.id || data.classId || data.classType || '';
     const classLabel = classType?.label || classType?.name || data.classType || '-';
     const fields: LabelField[] = [
-        ...settings.commonFields,
+        ...settings.commonFields.filter(
+            (field) => field !== 'trackId' || (editor.state.isSeriesFrame && editor.state.config.showTimeline),
+        ),
         ...(settings.classFields[classKey] ?? []),
     ];
     return fields
@@ -97,7 +101,9 @@ export function formatObjectLabel(editor: Editor, object: AnnotateObject): strin
                     ? classLabel
                     : field === 'objectName'
                       ? data.trackName
-                      : data.attrs?.[field];
+                      : field === 'trackId'
+                        ? data.trackId
+                        : data.attrs?.[field];
             const text = formatAttribute(
                 editor,
                 value,

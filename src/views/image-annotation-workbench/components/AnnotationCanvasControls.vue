@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { PictureOutlined } from "@ant-design/icons-vue";
 
-defineProps<{
-  light?: boolean;
-  showLabels: boolean;
-  onlySelected: boolean;
-  showAnnotations: boolean;
-  viewDisabled: boolean;
-  zoomInDisabled: boolean;
-  zoomOutDisabled: boolean;
-}>();
+withDefaults(
+  defineProps<{
+    light?: boolean;
+    showLabels: boolean;
+    hideLabelToggle?: boolean;
+    onlySelected: boolean;
+    showAnnotations: boolean;
+    viewDisabled: boolean;
+    zoomInDisabled: boolean;
+    zoomOutDisabled: boolean;
+    scenePhotosOpen?: boolean;
+  }>(),
+  { scenePhotosOpen: undefined },
+);
 const emit = defineEmits<{
   zoomIn: [];
   zoomOut: [];
@@ -17,6 +23,7 @@ const emit = defineEmits<{
   showLabelsChange: [value: boolean];
   onlySelectedChange: [value: boolean];
   showAnnotationsChange: [value: boolean];
+  toggleScenePhotos: [];
 }>();
 const { t } = useI18n();
 
@@ -81,6 +88,7 @@ const paths = {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths.fit" /></svg>
     </button>
     <button
+      v-if="!hideLabelToggle"
       type="button"
       :title="t('imageAnnotationSettings.showLabels')"
       :aria-label="t('imageAnnotationSettings.showLabels')"
@@ -114,6 +122,16 @@ const paths = {
           :d="showAnnotations ? paths.annotations : paths.annotationsHidden"
         />
       </svg>
+    </button>
+    <button
+      v-if="scenePhotosOpen !== undefined"
+      type="button"
+      :title="t('laneLineProject.scenePhotos')"
+      :aria-label="t('laneLineProject.scenePhotos')"
+      :aria-pressed="scenePhotosOpen"
+      @click.stop="emit('toggleScenePhotos')"
+    >
+      <PictureOutlined class="ac-scene-photo-icon" aria-hidden="true" />
     </button>
   </div>
 </template>
@@ -174,6 +192,10 @@ const paths = {
     stroke-width: 1.75;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+
+  .ac-scene-photo-icon {
+    font-size: 18px;
   }
 }
 

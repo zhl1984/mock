@@ -176,6 +176,7 @@ export default function useHeader() {
         iState.dataName = editor.dataResource.dataMap[id]?.name || '';
     };
     async function onSave() {
+        if (bsState.sampleSubmitted || bsState.qcMode) return;
         await saveCurrentFrameIfNeeded(undefined, true);
     }
 
@@ -416,6 +417,8 @@ export default function useHeader() {
     });
 
     let saveStatus = computed(() => {
+        if (bsState.qcMode && bsState.sampleReviewDecision) return bsState.sampleReviewDecision === 'pass' ? '已通过' : '已驳回';
+        if (!bsState.qcMode && bsState.sampleSubmitted) return '已提交';
         updateStamp.value;
         let frame = currentFrame.value;
         let frameSaveStatus = editor.getFrameSaveStatus(frame);
@@ -426,6 +429,7 @@ export default function useHeader() {
     });
 
     let saveStatusTone = computed(() => {
+        if (bsState.qcMode ? bsState.sampleReviewDecision : bsState.sampleSubmitted) return 'info';
         updateStamp.value;
         let frame = currentFrame.value;
         let frameSaveStatus = editor.getFrameSaveStatus(frame);

@@ -21,12 +21,15 @@ const props = defineProps<{
     | "skeleton-point"
     | "point"
     | "line"
+    | "derived-object"
     | "cuboid";
   maskTool?: MaskTool;
   brushSize?: number;
   maskTolerance?: number;
   skeletonMethod?: SkeletonDrawingMethod;
+  fixedRectangleMethod?: boolean;
   label: string;
+  titleOverride?: string;
   light?: boolean;
   toolsElement?: HTMLElement;
   canvasElement?: HTMLElement;
@@ -37,6 +40,14 @@ const props = defineProps<{
   loading?: boolean;
   statusMessage?: string;
 }>();
+const centerLineDrawing = defineModel<"bilateral" | "unilateral">(
+  "centerLineDrawing",
+  { default: "bilateral" },
+);
+const centerLineTruncation = defineModel<"full" | "truncated">(
+  "centerLineTruncation",
+  { default: "full" },
+);
 const emit = defineEmits<{
   labelChange: [label: string];
   close: [];
@@ -47,8 +58,10 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
-const title = computed(() =>
-  t(`imageAnnotationWorkbench.toolPanel.${props.tool}`),
+const title = computed(
+  () =>
+    props.titleOverride ??
+    t(`imageAnnotationWorkbench.toolPanel.${props.tool}`),
 );
 const choices = computed(
   () =>
@@ -134,7 +147,7 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
     <span v-if="statusMessage && !loading" class="atp-label" role="status">{{
       statusMessage
     }}</span>
-    <template v-if="tool === 'rectangle'">
+    <template v-if="tool === 'rectangle' && !fixedRectangleMethod">
       <span id="atp-method-label" class="atp-label">{{
         t("imageAnnotationWorkbench.toolPanel.method")
       }}</span>
@@ -151,6 +164,42 @@ function popupContainer(trigger: HTMLElement): HTMLElement {
         }}</RadioButton>
         <RadioButton value="auto-edge" disabled>{{
           t("imageAnnotationWorkbench.toolPanel.autoEdge")
+        }}</RadioButton>
+      </RadioGroup>
+    </template>
+    <template
+      v-if="
+        tool === 'derived-object' && label === t('laneLineProject.centerLine')
+      "
+    >
+      <span id="atp-center-line-method" class="atp-label">{{
+        t("imageAnnotationWorkbench.toolPanel.method")
+      }}</span>
+      <RadioGroup
+        v-model:value="centerLineDrawing"
+        class="atp-methods font-sm"
+        aria-labelledby="atp-center-line-method"
+      >
+        <RadioButton value="bilateral">{{
+          t("laneLineProject.bilateralDrawing")
+        }}</RadioButton>
+        <RadioButton value="unilateral">{{
+          t("laneLineProject.unilateralDrawing")
+        }}</RadioButton>
+      </RadioGroup>
+      <span id="atp-center-line-truncation" class="atp-label">{{
+        t("laneLineProject.truncationMethod")
+      }}</span>
+      <RadioGroup
+        v-model:value="centerLineTruncation"
+        class="atp-methods font-sm"
+        aria-labelledby="atp-center-line-truncation"
+      >
+        <RadioButton value="full">{{
+          t("laneLineProject.fullCreation")
+        }}</RadioButton>
+        <RadioButton value="truncated">{{
+          t("laneLineProject.truncatedCreation")
         }}</RadioButton>
       </RadioGroup>
     </template>

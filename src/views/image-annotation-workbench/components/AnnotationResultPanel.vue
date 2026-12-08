@@ -18,7 +18,11 @@ import {
   type ImageValidationIssue,
   validateAnnotationObjectNames,
 } from "../validation";
-import type { ImageAnnotationComment, ImageAnnotationResult } from "../types";
+import type {
+  AnnotationChoiceField,
+  ImageAnnotationComment,
+  ImageAnnotationResult,
+} from "../types";
 import { createInitialImageAnnotationComments } from "../mock-data";
 import AnnotationDetailPanel from "./AnnotationDetailPanel.vue";
 import AnnotationObjectToolIcon from "./AnnotationObjectToolIcon.vue";
@@ -50,8 +54,11 @@ const props = defineProps<{
   light?: boolean;
   results: ImageAnnotationResult[];
   labelOptions?: string[];
+  choiceFields?: readonly AnnotationChoiceField[];
   existingResultNames?: string[];
   comments?: ImageAnnotationComment[];
+  hideCommentObjectNames?: boolean;
+  hideObjectCommentEditor?: boolean;
   isQualityMode?: boolean;
   externalDetails?: boolean;
   readonly?: boolean;
@@ -62,6 +69,7 @@ const props = defineProps<{
   validationIssues?: ImageValidationIssue[];
   selectedResultId?: string;
   showAttributeSync?: boolean;
+  showTrackId?: boolean;
   attributeSyncDisabled?: boolean;
   qualityComment?: {
     reason: string;
@@ -74,6 +82,7 @@ const emit = defineEmits<{
   panelOpenChange: [open: boolean];
   qualityComment: [resultId: string];
   commentSelect: [labelName: string];
+  commentPointSelect: [point: NonNullable<ImageAnnotationComment["point"]>];
   validationSelect: [resultId: string];
   qualityCommentUpdate: [
     patch: { reason?: string; type?: "must-fix" | "suggestion" },
@@ -215,9 +224,10 @@ const existingResultNames = computed(
         ),
     ),
 );
-/** 样本批注独立于标签对象；其余沿用对象定位时的名称关联规则。 */
+/** 样本和画布点位批注独立于标签对象。 */
 function isCommentTargetDeleted(comment: ImageAnnotationComment): boolean {
   return (
+    !comment.point &&
     comment.labelName !== t("imageAnnotationWorkbench.sampleName") &&
     !existingResultNames.value.has(comment.labelName)
   );
@@ -266,6 +276,19 @@ const groupedResults = computed(() =>
 const selectedResult = computed(() =>
   props.results.find((result) => result.id === props.selectedResultId),
 );
+// 顺序沿用派生线保存的来源顺序，隐藏的基线也保留在属性面板中。
+const baselines = computed(() => {
+  const result = selectedResult.value;
+  const single = result?.singleCenterLineSource;
+  const ids = single
+    ? [single.boundaryId]
+    : ((result?.centerLineSource ?? result?.guideLineSource)?.boundaryIds ??
+      []);
+  return ids.flatMap((id) => {
+    const baseline = props.results.find((item) => item.id === id);
+    return baseline ? [baseline] : [];
+  });
+});
 // 医疗传入自身标签；2D默认选项保持原样。
 const labelOptions = computed(
   () => props.labelOptions ?? IMAGE_ANNOTATION_LABELS,
@@ -327,10 +350,14 @@ function handleTabChange(tab: PanelTab): void {
 function openComments(): void {
   handleTabChange("comments");
 }
-/** 聚焦保持属性面板显隐；仅新建或显式编辑入口请求打开。 */
+/** 定位对象行，可保留触发区域的键盘焦点；仅显式请求才打开属性。 */
 async function focusResult(
   result: ImageAnnotationResult,
-  options?: { preserveTab?: boolean; openDetail?: boolean },
+  options?: {
+    preserveTab?: boolean;
+    openDetail?: boolean;
+    preserveFocus?: boolean;
+  },
 ): Promise<void> {
   if (options?.openDetail) {
     if (props.dockable) openPanel("attributes");
@@ -358,7 +385,7 @@ async function focusResult(
       "[data-result-id]",
     ) ?? []),
   ].find((element) => element.dataset.resultId === result.id);
-  resultButton?.focus({ preventScroll: true });
+  if (!options?.preserveFocus) resultButton?.focus({ preventScroll: true });
   resultButton?.scrollIntoView?.({ block: "nearest" });
 }
 /** 关闭内容面板时同步清除详情，避免关闭后仍有悬空详情区。 */
@@ -456,8 +483,9 @@ function handleQualityCommentSave(): void {
   emit("qualityCommentSave");
 }
 /** 点击审核评论对象名称，交由工作台定位对应标注对象。 */
-function handleCommentSelect(labelName: string): void {
-  emit("commentSelect", labelName);
+function handleCommentSelect(comment: ImageAnnotationComment): void {
+  if (comment.point) emit("commentPointSelect", comment.point);
+  else emit("commentSelect", comment.labelName);
 }
 /** 提交校验拦截时仅打开异常功能，保留当前选择。 */
 function openValidation(): void {
@@ -493,15 +521,21 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
         <AnnotationDetailPanel
           :light="props.light"
           :result="selectedResult"
+          :baselines="baselines"
           :label-options="labelOptions"
+          :choice-fields="choiceFields"
           :is-global-tag="selectedResult.isGlobalTag"
           :is-quality-mode="props.isQualityMode"
           :readonly="props.readonly"
-          :show-quality-comment-action="props.isQualityMode"
+          :hide-object-comment-editor="hideObjectCommentEditor"
+          :show-quality-comment-action="
+            props.isQualityMode && !hideObjectCommentEditor
+          "
           :quality-comment="props.qualityComment"
           :storage-busy="props.storageBusy"
           :required-object-name="props.showValidation"
           :show-attribute-sync="props.showAttributeSync"
+          :show-track-id="props.showTrackId"
           :attribute-sync-disabled="props.attributeSyncDisabled"
           @attribute-sync="emit('attributeSync')"
           @drag-start="startDetailDrag"
@@ -510,6 +544,7 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
           @quality-comment-update="handleQualityCommentUpdate"
           @quality-comment-save="handleQualityCommentSave"
           @update="handleResultUpdate"
+          @baseline-visibility-change="emit('visibilityChange', $event)"
         >
           <template v-if="$slots.attributes" #attributes="slotProps">
             <slot name="attributes" v-bind="slotProps" />
@@ -543,15 +578,21 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
             <AnnotationDetailPanel
               :light="light"
               :result="selectedResult"
+              :baselines="baselines"
               :label-options="labelOptions"
+              :choice-fields="choiceFields"
               :is-global-tag="selectedResult.isGlobalTag"
               :is-quality-mode="isQualityMode"
               :readonly="readonly"
-              :show-quality-comment-action="isQualityMode"
+              :hide-object-comment-editor="hideObjectCommentEditor"
+              :show-quality-comment-action="
+                isQualityMode && !hideObjectCommentEditor
+              "
               :quality-comment="qualityComment"
               :storage-busy="storageBusy"
               :required-object-name="showValidation"
               :show-attribute-sync="showAttributeSync"
+              :show-track-id="showTrackId"
               :attribute-sync-disabled="attributeSyncDisabled"
               @attribute-sync="emit('attributeSync')"
               @close="handlePanelClose('attributes')"
@@ -559,6 +600,7 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
               @quality-comment-update="handleQualityCommentUpdate"
               @quality-comment-save="handleQualityCommentSave"
               @update="handleResultUpdate"
+              @baseline-visibility-change="emit('visibilityChange', $event)"
             >
               <template #header-actions>
                 <AnnotationPanelModeButton
@@ -825,12 +867,19 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
                     :class="{
                       'arp-comment--deleted': isCommentTargetDeleted(comment),
                     }"
-                    @click="handleCommentSelect(comment.labelName)"
+                    @click="handleCommentSelect(comment)"
                   >
                     <div class="arp-comment-header flex-between">
-                      <strong class="arp-comment-label font-base">{{
-                        comment.labelName
-                      }}</strong>
+                      <strong
+                        v-if="
+                          !comment.point &&
+                          (!hideCommentObjectNames ||
+                            comment.labelName ===
+                              t('imageAnnotationWorkbench.sampleName'))
+                        "
+                        class="arp-comment-label font-base"
+                        >{{ comment.labelName }}</strong
+                      >
                       <span
                         class="arp-comment-type font-xs"
                         :class="{
@@ -858,7 +907,11 @@ defineExpose({ focusResult, openComments, openValidation, toggleObjectDetail });
                         class="arp-comment-delete font-sm"
                         :disabled="props.storageBusy"
                         :title="t('imageAnnotationWorkbench.deleteComment')"
-                        :aria-label="`${t('imageAnnotationWorkbench.deleteComment')} ${comment.labelName}`"
+                        :aria-label="
+                          hideCommentObjectNames
+                            ? t('imageAnnotationWorkbench.deleteComment')
+                            : `${t('imageAnnotationWorkbench.deleteComment')} ${comment.labelName}`
+                        "
                         @click.stop="handleCommentDelete(comment.id)"
                       >
                         <DeleteOutlined />

@@ -12,7 +12,7 @@ import { applyRoiVisualization } from './roi';
 import { Event } from 'pc-editor';
 import { Box } from 'pc-render';
 import { promoteInterpolatedIfEdited } from './objectKeyframes';
-import { switchDemoClip } from './switchDemoClip';
+import { advancePendingClip, updateSampleProgress } from './switchDemoClip';
 
 export default class Editor extends BaseEditor {
     businessManager: MockBusinessManager;
@@ -284,19 +284,17 @@ export default class Editor extends BaseEditor {
     }
 
     async commitSample() {
+        if (this.bsState.sampleSubmitted || this.bsState.qcMode) return false;
         const saved = await this.saveObject(this.state.frames, true);
         if (!saved) return false;
-
-        const bm = this.businessManager as MockBusinessManager;
-        if (bm?.canGoNextClip?.()) {
-            const switched = await switchDemoClip(this, bm.clipIndex + 1);
-            if (switched) {
-                this.showMsg('success', '已提交并切换至下一个样本');
-            }
-            return switched;
+        try {
+            await updateSampleProgress(this, { submitted: true });
+        } catch (error) {
+            this.handleErr(error, '提交失败');
+            return false;
         }
-
-        this.showMsg('success', '已提交，当前已是最后一个样本');
+        this.showMsg('success', '已提交');
+        await advancePendingClip(this, false);
         return true;
     }
 

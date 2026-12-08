@@ -43,5 +43,14 @@
     "id": "0012",
     "modelMatch": "no",
     "createdBy": "系统管理员"
+  },
+  {
+    "id": "0011",
+    "name": "BEV车道线标注",
+    "category": "point-cloud",
+    "dataType": "bev-lane-line",
+    "modelMatch": "no",
+    "createdBy": "系统管理员",
+    "description": "车道线标注"
   }
 ]

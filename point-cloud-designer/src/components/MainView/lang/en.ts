@@ -15,6 +15,7 @@ const en = {
     'height-range': 'Height Range',
     'roi-title': 'ROI',
     'range-section': 'Annotation Range',
+    'show-roi': 'Show Annotation Range Box',
     'roi-forward': 'Front',
     'roi-backward': 'Back',
     'roi-left': 'Left',

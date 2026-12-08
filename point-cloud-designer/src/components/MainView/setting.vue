@@ -1,6 +1,15 @@
 ﻿<template>
     <div class="main-view-setting">
-        <div class="pc-setting-primary-title">{{ $$('range-section') }}</div>
+        <div class="pc-setting-primary-title">
+            <span>{{ $$('range-section') }}</span>
+            <a-switch
+                v-model:checked="config.showRoi"
+                size="small"
+                :aria-label="$$('show-roi')"
+                :title="$$('show-roi')"
+                @change="updateRoiVisibility"
+            />
+        </div>
         <div class="pc-setting-secondary-title"> {{ $$('height-range') }}(m) </div>
         <div class="pc-range-row pc-range-grid">
             <label>{{ $$('height-lower') }}</label>
@@ -90,6 +99,11 @@
         right: loaded.right,
     });
 
+    /** 切换范围框显示，保留范围数值和点云高度裁剪。 */
+    function updateRoiVisibility(): void {
+        applyRoiVisualization(editor);
+    }
+
     /** Restore empty height bounds without treating a valid zero as an empty value. */
     function verify() {
         const heightRange = config.heightRange;
@@ -156,8 +170,11 @@
                 flex: 1;
             }
         }
-        // 一级与二级标题分别沿用“点云显示”和“点大小”的文本层级。
+        // 一级与二级标题分别沿用“图像”和“点大小”的文本层级。
         .pc-setting-primary-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             margin-bottom: 4px;
             color: inherit;
             font-size: inherit;

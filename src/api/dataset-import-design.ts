@@ -98,7 +98,20 @@ function isImportState(value: unknown): value is ImportDesignState {
 export async function getUnifiedImportState(): Promise<ImportDesignState> {
   const state = await readMockStorage(KEY, isImportState);
   if (!state) throw new Error(tr("loadFailed"));
-  return state;
+  // 已保存的导入记录保留，补齐旧快照缺失的连续帧配置。
+  return {
+    ...state,
+    types: state.types.map((type) => {
+      if (type.value !== "image" || type.formats.includes("image-sequence")) return type;
+      const formats = [...type.formats];
+      formats.splice(formats.indexOf("images") + 1, 0, "image-sequence");
+      return { ...type, formats };
+    }),
+    scanSamples: {
+      "image-sequence": { count: 24, failed: 0, categories: [] },
+      ...state.scanSamples,
+    },
+  };
 }
 /** 压缩载体独立于内部数据格式，支持复合后缀与精确容量边界。 */
 export function archiveValidation(
@@ -269,6 +282,7 @@ export async function submitUnifiedDatasetImport(
     input.source === "browser" &&
     platform &&
     allowed &&
+    input.format !== "image-sequence" &&
     input.format !== "coco" &&
     input.format !== "mp4"
   ) {

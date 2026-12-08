@@ -14,10 +14,42 @@ export type ImageAnnotationTool =
   | "point"
   | "skeleton-point"
   | "line"
+  | "straight-line"
+  | "derived-object"
   | "ai-rectangle"
   | "polygon"
   | "mask"
   | "cuboid";
+
+type AnnotationLabelOptions = readonly { label: string; color: string }[];
+
+export type AnnotationToolLabels = Record<
+  "rectangle" | "line" | "polygon",
+  AnnotationLabelOptions
+> &
+  Partial<Record<"straight-line" | "derived-object", AnnotationLabelOptions>>;
+
+/** 由项目按标签配置的必填枚举属性。 */
+export interface AnnotationChoiceField {
+  key: string;
+  label: string;
+  options: readonly string[];
+  defaultToFirst?: boolean;
+  multiple?: boolean;
+  scope?: "subLine";
+}
+
+export type AnnotationChoiceValue = string | string[];
+
+/** 每段终点为原折线的顶点索引，末段终点为整条折线的末点。 */
+export interface AnnotationSubLine {
+  endIndex: number;
+  choiceAttributes: Record<string, AnnotationChoiceValue>;
+}
+
+export type AnnotationChoiceFields = Readonly<
+  Partial<Record<string, readonly AnnotationChoiceField[]>>
+>;
 
 /** Mask 次级工具；与佩戴口罩属性的 Mask 类型分别命名。 */
 export type MaskTool = "brush" | "eraser" | "wand";
@@ -73,6 +105,9 @@ export interface ImageAnnotationResult
   shape?: ImageAnnotationShape;
   /** 立体框依次保存两面各四点（左上、右上、右下、左下），允许尺寸不同。 */
   points?: ImageAnnotationPoint[];
+  /** 车道线矩形的顺时针角度，以及归一化到未旋转框内的关键点。 */
+  rotation?: number;
+  rectangleKeypoints?: ImageAnnotationPoint[];
   skeleton?: AnnotationSkeleton;
   /** 按模板点ID保存当前帧状态，缺失项按visible显示。 */
   skeletonPointStates?: Record<string, SkeletonPointState>;
@@ -83,6 +118,29 @@ export interface ImageAnnotationResult
   customText1?: string;
   customText2?: string;
   customRadio?: string;
+  choiceAttributes?: Record<string, AnnotationChoiceValue>;
+  subLines?: AnnotationSubLine[];
+  /** 生成中心线时保存基线的选择顺序和底图宽高比。 */
+  centerLineSource?: {
+    boundaryIds: [string, string];
+    imageAspectRatio: number;
+    ranges?: [AnnotationLineRange, AnnotationLineRange];
+  };
+  singleCenterLineSource?: {
+    boundaryId: string;
+    imageWidth: number;
+    imageHeight: number;
+    side: "left" | "right";
+    distance: number;
+    range?: AnnotationLineRange;
+  };
+  /** 引导线的四个 points 为三次贝塞尔控制点，来源按行驶顺序保存。 */
+  guideLineSource?: {
+    boundaryIds: [string, string];
+    imageAspectRatio: number;
+    /** 两个手柄相对自动长度的倍率，重算时沿更新后的中心线切线应用。 */
+    handleScales?: [number, number];
+  };
   customCheckboxes?: string[];
   occlusion?: ImageAnnotationOcclusion;
   licensePlate?: string;
@@ -91,10 +149,24 @@ export interface ImageAnnotationResult
   wearsHelmet?: ImageAnnotationHelmet;
 }
 
+/** 两端以沿基线方向的归一化弧长表示。 */
+export type AnnotationLineRange = [number, number];
+
 /** 当前帧几何编辑与对象级属性更新分开，避免坐标同步到其他帧。 */
 export type ImageAnnotationGeometry = Pick<
   ImageAnnotationResult,
-  "x" | "y" | "width" | "height" | "points" | "depthOffset" | "mask"
+  | "x"
+  | "y"
+  | "width"
+  | "height"
+  | "points"
+  | "depthOffset"
+  | "mask"
+  | "subLines"
+  | "choiceAttributes"
+  | "guideLineSource"
+  | "rotation"
+  | "rectangleKeypoints"
 >;
 
 /** 同一次审核共享元数据，以独立 ID 区分同日、同审核人的多次审核。 */
@@ -112,6 +184,8 @@ export interface ImageAnnotationComment {
   reason: string;
   type: "must-fix" | "suggestion";
   review?: ImageAnnotationReview;
+  /** 画布点位以相对底图的百分比保存，允许落在底图外的画布留白。 */
+  point?: ImageAnnotationPoint;
 }
 
 /** 用于顶部样本切换的静态样本摘要。 */

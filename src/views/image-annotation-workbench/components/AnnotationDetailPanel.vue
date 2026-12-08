@@ -1,12 +1,29 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import {
+  CaretDownOutlined,
+  CaretRightOutlined,
+  EyeInvisibleOutlined,
+  EyeOutlined,
+} from "@ant-design/icons-vue";
 import { useI18n } from "vue-i18n";
+import { hasDerivedGeometry } from "../centerLine";
+import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
+import AnnotationObjectToolIcon from "./AnnotationObjectToolIcon.vue";
 import AnnotationPanelHeader from "./AnnotationPanelHeader.vue";
-import type { CheckboxChangeEvent } from "ant-design-vue/es/checkbox/interface";
+import type {
+  CheckboxChangeEvent,
+  CheckboxValueType,
+} from "ant-design-vue/es/checkbox/interface";
 import type { RadioChangeEvent } from "ant-design-vue/es/radio/interface";
 import type { SelectValue } from "ant-design-vue/es/select";
 
-import type { ImageAnnotationResult, SkeletonPointState } from "../types";
+import type {
+  AnnotationChoiceField,
+  AnnotationChoiceValue,
+  ImageAnnotationResult,
+  SkeletonPointState,
+} from "../types";
 import AnnotationSkeletonPointInfo from "./AnnotationSkeletonPointInfo.vue";
 import {
   annotationObjectName,
@@ -36,12 +53,15 @@ import type {
 
 const props = defineProps<{
   result: ImageAnnotationResult;
+  baselines?: readonly ImageAnnotationResult[];
   labelOptions: string[];
+  choiceFields?: readonly AnnotationChoiceField[];
   light?: boolean;
   isGlobalTag?: boolean;
   isQualityMode?: boolean;
   readonly?: boolean;
   showQualityCommentAction?: boolean;
+  hideObjectCommentEditor?: boolean;
   qualityComment?: {
     reason: string;
     type: "must-fix" | "suggestion";
@@ -49,6 +69,7 @@ const props = defineProps<{
   storageBusy?: boolean;
   requiredObjectName?: boolean;
   showAttributeSync?: boolean;
+  showTrackId?: boolean;
   attributeSyncDisabled?: boolean;
 }>();
 
@@ -60,12 +81,33 @@ const emit = defineEmits<{
   qualityCommentUpdate: [patch: Partial<QualityCommentDraft>];
   qualityCommentSave: [];
   update: [patch: Partial<ImageAnnotationResult>];
+  baselineVisibilityChange: [id: string];
 }>();
 const { t } = useI18n();
+const { getColor } = useAnnotationLabelColors();
 // Submission locks attributes independently from review comment controls.
 const attributesReadonly = computed(
   () => props.readonly || props.isQualityMode || props.storageBusy,
 );
+/** 方位或距离改变时提交配置，让工作台按基线重算。 */
+function updateSingleCenterLine(
+  patch: Partial<
+    Pick<
+      NonNullable<ImageAnnotationResult["singleCenterLineSource"]>,
+      "side" | "distance"
+    >
+  >,
+): void {
+  const source = props.result.singleCenterLineSource;
+  if (!source || attributesReadonly.value) return;
+  emit("update", { singleCenterLineSource: { ...source, ...patch } });
+}
+
+/** 清空输入时保留当前距离，有限非负值才提交。 */
+function handleCenterLineDistance(value: number | string | null): void {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0)
+    updateSingleCenterLine({ distance: value });
+}
 // 下拉挂在 body，显式传递主题，避免依赖属性卡片的祖先选择器。
 const labelDropdownClass = computed(() =>
   props.light
@@ -186,9 +228,20 @@ watch(
 );
 
 /** 标签类型切换会同步更新当前标注对象的标签分组。 */
-function handleLabelChange(value: string): void {
-  if (attributesReadonly.value || props.isGlobalTag || value === label.value)
+function handleLabelChange(value: SelectValue): void {
+  if (
+    hasDerivedGeometry(props.result) ||
+    typeof value !== "string" ||
+    attributesReadonly.value ||
+    props.isGlobalTag ||
+    value === label.value
+  )
     return;
+  if (props.choiceFields) {
+    label.value = value;
+    emit("update", { label: value });
+    return;
+  }
   const defaults = createDefaultAnnotationAttributes(value);
   label.value = value;
   occlusion.value = defaults.occlusion;
@@ -205,6 +258,118 @@ function handleLabelChange(value: string): void {
     wearsHelmet: defaults.wearsHelmet,
   });
 }
+
+/** 只接受当前类别配置中的单个枚举值。 */
+function handleChoiceChange(
+  field: AnnotationChoiceField,
+  event: RadioChangeEvent,
+  subLineIndex?: number,
+): void {
+  const value = event.target.value;
+  if (
+    attributesReadonly.value ||
+    typeof value !== "string" ||
+    !field.options.includes(value)
+  )
+    return;
+  updateChoice(field.key, value, subLineIndex);
+}
+
+/** 复选组按当前字段的选项保存独立的值列表。 */
+function handleMultipleChoiceChange(
+  field: AnnotationChoiceField,
+  values: CheckboxValueType[],
+  subLineIndex?: number,
+): void {
+  if (attributesReadonly.value) return;
+  updateChoice(
+    field.key,
+    field.options.filter((option) => values.includes(option)),
+    subLineIndex,
+  );
+}
+
+function updateChoice(
+  key: string,
+  value: AnnotationChoiceValue,
+  subLineIndex?: number,
+): void {
+  if (subLineIndex !== undefined) {
+    emit("update", {
+      subLines: props.result.subLines?.map((segment, index) =>
+        index === subLineIndex
+          ? {
+              ...segment,
+              choiceAttributes: { ...segment.choiceAttributes, [key]: value },
+            }
+          : segment,
+      ),
+    });
+    return;
+  }
+  emit("update", {
+    choiceAttributes: {
+      ...props.result.choiceAttributes,
+      [key]: value,
+    },
+  });
+}
+
+const collapsedSubLines = ref(new Set<number>());
+
+// 切换对象或重新分段时，各子线恢复为展开状态。
+watch(
+  [
+    () => props.result.id,
+    () => props.result.label,
+    () => props.result.subLines?.length,
+  ],
+  () => collapsedSubLines.value.clear(),
+);
+
+/** 切换指定子线的显示状态，保留其属性值。 */
+function handleSubLineToggle(index?: number): void {
+  if (index === undefined) return;
+  if (!collapsedSubLines.value.delete(index))
+    collapsedSubLines.value.add(index);
+}
+
+/** 未填写的复选组以空数组渲染，单选沿用原字符串。 */
+const choiceSections = computed(() => {
+  const fields = props.choiceFields ?? [];
+  const subLines = props.result.subLines;
+  const group = (
+    fields: readonly AnnotationChoiceField[],
+    values: ImageAnnotationResult["choiceAttributes"],
+    title?: string,
+    subLineIndex?: number,
+  ) => ({
+    title,
+    subLineIndex,
+    expanded:
+      subLineIndex === undefined || !collapsedSubLines.value.has(subLineIndex),
+    fields: fields.map((field) => {
+      const value = values?.[field.key];
+      return {
+        ...field,
+        checked: Array.isArray(value) ? value : [],
+        selected: typeof value === "string" ? value : undefined,
+      };
+    }),
+  });
+  // 未分割时所有字段沿用模板定义的顺序与同一份对象属性。
+  if (!subLines?.length) return [group(fields, props.result.choiceAttributes)];
+  const subLineFields = fields.filter((field) => field.scope === "subLine");
+  return [
+    group(
+      fields.filter((field) => field.scope !== "subLine"),
+      props.result.choiceAttributes,
+    ),
+    ...subLines.map((segment, index) =>
+      group(subLineFields, segment.choiceAttributes, `子线${index + 1}`, index),
+    ),
+  ];
+});
 /** 保留空名称草稿以供保存和修复，2D全局对象同样允许编辑；审核模式保持只读。 */
 function handleLabelNameChange(value: string): void {
   if (
@@ -363,12 +528,34 @@ function handleHeaderPointerDown(event: PointerEvent): void {
       ><template #actions><slot name="header-actions" /></template
     ></AnnotationPanelHeader>
     <div class="adp-form">
+      <label v-if="showTrackId && !isGlobalTag" class="adp-field">
+        <span
+          >{{ t("imageAnnotationSettings.fields.trackId")
+          }}<span class="adp-required" aria-hidden="true"> *</span></span
+        >
+        <a-input
+          :value="result.id"
+          readonly
+          aria-required="true"
+          :aria-invalid="!result.id?.trim()"
+          :title="result.id"
+        />
+      </label>
       <label class="adp-field"
-        ><span>标签</span
+        ><span
+          >{{ t("imageAnnotationSettings.fields.label")
+          }}<span class="adp-required" aria-hidden="true"> *</span></span
         ><a-select
+          class="adp-label-select"
           :popup-class-name="labelDropdownClass"
           :value="props.isGlobalTag ? '全局标签' : label"
-          :disabled="props.isGlobalTag || attributesReadonly"
+          aria-required="true"
+          :aria-invalid="!props.isGlobalTag && !label?.trim()"
+          :disabled="
+            props.isGlobalTag ||
+            attributesReadonly ||
+            hasDerivedGeometry(result)
+          "
           @change="handleLabelChange"
           ><a-select-option
             v-for="option in labelOptions"
@@ -401,6 +588,42 @@ function handleHeaderPointerDown(event: PointerEvent): void {
           :class="{ 'adp-name--error': objectNameMissing }"
           @update:value="handleLabelNameChange"
       /></label>
+      <fieldset
+        v-if="hasDerivedGeometry(result)"
+        class="adp-fieldset adp-baselines"
+      >
+        <legend>{{ t("laneLineProject.baselines") }}</legend>
+        <ul v-if="baselines?.length" class="adp-baseline-list">
+          <li
+            v-for="baseline in baselines"
+            :key="baseline.id"
+            class="arp-result arp-result--reference"
+          >
+            <AnnotationObjectToolIcon
+              :shape="baseline.shape"
+              :color="getColor(baseline)"
+            />
+            <span class="arp-result-name font-sm">
+              {{ baseline.label }}{{ baseline.order }}
+            </span>
+            <button
+              type="button"
+              class="arp-visible"
+              :aria-label="
+                t('laneLineProject.baselineVisibility', {
+                  name: baseline.label + baseline.order,
+                })
+              "
+              :aria-pressed="baseline.visible"
+              @click.stop="emit('baselineVisibilityChange', baseline.id)"
+            >
+              <EyeOutlined v-if="baseline.visible" />
+              <EyeInvisibleOutlined v-else />
+            </button>
+          </li>
+        </ul>
+        <span v-else>—</span>
+      </fieldset>
       <AnnotationSkeletonPointInfo
         v-if="result.shape === 'skeleton' && result.skeleton && !isGlobalTag"
         :skeleton="result.skeleton"
@@ -411,6 +634,117 @@ function handleHeaderPointerDown(event: PointerEvent): void {
       />
       <!-- 业务页提供完整字段，可包含多个输入和分组。 -->
       <slot v-if="$slots.attributes" name="attributes" :result="props.result" />
+      <template v-else-if="result.singleCenterLineSource">
+        <fieldset class="adp-fieldset">
+          <legend>{{ t("laneLineProject.centerLineSide") }}</legend>
+          <a-radio-group
+            :value="result.singleCenterLineSource.side"
+            :disabled="attributesReadonly"
+            :aria-label="t('laneLineProject.centerLineSide')"
+          >
+            <a-radio
+              value="left"
+              @change="updateSingleCenterLine({ side: 'left' })"
+            >
+              {{ t("laneLineProject.centerLineLeft") }}
+            </a-radio>
+            <a-radio
+              value="right"
+              @change="updateSingleCenterLine({ side: 'right' })"
+            >
+              {{ t("laneLineProject.centerLineRight") }}
+            </a-radio>
+          </a-radio-group>
+        </fieldset>
+        <label class="adp-field">
+          <span>{{ t("laneLineProject.centerLineDistance") }} (cm)</span>
+          <a-input-number
+            :value="result.singleCenterLineSource.distance"
+            :min="0"
+            :step="1"
+            :controls="true"
+            :disabled="attributesReadonly"
+            :aria-label="t('laneLineProject.centerLineDistance')"
+            @change="handleCenterLineDistance"
+          />
+        </label>
+      </template>
+      <template v-else-if="choiceFields">
+        <section
+          v-for="(section, index) in choiceSections"
+          :key="index"
+          :aria-label="section.title"
+          class="adp-choice-section"
+        >
+          <h3 v-if="section.title" class="adp-choice-heading">
+            {{ section.title }}
+            <button
+              type="button"
+              class="adp-choice-toggle"
+              :aria-expanded="section.expanded"
+              :aria-label="`${section.title}${section.expanded ? '折叠' : '展开'}`"
+              @click="handleSubLineToggle(section.subLineIndex)"
+            >
+              <CaretDownOutlined v-if="section.expanded" />
+              <CaretRightOutlined v-else />
+            </button>
+          </h3>
+          <template v-if="section.expanded">
+            <fieldset
+              v-for="field in section.fields"
+              :key="field.key"
+              class="adp-fieldset"
+            >
+              <legend>
+                {{ field.label
+                }}<span class="adp-required" aria-hidden="true"> *</span>
+              </legend>
+              <a-checkbox-group
+                v-if="field.multiple"
+                :value="field.checked"
+                :disabled="attributesReadonly"
+                :aria-label="field.label"
+                aria-required="true"
+                @change="
+                  handleMultipleChoiceChange(
+                    field,
+                    $event,
+                    section.subLineIndex,
+                  )
+                "
+              >
+                <a-checkbox
+                  v-for="option in field.options"
+                  :key="option"
+                  class="adp-option font-xs"
+                  :value="option"
+                >
+                  {{ option }}
+                </a-checkbox>
+              </a-checkbox-group>
+              <a-radio-group
+                v-else
+                :value="field.selected"
+                :disabled="attributesReadonly"
+                :aria-label="field.label"
+                aria-required="true"
+                @change="
+                  handleChoiceChange(field, $event, section.subLineIndex)
+                "
+              >
+                <a-radio
+                  v-for="option in field.options"
+                  :key="option"
+                  class="adp-option font-xs"
+                  :value="option"
+                >
+                  {{ option }}
+                </a-radio>
+              </a-radio-group>
+            </fieldset>
+          </template>
+        </section>
+      </template>
       <a-config-provider v-else :theme="optionTheme">
         <template v-if="isEnvironment">
           <fieldset
@@ -538,7 +872,10 @@ function handleHeaderPointerDown(event: PointerEvent): void {
         </template>
       </a-config-provider>
     </div>
-    <div v-if="props.isQualityMode" class="adp-quality-comment-section">
+    <div
+      v-if="props.isQualityMode && !hideObjectCommentEditor"
+      class="adp-quality-comment-section"
+    >
       <div class="adp-quality-comment-divider" aria-hidden="true" />
       <header class="adp-quality-comment-header">
         <strong>对象批注</strong>

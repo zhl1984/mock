@@ -108,6 +108,7 @@ export function useAnnotationFrames(
     resource,
     loading,
     failed,
+    ensureFrame,
     moveToFrame,
   };
 }

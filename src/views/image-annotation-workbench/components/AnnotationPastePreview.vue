@@ -5,14 +5,28 @@ import AnnotationPointMarker from "./AnnotationPointMarker.vue";
 import { useAnnotationLabelColors } from "../useAnnotationLabelColors";
 import type { ImageAnnotationResult } from "../types";
 import { cuboidFaces } from "../cuboid";
+import { rotatedRectangleCorners } from "../rectangleGeometry";
 
-const props = defineProps<{ result: ImageAnnotationResult; zoom?: number }>();
+const props = defineProps<{
+  result: ImageAnnotationResult;
+  zoom?: number;
+  imageAspect?: number;
+}>();
 const { getColor: getImageAnnotationLabelColor } = useAnnotationLabelColors();
 const color = computed(() => getImageAnnotationLabelColor(props.result));
 const points = computed(
   () => props.result.points?.map((p) => `${p.x},${p.y}`).join(" ") ?? "",
 );
 const cuboid = computed(() => cuboidFaces(props.result));
+const rotatedRectangle = computed(() =>
+  props.result.shape === "rectangle" &&
+  props.result.rotation &&
+  props.imageAspect
+    ? rotatedRectangleCorners(props.result, props.imageAspect)
+        .map(({ x, y }) => `${x},${y}`)
+        .join(" ")
+    : "",
+);
 </script>
 
 <template>
@@ -44,6 +58,7 @@ const cuboid = computed(() => cuboidFaces(props.result));
         />
       </g>
       <polygon v-else-if="result.shape === 'polygon'" :points="points" />
+      <polygon v-else-if="rotatedRectangle" :points="rotatedRectangle" />
       <polyline v-else-if="result.points?.length" :points="points" />
       <rect
         v-else

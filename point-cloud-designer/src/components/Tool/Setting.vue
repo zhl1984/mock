@@ -57,92 +57,6 @@
                 <output aria-labelledby="pcs-brightness-label">{{ config.brightness }}</output>
             </div>
             <ColorSlider />
-            <template v-if="config.pointInfo.hasIntensity">
-                <div class="pcs-row">
-                    <span>{{ $$('setting_colorintensity') }}</span>
-                    <a-switch
-                        v-model:checked="config.openIntensity"
-                        size="small"
-                        :aria-label="$$('setting_colorintensity')"
-                    />
-                </div>
-                <div class="pcs-range-inputs">
-                    <a-input-number
-                        v-model:value="config.pointIntensity[0]"
-                        size="small"
-                        :min="0"
-                        :max="255"
-                    />
-                    <span>~</span>
-                    <a-input-number
-                        v-model:value="config.pointIntensity[1]"
-                        size="small"
-                        :min="0"
-                        :max="255"
-                    />
-                    <a-button
-                        class="pcs-reset-icon"
-                        :title="$$('setting_pointreset')"
-                        :aria-label="$$('setting_pointreset')"
-                        size="small"
-                        @click="onResetIntensity"
-                        ><RetweetOutlined
-                    /></a-button>
-                </div>
-                <a-slider
-                    class="pcs-range-slider"
-                    range
-                    v-model:value="config.pointIntensity"
-                    :min="0"
-                    :max="255"
-                    :step="0.1"
-                    :aria-label="$$('setting_colorintensity')"
-                />
-            </template>
-        </section>
-        <section v-if="!_config.noUtility" class="pcs-section">
-            <h3>{{ $$('utility') }}</h3>
-            <div class="pcs-row">
-                <span>{{ $$('setting_image_hover_guide') }} <kbd class="pcs-hotkey">Y</kbd></span>
-                <a-switch
-                    v-model:checked="config.showImageHoverGuide"
-                    size="small"
-                    :aria-label="$$('setting_image_hover_guide')"
-                />
-            </div>
-            <div class="pcs-row">
-                <span>{{ $$('measure') }}</span>
-                <a-switch
-                    v-model:checked="iState.measureOpen"
-                    @change="onMeasureSwitch"
-                    size="small"
-                    :aria-label="$$('measure')"
-                />
-            </div>
-            <div
-                v-for="item in iState.measureConfig"
-                :key="item.id"
-                class="pcs-row pcs-measure-row"
-            >
-                <span>{{ $$('measure_radius') }}</span>
-                <a-input-number
-                    size="small"
-                    :min="0"
-                    :max="999"
-                    @change="() => updateMeasure(item.id)"
-                    v-model:value="item.radius"
-                />
-                <a-button
-                    class="pcs-reset-icon"
-                    size="small"
-                    :aria-label="$$('setting_delete_measure')"
-                    @click="() => delMeasure(item.id)"
-                    ><DeleteOutlined
-                /></a-button>
-            </div>
-            <a-button class="pcs-add-measure" size="small" @click="addMeasure"
-                ><template #icon><PlusOutlined /></template>{{ $$('measure_add') }}</a-button
-            >
         </section>
         <section class="pcs-section">
             <h3>{{ $$('setting_results') }}</h3>
@@ -159,7 +73,7 @@
                 <div class="pcs-controls">
                     <button
                         type="button"
-                        class="pcs-label-settings"
+                        class="pcs-icon-button"
                         :aria-label="$$('setting_label_settings')"
                         :title="$$('setting_label_settings')"
                         @click="emit('labelSettings')"
@@ -176,6 +90,67 @@
         </section>
         <section class="pcs-section">
             <h3>{{ $$('setting_other') }}</h3>
+            <template v-if="!_config.noUtility">
+                <div class="pcs-row">
+                    <span>{{ $$('setting_image_hover_guide') }} <kbd class="pcs-hotkey">Y</kbd></span>
+                    <a-switch
+                        v-model:checked="config.showImageHoverGuide"
+                        size="small"
+                        :aria-label="$$('setting_image_hover_guide')"
+                    />
+                </div>
+                <div class="pcs-row">
+                    <span>{{ $$('measure') }}</span>
+                    <div class="pcs-controls">
+                        <button
+                            type="button"
+                            class="pcs-icon-button"
+                            :aria-label="$$('measure_add')"
+                            :title="$$('measure_add')"
+                            @click="addMeasure"
+                            ><PlusOutlined
+                        /></button>
+                        <a-switch
+                            v-model:checked="iState.measureOpen"
+                            @change="onMeasureSwitch"
+                            size="small"
+                            :aria-label="$$('measure')"
+                        />
+                    </div>
+                </div>
+                <div
+                    v-for="item in iState.measureConfig"
+                    :key="item.id"
+                    class="pcs-row pcs-measure-row"
+                >
+                    <span>{{ $$('measure_radius') }}</span>
+                    <a-input-number
+                        size="small"
+                        :min="0"
+                        :max="999"
+                        @change="() => updateMeasure(item.id)"
+                        v-model:value="item.radius"
+                    />
+                    <a-button
+                        class="pcs-reset-icon"
+                        size="small"
+                        :aria-label="$$('setting_delete_measure')"
+                        @click="() => delMeasure(item.id)"
+                        ><DeleteOutlined
+                    /></a-button>
+                </div>
+            </template>
+            <div class="pcs-row">
+                <span>{{ $$('setting_continuous_annotation') }}</span>
+                <a-switch
+                    v-model:checked="config.continuousAnnotation"
+                    size="small"
+                    :aria-label="$$('setting_continuous_annotation')"
+                />
+            </div>
+        </section>
+        <section class="pcs-section">
+            <h3>{{ $$('setting_test_group') }}</h3>
             <div class="pcs-row">
                 <span>{{ $$('setting_qc_mode') }}</span>
                 <a-switch
@@ -196,7 +171,7 @@
             </div>
             <a-button
                 class="pcs-clear"
-                :disabled="clearDisabled || qcBusy"
+                :disabled="clearDisabled || qcBusy || editor.bsState.sampleSubmitted || isQcMode"
                 :loading="clearPending"
                 @click="onClearAllData"
                 >{{ $$('setting_clear_all') }}</a-button
@@ -213,7 +188,6 @@
     import * as _ from 'lodash';
     import { useInjectState, useInjectEditor } from '../../state';
     // import useRenderConfig from '../hook/useRenderConfig';
-    import { RetweetOutlined } from '@ant-design/icons-vue';
     import { PointsMaterial, Event, Image2DRenderView } from 'pc-render';
     // import useLang from '../../hook/useLang';
     import * as locale from './lang';
@@ -227,7 +201,7 @@
         getInitialDemoUrl,
     } from '../../common/clearDemoData';
     import { clearPointCloudQcMock } from '../../../../src/api/point-cloud-qc-mock';
-    import modes from '../../config/mode';
+    import { applySampleMode } from '../../common/switchDemoClip';
     import useQcComments from '../Qc/useQcComments';
     let editor = useInjectEditor();
     let $$ = editor.bindLocale(locale);
@@ -255,12 +229,13 @@
         editor.bsState.qcMode = qcMode;
         editor.bsState.query.mode = qcMode ? 'qc' : 'annotate';
         editor.bsState.query.workbench = qcMode ? 'qc' : 'annotate';
-        editor.setMode(qcMode ? modes.qc : modes.execute);
+        applySampleMode(editor);
         editor.pc.render();
     }
 
     /** Confirm once before discarding all samples; cancellation leaves the workspace untouched. */
     async function onClearAllData(): Promise<void> {
+        if (editor.bsState.sampleSubmitted || isQcMode.value) return;
         clearPending.value = true;
         const confirmed = await editor
             .showConfirm({
@@ -375,17 +350,8 @@
             case 'pointSize':
                 options.pointSize = config.pointSize * 10;
                 break;
-            case 'intensity':
-                options.openIntensity = config.openIntensity ? 1.0 : -1.0;
-                break;
             case 'brightness':
                 options.brightness = config.brightness;
-                break;
-            case 'intensityRange':
-                options.intensityRange = new THREE.Vector2(
-                    config.pointIntensity[0],
-                    config.pointIntensity[1],
-                );
                 break;
         }
 
@@ -393,24 +359,6 @@
         pc.render();
         // console.log('update config', type, options);
     }, 200);
-
-    function onResetIntensity() {
-        config.pointIntensity = [0, 255];
-    }
-
-    watch(
-        () => [config.pointIntensity[0], config.pointIntensity[1]],
-        () => {
-            update('intensityRange');
-        },
-    );
-
-    watch(
-        () => config.openIntensity,
-        () => {
-            update('intensity');
-        },
-    );
 
     watch(
         () => [
@@ -501,7 +449,7 @@
             align-items: center;
             gap: 8px;
         }
-        .pcs-label-settings {
+        .pcs-icon-button {
             display: grid;
             width: 24px;
             height: 24px;
@@ -531,21 +479,6 @@
             border: 1px solid #dce6f5;
             cursor: pointer;
         }
-        .pcs-range-inputs {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-height: 34px;
-            padding-left: 8px;
-            .ant-input-number {
-                flex: 1;
-                min-width: 0;
-                width: 0;
-            }
-        }
-        .pcs-range-slider {
-            margin: 10px 5px 10px 13px;
-        }
         .pcs-measure-row {
             gap: 8px;
             > span {
@@ -554,10 +487,6 @@
             .ant-input-number {
                 width: 80px;
             }
-        }
-        .pcs-add-measure {
-            width: 100%;
-            margin-top: 8px;
         }
         .ant-btn.pcs-clear {
             width: 100%;

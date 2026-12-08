@@ -5,14 +5,8 @@ import {
   LeftOutlined,
   RightOutlined,
   BulbOutlined,
-  CheckCircleOutlined,
-  RollbackOutlined,
-  RedoOutlined,
-  SaveOutlined,
-  EditOutlined,
-  SendOutlined,
-  UndoOutlined,
 } from "@ant-design/icons-vue";
+import SampleWorkflowActions from "@/components/annotation/SampleWorkflowActions.vue";
 import AnnotationWorkbenchTools from "./AnnotationWorkbenchTools.vue";
 // 两个工作台共用结构及样式，页面分别负责业务保存与样本切换。
 const props = defineProps<{
@@ -28,7 +22,9 @@ const props = defineProps<{
   sampleName: string;
   isLightTheme: boolean;
   medical?: boolean;
+  laneLine?: boolean;
   isSubmitted?: boolean;
+  reviewDecision?: "pass" | "reject";
 }>();
 const inputSample = defineModel<string | number>("inputSample", {
   required: true,
@@ -53,13 +49,16 @@ const modeLabel = computed(() =>
 // 2D提交状态优先于保存状态；未提交及医疗继续反映是否已保存。
 const statusDotClass = computed(() => ({
   "iaw-status-dot--saved":
-    props.isSaved && (props.medical || !props.isSubmitted),
-  "iaw-status-dot--submitted": !props.medical && props.isSubmitted,
+    props.isSaved && !props.isSubmitted && !(props.isQualityMode && props.reviewDecision),
+  "iaw-status-dot--submitted": props.isQualityMode ? !!props.reviewDecision : props.isSubmitted,
 }));
 const statusLabel = computed(() =>
+  props.isQualityMode && props.reviewDecision
+    ? (props.reviewDecision === "pass" ? "已通过" : "已驳回")
+    :
   t(
     `imageAnnotationWorkbench.submission.${
-      !props.medical && props.isSubmitted
+      props.isSubmitted
         ? "submitted"
         : props.isSaved
           ? "saved"
@@ -125,85 +124,21 @@ const statusLabel = computed(() =>
     <div class="iaw-header-tools">
       <!-- 任务工作台按已有流程提供操作，未提供时沿用普通2D和医疗按钮。 -->
       <slot name="actions">
-        <button
-          v-if="!isQualityMode"
-          type="button"
-          class="iaw-header-icon"
-          :disabled="!canUndo"
-          aria-label="撤回"
-          title="撤回"
-          @click="emit('undo')"
-        >
-          <UndoOutlined />
-        </button>
-        <button
-          v-if="!isQualityMode"
-          type="button"
-          class="iaw-header-icon"
-          :disabled="!canRedo"
-          aria-label="恢复"
-          title="恢复"
-          @click="emit('redo')"
-        >
-          <RedoOutlined />
-        </button>
-        <template v-if="!isQualityMode">
-          <button
-            v-if="!isSubmitted"
-            type="button"
-            class="iaw-header-icon"
-            :disabled="storageBusy"
-            aria-label="保存"
-            title="保存"
-            @click="emit('save')"
-          >
-            <SaveOutlined />
-          </button>
-          <button
-            v-if="!isSubmitted"
-            type="button"
-            class="iaw-header-icon"
-            :disabled="storageBusy"
-            aria-label="提交"
-            title="提交"
-            @click="emit('submit')"
-          >
-            <SendOutlined />
-          </button>
-          <button
-            v-else
-            type="button"
-            class="iaw-header-icon"
-            :disabled="storageBusy"
-            :aria-label="t('imageAnnotationWorkbench.submission.edit')"
-            :title="t('imageAnnotationWorkbench.submission.edit')"
-            @click="emit('edit')"
-          >
-            <EditOutlined />
-          </button>
-        </template>
-        <template v-else>
-          <button
-            type="button"
-            class="iaw-header-icon"
-            :disabled="storageBusy"
-            aria-label="驳回"
-            title="驳回"
-            @click="emit('reject')"
-          >
-            <RollbackOutlined />
-          </button>
-          <button
-            type="button"
-            class="iaw-header-icon"
-            :disabled="storageBusy"
-            aria-label="通过"
-            title="通过"
-            @click="emit('pass')"
-          >
-            <CheckCircleOutlined />
-          </button>
-        </template>
+        <SampleWorkflowActions
+          :review-mode="isQualityMode"
+          :completion="{ submitted: isSubmitted, reviewDecision: reviewDecision }"
+          :disabled="storageBusy"
+          :can-undo="canUndo"
+          :can-redo="canRedo"
+          :labels="{ edit: t('imageAnnotationWorkbench.submission.edit') }"
+          @undo="emit('undo')"
+          @redo="emit('redo')"
+          @save="emit('save')"
+          @submit="emit('submit')"
+          @edit="emit('edit')"
+          @reject="emit('reject')"
+          @pass="emit('pass')"
+        />
       </slot>
       <button
         type="button"
@@ -217,6 +152,7 @@ const statusLabel = computed(() =>
       <AnnotationWorkbenchTools
         :light="isLightTheme"
         :medical="medical"
+        :lane-line="laneLine"
         @help-open-change="emit('helpOpenChange', $event)"
       />
     </div>

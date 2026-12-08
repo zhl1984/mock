@@ -36,6 +36,7 @@ let modes = {
     execute,
     view,
     qc,
+    submitted: { ...qc, name: 'submitted' },
 };
 
 export type IModeType = keyof typeof modes;

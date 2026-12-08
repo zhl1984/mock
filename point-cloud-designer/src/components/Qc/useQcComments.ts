@@ -6,8 +6,6 @@ import {
     formatQcNatureLabel,
     formatQcTargetLabel,
     formatQcTime,
-    loadQcComments,
-    qcCommentsStorageKey,
     resolveQcCommentNature,
     QC_REVIEWER_NAME,
     upsertQcComment,
@@ -53,6 +51,7 @@ export default function useQcComments() {
     const clipId = computed(() => editor.bsState.seriesFrameId || '');
     const key = computed(() => `${datasetKey.value}:${clipId.value}`);
     const isQcMode = computed(() => editor.state.modeConfig?.name === 'qc');
+    const reviewEditable = computed(() => isQcMode.value && !editor.bsState.sampleReviewDecision);
     const comments = computed(() => shared.lists.value[key.value] || []);
     // 保护的两轮样例通过独立历史读取，不混入本轮可编辑草稿。
     const historyComments = computed(() => shared.histories.value[key.value] || []);
@@ -84,20 +83,10 @@ export default function useQcComments() {
             try {
                 shared.failures.value = { ...shared.failures.value, [recordKey]: false };
                 const snapshot = await editor.businessManager.getFrameObject(frames);
-                // 旧键仅作为迁移种子读取，后续新增/删除均通过统一异步业务 API。
-                const legacy = localStorage.getItem(qcCommentsStorageKey(dataset, clip));
-                const seed =
-                    legacy !== null
-                        ? loadQcComments(dataset, clip)
-                        : createQcCommentSamples(
-                              clip,
-                              frames,
-                              snapshot.objectsMap,
-                              (id) =>
-                                  editor.getClassType(id)?.label ||
-                                  editor.getClassType(id)?.name ||
-                                  id,
-                          );
+                const seed = createQcCommentSamples(clip, frames, snapshot.objectsMap, (id) => {
+                    const label = editor.getClassType(id);
+                    return label?.label || label?.name || id;
+                });
                 const list = await readPointCloudQcMock(dataset, clip, seed);
                 const histories = await readPointCloudQcHistoryMock(dataset, clip);
                 shared.histories.value = { ...shared.histories.value, [recordKey]: histories };
@@ -124,12 +113,12 @@ export default function useQcComments() {
     );
 
     /** 写入成功才替换共享列表；失败保留表单和旧列表，便于重试。 */
-    async function persist(list: IQcComment[]): Promise<boolean> {
+    async function persist(list: IQcComment[], decision?: 'pass' | 'reject'): Promise<boolean> {
         if (busy.value || failed.value) return false;
         const recordKey = key.value;
         shared.saving.value = true;
         try {
-            await savePointCloudQcMock(datasetKey.value, clipId.value, list);
+            await savePointCloudQcMock(datasetKey.value, clipId.value, list, decision);
             shared.lists.value = { ...shared.lists.value, [recordKey]: list };
             return true;
         } catch (error) {
@@ -147,7 +136,7 @@ export default function useQcComments() {
         nature?: QcCommentNature,
     ): Promise<IQcComment | null> {
         if (
-            !isQcMode.value ||
+            !reviewEditable.value ||
             !content.trim() ||
             !clipId.value ||
             target.clipId !== clipId.value ||
@@ -174,7 +163,7 @@ export default function useQcComments() {
 
     /** 质检模式可以删除批注；标注模式只有只读查看权限。 */
     async function removeComment(id: string): Promise<boolean> {
-        if (!isQcMode.value || busy.value) return false;
+        if (!reviewEditable.value || busy.value) return false;
         // 历史卡片只读，不能通过非列表入口删除已结束的审核。
         const comment = comments.value.find((item) => item.id === id);
         if (!comment || comment.reviewId !== activeReviewId.value) return false;
@@ -185,7 +174,7 @@ export default function useQcComments() {
 
     /** 保存当前样本的审核结论；成功后才结束本轮，失败保留编辑上下文。 */
     async function finishReview(decision: 'pass' | 'reject'): Promise<boolean> {
-        if (!isQcMode.value || busy.value || !clipId.value) return false;
+        if (!reviewEditable.value || busy.value || !clipId.value) return false;
         const recordKey = key.value;
         const reviewId =
             activeReviewId.value ||
@@ -206,7 +195,8 @@ export default function useQcComments() {
         list = list.map((comment) =>
             comment.reviewId === reviewId ? { ...comment, reviewDecision: decision } : comment,
         );
-        if (!(await persist(list))) return false;
+        if (!(await persist(list, decision))) return false;
+        editor.bsState.sampleReviewDecision = decision;
         shared.reviews.value = { ...shared.reviews.value, [recordKey]: '' };
         shared.selectedCommentId.value = '';
         shared.openCommentsRequest.value += 1;
@@ -215,6 +205,7 @@ export default function useQcComments() {
 
     return {
         isQcMode,
+        reviewEditable,
         datasetKey,
         clipId,
         comments,

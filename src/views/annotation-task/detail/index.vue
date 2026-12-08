@@ -40,7 +40,8 @@ import type {
   AnnotationTaskValidationRecord,
 } from "../types";
 import SampleCard from "../components/SampleCard.vue";
-import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
+import { createLaneLineTaskDetail } from "@/api/lane-line-project-task";
+import { LANE_LINE_PROJECT_CODE, MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
 import { createMedicalTaskDetail } from "@/api/medical-project-task";
 import {
   createPointCloudTaskDetail,
@@ -267,6 +268,7 @@ async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
   }
   // 医疗及点云必须匹配当前任务和类型，错误链接不回填其他项目样例。
   if (
+    projectCode === LANE_LINE_PROJECT_CODE ||
     projectCode === POINT_CLOUD_PROJECT_CODE ||
     projectCode === MEDICAL_PROJECT_CODE
   ) {
@@ -278,6 +280,7 @@ async function createProjectTaskMockDetail(): Promise<AnnotationTaskDetail> {
       throw new Error(t("annotationTask.detail.loadFailed"));
     }
     designTask.value = row;
+    if (projectCode === LANE_LINE_PROJECT_CODE) return createLaneLineTaskDetail(row);
     return projectCode === MEDICAL_PROJECT_CODE
       ? createMedicalTaskDetail(row)
       : createPointCloudTaskDetail(row);
@@ -633,9 +636,11 @@ function openDesignWorkbench(sample?: AnnotationTaskSample) {
   const projectId = String(route.params.projectId ?? "");
   const { href } = router.resolve({
     name:
-      projectId === MEDICAL_PROJECT_CODE
-        ? "medical-annotation-workbench"
-        : "point-cloud-designer",
+      projectId === LANE_LINE_PROJECT_CODE
+        ? "lane-line-designer"
+        : projectId === MEDICAL_PROJECT_CODE
+          ? "medical-annotation-workbench"
+          : "point-cloud-designer",
     query: {
       projectId,
       taskId: taskId.value,

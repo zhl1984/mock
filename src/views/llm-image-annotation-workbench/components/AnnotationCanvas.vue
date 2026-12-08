@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import {
+  clampAnnotationZoom,
+  wheelAnnotationZoom,
+} from "@/constants/annotation-zoom";
+import {
   computed,
   nextTick,
   onBeforeUnmount,
@@ -43,6 +47,7 @@ const props = defineProps<{
   results: ImageAnnotationResult[];
   selectedResultId?: string;
   showLabels?: boolean;
+  showTrackId?: boolean;
   showMeasurement?: boolean;
   resultPanelOpen?: boolean;
   frame?: number;
@@ -85,6 +90,7 @@ const frameSceneStyle = computed(() => ({
 // 图片与图形共享同一比例区域，避免宽屏或面板切换导致图片拉伸及框位偏移。
 const imageViewportStyle = computed(() => ({
   transform: imageTransform.value,
+  "--ac-viewport-zoom": zoom.value,
   "--ac-image-aspect-ratio":
     (props.imageWidth ?? 2560) / (props.imageHeight ?? 1440),
   // 轮廓用屏幕像素；不修改几何尺寸，缩放后仍可精确选择与编辑。
@@ -610,6 +616,7 @@ function resultLabel(result: ImageAnnotationResult): string {
     // 无显示配置的医疗共享画布沿用原有纯值标签。
     props.displaySettings?.showAttributeNames ?? Boolean(props.displaySettings),
     props.displaySettings?.commonLabelFields,
+    props.showTrackId,
   );
 }
 /** 2D每个所选字段独立展示；医疗共享调用保持一条原有文字标签。 */
@@ -622,6 +629,7 @@ function resultLabelItems(result: ImageAnnotationResult) {
     (field) => t(`imageAnnotationSettings.fields.${field}`),
     props.displaySettings.showAttributeNames,
     props.displaySettings.commonLabelFields,
+    props.showTrackId,
   );
 }
 /** 抵消图片缩放及矩形边框内缩，使标签固定尺寸并与对象外边缘对齐。 */
@@ -834,13 +842,9 @@ function handlePointerMove(event: PointerEvent): void {
     if (event.pointerId !== panStart.value.pointerId) return;
     // 上拖为正向缩放；只使用纵向位移，水平移动不改变原平移。
     if (panStart.value.mode === "zoom") {
-      zoom.value = Math.min(
-        3,
-        Math.max(
-          0.5,
-          panStart.value.zoom *
-            Math.exp((panStart.value.clientY - event.clientY) * 0.005),
-        ),
+      zoom.value = clampAnnotationZoom(
+        panStart.value.zoom *
+          Math.exp((panStart.value.clientY - event.clientY) * 0.005),
       );
       return;
     }
@@ -894,25 +898,7 @@ function handlePointerUp(event: PointerEvent): void {
       shape: "rectangle",
     });
 }
-/** 左键双击恢复2D初始适配视图，标注数据与未完成的逐点草稿保持不变。 */
-function handleDoubleClick(event: MouseEvent): void {
-  // 医疗沿用自身导航；资源未就绪或正在拖拽图形时不改变坐标基准。
-  if (
-    event.button !== 0 ||
-    props.medicalNavigation ||
-    props.loading ||
-    props.loadFailed ||
-    transforming.value ||
-    maskEditing.active.value ||
-    drawingStart.value
-  )
-    return;
-  event.preventDefault();
-  finishPan();
-  zoom.value = 1;
-  panOffset.value = { x: 0, y: 0 };
-}
-/** 滚轮缩放范围限制为 50% 至 300%。 */
+/** 滚轮按滚动量调整缩放，并使用标注画布的通用范围。 */
 function handleWheel(event: WheelEvent): void {
   // 医疗序列滚轮只切层，不同时缩放底图；2D继续原缩放行为。
   if (props.wheelNavigation) {
@@ -920,7 +906,7 @@ function handleWheel(event: WheelEvent): void {
     return;
   }
   if (transforming.value || maskEditing.active.value) return;
-  zoom.value = Math.min(3, Math.max(0.5, zoom.value - event.deltaY * 0.001));
+  zoom.value = wheelAnnotationZoom(zoom.value, event.deltaY);
 }
 /** 将拖入的工具类型交由父级更新为当前活动工具。 */
 function handleToolDrop(event: DragEvent): void {
@@ -1137,7 +1123,6 @@ defineExpose({
       @pointercancel="handlePointerCancel"
       @lostpointercapture="handleLostPointerCapture"
       @contextmenu.prevent
-      @dblclick="handleDoubleClick"
       @wheel.prevent="handleWheel"
       @dragover="handleToolDragOver"
       @drop="handleToolDrop"
@@ -1241,6 +1226,7 @@ defineExpose({
             v-if="polygonPoints.length"
             :points="previewPolygon"
             class="ac-geometry ac-polygon-draft"
+            :class="{ 'ac-geometry--line': tool === 'line' }"
             :style="activeLabelStyle"
           />
           <g
@@ -1738,12 +1724,13 @@ defineExpose({
 }
 .ac-geometry--line {
   fill: none;
-  stroke-width: var(--ac-border-width, 0.55);
+  /* non-scaling-stroke 抵消 SVG 坐标变换，外层 CSS 缩放需单独补偿。 */
+  stroke-width: calc(var(--ac-border-width, 0.55px) / var(--ac-viewport-zoom));
 }
 .ac-geometry--polygon {
   stroke-width: var(--ac-border-width, 2);
 }
-.ac-polygon-draft {
+.ac-polygon-draft:not(.ac-geometry--line) {
   fill: none;
   stroke-width: var(--ac-border-width, 2);
 }

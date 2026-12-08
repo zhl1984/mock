@@ -225,8 +225,6 @@ export const createObjectWith3 = define({
                             classId: userData.classId,
                         };
 
-                        editor.state.config.showClassView = true;
-
                         editor.cmdManager.withGroup(() => {
                             editor.cmdManager.execute('add-object', box);
                             if (editor.state.isSeriesFrame) {

@@ -16,6 +16,7 @@ const zh: ILocale = {
     'height-range': '标注高度',
     'roi-title': '标注区域',
     'range-section': '标注范围',
+    'show-roi': '显示标注范围框',
     'roi-forward': '前',
     'roi-backward': '后',
     'roi-left': '左',

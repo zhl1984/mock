@@ -402,6 +402,7 @@ onBeforeUnmount(() => {
         :selection="display.labelFields"
         :show-attribute-names="display.showAttributeNames"
         :common-fields="display.commonLabelFields"
+        :show-track-id="timelineVisible"
         @cancel="handleLabelSettingsCancel"
         @confirm="handleLabelSettingsConfirm"
       />

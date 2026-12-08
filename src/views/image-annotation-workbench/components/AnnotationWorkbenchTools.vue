@@ -9,7 +9,7 @@ import {
 } from "@ant-design/icons-vue";
 import AnnotationHelpPanel from "./AnnotationHelpPanel.vue";
 
-defineProps<{ light: boolean; medical?: boolean }>();
+defineProps<{ light: boolean; medical?: boolean; laneLine?: boolean }>();
 const emit = defineEmits<{ helpOpenChange: [open: boolean] }>();
 const { t } = useI18n();
 const helpOpen = ref(false);
@@ -92,6 +92,7 @@ onBeforeUnmount(() => {
       :open="helpOpen"
       :light="light"
       :medical="medical"
+      :lane-line="laneLine"
       @close="helpOpen = false"
     />
   </div>

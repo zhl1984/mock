@@ -33,7 +33,7 @@ export function isMockFileKey(key: string): boolean {
       "rerank-validation-model-v1",
       "rerank-validation-dataset-v1",
     ].includes(key) ||
-    /^(?:prompt-templates-v1:(?:single-merchant|[1-9][0-9]*)|(?:label-template-editor|scenario-workbench-v1|scenario-workflow-config-v1):[0-9]+|(?:hkydesign-project-detail|project-task-mocks):[\w-]+|(?:image-annotation-mock|medical-annotation|point-cloud-qc|embodied-annotation|vla-annotation):[\w:-]{1,200})$/.test(
+    /^(?:prompt-templates-v1:(?:single-merchant|[1-9][0-9]*)|(?:label-template-editor|scenario-workbench-v1|scenario-workflow-config-v1):[0-9]+|(?:hkydesign-project-detail|project-task-mocks):[\w-]+|(?:image-annotation-mock|lane-line-annotation-v1|medical-annotation|point-cloud-qc|embodied-annotation|vla-annotation):[\w:-]{1,200})$/.test(
       key,
     )
   );

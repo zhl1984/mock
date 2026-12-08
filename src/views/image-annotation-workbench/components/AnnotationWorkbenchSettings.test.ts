@@ -90,8 +90,19 @@ describe("2D工作台显示设置", () => {
         [...panel.querySelectorAll("h3")].map((heading) =>
           heading.textContent?.trim(),
         ),
-      ).toEqual(medical ? ["结果", "其他"] : ["图像", "结果", "其他"]);
+      ).toEqual(
+        medical
+          ? ["结果", "其他", "测试用"]
+          : ["图像", "结果", "其他", "测试用"],
+      );
       expect(Boolean(panel.querySelector("#aws-smoothing"))).toBe(!medical);
+      const testGroup = panel
+        .querySelector("#aws-quality-mode")
+        ?.closest("section");
+      expect(testGroup?.querySelector("h3")?.textContent).toBe("测试用");
+      expect(testGroup?.textContent).toContain("审核模式（测试用）");
+      expect(testGroup?.textContent).toContain("清除数据（测试用）");
+      expect(Boolean(testGroup?.querySelector("#aws-timeline"))).toBe(!medical);
       expect(
         [...panel.querySelectorAll("output")].map(
           (output) => output.textContent,
@@ -162,7 +173,7 @@ describe("2D工作台显示设置", () => {
     state.busy = true;
     await nextTick();
     const clear = [...panel.querySelectorAll<HTMLButtonElement>("button")].find(
-      (button) => button.textContent === "清除数据",
+      (button) => button.textContent === "清除数据（测试用）",
     )!;
     expect(clear.disabled).toBe(true);
     expect(

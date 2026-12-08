@@ -10,7 +10,7 @@
             @close="onClose"
             ><template #title-actions>
                 <button
-                    v-if="!isQcMode && canEdit()"
+                    v-if="TState.isSeriesFrame && TState.config.showTimeline && !isQcMode && canEdit()"
                     type="button"
                     class="adp-sync-button"
                     :title="$$('sync-title')"
@@ -39,12 +39,24 @@
         ></AnnotationPanelHeader>
         <div class="adp-form" ref="container">
             <div class="attr-section">
+                <label v-if="TState.isSeriesFrame && TState.config.showTimeline" class="adp-field">
+                    <span>{{ $$('property-track-id') }}<span class="adp-required" aria-hidden="true"> *</span></span>
+                    <a-input
+                        :value="state.trackId || '-'"
+                        readonly
+                        aria-required="true"
+                        :aria-invalid="!state.trackId.trim()"
+                        :title="state.trackId"
+                    />
+                </label>
                 <label class="adp-field">
-                    <span>{{ $$('property-label') }}</span>
+                    <span>{{ $$('property-label') }}<span class="adp-required" aria-hidden="true"> *</span></span>
                     <a-select
                         :value="state.classType"
                         :disabled="!canEdit()"
                         :options="labelOptions"
+                        aria-required="true"
+                        :aria-invalid="!editor.getClassType(state.classType)"
                         show-search
                         option-filter-prop="label"
                         dropdown-class-name="iaw-property-select-dropdown font-base"
@@ -95,7 +107,7 @@
                 </fieldset>
             </div>
         </div>
-        <div v-if="isQcMode" class="adp-quality-comment-section">
+        <div v-if="reviewEditable" class="adp-quality-comment-section">
             <div class="adp-quality-comment-divider" aria-hidden="true" />
             <header class="adp-quality-comment-header"
                 ><strong>{{ qc$('object') }}</strong></header
@@ -120,7 +132,7 @@
                 </fieldset>
             </div>
         </div>
-        <footer v-if="isQcMode" class="adp-footer">
+        <footer v-if="reviewEditable" class="adp-footer">
             <button
                 type="button"
                 class="adp-quality-comment-button"
@@ -185,6 +197,7 @@
     const qc$ = editor.bindLocale(qcLocale);
     const {
         isQcMode,
+        reviewEditable,
         clipId,
         comments,
         selectedCommentId,

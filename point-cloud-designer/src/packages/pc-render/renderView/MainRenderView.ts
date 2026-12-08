@@ -181,6 +181,37 @@ export default class MainRenderView extends Render {
 
         this.tween = tween;
     }
+    /** Translate the camera and its orbit target together to preserve the view. */
+    centerOnPosition(position: THREE.Vector3) {
+        this.tween?.stop();
+        this.tween = null;
+        const action = this.getAction('orbit-control') as OrbitControlsAction | undefined;
+        if (!action) return;
+        const { control } = action;
+        const offset = this.camera.position.clone().sub(control.target);
+        if (control.target.distanceToSquared(position) < 1e-10) return;
+        const tween = new TWEEN.Tween(control.target.clone())
+            .to(position, 320)
+            .easing(TWEEN.Easing.Quadratic.Out)
+            .onUpdate((target) => {
+                control.target.copy(target);
+                this.camera.position.copy(target).add(offset);
+                control.update();
+                this.render();
+            })
+            .onComplete(() => {
+                control.removeEventListener('start', interrupt);
+                this.tween = null;
+            })
+            .onStop(() => control.removeEventListener('start', interrupt));
+        // Let orbit, pan, and wheel input take over from the current camera pose.
+        const interrupt = () => {
+            tween.stop();
+            this.tween = null;
+        };
+        control.addEventListener('start', interrupt);
+        this.tween = tween.start();
+    }
     updateSize() {
         let width = this.container.clientWidth || 10;
         let height = this.container.clientHeight || 10;

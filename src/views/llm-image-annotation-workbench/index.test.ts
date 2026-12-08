@@ -353,6 +353,51 @@ describe("大模型工作台接入", () => {
     });
   });
 
+  it("仅审核模式允许通过样本而不允许改标", async () => {
+    const fixture = createLlmWorkbenchContext();
+    fixture.mode = "review-only";
+    fixture.canEdit = false;
+    vi.spyOn(llmApi, "getLlmProject").mockResolvedValue(fixture.project);
+    vi.spyOn(llmApi, "getLlmWorkbenchContext").mockResolvedValue(fixture);
+    const review = vi
+      .spyOn(llmApi, "reviewLlmSample")
+      .mockResolvedValue(fixture.project);
+    const save = vi.spyOn(llmApi, "saveLlmSampleResult");
+    testRoute.query = {
+      projectId: fixture.project.projectCode,
+      taskId: fixture.task.reviewTaskIds[0]!,
+      itemId: fixture.sample.id,
+    };
+    const page = mountPage();
+    await vi.waitFor(() =>
+      expect(
+        page.querySelector("[data-readonly]")?.getAttribute("data-readonly"),
+      ).toBe("true"),
+    );
+    const getButton = (key: string) =>
+      Array.from(page.querySelectorAll("button")).find(
+        (button) =>
+          button.getAttribute("aria-label") ===
+          i18n.global.t(`llmImageWorkbench.${key}`),
+      );
+    expect(getButton("save")?.disabled).toBe(true);
+    await vi.waitFor(() =>
+      expect(getButton("sampleReject")?.disabled).toBe(false),
+    );
+    getButton("samplePass")?.click();
+    await vi.waitFor(() =>
+      expect(review).toHaveBeenCalledWith(
+        fixture.project.projectCode,
+        fixture.task.reviewTaskIds[0],
+        fixture.sample.id,
+        "pass",
+        undefined,
+        fixture.project.revision,
+      ),
+    );
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("样本通过与任务提交独立，缺少驳回原因时保留弹窗并不调用审核API", async () => {
     const fixture = createLlmWorkbenchContext();
     vi.spyOn(llmApi, "getLlmProject").mockResolvedValue(fixture.project);

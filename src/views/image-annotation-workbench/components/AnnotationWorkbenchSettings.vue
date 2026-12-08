@@ -23,6 +23,8 @@ const props = defineProps<{
   medical?: boolean;
   qualityMode: boolean;
   timelineVisible: boolean;
+  continuousAnnotation?: boolean;
+  showTrackId?: boolean;
   busy: boolean;
   clearDisabled?: boolean;
   displaySettings?: AnnotationDisplaySettings;
@@ -33,6 +35,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   qualityModeChange: [enabled: boolean];
   timelineChange: [visible: boolean];
+  continuousAnnotationChange: [enabled: boolean];
   clearData: [];
   openChange: [open: boolean];
   displaySettingsChange: [settings: AnnotationDisplaySettings];
@@ -345,9 +348,25 @@ onBeforeUnmount(() => {
                   @change="handleMeasurementChange"
                 />
               </div>
+              <div v-if="continuousAnnotation !== undefined" class="aws-row">
+                <label for="aws-continuous-annotation" class="font-sm">{{
+                  t("imageAnnotationSettings.continuousAnnotation")
+                }}</label>
+                <Switch
+                  id="aws-continuous-annotation"
+                  :checked="continuousAnnotation"
+                  size="small"
+                  @change="emit('continuousAnnotationChange', Boolean($event))"
+                />
+              </div>
+            </section>
+            <section class="aws-section">
+              <h3 class="font-sm">
+                {{ t("imageAnnotationSettings.testGroup") }}
+              </h3>
               <div class="aws-row">
                 <label for="aws-quality-mode" class="font-sm">{{
-                  t("imageAnnotationSettings.quality")
+                  t("imageAnnotationSettings.testQuality")
                 }}</label>
                 <Switch
                   id="aws-quality-mode"
@@ -359,7 +378,7 @@ onBeforeUnmount(() => {
               </div>
               <div v-if="!medical" class="aws-row">
                 <label for="aws-timeline" class="font-sm">{{
-                  t("imageAnnotationSettings.timeline")
+                  t("imageAnnotationSettings.testTimeline")
                 }}</label>
                 <Switch
                   id="aws-timeline"
@@ -373,7 +392,7 @@ onBeforeUnmount(() => {
                 :disabled="busy || clearDisabled"
                 block
                 @click="emit('clearData')"
-                >{{ t("imageAnnotationSettings.clear") }}</Button
+                >{{ t("imageAnnotationSettings.testClear") }}</Button
               >
             </section>
           </div>
@@ -411,6 +430,7 @@ onBeforeUnmount(() => {
         :selection="display.labelFields"
         :show-attribute-names="display.showAttributeNames"
         :common-fields="display.commonLabelFields"
+        :show-track-id="showTrackId"
         @cancel="handleLabelSettingsCancel"
         @confirm="handleLabelSettingsConfirm"
       />

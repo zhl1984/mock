@@ -7,10 +7,10 @@ import AnnotationWorkbenchTools from "./AnnotationWorkbenchTools.vue";
 const unmounts: Array<() => void> = [];
 
 /** 挂载真实弹窗，验证搜索及关闭交互而非模板源码。 */
-function mountTools() {
+function mountTools(laneLine = false) {
   const container = document.createElement("div");
   document.body.append(container);
-  const app = createApp(AnnotationWorkbenchTools, { light: true });
+  const app = createApp(AnnotationWorkbenchTools, { light: true, laneLine });
   app.use(i18n).mount(container);
   unmounts.push(() => app.unmount());
   return container;
@@ -27,13 +27,47 @@ afterEach(() => {
 });
 
 describe("AnnotationWorkbenchTools", () => {
-  it("帮助展示五组中文条目并移除指定快捷键，支持搜索、空结果和重新打开重置", async () => {
-    const container = mountTools();
-    container.querySelector<HTMLButtonElement>('[aria-label="帮助"]')!.click();
+  it("车道线的快捷键面板隐藏工具分类、微调对象和测量工具", async () => {
+    const container = mountTools(true);
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="快捷键"]')!
+      .click();
     await vi.waitFor(() =>
       expect(container.querySelectorAll(".ahp-group")).toHaveLength(5),
     );
-    expect(container.querySelectorAll(".ahp-shortcut")).toHaveLength(20);
+    const groups = [...container.querySelectorAll(".ahp-group")];
+    expect(
+      groups.slice(1, 3).map((group) => group.querySelector("h3")?.textContent),
+    ).toEqual(["操作", "车道线"]);
+    expect(groups[2]?.querySelector(".ahp-label")?.textContent).toBe(
+      "反转折线方向",
+    );
+    expect(
+      [...groups[2]!.querySelectorAll(".ahp-label")].map(
+        (label) => label.textContent,
+      ),
+    ).toEqual(["反转折线方向", "增加控制点"]);
+    expect(
+      [...groups[2]!.querySelectorAll("kbd")].map((key) => key.textContent),
+    ).toEqual(["Shift", "鼠标左键单击折线", "选中后双击折线或多边形边线"]);
+    const labels = [...container.querySelectorAll(".ahp-label")].map(
+      (item) => item.textContent,
+    );
+    expect(labels).toContain("完成绘制");
+    expect(labels).not.toContain("微调对象");
+    expect(labels).not.toContain("展示/隐藏测量工具");
+    expect(labels).not.toContain("矩形工具");
+  });
+
+  it("帮助展示五组中文条目并移除指定快捷键，支持搜索、空结果和重新打开重置", async () => {
+    const container = mountTools();
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="快捷键"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(container.querySelectorAll(".ahp-group")).toHaveLength(5),
+    );
+    expect(container.querySelectorAll(".ahp-shortcut")).toHaveLength(24);
     const deleteShortcut = [
       ...container.querySelectorAll(".ahp-shortcut"),
     ].find(
@@ -47,6 +81,8 @@ describe("AnnotationWorkbenchTools", () => {
     const labels = [...container.querySelectorAll(".ahp-label")].map(
       (item) => item.textContent,
     );
+    expect(labels).toContain("微调对象");
+    expect(labels).toContain("展示/隐藏测量工具");
     for (const removed of [
       "全局标签",
       "裁剪",
@@ -96,12 +132,14 @@ describe("AnnotationWorkbenchTools", () => {
     await nextTick();
     expect(
       container
-        .querySelector('[aria-label="帮助"]')
+        .querySelector('[aria-label="快捷键"]')
         ?.getAttribute("aria-expanded"),
     ).toBe("false");
-    container.querySelector<HTMLButtonElement>('[aria-label="帮助"]')!.click();
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="快捷键"]')!
+      .click();
     await nextTick();
-    expect(container.querySelectorAll(".ahp-shortcut")).toHaveLength(20);
+    expect(container.querySelectorAll(".ahp-shortcut")).toHaveLength(24);
   });
 
   it("全屏请求、退出及浏览器外部退出同步按钮，卸载移除监听", async () => {

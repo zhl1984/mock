@@ -67,6 +67,7 @@ export interface MedicalSnapshot {
   annotations: MedicalAnnotation[];
   measurements?: MedicalMeasurementEntry[];
   status: "saved" | "submitted";
+  reviewDecision?: "pass" | "reject";
   comments?: ImageAnnotationComment[];
 }
 

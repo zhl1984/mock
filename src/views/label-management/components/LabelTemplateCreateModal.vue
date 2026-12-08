@@ -39,21 +39,40 @@ const dataTypeError = ref("");
 const submitted = ref(false);
 const saving = ref(false);
 
-const categories = PROJECT_TYPE_CATEGORIES.map((category) => ({
-  ...category,
-  options:
-    category.value === "image"
-      ? category.options.filter(
+const categories = computed(() =>
+  PROJECT_TYPE_CATEGORIES.map((category) => {
+    if (category.value === "image") {
+      return {
+        ...category,
+        options: category.options.filter(
           (option) =>
             option.value !== "image-2d-v2" &&
             option.value !== "image-sequence-2d-v2",
-        )
-      : category.options,
-}));
+        ),
+      };
+    }
+    if (category.value !== "point-cloud") return category;
+
+    // BEV 车道线是本表单的数据类型，不作为其他页面的项目类型入口。
+    return {
+      ...category,
+      options: [
+        ...category.options,
+        {
+          value: "bev-lane-line",
+          label: t("labelManagement.templateCreate.bevLaneLine.name"),
+          description: t(
+            "labelManagement.templateCreate.bevLaneLine.description",
+          ),
+        },
+      ],
+    };
+  }),
+);
 const activeCategory = computed(
   () =>
-    categories.find((category) => category.value === form.category) ??
-    categories[0],
+    categories.value.find((category) => category.value === form.category) ??
+    categories.value[0],
 );
 
 /** 重新打开时清空草稿、错误及提交保护状态。 */

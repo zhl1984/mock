@@ -26,25 +26,13 @@
     font-size: 14px;
     font-weight: 600;
   }
-  .arp-group-eye,
   .arp-group-toggle {
-    display: grid;
-    width: 24px;
-    height: 24px;
-    place-items: center;
-    margin-left: 4px;
-    border: 0;
-    background: transparent;
-    color: var(--iaw-text-muted, #8798b1);
-    cursor: pointer;
-    font-size: 15px;
+    .annotation-group-toggle();
   }
   .arp-group-eye {
+    .annotation-group-control();
     margin-left: auto;
     border-radius: 4px;
-  }
-  .arp-group-toggle:hover {
-    color: var(--iaw-text-hover, #eef4ff);
   }
   .arp-group em {
     color: var(--iaw-text-muted, #8798b1);
@@ -78,20 +66,8 @@
     right: 62px;
   }
   .arp-result {
-    display: flex;
-    box-sizing: border-box;
-    width: 100%;
-    height: 32px;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 5px;
-    padding: 0 9px;
-    border: 1px solid var(--iaw-item-border, #1d2f49);
-    border-radius: 3px;
-    background: var(--iaw-input-bg, #111c2d);
-    color: var(--iaw-text-secondary, #b7c4d7);
+    .annotation-result-item();
     cursor: pointer;
-    text-align: left;
   }
   .arp-result--selected {
     border-color: var(--dm-primary);
@@ -103,10 +79,7 @@
     color: #e6f4ff;
   }
   .arp-result-name {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    .annotation-result-name();
   }
   .arp-result-source {
     display: inline-grid;
@@ -123,17 +96,10 @@
     color: var(--dm-success, #52c41a);
   }
   .arp-visible {
+    .annotation-result-eye();
     position: absolute;
     top: 4px;
     right: 6px;
-    display: inline-flex;
-    width: 24px;
-    height: 24px;
-    flex: 0 0 24px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    color: var(--arp-action-color, var(--iaw-text-muted, #8798b1));
   }
   .arp-result-row:has(.arp-result-delete) .arp-visible {
     right: 34px;
@@ -259,7 +225,6 @@
     top: 0;
     right: 0;
   }
-  .arp-visible:hover,
   .arp-group-eye:hover:not(:disabled),
   .arp-result-edit:hover:not(:disabled),
   .arp-result-delete:hover:not(:disabled),
@@ -344,11 +309,6 @@
     margin-top: 6px;
   }
 
-  .arp-result {
-    font-size: 14px;
-    line-height: normal;
-    font-family: inherit;
-  }
   .arp-review-date,
   .arp-review-reviewer,
   .arp-review-empty,

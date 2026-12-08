@@ -78,6 +78,8 @@ export default class ActionManager {
                     result = await action.execute(this.editor, args);
                 } while (
                     action.repeatAfterComplete &&
+                    result &&
+                    this.editor.state.config.continuousAnnotation &&
                     executionId === this.executionId &&
                     this.currentAction === action &&
                     action.valid(this.editor)
@@ -90,6 +92,11 @@ export default class ActionManager {
             if (executionId !== this.executionId) return result;
             this.currentAction = null;
             action.end(this.editor);
+            // A successful drawing can leave drawing mode without clearing the selected result.
+            if (result && action.repeatAfterComplete && !this.editor.state.config.continuousAnnotation) {
+                this.editor.state.config.activeSelect = true;
+                this.editor.pc.render();
+            }
             console.log('action end:', name);
             // 移动工具是明确的工具切换；其他操作完成后继续等待新对象落点。
             if (

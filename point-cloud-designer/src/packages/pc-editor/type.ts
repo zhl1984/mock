@@ -229,6 +229,7 @@ export interface IConfig {
     showOperationView: boolean;
     /** Timeline visibility is a session setting and defaults to hidden. */
     showTimeline: boolean;
+    continuousAnnotation: boolean;
     showLabel: boolean;
     onlySelected: boolean;
     /** 相机照片悬停时显示原点到对应点云位置的指示线。 */
@@ -263,6 +264,7 @@ export interface IConfig {
     // type: string;
     pointSize: number;
     heightRange: [number, number];
+    showRoi: boolean;
     groundEnable: boolean;
     // setting
     pointColorMode: ColorModeEnum;

@@ -129,6 +129,7 @@ export function applyRoiVisualization(editor: Editor) {
     const group = new THREE.Group();
     group.name = ROI_GROUP_NAME;
     group.userData.demoRoi = true;
+    group.visible = editor.state.config.showRoi;
     group.add(lines, fill);
     group.rotation.z = heading;
     editor.pc.scene.add(group);

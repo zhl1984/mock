@@ -1,6 +1,6 @@
-import type { ImageAnnotationResult } from "./types";
+import type { AnnotationChoiceFields, ImageAnnotationResult } from "./types";
 
-/** 目前只开放对象名称必填校验，不展示尚未实现的规则或模拟错误。 */
+/** 名称与项目配置的必填属性共用异常类型。 */
 export const IMAGE_VALIDATION_TYPES = ["required"] as const;
 export type ImageValidationType = (typeof IMAGE_VALIDATION_TYPES)[number];
 export interface ImageValidationIssue {
@@ -8,6 +8,82 @@ export interface ImageValidationIssue {
   resultId: string;
   objectName: string;
   type: ImageValidationType;
+  fieldName?: string;
+}
+
+/** 标签类型和系统生成的对象 ID 在所有帧中均不能为空。 */
+export function validateAnnotationIdentity(
+  results: readonly Pick<
+    ImageAnnotationResult,
+    "id" | "label" | "labelName" | "order" | "isGlobalTag"
+  >[],
+): ImageValidationIssue[] {
+  const issues = new Map<string, ImageValidationIssue>();
+  for (const result of results) {
+    const fields = [
+      ...(!result.isGlobalTag && !result.label?.trim() ? ["标签类型"] : []),
+      ...(!result.isGlobalTag && !result.id?.trim() ? ["追踪ID"] : []),
+    ];
+    for (const fieldName of fields) {
+      const id = `required-identity:${result.id}:${result.order}:${fieldName}`;
+      issues.set(id, {
+        id,
+        resultId: result.id,
+        objectName:
+          result.labelName?.trim() ||
+          `${result.label || "对象"}${result.order}`,
+        type: "required",
+        fieldName,
+      });
+    }
+  }
+  return [...issues.values()];
+}
+
+/** 每个对象的每个缺失字段只展示一条异常。 */
+export function validateAnnotationChoiceFields(
+  results: ImageAnnotationResult[],
+  fields: AnnotationChoiceFields,
+): ImageValidationIssue[] {
+  const issues = new Map<string, ImageValidationIssue>();
+  for (const result of results) {
+    const definitions = fields[result.label] ?? [];
+    const sections = [
+      {
+        fields: result.subLines
+          ? definitions.filter((field) => field.scope !== "subLine")
+          : definitions,
+        values: result.choiceAttributes,
+        prefix: "",
+      },
+      ...(result.subLines?.map((segment, index) => ({
+        fields: definitions.filter((field) => field.scope === "subLine"),
+        values: segment.choiceAttributes,
+        prefix: `子线${index + 1} `,
+      })) ?? []),
+    ];
+    for (const { fields, values, prefix } of sections) {
+      for (const field of fields) {
+        const value = values?.[field.key];
+        const valid = field.multiple
+          ? Array.isArray(value) &&
+            value.length > 0 &&
+            value.every((option) => field.options.includes(option))
+          : typeof value === "string" && field.options.includes(value);
+        if (valid) continue;
+        const id = `required-choice:${result.id}:${prefix}${field.key}`;
+        issues.set(id, {
+          id,
+          resultId: result.id,
+          objectName:
+            annotationObjectName(result) || defaultAnnotationObjectName(result),
+          type: "required",
+          fieldName: prefix + field.label,
+        });
+      }
+    }
+  }
+  return [...issues.values()];
 }
 
 /** 旧对象未写名称时保留既有默认名；显式空字符串不得回退，才能保存待修复草稿。 */

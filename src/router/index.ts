@@ -50,7 +50,7 @@ const businessRoutes: RouteRecordRaw[] = [
       menu: false,
       permissionKeys: ["project-management", "task-management"],
       requiresAuth: true,
-      titleKey: "laneLineDesigner.title",
+      titleKey: "laneLineProject.workbenchTitle",
     },
   },
   {
@@ -877,6 +877,17 @@ const businessRoutes: RouteRecordRaw[] = [
       menu: true,
       requiresAuth: true,
       titleKey: "opsWorkflows.title",
+    },
+  },
+  {
+    path: "/system-settings",
+    name: "system-settings",
+    component: () => import("@/views/system-settings/index.vue"),
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "systemSettings.title",
     },
   },
   {

@@ -3,7 +3,6 @@ import "@/styles/components/designer-modal.less";
 import { CloseCircleOutlined } from "@ant-design/icons-vue";
 import {
   computed,
-  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -13,6 +12,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { ConfigProvider, Modal, message } from "ant-design-vue";
 import AnnotationWorkbenchHeader from "@/views/image-annotation-workbench/components/AnnotationWorkbenchHeader.vue";
+import { findNextPendingSample } from "@/components/annotation/sampleWorkflow";
 import AnnotationCanvas from "@/views/image-annotation-workbench/components/AnnotationCanvas.vue";
 import type {
   ImageAnnotationGeometry,
@@ -24,6 +24,7 @@ import { formatWorkbenchElapsedTime } from "@/views/image-annotation-workbench/t
 import { MEDICAL_PROJECT_CODE } from "@/api/project-design-seed";
 import {
   getMedicalSamples,
+  readMedicalAnnotation,
   MEDICAL_SLICE_COUNT,
 } from "@/api/medical-annotation-mock";
 import { useMedicalSlices } from "./useMedicalSlices";
@@ -49,7 +50,10 @@ import {
 } from "./windowing";
 
 import { useWorkbenchLayout } from "@/views/image-annotation-workbench/useWorkbenchLayout";
-import { validateAnnotationObjectNames } from "@/views/image-annotation-workbench/validation";
+import {
+  validateAnnotationIdentity,
+  validateAnnotationObjectNames,
+} from "@/views/image-annotation-workbench/validation";
 
 import AnnotationWorkbenchSettings from "@/views/image-annotation-workbench/components/AnnotationWorkbenchSettings.vue";
 import { createAnnotationDisplaySettings } from "@/views/image-annotation-workbench/displaySettings";
@@ -89,10 +93,12 @@ const { style: layoutStyle, startResize } = useWorkbenchLayout(
   () => canvasColumn.value,
   () => resultPanelOpen.value,
 );
-const validationIssues = computed(() =>
-  validateAnnotationObjectNames(annotations.value),
-);
+const validationIssues = computed(() => [
+  ...validateAnnotationObjectNames(annotations.value),
+  ...validateAnnotationIdentity(annotations.value),
+]);
 const activeTool = ref<"move" | "rectangle" | "measurement" | "window">("move");
+const continuousAnnotation = ref(false);
 const measurementTool = ref<MedicalMeasurementTool>("length");
 const measuring = computed(() => activeTool.value === "measurement");
 const windowing = computed(() => activeTool.value === "window");
@@ -120,6 +126,19 @@ const taskId = String(route.query.taskId ?? "medical-task-1");
 const labels = [t("medicalWorkbench.nodule"), t("medicalWorkbench.lesion")];
 const { currentSlice, loaded, imageUrl, loading, failed, moveToSlice, retry } =
   useMedicalSlices();
+const reviewFocus = ref<{ slice: number; result?: ImageAnnotationResult }>();
+watch(
+  [reviewFocus, currentSlice, loading, failed],
+  ([focus, slice, isLoading, loadFailed]) => {
+    if (!focus) return;
+    if (focus.slice === slice && isLoading) return;
+    reviewFocus.value = undefined;
+    if (focus.slice !== slice || loadFailed) return;
+    if (focus.result) canvas.value?.centerOnResult(focus.result);
+    else canvas.value?.centerOnPoint({ x: 50, y: 50 });
+  },
+  { flush: "post" },
+);
 const state = useMedicalAnnotations();
 const {
   annotations,
@@ -153,6 +172,9 @@ const review = useMedicalReview(
   () => currentSample.value?.id,
   resultPanel,
   select,
+  (result) => {
+    reviewFocus.value = { slice: currentSlice.value, result };
+  },
 );
 const {
   qualityMode,
@@ -164,6 +186,9 @@ const {
   sampleType,
   rejectOpen,
 } = review;
+const isSubmitted = computed(() => state.submissionStatus.value === "submitted");
+const reviewDecision = state.reviewDecision;
+const annotationReadonly = computed(() => qualityMode.value || isSubmitted.value);
 const currentAnnotations = computed(() =>
   annotations.value.filter(
     (item) => !item.isGlobalTag && item.slice === currentSlice.value,
@@ -342,7 +367,7 @@ function stepSlice(direction: number): void {
 
 /** 当前层新增人工矩形，ID与序号均在样本内部唯一。 */
 function create(result: Omit<ImageAnnotationResult, "id" | "order">): void {
-  if (busy.value || failed.value || loading.value) return;
+  if (annotationReadonly.value || busy.value || failed.value || loading.value) return;
   const order =
     Math.max(
       0,
@@ -361,12 +386,10 @@ function create(result: Omit<ImageAnnotationResult, "id" | "order">): void {
       labelName: `${result.label} ${order}`,
     },
   ]);
+  const created = annotations.value.find((item) => item.id === id);
+  if (!created) return;
   selectedId.value = id;
-  // 新建对象沿用2D的属性入口，原层号仍保留在医疗状态中。
-  void nextTick(() => {
-    const item = annotations.value.find((result) => result.id === id);
-    if (item) void resultPanel.value?.focusResult(item, { openDetail: true });
-  });
+  if (!continuousAnnotation.value) chooseSelection();
 }
 /** 对象列表可定位其他层，画布只投影该层矩形。 */
 function select(id: string): void {
@@ -431,6 +454,7 @@ function transform(id: string, geometry: ImageAnnotationGeometry): void {
 }
 /** 保存成功才更新顶部状态，失败保留可重试编辑。 */
 async function save(): Promise<void> {
+  if (annotationReadonly.value || busy.value) return;
   try {
     await state.save();
     message.success(t("medicalWorkbench.saved"));
@@ -440,6 +464,7 @@ async function save(): Promise<void> {
 }
 /** 提交仅写入原型当前样本状态，真实后台任务不受影响。 */
 async function submit(): Promise<void> {
+  if (annotationReadonly.value || busy.value) return;
   if (validationIssues.value.length) {
     resultPanel.value?.openValidation();
     message.error(t("imageAnnotationValidation.submitFailed"));
@@ -448,6 +473,7 @@ async function submit(): Promise<void> {
   try {
     await state.save("submitted");
     message.success(t("medicalWorkbench.submitted"));
+    await advancePendingSample();
   } catch {
     message.error(t("medicalWorkbench.saveFailed"));
   }
@@ -459,7 +485,41 @@ async function passReview(): Promise<void> {
     message.error(t("imageAnnotationValidation.submitFailed"));
     return;
   }
-  await review.pass();
+  if (await review.pass()) await advancePendingSample();
+}
+
+async function rejectReview(): Promise<void> {
+  if (await review.reject()) await advancePendingSample();
+}
+
+async function advancePendingSample(): Promise<void> {
+  navigationBusy.value = true;
+  let nextIndex: number | undefined;
+  try {
+    nextIndex = await findNextPendingSample(
+      sampleIndex.value, samples.value.length, qualityMode.value,
+      async (index) => {
+        const data = await readMedicalAnnotation({ projectId, taskId, itemId: samples.value[index]!.id });
+        return { submitted: data.status === "submitted", reviewDecision: data.reviewDecision };
+      },
+    );
+    if (nextIndex === undefined) message.info("后续暂无待处理样本");
+  } catch {
+    message.error(t("medicalWorkbench.failed"));
+  } finally {
+    navigationBusy.value = false;
+  }
+  if (nextIndex !== undefined) await switchSample(nextIndex);
+}
+
+async function editSample(): Promise<void> {
+  if (busy.value) return;
+  try {
+    if (qualityMode.value && reviewDecision.value) await state.save(undefined, null);
+    else if (!qualityMode.value && isSubmitted.value) await state.save("saved");
+  } catch {
+    message.error(t("medicalWorkbench.saveFailed"));
+  }
 }
 /** 校验定位所属CT层并打开属性，不修改标注。 */
 function selectValidation(id: string): void {
@@ -526,6 +586,7 @@ function keydown(event: KeyboardEvent): void {
     return;
   }
   if (command && event.key.toLowerCase() === "z") {
+    if (annotationReadonly.value) return;
     event.preventDefault();
     if (event.shiftKey) state.redo();
     else state.undo();
@@ -646,6 +707,8 @@ onBeforeUnmount(() => {
       <AnnotationWorkbenchHeader
         v-model:input-sample="inputSample"
         :is-saved="isSaved"
+        :is-submitted="isSubmitted"
+        :review-decision="reviewDecision"
         :is-quality-mode="qualityMode"
         :elapsed-time-text="elapsedTime"
         :can-go-previous="sampleIndex > 0"
@@ -663,6 +726,7 @@ onBeforeUnmount(() => {
         @redo="state.redo"
         @save="save"
         @submit="submit"
+        @edit="editSample"
         @reject="rejectOpen = true"
         @pass="passReview"
         @theme-change="isLightTheme = !isLightTheme"
@@ -739,6 +803,8 @@ onBeforeUnmount(() => {
             :light="isLightTheme"
             :quality-mode="qualityMode"
             :timeline-visible="false"
+            :continuous-annotation="continuousAnnotation"
+            @continuous-annotation-change="continuousAnnotation = $event"
             :clear-disabled="qualityMode"
             :busy="busy"
             :display-settings="displaySettings"
@@ -896,8 +962,8 @@ onBeforeUnmount(() => {
           :canvas-element="canvas?.element"
           :label-options="labels"
           :comments="state.comments.value"
-          :is-quality-mode="qualityMode"
-          :readonly="qualityMode"
+          :is-quality-mode="review.reviewEditable.value"
+          :readonly="annotationReadonly"
           :active-review-id="activeReviewId"
           :current-reviewer="reviewer"
           :quality-comment="qualityDraft"
@@ -991,7 +1057,7 @@ onBeforeUnmount(() => {
         :cancel-text="t('medicalWorkbench.review.cancel')"
         centered
         :wrap-class-name="modalClass"
-        @ok="review.reject"
+        @ok="rejectReview"
         ><template #closeIcon><CloseCircleOutlined /></template>
         <p>{{ t("medicalWorkbench.review.rejectPrompt") }}</p></a-modal
       >
