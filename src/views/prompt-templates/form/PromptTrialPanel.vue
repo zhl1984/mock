@@ -233,7 +233,7 @@ async function handleCopyOutput(): Promise<void> {
     <div class="ptp-split-grid">
       <div class="ptp-column">
         <div class="ptp-toolbar items-center gap-8 m-b-8">
-          <h2 class="ptp-title font-lg font-bold m-0">
+          <h2 class="ptp-title font-md m-0">
             {{ t("promptTemplates.trial.sample") }}
           </h2>
           <span class="font-sm ptp-filename" :title="sample?.name">{{
@@ -294,7 +294,7 @@ async function handleCopyOutput(): Promise<void> {
 
       <div class="ptp-column">
         <div class="ptp-output-header flex-between items-center m-b-8">
-          <h2 class="ptp-title font-lg font-bold m-0">
+          <h2 class="ptp-title font-md m-0">
             {{ t("promptTemplates.trial.output") }}
           </h2>
           <a-button
@@ -371,8 +371,11 @@ async function handleCopyOutput(): Promise<void> {
   color: var(--dm-text);
   resize: none;
 }
+/* 与提示词内容、标注信息结构保持一致的标题字重与颜色。 */
 .ptp-title {
   line-height: 24px;
+  font-weight: 600;
+  color: var(--dm-text);
 }
 .ptp-toolbar {
   display: grid;

@@ -140,7 +140,7 @@ function handleInput(event: Event): void {
 }
 
 .pce-heading {
-  line-height: 22px;
+  line-height: 24px;
   font-weight: 600;
   color: var(--dm-text);
 }

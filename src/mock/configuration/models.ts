@@ -6,15 +6,60 @@ import type {
   ModelVersionRecord,
   UpdateModelConfigInput,
 } from "@/api/model-config";
+import { DEMO_SAM3_ENDPOINT, DEMO_YOLOV10_ENDPOINT } from "@/api/vision-models";
 import { i18n } from "@/locales";
 import { getLabel } from "./labels";
 import { matches, pageOf, requireRecord } from "./collection";
 import { createLocalSnapshot } from "@/mock/shared/local-snapshot";
 
 type ModelCatalog = { models: ModelConfigRecord[]; nextModelId: number };
+
+const DEFAULT_DEMO_VISION_MODELS: ModelConfigRecord[] = [
+  {
+    accuracy: null,
+    apiEndpoint: DEMO_YOLOV10_ENDPOINT,
+    apiKey: "",
+    apiProtocol: "HTTP_JSON",
+    createdAt: "2026-12-08T10:00:00.000Z",
+    createdBy: 1,
+    latestVersionId: 2301,
+    labels: [],
+    modelDesc: "演示环境 YOLOv10 目标检测服务（支持全类检测与自定义类别筛选）",
+    modelId: 23,
+    modelName: "YOLOv10",
+    selfIterationEnabled: false,
+    selfIterationSupported: false,
+    status: "ENABLED",
+    updatedAt: "2026-12-08T10:00:00.000Z",
+    updatedBy: 1,
+    versionId: 2301,
+    versionNo: "v1",
+  },
+  {
+    accuracy: null,
+    apiEndpoint: DEMO_SAM3_ENDPOINT,
+    apiKey: "",
+    apiProtocol: "HTTP_JSON",
+    createdAt: "2026-12-08T10:00:00.000Z",
+    createdBy: 1,
+    latestVersionId: 2401,
+    labels: [],
+    modelDesc: "演示环境 SAM3 实例分割服务（支持文本提示词分割与全图自动分割）",
+    modelId: 24,
+    modelName: "SAM3",
+    selfIterationEnabled: false,
+    selfIterationSupported: false,
+    status: "ENABLED",
+    updatedAt: "2026-12-08T10:00:00.000Z",
+    updatedBy: 1,
+    versionId: 2401,
+    versionNo: "v1",
+  },
+];
+
 const catalog = createLocalSnapshot(
   "model-config-v1",
-  { models: [], nextModelId: 25 } as ModelCatalog,
+  { models: DEFAULT_DEMO_VISION_MODELS, nextModelId: 25 } as ModelCatalog,
   (value): value is ModelCatalog => {
     const state = value as Partial<ModelCatalog> | null;
     return (

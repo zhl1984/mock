@@ -159,7 +159,7 @@ describe("角色功能权限", () => {
     );
   });
 
-  it("编辑旧角色时清理已退役的工作总览授权", async () => {
+  it("编辑旧角色时排除工作总览及运维授权", async () => {
     routeState.name = "role-management-edit";
     routeState.fullPath = "/role-management/7/edit";
     routeState.params = { id: "7" };
@@ -176,6 +176,23 @@ describe("角色功能权限", () => {
           permissionKey: "work-overview",
           children: [],
         },
+        {
+          id: 13,
+          parentId: 0,
+          menuName: "运维管理",
+          menuType: 1,
+          permissionKey: "system-management",
+          children: [
+            {
+              id: 14,
+              parentId: 13,
+              menuName: "模型管理",
+              menuType: 2,
+              permissionKey: "model-config",
+              children: [],
+            },
+          ],
+        },
       ],
     });
     const container = mountRoleForm();
@@ -183,6 +200,8 @@ describe("角色功能权限", () => {
       expect(getRolePermissionsApi).toHaveBeenCalledWith(7);
       expect(container.querySelector(".ant-spin-spinning")).toBeNull();
     });
+    expect(container.textContent).not.toContain("运维管理");
+    expect(container.textContent).not.toContain("模型管理");
     const workbench = findPermissionNode(
       container,
       "工作台",
@@ -191,6 +210,22 @@ describe("角色功能权限", () => {
     workbench.click();
     await nextTick();
     expect(workbench.checked).toBe(true);
+    const tabs = [...container.querySelectorAll<HTMLElement>('[role="tab"]')];
+    tabs.find((tab) => tab.textContent?.includes("数据权限"))!.click();
+    await nextTick();
+    expect(container.textContent).not.toContain("运维管理");
+    const operation = container.querySelector<HTMLInputElement>(
+      '[role="group"][aria-label="项目管理"] input',
+    )!;
+    expect(operation.checked).toBe(false);
+    operation.click();
+    await nextTick();
+    expect(operation.checked).toBe(true);
+    tabs.find((tab) => tab.textContent?.includes("功能权限"))!.click();
+    await nextTick();
+    expect(
+      findPermissionNode(container, "工作台").querySelector("input")?.checked,
+    ).toBe(true);
     const submit = [
       ...container.querySelectorAll<HTMLButtonElement>(".afp-actions button"),
     ].find((button) => button.textContent?.replace(/\s/g, "") === "确认");
@@ -203,44 +238,61 @@ describe("角色功能权限", () => {
     });
   });
 
-  it("运维权限与侧栏一致并支持父组联动", async () => {
+  it("新增角色的两个权限页签均隐藏运维，数据操作可独立选择", async () => {
     const container = mountRoleForm();
     await nextTick();
-    const operations = findPermissionNode(container, "运维管理");
-    const section = operations.closest("section");
-    const items = [...(section?.querySelectorAll(".rfp-tree-leaf") ?? [])];
-    expect(items.map((item) => item.textContent?.trim())).toEqual([
-      "商户列表",
-      "数据集",
-      "模型管理",
-      "工作流",
-    ]);
-    expect(container.textContent).not.toContain("检索服务配置");
-
-    const dataset = findPermissionNode(
-      container,
-      "数据集",
-    ).querySelector<HTMLInputElement>("input")!;
-    dataset.click();
+    expect(container.textContent).not.toContain("运维管理");
+    const tabs = [...container.querySelectorAll<HTMLElement>('[role="tab"]')];
+    tabs.find((tab) => tab.textContent?.includes("数据权限"))!.click();
     await nextTick();
-    expect(dataset.checked).toBe(true);
+    expect(container.textContent).not.toContain("运维管理");
+    const operations = container.querySelector(
+      '[role="group"][aria-label="项目管理"]',
+    )!;
+    const option = [...operations.querySelectorAll("label")].find(
+      (item) => item.textContent?.replace(/\s/g, "") === "编辑",
+    )!;
+    const checkbox = option.querySelector<HTMLInputElement>("input")!;
+    expect(checkbox.checked).toBe(false);
+    checkbox.click();
+    await nextTick();
+    expect(checkbox.checked).toBe(true);
+    const row = operations.parentElement!;
+    const rowCheckbox = row.querySelector<HTMLInputElement>("input")!;
+    const actionCheckboxes = [
+      ...operations.querySelectorAll<HTMLInputElement>("input"),
+    ];
+    const taskCheckbox = container.querySelector<HTMLInputElement>(
+      '[role="group"][aria-label="任务管理"] input',
+    )!;
     expect(
-      operations.querySelector(".ant-checkbox-indeterminate"),
+      rowCheckbox
+        .closest("label")
+        ?.querySelector(".ant-checkbox-indeterminate"),
     ).not.toBeNull();
-
-    const group = operations.querySelector<HTMLInputElement>("input")!;
-    group.click();
+    rowCheckbox.click();
     await nextTick();
-    expect(group.checked).toBe(true);
-    expect(items.every((item) => item.querySelector("input")?.checked)).toBe(
-      true,
-    );
-
-    group.click();
+    expect(rowCheckbox.checked).toBe(true);
+    expect(actionCheckboxes.every((input) => input.checked)).toBe(true);
+    expect(taskCheckbox.checked).toBe(false);
+    rowCheckbox.click();
     await nextTick();
-    expect(items.every((item) => !item.querySelector("input")?.checked)).toBe(
-      true,
+    expect(rowCheckbox.checked).toBe(false);
+    expect(actionCheckboxes.every((input) => !input.checked)).toBe(true);
+    expect(saveRoleApi).not.toHaveBeenCalled();
+    expect(
+      container.querySelector('[role="group"][aria-label="工作台"]'),
+    ).toBeNull();
+    const sceneActions = container.querySelector(
+      '[role="group"][aria-label="场景列表"]',
     );
+    expect(sceneActions?.textContent?.replace(/\s/g, "")).toBe(
+      "新建编辑删除创建评估",
+    );
+    const groupActions = container.querySelector(
+      '[role="group"][aria-label="分组管理"]',
+    );
+    expect(groupActions?.textContent?.replace(/\s/g, "")).toBe("新建编辑删除");
   });
 
   it("每个树节点都有复选框并支持父子联动与半选状态", async () => {

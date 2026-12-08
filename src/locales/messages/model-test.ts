@@ -18,6 +18,10 @@ export default {
     removeFile: "移除",
     prompt: "提示词",
     promptPlaceholder: "请输入用于指导模型识别与属性标注的提示词",
+    promptPlaceholderYolo:
+      "可选，输入需检测的类别名称（如 person, car 或 行人, 车辆），留空则检测全部默认类别",
+    promptPlaceholderSam3:
+      "可选，输入需要分割的目标提示词（逗号分隔，如 person, car），留空则执行全图自动分割",
     fillSamplePrompt: "填入示例提示词",
     samplePrompt:
       "请识别图片中的所有主要目标对象，输出 JSON 数组，每项包含 labelName（类别名称）、bbox（[xmin, ymin, xmax, ymax] 像素坐标）、confidence（置信度）及 attributes（颜色、朝向、遮挡状态等属性键值对）。",

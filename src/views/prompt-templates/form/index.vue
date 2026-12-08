@@ -551,6 +551,14 @@ watch(
   margin-bottom: 8px;
 }
 
+/* 与提示词内容、测试样本、模型输出标题保持完全一致的字号、字重与行高。 */
+.ptf-standard-page .ptf-structure-panel :deep(.psp-header h3) {
+  font-size: 0.16rem;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--dm-text);
+}
+
 .ptf-standard-page .ptf-structure-panel :deep(.psp-body) {
   flex: none;
   box-sizing: border-box;

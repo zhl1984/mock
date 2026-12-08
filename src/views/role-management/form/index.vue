@@ -12,7 +12,7 @@ import {
 } from "@/api/member-management";
 import { useMemberStore } from "@/stores/member";
 import { getRoutes } from "@/router";
-import { MENU_TREE } from "@/router/menuTree";
+import { ROLE_DATA_ACTIONS, TENANT_ROLE_MENUS } from "@/router/rolePermissions";
 import { getGroupedMenus } from "@/layouts/main/menu";
 import { deepEach } from "@/utils/tree";
 import {
@@ -32,16 +32,18 @@ interface PermissionGroup {
 }
 
 const { t } = useI18n();
-const menuRoutes = getRoutes(MENU_TREE);
+const menuRoutes = getRoutes(TENANT_ROLE_MENUS);
 /** 角色可选项使用完整侧栏菜单的名称、顺序及入口层级。 */
 const permissionGroups = computed<PermissionGroup[]>(() =>
-  getGroupedMenus(MENU_TREE, menuRoutes, (key) => t(key)).map((group) => ({
-    key: group.permissionKey,
-    title: group.title,
-    items: group.children
-      .filter((item) => item.path)
-      .map((item) => ({ key: item.permissionKey, title: item.title })),
-  })),
+  getGroupedMenus(TENANT_ROLE_MENUS, menuRoutes, (key) => t(key)).map(
+    (group) => ({
+      key: group.permissionKey,
+      title: group.title,
+      items: group.children
+        .filter((item) => item.path)
+        .map((item) => ({ key: item.permissionKey, title: item.title })),
+    }),
+  ),
 );
 const route = useRoute();
 const router = useRouter();
@@ -74,6 +76,65 @@ const form = reactive({
   remark: "",
 });
 const selectedKeys = ref<string[]>([]);
+const selectedDataKeys = ref<string[]>([]);
+/** 仅展示有数据操作的子功能，复用功能权限的名称和顺序。 */
+const dataGroups = computed(() =>
+  permissionGroups.value
+    .map((group) => ({
+      ...group,
+      items: group.items.flatMap((item) => {
+        const keys = ROLE_DATA_ACTIONS[item.key];
+        return keys
+          ? [
+              {
+                ...item,
+                actions: keys.map((key) => ({
+                  key,
+                  title: t(
+                    `roleManagement.createPage.dataActions.${key.split(":")[1]}`,
+                  ),
+                })),
+              },
+            ]
+          : [];
+      }),
+    }))
+    .filter((group) => group.items.length),
+);
+
+/** 从本行操作推导子功能的全选和半选状态。 */
+const dataSelectionGroups = computed(() =>
+  dataGroups.value.map((group) => ({
+    ...group,
+    items: group.items.map((item) => {
+      const actionKeys = item.actions.map((action) => action.key);
+      const selectedCount = actionKeys.filter((key) =>
+        selectedDataKeys.value.includes(key),
+      ).length;
+      return {
+        ...item,
+        actionKeys,
+        checked: selectedCount === actionKeys.length,
+        indeterminate: selectedCount > 0 && selectedCount < actionKeys.length,
+      };
+    }),
+  })),
+);
+
+/** 全选或清空子功能的操作，保留其他行的勾选状态。 */
+function handleDataItemCheck(keys: string[], event: CheckboxChangeEvent): void {
+  const remaining = selectedDataKeys.value.filter((key) => !keys.includes(key));
+  selectedDataKeys.value = event.target.checked
+    ? [...remaining, ...keys]
+    : remaining;
+}
+
+/** 独立切换单项数据操作，不改变菜单选中状态。 */
+function toggleDataPermission(key: string): void {
+  selectedDataKeys.value = selectedDataKeys.value.includes(key)
+    ? selectedDataKeys.value.filter((selected) => selected !== key)
+    : [...selectedDataKeys.value, key];
+}
 const collapsedGroupKeys = ref<string[]>([]);
 
 /** 表单校验规则。 */
@@ -243,6 +304,12 @@ onMounted(() => {
 watch(
   () => route.fullPath,
   () => {
+    form.name = "";
+    form.remark = "";
+    selectedKeys.value = [];
+    selectedDataKeys.value = [];
+    activeTab.value = "feature";
+    loadFailed.value = false;
     syncBreadcrumb();
     void load();
   },
@@ -302,7 +369,6 @@ watch(
               <a-tab-pane
                 key="data"
                 :tab="t('roleManagement.createPage.dataTab')"
-                disabled
               />
             </a-tabs>
             <div v-if="activeTab === 'feature'" class="rfp-permissions">
@@ -357,8 +423,67 @@ watch(
                 </div>
               </div>
             </div>
-            <div v-else class="rfp-data-empty">
-              {{ t("roleManagement.createPage.dataPlaceholder") }}
+            <div
+              v-else
+              class="rfp-permissions rfp-tree-shell rfp-tree-shell--data"
+            >
+              <section
+                v-for="group in dataSelectionGroups"
+                :key="group.key"
+                class="rfp-tree-group"
+              >
+                <div class="rfp-tree-group-row">
+                  <button
+                    type="button"
+                    class="rfp-tree-switcher"
+                    :class="{
+                      'rfp-tree-switcher--collapsed':
+                        !isPermissionGroupExpanded(group.key),
+                    }"
+                    :aria-label="group.title"
+                    :aria-expanded="isPermissionGroupExpanded(group.key)"
+                    @click="togglePermissionGroup(group.key)"
+                  />
+                  <span class="rfp-tree-title rfp-data-heading">{{
+                    group.title
+                  }}</span>
+                </div>
+                <div
+                  v-show="isPermissionGroupExpanded(group.key)"
+                  class="rfp-tree-leaves rfp-tree-leaves--data"
+                >
+                  <div
+                    v-for="item in group.items"
+                    :key="item.key"
+                    class="rfp-tree-leaf rfp-data-row"
+                  >
+                    <a-checkbox
+                      :checked="item.checked"
+                      :indeterminate="item.indeterminate"
+                      @change="handleDataItemCheck(item.actionKeys, $event)"
+                    >
+                      <span class="rfp-tree-title rfp-data-name">{{
+                        item.title
+                      }}</span>
+                    </a-checkbox>
+                    <div
+                      class="rfp-data-actions"
+                      role="group"
+                      :aria-label="item.title"
+                    >
+                      <a-checkbox
+                        v-for="action in item.actions"
+                        :key="action.key"
+                        :checked="selectedDataKeys.includes(action.key)"
+                        @change="toggleDataPermission(action.key)"
+                        ><span class="rfp-tree-title">{{
+                          action.title
+                        }}</span></a-checkbox
+                      >
+                    </div>
+                  </div>
+                </div>
+              </section>
             </div>
           </a-form>
         </a-spin>
@@ -510,10 +635,43 @@ watch(
   white-space: nowrap;
 }
 
-.rfp-data-empty {
-  margin-bottom: 20px;
-  padding: 24px 0;
-  color: var(--dm-text-3);
-  text-align: center;
+.rfp-tree-shell--data {
+  width: 100%;
+  gap: 0;
+}
+
+.rfp-data-heading {
+  font-weight: 600;
+}
+
+.rfp-tree-leaves--data {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rfp-data-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 128px) minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.rfp-data-name {
+  white-space: normal;
+}
+
+.rfp-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rfp-data-actions :deep(.ant-checkbox-wrapper) {
+  width: auto;
+  margin-inline-start: 0;
+}
+
+.rfp-data-actions .rfp-tree-title {
+  white-space: normal;
 }
 </style>

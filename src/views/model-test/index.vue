@@ -19,6 +19,7 @@ import {
   type ModelTestResultRecord,
   type TestableModelOption,
 } from "@/api/model-test";
+import { detectVisionModelKind } from "@/api/vision-models";
 import ModelTestFormCard from "./components/ModelTestFormCard.vue";
 import AnnotationResultModal from "./components/AnnotationResultModal.vue";
 import type { LocalUploadImageItem, ModelTestTableRow } from "./types";
@@ -39,6 +40,7 @@ const modelsLoading = ref(false);
 const selectedModelKey = ref<string | undefined>();
 const modelName = ref("");
 const apiEndpoint = ref("");
+const selectedApiKey = ref("");
 // 默认提示词留空，需由用户输入或按需点击示例填充。
 const prompt = ref("");
 const localFiles = ref<LocalUploadImageItem[]>([]);
@@ -63,6 +65,12 @@ const createdObjectUrls = new Set<string>();
 let uploadSequence = 0;
 let resultSequence = 0;
 
+const currentVisionKind = computed(() =>
+  detectVisionModelKind(apiEndpoint.value),
+);
+
+const isPromptOptional = computed(() => currentVisionKind.value !== null);
+
 const isLiveMode = computed(() =>
   isLiveMultimodalModel(apiEndpoint.value, selectedModelKey.value),
 );
@@ -78,7 +86,7 @@ const tableRows = computed<ModelTestTableRow[]>(() =>
       ...record,
       elapsedMsDisplay: formatElapsedDisplay(record.elapsedMs),
       annotationJsonDisplay: summarizeJsonOutput(record.annotationJson),
-      targetCount: targets.length,
+      targetCount: targets.length || record.targetCount || 0,
     };
   }),
 );
@@ -169,6 +177,7 @@ async function loadModels(): Promise<void> {
       selectedModelKey.value = preferred.key;
       modelName.value = preferred.modelName;
       apiEndpoint.value = preferred.apiEndpoint;
+      selectedApiKey.value = preferred.apiKey ?? "";
     }
   } catch (error: unknown) {
     message.error(
@@ -186,19 +195,21 @@ onMounted(() => {
   void loadModels();
 });
 
-/** 切换下拉模型时同步更新模型名称与 API 地址，并重置上次连通性结果。 */
+/** 切换下拉模型时同步更新模型名称、API 地址与鉴权密钥，并重置上次连通性结果。 */
 function handleSelectModel(key: string | undefined): void {
   selectedModelKey.value = key;
   connectionResult.value = null;
   connectionError.value = "";
   if (!key) {
     modelName.value = "";
+    selectedApiKey.value = "";
     return;
   }
   const matched = modelOptions.value.find((item) => item.key === key);
   if (!matched) return;
   modelName.value = matched.modelName;
   apiEndpoint.value = matched.apiEndpoint;
+  selectedApiKey.value = matched.apiKey ?? "";
 }
 
 /** 手动修改模型 API 地址时清理旧测试状态，并在失配时解除下拉选中。 */
@@ -211,6 +222,7 @@ function handleUpdateEndpoint(value: string): void {
   );
   if (selected && selected.apiEndpoint !== value) {
     selectedModelKey.value = undefined;
+    selectedApiKey.value = "";
   }
 }
 
@@ -242,6 +254,7 @@ async function handleTestConnection(): Promise<void> {
       modelKey: selectedModelKey.value,
       modelName: modelName.value,
       apiEndpoint: apiEndpoint.value,
+      apiKey: selectedApiKey.value || undefined,
     });
     connectionResult.value = result;
     message.success(result.message);
@@ -343,7 +356,7 @@ async function handleStartTest(): Promise<void> {
     message.warning(t("modelTest.validation.filesRequired"));
     return;
   }
-  if (!promptText) {
+  if (!isPromptOptional.value && !promptText) {
     message.warning(t("modelTest.validation.promptRequired"));
     return;
   }
@@ -384,14 +397,17 @@ async function handleStartTest(): Promise<void> {
         modelKey: selectedModelKey.value,
         modelName: modelName.value,
         apiEndpoint: endpoint,
+        apiKey: selectedApiKey.value || undefined,
         prompt: promptText,
       });
-      const annotatedUrl = await buildAnnotatedPreview(
-        fileItem.previewUrl,
-        response.output,
-        response.imageSize,
-        response.detectionGrid,
-      );
+      const annotatedUrl = response.annotatedOverlayUrl
+        ? response.annotatedOverlayUrl
+        : await buildAnnotatedPreview(
+            fileItem.previewUrl,
+            response.output,
+            response.imageSize,
+            response.detectionGrid,
+          );
       // 统一将模型输出转换为标准 COCO JSON，确保详情与导出结构一致。
       const cocoJson = formatCocoOutput(
         response.output,
@@ -412,6 +428,7 @@ async function handleStartTest(): Promise<void> {
         mode: response.mode,
         detectionGrid: undefined,
         imageSize: response.imageSize,
+        targetCount: response.targetCount,
         status: "success",
       }));
     } catch (error: unknown) {
@@ -550,6 +567,8 @@ onBeforeUnmount(() => {
       :connection-error="connectionError"
       :running="running"
       :is-live-mode="isLiveMode"
+      :prompt-optional="isPromptOptional"
+      :vision-kind="currentVisionKind"
       :progress="testProgress"
       @select-model="handleSelectModel"
       @update:api-endpoint="handleUpdateEndpoint"

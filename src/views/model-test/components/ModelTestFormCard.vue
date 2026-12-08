@@ -14,6 +14,7 @@ import type {
   ModelApiConnectionResult,
   TestableModelOption,
 } from "@/api/model-test";
+import type { VisionModelKind } from "@/api/vision-models";
 import type { LocalUploadImageItem } from "../types";
 
 const props = defineProps<{
@@ -28,6 +29,8 @@ const props = defineProps<{
   connectionError: string;
   running: boolean;
   isLiveMode: boolean;
+  promptOptional: boolean;
+  visionKind: VisionModelKind | null;
   progress: { current: number; total: number };
 }>();
 
@@ -62,8 +65,18 @@ const canStartTest = computed(
     !props.running &&
     props.files.length > 0 &&
     props.apiEndpoint.trim().length > 0 &&
-    props.prompt.trim().length > 0,
+    (props.promptOptional || props.prompt.trim().length > 0),
 );
+
+const promptPlaceholder = computed(() => {
+  if (props.visionKind === "yolov10") {
+    return t("modelTest.form.promptPlaceholderYolo");
+  }
+  if (props.visionKind === "sam3") {
+    return t("modelTest.form.promptPlaceholderSam3");
+  }
+  return t("modelTest.form.promptPlaceholder");
+});
 
 const startButtonText = computed(() =>
   props.running
@@ -309,11 +322,12 @@ function handleReset(): void {
         </a-col>
 
         <a-col :xs="24" :lg="12" class="flex-column justify-between">
-          <a-form-item required class="mtf-prompt-item">
+          <a-form-item :required="!promptOptional" class="mtf-prompt-item">
             <template #label>
               <div class="flex-between w-full gap-8">
                 <span>{{ t("modelTest.form.prompt") }}</span>
                 <a-button
+                  v-if="!promptOptional"
                   type="link"
                   size="small"
                   :disabled="running"
@@ -327,7 +341,7 @@ function handleReset(): void {
               :value="prompt"
               :rows="5"
               :disabled="running"
-              :placeholder="t('modelTest.form.promptPlaceholder')"
+              :placeholder="promptPlaceholder"
               @update:value="handlePromptInput"
             />
           </a-form-item>

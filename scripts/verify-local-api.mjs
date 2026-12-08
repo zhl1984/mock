@@ -31,6 +31,7 @@ export function inspectSource(source, filename) {
     "src/api/semantic-search/index.ts",
     "src/api/dataset-annotation-live.ts",
     "src/api/workflow-resources.ts",
+    "src/api/vision-models.ts",
   ].some((suffix) => normalizedFile.endsWith(suffix));
   function visit(node) {
     if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) {

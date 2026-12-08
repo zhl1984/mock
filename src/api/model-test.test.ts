@@ -7,6 +7,8 @@ const {
   testMultimodalConnection,
   preparePromptTrialSample,
   runPromptTemplateTrial,
+  testVisionModelConnection,
+  runVisionModelInference,
 } = vi.hoisted(() => ({
   getModelConfigPageApi: vi.fn(),
   getLocalModelSearchSettings: vi.fn(),
@@ -14,6 +16,8 @@ const {
   testMultimodalConnection: vi.fn(),
   preparePromptTrialSample: vi.fn(),
   runPromptTemplateTrial: vi.fn(),
+  testVisionModelConnection: vi.fn(),
+  runVisionModelInference: vi.fn(),
 }));
 
 vi.mock("@/api/model-config", () => ({
@@ -38,6 +42,15 @@ vi.mock("@/api/prompt-template-trial", () => ({
   preparePromptTrialSample,
   runPromptTemplateTrial,
 }));
+
+vi.mock("@/api/vision-models", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/vision-models")>();
+  return {
+    ...actual,
+    testVisionModelConnection,
+    runVisionModelInference,
+  };
+});
 
 import {
   getInitialModelTestRecordsApi,
@@ -178,5 +191,85 @@ describe("model-test api", () => {
   it("初始测试结果样例超过默认一页（12 条）", async () => {
     const seeds = await getInitialModelTestRecordsApi();
     expect(seeds.length).toBeGreaterThan(10);
+  });
+
+  it("YOLOv10 与 SAM3 走真实视觉网关推理，允许空提示词并透传 apiKey", async () => {
+    getModelConfigPageApi.mockResolvedValueOnce({
+      list: [
+        {
+          modelId: 23,
+          modelName: "YOLOv10",
+          apiEndpoint:
+            "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/yolov10/detect",
+          apiKey: "",
+        },
+        {
+          modelId: 24,
+          modelName: "SAM3",
+          apiEndpoint:
+            "https://u619798-8bf2-18068a78.westb.seetacloud.com/api/platform/sam3/segment",
+          apiKey: "bearer-demo-key",
+        },
+      ],
+      pageNo: 1,
+      pageSize: 200,
+      total: 2,
+    });
+
+    const options = await listTestableModelsApi();
+    const yolo = options.find((item) => item.modelName === "YOLOv10");
+    const sam3 = options.find((item) => item.modelName === "SAM3");
+    expect(yolo?.visionKind).toBe("yolov10");
+    expect(yolo?.isLiveMultimodal).toBe(true);
+    expect(sam3?.visionKind).toBe("sam3");
+    expect(sam3?.apiKey).toBe("bearer-demo-key");
+
+    testVisionModelConnection.mockResolvedValueOnce({
+      ok: true,
+      model: "SAM3",
+      revision: "sam3.pt",
+      elapsedMs: 12,
+    });
+    const conn = await testModelApiConnectionApi({
+      modelKey: sam3?.key,
+      modelName: "SAM3",
+      apiEndpoint: sam3!.apiEndpoint,
+      apiKey: sam3?.apiKey,
+    });
+    expect(conn.mode).toBe("live");
+    expect(testVisionModelConnection).toHaveBeenCalledWith({
+      kind: "sam3",
+      endpoint: sam3!.apiEndpoint,
+      apiKey: "bearer-demo-key",
+    });
+
+    const file = new File(["img"], "street.png", { type: "image/png" });
+    runVisionModelInference.mockResolvedValueOnce({
+      output: JSON.stringify({ objects: [{ labelName: "person" }] }),
+      model: "SAM3",
+      elapsedMs: 1500,
+      imageSize: { width: 1280, height: 720 },
+      annotatedOverlayUrl: "data:image/jpeg;base64,overlay",
+      targetCount: 4,
+    });
+    const runRes = await runModelImageTestApi({
+      file,
+      filePath: "street.png",
+      modelKey: sam3?.key,
+      modelName: "SAM3",
+      apiEndpoint: sam3!.apiEndpoint,
+      apiKey: sam3?.apiKey,
+      prompt: "",
+    });
+    expect(runRes.mode).toBe("live");
+    expect(runRes.annotatedOverlayUrl).toBe("data:image/jpeg;base64,overlay");
+    expect(runRes.targetCount).toBe(4);
+    expect(runVisionModelInference).toHaveBeenCalledWith({
+      kind: "sam3",
+      endpoint: sam3!.apiEndpoint,
+      file,
+      prompt: "",
+      apiKey: "bearer-demo-key",
+    });
   });
 });
