@@ -80,7 +80,7 @@ const propertyIntent = {
 
 ### 2D 标注对象面板联调
 
-在浅色和深色主题下打开 `2d/label-panel`，确认右上、右下为直角并与宿主右侧工具栏贴合，左侧保留原圆角。沿用原面板参数和消息。
+在浅色和深色主题下打开 `2d/label-panel`，确认右上、右下为直角并与宿主右侧工具栏贴合，左侧保留原圆角。检查 `LABEL_PANEL_INITIALIZE` 是否携带当前用户的 `userId`。宿主核对任务和样本后仍按原时序返回 `LABEL_PANEL_DATA`。
 
 ### 整段语义面板联调
 

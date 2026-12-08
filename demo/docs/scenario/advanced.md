@@ -6,7 +6,7 @@
 
 ## 2D 宿主初始化
 
-面板发送 LABEL_PANEL_INITIALIZE，宿主核对 taskId、itemId 后，以 LABEL_PANEL_DATA 返回本轮真实标签配置和全局属性。面板成功后发送 LABEL_PANEL_READY，宿主补发最新标注与选择。切样本丢弃旧数据，不猜测初始化信息。
+面板发送 `LABEL_PANEL_INITIALIZE({ taskId, itemId, userId })`。宿主可用 `userId` 隔离本地偏好，缺失或为 `null` 时使用临时设置。宿主核对 taskId、itemId 后，以 LABEL_PANEL_DATA 返回本轮真实标签配置和全局属性。面板成功后发送 LABEL_PANEL_READY，宿主补发最新标注与选择。切样本丢弃旧数据，不猜测初始化信息。
 
 收到 ANNOTATIONS_SAVE_REQUEST 时，先更新删除后的画布状态，再复用正式序列化生成完整 frames；annotationIds 只用于定位，不是保存载荷。
 
