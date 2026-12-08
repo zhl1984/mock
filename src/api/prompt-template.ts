@@ -1,4 +1,28 @@
-﻿import { i18n } from "@/locales";
+﻿/** 前端标注结构模型，不预设后端 JSON 字段协议。 */
+export type AnnotationPropertyType =
+  | "string"
+  | "emnu"
+  | "boolean"
+  | "date"
+  | "number";
+export type AnnotationOption =
+  | string
+  | number
+  | { value: string | number; label: string | number };
+export interface AnnotationStructureModel {
+  labels: Array<{
+    id: string;
+    name: string;
+    properties: Array<{
+      id: string;
+      name: string;
+      type: AnnotationPropertyType;
+      desc: string;
+      options?: AnnotationOption[];
+    }>;
+  }>;
+}
+import { i18n } from "@/locales";
 /** UI 设计阶段的原始模版模型；不包含页面展示字段或后端协议字段。 */
 export interface PromptTemplateRecord {
   id: string;
@@ -121,16 +145,18 @@ export async function getPromptTemplateListApi(): Promise<
 /** 二级页编辑数据与列表原始模型分离，正文仅通过详情读取。 */
 export interface PromptTemplateDetail extends PromptTemplateRecord {
   content: string;
+  annotationStructure?: AnnotationStructureModel;
 }
 export type PromptTemplatePayload = Pick<
   PromptTemplateDetail,
-  "name" | "types" | "content" | "description"
+  "name" | "types" | "content" | "description" | "annotationStructure"
 >;
 
 // 页面草稿与运行期 mock 数据隔离；刷新整个应用才恢复初始示例。
 const records: PromptTemplateDetail[] = mockList.map((row) => ({
   ...row,
   types: [...row.types],
+  annotationStructure: createMockAnnotationStructure(),
   content: `请根据输入图像 {image} 完成${row.name}，图像尺寸为 {image_width} × {image_height}。\n\n输出格式：\n{schema}\n\n要求：\n1. 仅返回合法 JSON 对象，不输出额外解释。\n2. 只标注图像中清晰可确认的目标。\n3. 使用平台定义的类别和属性枚举。`,
 }));
 let nextId = 36;
@@ -174,6 +200,7 @@ export async function updatePromptTemplateApi(
     types: [...data.types],
     content: data.content,
     description: data.description,
+    annotationStructure: data.annotationStructure,
   });
 }
 /** 参数为待删除 ID；成功后从运行期集合移除，返回空结果。 */
@@ -194,14 +221,19 @@ export async function copyPromptTemplateApi(
     types: source.types,
     content: source.content,
     description: source.description,
+    annotationStructure: source.annotationStructure,
   });
 }
 
 /** UI mock：以原文加后缀模拟校验结果；真实边界校验须由后续服务端实现。 */
+export interface PromptOptimizationResult {
+  content: string;
+  annotationStructure: AnnotationStructureModel;
+}
 export function optimizePromptApi(
   content: string,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<PromptOptimizationResult> {
   return new Promise((resolve, reject) => {
     /** 退出页面时终止等待，避免覆盖其他记录。 */
     function abort() {
@@ -210,7 +242,10 @@ export function optimizePromptApi(
     }
     const timer = setTimeout(() => {
       signal.removeEventListener("abort", abort);
-      resolve(`${content.trim()}-ai一校验优化`);
+      resolve({
+        content: `${content.trim()}-ai一校验优化`,
+        annotationStructure: createMockAnnotationStructure(),
+      });
     }, 6000);
     if (signal.aborted) {
       abort();
@@ -238,8 +273,8 @@ export function testPromptTemplateApi(
     }
     const timer = setTimeout(() => {
       signal.removeEventListener("abort", handleAbort);
-      // 仅返回 data.text，保持 Markdown 原文，不把响应包装展示给用户。
-      const response = { data: { text: createMockMarkdown(payload) } };
+      // 仅返回 data.text，保持 JSON 原文，不把响应包装展示给用户。
+      const response = { data: { text: createMockAnnotationResult(payload) } };
       resolve(response.data.text);
     }, 10_000);
     /** 清理运行期模拟请求，并向调用方提供标准取消信号。 */
@@ -251,42 +286,66 @@ export function testPromptTemplateApi(
   });
 }
 
-/** 生成超过 200 行的 Markdown 样本，覆盖长文本、表格、列表及代码块滚动。 */
-function createMockMarkdown(payload: PromptTemplateTestPayload): string {
-  const sections = Array.from({ length: 24 }, (_, index) =>
-    [
-      `## ${index + 1}. 场景观察与标注说明`,
-      "",
-      "### 可见内容",
-      "- 道路、车辆与行人仅依据图像中的可见信息判断。",
-      "- 遮挡区域保留不确定性，不补充无法确认的属性。",
-      "",
-      "| 字段 | 示例值 | 说明 |",
-      "| --- | --- | --- |",
-      `| targetId | target-${index + 1} | 当前示例目标 |`,
-      "| confidence | 0.92 | 模拟置信度 |",
-      "",
-      "```json",
-      JSON.stringify(
-        { id: index + 1, category: "vehicle", attributes: { visible: true } },
-        null,
-        2,
-      ),
-      "```",
-      "",
-      "> 本节为界面验收模拟输出，不代表真实模型识别结果。",
-      "",
-    ].join("\n"),
+/** AI 优化时提取的标注对象与输出结构示例，不依赖测试图片。 */
+function createMockAnnotationStructure(): AnnotationStructureModel {
+  return {
+    labels: ["car", "traffic_sign", "barrier"].map((name) => ({
+      id: name,
+      name,
+      properties: [
+        {
+          id: "label",
+          name: "label 固定值",
+          type: "string",
+          desc: `目标标签固定为 ${name}。`,
+        },
+        {
+          id: "judgment",
+          name: "判定",
+          type: "emnu",
+          desc: "请选择与图像可见信息一致的判定值。",
+          options: ["存在", "不存在", "无法确定"],
+        },
+        {
+          id: "score",
+          name: "score",
+          type: "number",
+          desc: "目标识别的置信度，取值范围为 0 到 1。",
+        },
+        ...(name === "barrier"
+          ? [
+              {
+                id: "exclude",
+                name: "排除规则",
+                type: "emnu" as const,
+                desc: "用于排除不满足标注条件的目标。",
+                options: [
+                  { value: "occluded", label: "严重遮挡" },
+                  { value: "incomplete", label: "目标不完整" },
+                ],
+              },
+            ]
+          : []),
+      ],
+    })),
+  };
+}
+/** 样本测试返回 JSON 原文，提供长结果以验收滚动，不生成 Markdown。 */
+function createMockAnnotationResult(
+  payload: PromptTemplateTestPayload,
+): string {
+  return JSON.stringify(
+    {
+      image: payload.image.name,
+      objects: Array.from({ length: 24 }, (_, index) => ({
+        id: `target-${index + 1}`,
+        category: index % 2 ? "person" : "vehicle",
+        bbox: [index * 5, index * 3, index * 5 + 80, index * 3 + 100],
+        confidence: 0.92,
+        attributes: { visible: true, occluded: false },
+      })),
+    },
+    null,
+    2,
   );
-  return [
-    "# 测试样本模型输出",
-    "",
-    `图片：${payload.image.name}`,
-    "",
-    "## 结果概述",
-    "",
-    "以下内容用于验证 Markdown 原文的长文本展示。",
-    "",
-    ...sections,
-  ].join("\n");
 }

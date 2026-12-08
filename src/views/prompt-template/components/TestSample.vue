@@ -5,10 +5,13 @@ import { message, Upload } from "ant-design-vue";
 import {
   BugOutlined,
   ClearOutlined,
+  CopyOutlined,
+  DownloadOutlined,
   UploadOutlined,
 } from "@ant-design/icons-vue";
 import type { PromptTemplatePayload } from "@/api/prompt-template";
 import { testPromptTemplateApi } from "@/api/prompt-template";
+import { downloadBuffer } from "@/utils/download";
 
 const props = defineProps<{
   draft: PromptTemplatePayload;
@@ -21,6 +24,37 @@ const file = ref<File>();
 const preview = ref("");
 const running = ref(false);
 const output = ref("");
+const hasOutput = computed(() => output.value.trim().length > 0);
+
+/** 复制模型原文，剪贴板不可用时给出反馈。 */
+async function handleCopyOutput() {
+  if (!hasOutput.value) return;
+  try {
+    await navigator.clipboard.writeText(output.value);
+    message.success(t("promptTemplate.test.copySuccess"));
+  } catch {
+    message.error(t("promptTemplate.test.copyFailed"));
+  }
+}
+
+/** 验证 JSON 后下载原文，保留数字精度与原始格式。 */
+function handleExportOutput() {
+  if (!hasOutput.value) return;
+  try {
+    JSON.parse(output.value);
+  } catch {
+    message.warning(t("promptTemplate.test.invalidJson"));
+    return;
+  }
+  try {
+    downloadBuffer(
+      new Blob([output.value], { type: "application/json" }),
+      "model-output.json",
+    );
+  } catch {
+    message.error(t("promptTemplate.test.exportFailed"));
+  }
+}
 const blocked = computed(() => props.disabled || running.value);
 // 图片上传不依赖 AI 校验；仅开始测试必须等待当前正文校验成功。
 const executeDisabled = computed(
@@ -109,75 +143,91 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <section class="prompt-test-sample pd-20 flex-column gap-16">
-    <div class="pts-header flex">
-      <h3 class="pts-title">{{ t("promptTemplate.test.title") }}</h3>
-      <div class="flex gap-8">
-        <a-tooltip :title="t('promptTemplate.test.execute')"
-          ><a-button
-            class="icon-btn"
-            :aria-label="t('promptTemplate.test.execute')"
-            :disabled="executeDisabled"
-            :loading="running"
-            @click="handleExecute"
-            ><template #icon><BugOutlined /></template></a-button
-        ></a-tooltip>
-        <a-tooltip :title="t('promptTemplate.test.reset')"
-          ><a-button
-            class="icon-btn"
-            :aria-label="t('promptTemplate.test.reset')"
-            :disabled="resetDisabled"
-            @click="handleReset"
-            ><template #icon><ClearOutlined /></template></a-button
-        ></a-tooltip>
-      </div>
-    </div>
-    <div class="pts-upload-wrap" :aria-busy="running">
-      <a-upload-dragger
-        class="pts-upload"
-        accept="image/jpeg,image/png,image/webp"
-        :multiple="false"
-        :show-upload-list="false"
-        :disabled="blocked"
-        :before-upload="handleSelect"
-      >
-        <img
-          v-if="preview"
-          class="pts-preview"
-          :src="preview"
-          :alt="t('promptTemplate.test.preview')"
-        />
-        <div v-else>
-          <UploadOutlined />
-          <p>{{ t("promptTemplate.test.upload") }}</p>
-          <span class="pts-muted">JPG、PNG、WEBP</span>
+  <section class="prompt-test-sample">
+    <div class="pts-input">
+      <div class="pts-header flex">
+        <h3 class="pts-title">{{ t("promptTemplate.test.title") }}</h3>
+        <div class="flex gap-8">
+          <a-tooltip :title="t('promptTemplate.test.execute')"
+            ><a-button
+              class="icon-btn"
+              :aria-label="t('promptTemplate.test.execute')"
+              :disabled="executeDisabled"
+              :loading="running"
+              @click="handleExecute"
+              ><template #icon><BugOutlined /></template></a-button
+          ></a-tooltip>
+          <a-tooltip :title="t('promptTemplate.test.reset')"
+            ><a-button
+              class="icon-btn"
+              :aria-label="t('promptTemplate.test.reset')"
+              :disabled="resetDisabled"
+              @click="handleReset"
+              ><template #icon><ClearOutlined /></template></a-button
+          ></a-tooltip>
         </div>
-      </a-upload-dragger>
-      <div v-if="running" class="pts-scan" aria-hidden="true">
-        <div class="pts-scan-line" />
+      </div>
+      <div class="pts-upload-wrap" :aria-busy="running">
+        <a-upload-dragger
+          class="pts-upload"
+          accept="image/jpeg,image/png,image/webp"
+          :multiple="false"
+          :show-upload-list="false"
+          :disabled="blocked"
+          :before-upload="handleSelect"
+        >
+          <img
+            v-if="preview"
+            class="pts-preview"
+            :src="preview"
+            :alt="t('promptTemplate.test.preview')"
+          />
+          <div v-else>
+            <UploadOutlined />
+            <p>{{ t("promptTemplate.test.upload") }}</p>
+            <span class="pts-muted">JPG、PNG、WEBP</span>
+          </div>
+        </a-upload-dragger>
+        <div v-if="running" class="pts-scan" aria-hidden="true">
+          <div class="pts-scan-line" />
+        </div>
       </div>
     </div>
     <div class="pts-results">
-      <div class="pts-result">
-        <label class="pts-label">{{ t("promptTemplate.test.output") }}</label>
-        <pre class="pts-output">
-            {{ output }}
-         </pre
-        >
-      </div>
-      <div class="pts-result">
-        <label class="pts-label">{{
-          t("promptTemplate.test.structure")
-        }}</label>
-        <div class="pts-output pts-placeholder">
-          {{ t("promptTemplate.test.pending") }}
+      <div class="pts-header flex">
+        <h3 class="pts-title">{{ t("promptTemplate.test.output") }}</h3>
+        <div class="flex gap-8">
+          <a-tooltip :title="t('promptTemplate.test.copyOutput')">
+            <a-button
+              class="icon-btn"
+              :aria-label="t('promptTemplate.test.copyOutput')"
+              :disabled="!hasOutput"
+              @click="handleCopyOutput"
+            >
+              <template #icon><CopyOutlined /></template>
+            </a-button>
+          </a-tooltip>
+          <a-tooltip :title="t('promptTemplate.test.exportJson')">
+            <a-button
+              class="icon-btn"
+              :aria-label="t('promptTemplate.test.exportJson')"
+              :disabled="!hasOutput"
+              @click="handleExportOutput"
+            >
+              <template #icon><DownloadOutlined /></template>
+            </a-button>
+          </a-tooltip>
         </div>
       </div>
+      <pre class="pts-output" v-text="output" />
     </div>
   </section>
 </template>
 <style scoped>
 .prompt-test-sample {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
   min-width: 0;
   background: var(--dm-bg-container);
   border-radius: 8px;
@@ -187,6 +237,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 .pts-header {
+  height: 32px;
   align-items: center;
   justify-content: space-between;
 }
@@ -246,7 +297,7 @@ onBeforeUnmount(() => {
 }
 .pts-upload {
   display: block;
-  height: 425px;
+  height: 520px;
 }
 .pts-upload :deep(.ant-upload-drag) {
   height: 100%;
@@ -260,7 +311,7 @@ onBeforeUnmount(() => {
 }
 .pts-preview {
   max-width: 100%;
-  max-height: 410px;
+  max-height: 496px;
   object-fit: contain;
 }
 .pts-muted,
@@ -271,20 +322,23 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--dm-text-2);
 }
+.pts-input,
 .pts-results {
-  flex: 1;
-  min-height: 160px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 12px;
+  flex: 0 0 816px;
+  width: 816px;
+}
+.pts-header {
+  height: 32px;
+  margin-bottom: 16px;
 }
 .pts-result {
   min-width: 0;
 }
 .pts-label {
-  display: block;
-  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  margin-bottom: 16px;
   font-weight: 600;
   line-height: 20px;
 }
@@ -292,7 +346,7 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   margin: 0;
   padding: 12px;
-  height: calc(100% - 28px);
+  height: 520px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

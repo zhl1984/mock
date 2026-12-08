@@ -1,4 +1,14 @@
 ﻿export default {
+  structure: {
+    types: {
+      string: "文本",
+      emnu: "枚举",
+      boolean: "布尔",
+      date: "日期",
+      number: "数字",
+    },
+    outputFormat: "输出格式: {format}",
+  },
   ai: {
     hint: "请使用 AI 校验并优化提示词",
     running: "AI 正在校验并优化提示词…",
@@ -11,6 +21,12 @@
     upload: "点击或拖入一张图片",
     preview: "测试图片预览",
     output: "模型输出",
+    copyOutput: "复制模型输出",
+    exportJson: "导出 JSON",
+    copySuccess: "已复制模型输出",
+    copyFailed: "复制失败，请手动复制模型输出",
+    invalidJson: "模型输出不是有效的 JSON，可复制原文",
+    exportFailed: "导出 JSON 失败，请重试",
     structure: "标注信息结构",
     pending: "",
     running: "测试中，预计需要约 1 分钟…",
@@ -18,6 +34,7 @@
     invalidImage: "请选择 JPG、PNG 或 WEBP 图片",
   },
   form: {
+    characterCount: "{count} 字",
     basic: "基本信息",
     content: "提示词正文",
     namePlaceholder: "请输入模版名称",
