@@ -8,7 +8,7 @@ interface WatermarkProps {
 }
 
 withDefaults(defineProps<WatermarkProps>(), {
-  text: "顺昌高质量数据生产平台",
+  text: "高质量数据生产平台",
 });
 
 /** 水印文字本身的占位尺寸，固定不变。 */
@@ -25,7 +25,10 @@ const PITCH = {
 };
 
 /** 间距插值的基准：小于小屏尺寸取下限，大于大屏尺寸取上限。 */
-const BASE = { width: { small: 1280, large: 1920 }, height: { small: 720, large: 1080 } };
+const BASE = {
+  width: { small: 1280, large: 1920 },
+  height: { small: 720, large: 1080 },
+};
 
 /** 线性插值并将结果限制在 [min, max]。 */
 function interpolatePitch(

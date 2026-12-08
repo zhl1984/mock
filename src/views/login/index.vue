@@ -167,9 +167,9 @@
         </div>
       </div>
     </section>
-    <footer class="login-footer">
+    <!-- <footer class="login-footer">
       <div>{{ t("login.copyright") }}</div>
-    </footer>
+    </footer> -->
   </main>
 </template>
 
