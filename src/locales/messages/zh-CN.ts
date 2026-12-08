@@ -115,12 +115,12 @@ export default {
     },
   },
   app: {
-    title: "顺昌高质量数据生产平台",
+    title: "高质量数据生产平台",
     subtitle: "SHUNCHANG",
   },
   login: {
     copyright: "© 2026 武汉数本智能科技有限公司",
-    platformName: "顺昌高质量数据生产平台",
+    platformName: "高质量数据生产平台",
     title: "欢迎登录",
     subtitle: "高质量数据驱动模型持续进化",
     adminSubtitle: "管理中台",
