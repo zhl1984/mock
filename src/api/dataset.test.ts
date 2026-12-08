@@ -141,11 +141,13 @@ describe("dataset multipart contract", () => {
           },
         ],
         hasRunningImport: true,
+        hasPendingVectorProcessing: true,
       },
     });
 
     const result = await getDatasetListApi();
     expect(result.data?.list).toHaveLength(1);
+    expect(result.data?.hasPendingVectorProcessing).toBe(true);
     expect(result.data?.list[0]).toMatchObject({
       id: 8,
       status: null,
