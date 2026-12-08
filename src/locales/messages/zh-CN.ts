@@ -453,6 +453,7 @@ export default {
         file: "上传数据文件",
         frameInterval: "抽帧间隔（秒）",
         autoGenerateVectors: "自动生成检索向量",
+        multimodalAnnotation: "多模态标注",
       },
       frameIntervalHint:
         "用于视频检索，视频原件保留；关闭自动生成时，手动生成检索向量才开始抽帧。",
@@ -463,6 +464,7 @@ export default {
         type: "请选择数据类型",
         format: "请选择数据格式",
         scenes: "请选择场景",
+        promptTemplate: "请选择提示词模板",
       },
       importMethods: { browser: "浏览器上传", objectStorage: "对象存储导入" },
       types: {
@@ -515,6 +517,7 @@ export default {
         offline: "网络已断开，恢复网络后请重新提交",
         uploadError: "文件上传失败，请检查网络后重新提交",
         optionsError: "数据类型加载失败，请稍后重试",
+        promptTemplatesError: "提示词模板加载失败，请稍后重试",
         scenesError: "关联场景加载失败，请稍后重试",
         objectCheckFailed: "文件地址检查失败，请稍后重试",
         objectChecked: "已找到文件：{name}（{size}）",

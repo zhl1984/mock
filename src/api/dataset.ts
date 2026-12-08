@@ -72,6 +72,16 @@ export type DatasetTypeOption = {
   formats: DatasetFormatOption[];
 };
 
+/** 数据集创建时可选的提示词模板。 */
+export type DatasetPromptTemplateOption = { id: number; name: string };
+
+/** 设计阶段仅返回一条模板；真实模板接口接入后替换此局部模拟。 */
+export async function getDatasetPromptTemplatesApi(): Promise<
+  DatasetPromptTemplateOption[]
+> {
+  return [{ id: 12, name: "道路2D工作台标准标注提示词" }];
+}
+
 type DatasetImportFields = {
   datasetName: string;
   description?: string | null;
@@ -79,6 +89,8 @@ type DatasetImportFields = {
   dataFormat: string;
   sceneIds?: number[];
   autoGenerateVectors: boolean;
+  autoMultimodalLabeling: boolean;
+  promptTemplateId?: number;
   typeConfig?: DatasetImportTypeConfig;
 };
 
