@@ -9,6 +9,12 @@ import {
   preparePromptTrialSample,
   runPromptTemplateTrial,
 } from "@/api/prompt-template-trial";
+import {
+  detectVisionModelKind,
+  runVisionModelInference,
+  testVisionModelConnection,
+  type VisionModelKind,
+} from "@/api/vision-models";
 import * as mock from "@/mock/configuration/model-test";
 import { i18n } from "@/locales";
 
@@ -17,8 +23,10 @@ export interface TestableModelOption {
   key: string;
   modelName: string;
   apiEndpoint: string;
+  apiKey?: string;
   source: "normal" | "search";
   isLiveMultimodal: boolean;
+  visionKind?: VisionModelKind | null;
 }
 
 /** 模型 API 连通性测试响应结果。 */
@@ -38,6 +46,7 @@ export interface RunModelImageTestInput {
   modelKey?: string;
   modelName: string;
   apiEndpoint: string;
+  apiKey?: string;
   prompt: string;
 }
 
@@ -49,6 +58,8 @@ export interface RunModelImageTestResult {
   mode: "live" | "mock";
   detectionGrid?: number;
   imageSize: { width: number; height: number };
+  annotatedOverlayUrl?: string;
+  targetCount?: number;
 }
 
 /** 下方结果表格使用的标准业务记录结构。 */
@@ -67,6 +78,7 @@ export interface ModelTestResultRecord {
   mode: "live" | "mock";
   detectionGrid?: number;
   imageSize?: { width: number; height: number };
+  targetCount?: number;
 }
 
 /** 规范化接口地址，忽略尾部斜杠及演示环境历史 :8443 端口差异。 */
@@ -80,13 +92,16 @@ function normalizeEndpoint(endpoint: string): string {
     );
 }
 
-/** 判断当前模型或 API 是否匹配已接入的 SeetaCloud 演示多模态服务。 */
+/** 判断当前模型或 API 是否匹配已接入的 SeetaCloud 演示多模态或视觉服务。 */
 export function isLiveMultimodalModel(
   endpoint: string,
   modelKey?: string,
 ): boolean {
   if (modelKey === "search-multimodal") return true;
-  return normalizeEndpoint(endpoint) === `${liveSearchRoot}/multimodal`;
+  if (normalizeEndpoint(endpoint) === `${liveSearchRoot}/multimodal`) {
+    return true;
+  }
+  return detectVisionModelKind(endpoint) !== null;
 }
 
 /** 聚合模型管理中的普通模型与已接入的检索/多模态模型列表。 */
@@ -131,27 +146,32 @@ export async function listTestableModelsApi(): Promise<TestableModelOption[]> {
       apiEndpoint: item.endpoint,
       source: "search",
       isLiveMultimodal: item.liveMultimodal,
+      visionKind: null,
     });
   }
 
   for (const record of normalPage.list) {
+    const visionKind = detectVisionModelKind(record.apiEndpoint);
     options.push({
       key: String(record.modelId),
       modelName: record.modelName,
       apiEndpoint: record.apiEndpoint,
+      apiKey: record.apiKey ?? undefined,
       source: "normal",
       isLiveMultimodal: isLiveMultimodalModel(record.apiEndpoint),
+      visionKind,
     });
   }
 
   return options;
 }
 
-/** 测试模型 API 连通性：演示多模态走真实探针，其余模型走本地模拟。 */
+/** 测试模型 API 连通性：演示多模态与 YOLOv10/SAM3 走真实探针，其余模型走本地模拟。 */
 export async function testModelApiConnectionApi(input: {
   modelKey?: string;
   modelName: string;
   apiEndpoint: string;
+  apiKey?: string;
 }): Promise<ModelApiConnectionResult> {
   const endpoint = input.apiEndpoint.trim();
   if (!endpoint) {
@@ -159,6 +179,27 @@ export async function testModelApiConnectionApi(input: {
   }
   if (!/^https?:\/\/\S+/i.test(endpoint)) {
     throw new Error(i18n.global.t("modelTest.connection.invalidEndpoint"));
+  }
+
+  const visionKind = detectVisionModelKind(endpoint);
+  if (visionKind) {
+    const result = await testVisionModelConnection({
+      kind: visionKind,
+      endpoint,
+      apiKey: input.apiKey,
+    });
+    return {
+      ok: result.ok,
+      model: result.model,
+      revision: result.revision,
+      elapsedMs: result.elapsedMs,
+      mode: "live",
+      message: i18n.global.t("modelTest.connection.successLive", {
+        model: result.model,
+        revision: result.revision,
+        elapsedMs: result.elapsedMs,
+      }),
+    };
   }
 
   if (isLiveMultimodalModel(endpoint, input.modelKey)) {
@@ -195,8 +236,29 @@ export async function runModelImageTestApi(
   if (!endpoint) {
     throw new Error(i18n.global.t("modelTest.connection.endpointRequired"));
   }
-  if (!input.prompt.trim()) {
+  const visionKind = detectVisionModelKind(endpoint);
+  // YOLOv10 与 SAM3 支持无提示词自动检测/自动分割，其余模型仍要求非空提示词。
+  if (!visionKind && !input.prompt.trim()) {
     throw new Error(i18n.global.t("modelTest.validation.promptRequired"));
+  }
+
+  if (visionKind) {
+    const result = await runVisionModelInference({
+      kind: visionKind,
+      endpoint,
+      file: input.file,
+      prompt: input.prompt,
+      apiKey: input.apiKey,
+    });
+    return {
+      output: result.output,
+      model: result.model,
+      elapsedMs: result.elapsedMs,
+      mode: "live",
+      imageSize: result.imageSize,
+      annotatedOverlayUrl: result.annotatedOverlayUrl,
+      targetCount: result.targetCount,
+    };
   }
 
   const isLive = isLiveMultimodalModel(endpoint, input.modelKey);
