@@ -3,12 +3,24 @@ import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/locales";
 import DatasetDetailView from "./index.vue";
+import { getProcessingReasonKey } from "./utils";
 
 const api = vi.hoisted(() => ({
   getDatasetDetailApi: vi.fn(),
   getDatasetSamplesApi: vi.fn(),
   startDatasetVectorJobApi: vi.fn(),
   startDatasetMultimodalJobApi: vi.fn(),
+  updateDatasetScenesApi: vi.fn(),
+}));
+vi.mock("@/stores/scenario", () => ({
+  useScenarioStore: () => ({
+    scenarios: [
+      { id: 12, sceneName: "自动驾驶" },
+      { id: 18, sceneName: "医学影像" },
+    ],
+    status: "initialized",
+    initialize: async () => undefined,
+  }),
 }));
 vi.mock("@/api/dataset", () => ({
   ...api,
@@ -81,7 +93,101 @@ beforeEach(() => {
 });
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
 
+describe("关联场景", () => {
+  it("选择场景后提交完整列表并按保存结果回显", async () => {
+    api.getDatasetDetailApi.mockResolvedValue({
+      code: "0",
+      data: {
+        dataset: {
+          id: 297,
+          name: "数据集",
+          scenes: [{ id: 12, sceneName: "自动驾驶", available: true }],
+        },
+        importRecord: null,
+      },
+    });
+    api.updateDatasetScenesApi.mockResolvedValue({
+      code: "0",
+      data: {
+        scenes: [
+          { id: 12, sceneName: "自动驾驶", available: true },
+          { id: 18, sceneName: "医学影像", available: true },
+        ],
+      },
+    });
+    const host = await mountDetail();
+    const selector = host.querySelector<HTMLElement>(
+      ".dd-scene-select .ant-select-selector",
+    );
+    selector?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await nextTick();
+    const option = Array.from(
+      document.querySelectorAll<HTMLElement>(".ant-select-item-option"),
+    ).find((item) => item.textContent?.includes("医学影像"));
+    expect(option).toBeDefined();
+    option?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+    expect(api.updateDatasetScenesApi).toHaveBeenCalledWith(297, [12, 18]);
+  });
+});
+
 describe("数据处理任务启动", () => {
+  it.each([
+    ["PROCESSING_UNAVAILABLE", "数据集不支持处理或已进入删除流程"],
+    ["IMPORT_NOT_READY", "数据集尚未成功导入"],
+    ["JOB_ACTIVE", "同类型任务尚未结束，不能重复启动"],
+    ["ALREADY_SUCCEEDED", "最近一次同类型任务已全部成功，无需再次运行"],
+    ["TEMPLATE_REQUIRED", "尚未选择提示词模板"],
+    ["UNKNOWN", "当前不可操作"],
+    [null, "当前不可操作"],
+  ])("将禁用原因 %s 转换为用户可读文案", (reason, expected) => {
+    const key = getProcessingReasonKey(reason);
+    expect(i18n.global.t(`datasetManagement.detail.${key}`)).toBe(expected);
+  });
+
+  it("两个禁用按钮分别提示各自的原因", async () => {
+    api.getDatasetDetailApi.mockResolvedValue({
+      code: "0",
+      data: {
+        dataset: {
+          id: 297,
+          name: "数据集",
+          dataType: "IMAGE_2D",
+          actions: {
+            runVector: { enabled: false, reason: "JOB_ACTIVE" },
+            runMultimodal: { enabled: false, reason: "TEMPLATE_REQUIRED" },
+          },
+        },
+        importRecord: null,
+      },
+    });
+    const host = await mountDetail();
+    const button = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="生成向量"]',
+    );
+    expect(button?.disabled).toBe(true);
+    button?.parentElement?.dispatchEvent(
+      new MouseEvent("mouseenter", { bubbles: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(document.body.textContent).toContain(
+      "同类型任务尚未结束，不能重复启动",
+    );
+    button?.parentElement?.dispatchEvent(
+      new MouseEvent("mouseleave", { bubbles: true }),
+    );
+    const multimodal = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="多模态标注"]',
+    );
+    expect(multimodal?.disabled).toBe(true);
+    multimodal?.parentElement?.dispatchEvent(
+      new MouseEvent("mouseenter", { bubbles: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(document.body.textContent).toContain("尚未选择提示词模板");
+  });
+
   it("2D 图像无任务记录时仍显示两个操作并遵循权限", async () => {
     api.getDatasetDetailApi.mockResolvedValue({
       code: "0",

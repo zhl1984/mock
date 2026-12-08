@@ -48,3 +48,19 @@ export function buildSampleNo(
   const safeIndex = Math.max(0, index);
   return (safePage - 1) * safePageSize + safeIndex + 1;
 }
+const processingReasonKeys = new Map<string, string>([
+  ["PROCESSING_UNAVAILABLE", "processingUnavailable"],
+  ["IMPORT_NOT_READY", "importNotReady"],
+  ["JOB_ACTIVE", "jobActive"],
+  ["ALREADY_SUCCEEDED", "alreadySucceeded"],
+  ["TEMPLATE_REQUIRED", "templateRequired"],
+]);
+
+/** 将服务端禁用原因映射到界面文案，未知编码使用通用提示。 */
+export function getProcessingReasonKey(
+  reason: string | null | undefined,
+): string {
+  return reason
+    ? (processingReasonKeys.get(reason) ?? "actionUnavailable")
+    : "actionUnavailable";
+}

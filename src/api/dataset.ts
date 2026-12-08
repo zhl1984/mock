@@ -62,7 +62,7 @@ export type DatasetDetail = Dataset & {
   } | null;
 };
 
-type DatasetScene = {
+export type DatasetScene = {
   id: number;
   sceneName: string | null;
   available: boolean;
@@ -327,6 +327,20 @@ export async function getDatasetDetailApi(datasetId: number): Promise<
         importRecord: DatasetImportRecord | null;
       }>
     >(`/datasets/${datasetId}`, { redirectOnNotFound: false })
+  ).data;
+}
+
+/** 覆盖数据集的关联场景；sceneIds 允许空数组，响应返回保存后的场景列表。 */
+export async function updateDatasetScenesApi(
+  datasetId: number,
+  sceneIds: number[],
+): Promise<ApiResponse<{ scenes: DatasetScene[] }>> {
+  return (
+    await http.put<ApiResponse<{ scenes: DatasetScene[] }>>(
+      `/datasets/${datasetId}/scenes`,
+      { sceneIds },
+      { redirectOnNotFound: false },
+    )
   ).data;
 }
 

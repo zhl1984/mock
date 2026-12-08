@@ -9,6 +9,7 @@ import {
   getDatasetUploadedPartsApi,
   startDatasetVectorJobApi,
   startDatasetMultimodalJobApi,
+  updateDatasetScenesApi,
 } from "@/api/dataset";
 
 vi.mock("@/router", () => ({ toLogin: vi.fn() }));
@@ -40,6 +41,26 @@ afterEach(() => {
 });
 
 describe("dataset detail response", () => {
+  it.each<{ ids: number[] }>([{ ids: [12, 18] }, { ids: [] }])(
+    "场景关联完整提交 $ids",
+    async ({ ids }) => {
+      let body: unknown;
+      http.defaults.adapter = async (config) => {
+        body = JSON.parse(String(config.data));
+        expect(config.url).toBe("/datasets/297/scenes");
+        expect(config.method).toBe("put");
+        return {
+          status: 200,
+          statusText: "",
+          headers: {},
+          config,
+          data: { code: "0", data: { scenes: [] } },
+        };
+      };
+      await updateDatasetScenesApi(297, ids);
+      expect(body).toEqual({ sceneIds: ids });
+    },
+  );
   it("保留处理状态、动作及关联场景", async () => {
     respondWith(200, {
       code: "0",
