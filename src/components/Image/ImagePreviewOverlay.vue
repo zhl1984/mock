@@ -31,11 +31,11 @@ const { t } = useI18n();
 const current = ref(0);
 const dialog = ref<HTMLElement>();
 let previous: HTMLElement | null = null;
-/** Closing is controlled by the parent binding. */
+/** 通过双向绑定通知父级关闭浮层。 */
 function close() {
   emit("update:visible", false);
 }
-/** Trap keyboard focus inside the visible dialog. */
+/** 将键盘焦点限制在当前可见浮层内。 */
 function keydown(event: KeyboardEvent) {
   if (event.key === "Escape") {
     event.stopPropagation();
@@ -63,7 +63,7 @@ function keydown(event: KeyboardEvent) {
     first.focus();
   }
 }
-/** Every open starts from index; closing restores the trigger's focus. */
+/** 每次打开使用初始索引，关闭后恢复触发元素焦点。 */
 watch(
   () => props.visible,
   async (visible) => {
@@ -128,7 +128,9 @@ onBeforeUnmount(() => {
   --iv-background: transparent;
   --iv-foreground: #fff;
   --iv-toolbar-background: rgba(0, 0, 0, 0.48);
-  --iv-control-background: rgba(0, 0, 0, 0.32);
+  --iv-control-background: rgba(255, 255, 255, 0.12);
+  --iv-control-hover-background: rgba(255, 255, 255, 0.24);
+  --iv-control-hover-color: #fff;
   --iv-strip-background: rgba(0, 0, 0, 0.72);
   background: rgba(0, 0, 0, 0.82);
   color: #fff;
