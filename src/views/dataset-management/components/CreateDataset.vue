@@ -86,12 +86,7 @@ const selectedTypeKey = computed(
 );
 const isImage2D = computed(() => selectedTypeKey.value === "image2D");
 const showFrameInterval = computed(() => selectedTypeKey.value === "video");
-const showDatasetSwitches = computed(
-  () =>
-    selectedTypeKey.value === "autonomousDriving" ||
-    isImage2D.value ||
-    showFrameInterval.value,
-);
+const showDatasetSwitches = isImage2D;
 const showPromptTemplate = computed(
   () => showDatasetSwitches.value && formModel.autoMultimodalLabeling,
 );
