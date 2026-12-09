@@ -10,6 +10,7 @@ import {
   getPromptTemplateDetailApi,
   updatePromptTemplateApi,
   type PromptTemplatePayload,
+  type AnnotationStructureModel,
 } from "@/api/prompt-template";
 import { optimizePromptApi } from "@/api/prompt-template";
 import { MAIN_LAYOUT_BREADCRUMB } from "@/constants/inject";
@@ -26,6 +27,10 @@ const loadFailed = ref(false);
 const submitting = ref(false);
 const optimizing = ref(false);
 const approvedContent = ref<string>();
+const annotationStructure = ref<AnnotationStructureModel>();
+const structureDisplay = computed(() =>
+  needsOptimization.value ? undefined : annotationStructure.value,
+);
 const needsOptimization = computed(
   () =>
     approvedContent.value !== model.value.content.replace(/\s+/g, " ").trim(),
@@ -61,6 +66,7 @@ async function loadDetail() {
   optimizationController = undefined;
   optimizing.value = false;
   approvedContent.value = undefined;
+  annotationStructure.value = undefined;
   const current = ++requestId;
   Object.assign(model.value, {
     name: "",
@@ -83,6 +89,7 @@ async function loadDetail() {
       description: detail.description,
     });
     // 编辑加载的已保存正文视为已校验，空白变化不使校验失效。
+    annotationStructure.value = detail.annotationStructure;
     approvedContent.value = detail.content.replace(/\s+/g, " ").trim();
   } catch (error) {
     // 用户快速切换记录时不展示过期请求的失败提示。
@@ -114,6 +121,7 @@ async function handleSave() {
       types: [...model.value.types],
       content: model.value.content,
       description: model.value.description,
+      annotationStructure: annotationStructure.value,
     };
     if (isCreate.value) await createPromptTemplateApi(payload);
     else await updatePromptTemplateApi(String(route.params.id), payload);
@@ -141,8 +149,9 @@ async function handleOptimize() {
     const result = await optimizePromptApi(content, controller.signal);
     if (controller.signal.aborted || optimizationController !== controller)
       return;
-    model.value.content = result;
-    approvedContent.value = result.replace(/\s+/g, " ").trim();
+    model.value.content = result.content;
+    annotationStructure.value = result.annotationStructure;
+    approvedContent.value = result.content.replace(/\s+/g, " ").trim();
   } catch (error) {
     if (!controller.signal.aborted)
       message.error(
@@ -159,9 +168,9 @@ async function validateTest() {
 </script>
 
 <template>
-  <div class="prompt-template-detail flex-column gap-24">
-    <div class="ptd-panels flex-1">
-      <section class="ptd-basic pd-20">
+  <div class="prompt-template-detail flex-column">
+    <div class="ptd-panels flex-1 pd-20">
+      <section class="ptd-basic">
         <h3 class="ptd-heading">
           {{ t("promptTemplate.form.basic") }}
         </h3>
@@ -173,21 +182,24 @@ async function validateTest() {
             ai-enabled
             :optimizing="optimizing"
             :needs-optimization="needsOptimization"
+            :annotation-structure="structureDisplay"
             @optimize="handleOptimize"
         /></a-spin>
         <a-button v-if="loadFailed" @click="loadDetail">{{
           t("promptTemplate.actions.retry")
         }}</a-button>
       </section>
-      <TestSample
-        :key="route.fullPath"
-        :draft="model"
-        :disabled="locked"
-        :validate="validateTest"
-        :can-execute="
-          !optimizing && !needsOptimization && !!model.content.trim()
-        "
-      />
+      <section class="ptd-test">
+        <TestSample
+          :key="route.fullPath"
+          :draft="model"
+          :disabled="locked"
+          :validate="validateTest"
+          :can-execute="
+            !optimizing && !needsOptimization && !!model.content.trim()
+          "
+        />
+      </section>
     </div>
     <footer class="ptd-footer flex gap-12 pd-x-20 pd-y-12">
       <a-button
@@ -209,17 +221,24 @@ async function validateTest() {
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  background: var(--dm-bg-container);
+  border-radius: 8px;
 }
 .ptd-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 24px;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
   min-height: 0;
 }
 .ptd-basic {
   min-width: 0;
-  overflow: auto;
+  overflow: visible;
+  flex-shrink: 0;
+  background: var(--dm-bg-container);
+  border-radius: 8px;
+}
+.ptd-test {
+  flex-shrink: 0;
   background: var(--dm-bg-container);
   border-radius: 8px;
 }
@@ -228,18 +247,11 @@ async function validateTest() {
   color: var(--dm-text);
 }
 .ptd-footer {
+  border-top: 1px solid var(--dm-border);
   flex-shrink: 0;
   background: var(--dm-bg-container);
-  border-radius: 8px;
 }
 .ptd-footer :deep(.ant-btn) {
   min-width: 90px;
-}
-
-@media (max-width: 1000px) {
-  .ptd-panels {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-  }
 }
 </style>
