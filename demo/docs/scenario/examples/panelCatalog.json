@@ -300,7 +300,7 @@
       {
         "type": "LABEL_PANEL_INITIALIZE",
         "target": "scenario",
-        "payload": "{\n        taskId: getRouteId(route.params.taskId),\n        itemId: getRouteId(route.params.itemId),\n      }",
+        "payload": "{ taskId, itemId, userId }；userId 来自已登录账号，身份不可用时为 null。",
         "event": "label-initialize"
       },
       {

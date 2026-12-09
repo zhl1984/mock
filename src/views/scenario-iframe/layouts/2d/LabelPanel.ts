@@ -13,6 +13,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { Empty, message } from "ant-design-vue";
 
+import { useUserStore } from "@/stores/user";
 import type { DynamicFormField } from "@/dynamic-form/types";
 import type {
   ScenarioIframeGlobalLabelAttribute,
@@ -57,6 +58,7 @@ export const TwoDLabelPanel = defineComponent({
   emits: ["label-initialize"],
   setup(props, { attrs, emit }) {
     const route = useRoute();
+    const userStore = useUserStore();
     const { t } = useI18n();
     const labels = shallowRef<ScenarioLabelPanelLabel[]>([]);
     const globalObjects = shallowRef<ScenarioLabelPanelObject[]>([]);
@@ -98,7 +100,7 @@ export const TwoDLabelPanel = defineComponent({
       message.error(initializationError.value);
     }
 
-    /** 先注册监听再请求宿主数据，避免 iframe load 与布局挂载顺序差异。 */
+    /** 先注册监听再请求宿主数据，并复用路由守卫已加载的账号 ID。 */
     function requestHostData() {
       clearLoadTimeout();
       loadTimeout = setTimeout(
@@ -108,6 +110,7 @@ export const TwoDLabelPanel = defineComponent({
       emit("label-initialize", {
         taskId: getRouteId(route.params.taskId),
         itemId: getRouteId(route.params.itemId),
+        userId: userStore.user?.id ?? null,
       });
     }
 

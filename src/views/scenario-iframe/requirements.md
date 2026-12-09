@@ -590,7 +590,7 @@ templates 是可复用展示层，只负责功能展示、表单校验和数据�
 
 2D 标签面板统一复用宿主已加载的标签配置与样本级全局属性，不再自行调用 `getLabelConfig`、`queryAnnotations`，不保留旧宿主兼容开关。普通画布对象仍由宿主通过 `ANNOTATIONS_SYNC` 下发；公共面板读取其中的 `labelId`、`labelName`、`labelAttributes`，保留原有 `attributes` 载荷处理。标签属性在 2D 适配层转换为动态表单 schema，公共面板保持原实现。
 
-面板注册监听后发送 `LABEL_PANEL_INITIALIZE`，载荷为 `{ taskId, itemId }`；宿主定向向 `label` 发送 `LABEL_PANEL_DATA`，载荷为 `{ taskId, itemId, labelConfig, GLOBAL }`。配置与全局属性复用宿主本轮真实查询结果，空数组有效；缺失或格式错误时展示初始化失败，不回退查询。等待超过 10 秒时显示失败，迟到的有效数据仍可恢复。只接受与当前任务、样本匹配的消息，同一上下文仅初始化一次，避免覆盖未保存全局属性。切换样本先清空面板再握手；初始化前忽略画布同步，完成后沿用 `LABEL_PANEL_READY` 通知宿主补发最新快照。road、health、demo、公共面板、SDK 和登录鉴权保持不变。
+面板注册监听后发送 `LABEL_PANEL_INITIALIZE`，载荷为 `{ taskId, itemId, userId }`。账号 ID 读取路由已初始化的用户 store，仅供宿主隔离本地偏好；身份不可用时传 `null`。宿主定向向 `label` 发送 `LABEL_PANEL_DATA`，载荷为 `{ taskId, itemId, labelConfig, GLOBAL }`。配置与全局属性复用宿主本轮真实查询结果，空数组有效；缺失或格式错误时展示初始化失败，不回退查询。等待超过 10 秒时显示失败，迟到的有效数据仍可恢复。只接受与当前任务、样本匹配的消息，同一上下文仅初始化一次，避免覆盖未保存全局属性。切换样本先清空面板再握手；初始化前忽略画布同步，完成后沿用 `LABEL_PANEL_READY` 通知宿主补发最新快照。road、health、demo、公共面板、SDK 和登录鉴权保持不变。
 
 初始化失败必须区分“未收到工作台初始化数据”与“初始化数据格式不正确”，并提示刷新工作台；格式异常时仅在开发日志中记录具体不符的字段路径，不记录完整业务载荷。
 
