@@ -75,9 +75,9 @@ const route = useRoute();
 function handleConfig() {
   void router.push({ name: "scenario-search-config" });
 }
-/** 在检索模块中进入候选库二级页，保留父页查询快照。 */
+/** 候选库本期暂未开放，点击仅给出建设中提示，不执行路由跳转。 */
 function handleLibrary() {
-  void router.push({ name: "candidate-library" });
+  message.info(label("comingSoon"));
 }
 /** 当前路由是否停留在场景检索的子页面。 */
 const isChildRoute = computed(

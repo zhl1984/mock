@@ -25,6 +25,7 @@ export default {
   historyCounts: "重排召回数量 {recall} · {samples} 样本数",
   datasetSeparator: "、",
   library: "候选库",
+  comingSoon: "功能正在建设中，即将开放",
   candidateLibrary: {
     searchPlaceholder: "查询来源",
     clearLibrary: "清空候选库",
