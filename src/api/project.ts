@@ -166,7 +166,7 @@ export async function getProjectMembersApi(
   projectCode: string,
 ): Promise<ProjectMember[]> {
   const response = await http.get<ApiResponse<ProjectMember[]>>(
-    `/projects/${encodeURIComponent(projectCode)}/members`,
+    `/production/projects/${encodeURIComponent(projectCode)}/members`,
     { redirectOnNotFound: false },
   );
   // HTTP 成功不代表业务成功，优先使用业务层错误消息。
@@ -201,18 +201,21 @@ export async function getProjectMembersApi(
 export async function getProjectListApi(
   query: ProjectListQuery,
 ): Promise<ProjectListResult> {
-  const response = await http.get<ApiResponse<ProjectListResult>>("/projects", {
-    // 多选字段使用英文逗号分隔，单值与布尔 false 保持兼容。
-    params: {
-      ...query,
-      status: Array.isArray(query.status)
-        ? query.status.join(",") || undefined
-        : query.status,
-      iterationEnabled: Array.isArray(query.iterationEnabled)
-        ? query.iterationEnabled.join(",") || undefined
-        : query.iterationEnabled,
+  const response = await http.get<ApiResponse<ProjectListResult>>(
+    "/production/projects",
+    {
+      // 多选字段使用英文逗号分隔，单值与布尔 false 保持兼容。
+      params: {
+        ...query,
+        status: Array.isArray(query.status)
+          ? query.status.join(",") || undefined
+          : query.status,
+        iterationEnabled: Array.isArray(query.iterationEnabled)
+          ? query.iterationEnabled.join(",") || undefined
+          : query.iterationEnabled,
+      },
     },
-  });
+  );
   if (String(response.data.code) !== "0" || !response.data.data)
     throw new Error(
       response.data.message ||
@@ -224,7 +227,7 @@ export async function getProjectListApi(
 /** 查询项目状态统计数据。 */
 export async function getProjectStatisticsApi(): Promise<ProjectStatistics> {
   const response = await http.get<ApiResponse<ProjectStatistics>>(
-    "/projects/statistics",
+    "/production/projects/statistics",
   );
   if (String(response.data.code) !== "0" || !response.data.data)
     throw new Error(
@@ -237,7 +240,7 @@ export async function getProjectStatisticsApi(): Promise<ProjectStatistics> {
 /** 删除指定项目。 */
 export async function deleteProjectApi(projectCode: string): Promise<boolean> {
   const response = await http.delete<ApiResponse<boolean>>(
-    `/projects/${projectCode}`,
+    `/production/projects/${projectCode}`,
   );
   if (String(response.data.code) !== "0")
     throw new Error(
@@ -252,7 +255,7 @@ export async function getProjectDetailApi(
   projectCode: string,
 ): Promise<ProjectDetail> {
   const response = await http.get<ApiResponse<ProjectDetail>>(
-    `/projects/${projectCode}`,
+    `/production/projects/${projectCode}`,
   );
   if (String(response.data.code) !== "0" || !response.data.data)
     throw new Error(
@@ -693,7 +696,7 @@ export async function createProjectApi(
   input: CreateProjectInput,
 ): Promise<void> {
   const response = await http.post<ApiResponse<unknown>>(
-    "/projects",
+    "/production/projects",
     toCreateProjectRequestDto(input),
     // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
     { redirectOnNotFound: false },
@@ -764,7 +767,7 @@ export async function updateProjectApi(
   input: UpdateProjectInput,
 ): Promise<void> {
   const response = await http.put<ApiResponse<unknown>>(
-    `/projects/${encodeURIComponent(projectCode)}`,
+    `/production/projects/${encodeURIComponent(projectCode)}`,
     toUpdateProjectRequestDto(input),
     // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
     { redirectOnNotFound: false },
@@ -782,7 +785,7 @@ export async function getProjectIterationsApi(
 ): Promise<ProjectIteration[]> {
   try {
     const response = await http.get<ApiResponse<ProjectIteration[]>>(
-      `/projects/${projectCode}/iterations`,
+      `/production/projects/${projectCode}/iterations`,
     );
     if (
       String(response.data.code) === "0" &&

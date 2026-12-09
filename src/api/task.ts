@@ -88,7 +88,7 @@ export async function getTaskStatisticsApi(
   projectCode: string,
 ): Promise<TaskStatistics> {
   const response = await http.get<ApiResponse<TaskStatistics>>(
-    "/task/statistics",
+    "/production/task/statistics",
     {
       params: { projectCode },
       redirectOnNotFound: false,
@@ -319,32 +319,35 @@ function convertTaskItem(dto: TaskItemDto): TaskWorkItem {
 export async function getTaskListApi(
   query: TaskListQuery,
 ): Promise<TaskListResult> {
-  const response = await http.get<ApiResponse<TaskListPageDto>>("/task", {
-    params: {
-      projectCode: query.projectCode,
-      // 样本总数在业务模型中为 sampleCount，后端字段为 sampleTotal。
-      ...(query.sortField
-        ? {
-            sortField:
-              query.sortField === "sampleCount"
-                ? "sampleTotal"
-                : query.sortField,
-            ascSort: query.ascSort === true,
-          }
-        : {}),
-      pageNo: query.pageNo,
-      pageSize: query.pageSize,
-      // 服务端搜索与筛选：前端业务枚举在此转换为后端协议编码。
-      ...(query.keyword ? { keyword: query.keyword } : {}),
-      ...(query.status ? { status: TASK_CODE_BY_STATUS[query.status] } : {}),
-      ...(query.taskType
-        ? { taskType: TASK_CODE_BY_TYPE[query.taskType] }
-        : {}),
-      // 权限计算按入口控制：任务管理入口显式开启，项目管理入口不携带该参数。
-      ...(query.checkPermissions ? { checkPermissions: true } : {}),
+  const response = await http.get<ApiResponse<TaskListPageDto>>(
+    "/production/task",
+    {
+      params: {
+        projectCode: query.projectCode,
+        // 样本总数在业务模型中为 sampleCount，后端字段为 sampleTotal。
+        ...(query.sortField
+          ? {
+              sortField:
+                query.sortField === "sampleCount"
+                  ? "sampleTotal"
+                  : query.sortField,
+              ascSort: query.ascSort === true,
+            }
+          : {}),
+        pageNo: query.pageNo,
+        pageSize: query.pageSize,
+        // 服务端搜索与筛选：前端业务枚举在此转换为后端协议编码。
+        ...(query.keyword ? { keyword: query.keyword } : {}),
+        ...(query.status ? { status: TASK_CODE_BY_STATUS[query.status] } : {}),
+        ...(query.taskType
+          ? { taskType: TASK_CODE_BY_TYPE[query.taskType] }
+          : {}),
+        // 权限计算按入口控制：任务管理入口显式开启，项目管理入口不携带该参数。
+        ...(query.checkPermissions ? { checkPermissions: true } : {}),
+      },
+      redirectOnNotFound: false,
     },
-    redirectOnNotFound: false,
-  });
+  );
   // HTTP 成功不代表业务成功，优先使用业务层错误消息。
   if (String(response.data?.code) !== "0") {
     throw new Error(
@@ -459,7 +462,7 @@ export async function getParticipatingProjectsApi(
   query: ParticipatingProjectQuery,
 ): Promise<ParticipatingProjectResult> {
   const response = await http.get<ApiResponse<ParticipatingProjectResult>>(
-    "/task/participating-projects",
+    "/production/task/participating-projects",
     {
       params: {
         pageNo: query.pageNo,
@@ -529,7 +532,7 @@ export interface ParticipatingProjectStatistics {
  */
 export async function getParticipatingProjectStatisticsApi(): Promise<ParticipatingProjectStatistics> {
   const response = await http.get<ApiResponse<ParticipatingProjectStatistics>>(
-    "/task/participating-projects/statistics",
+    "/production/task/participating-projects/statistics",
     // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
     { redirectOnNotFound: false },
   );
@@ -597,7 +600,7 @@ function convertTaskActionState(
  */
 export async function claimTaskApi(taskId: number): Promise<TaskActionState> {
   const response = await http.post<ApiResponse<TaskActionStateDto | null>>(
-    `/task/${taskId}/claim`,
+    `/production/task/${taskId}/claim`,
     {},
     // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
     { redirectOnNotFound: false },
@@ -624,7 +627,7 @@ export async function claimTaskApi(taskId: number): Promise<TaskActionState> {
  */
 export async function submitTaskApi(taskId: number): Promise<TaskActionState> {
   const response = await http.post<ApiResponse<TaskActionStateDto | null>>(
-    `/task/${taskId}/submit`,
+    `/production/task/${taskId}/submit`,
     {},
     // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
     { redirectOnNotFound: false },
@@ -651,7 +654,7 @@ export async function submitTaskApi(taskId: number): Promise<TaskActionState> {
  */
 export async function rejectTaskApi(taskId: number): Promise<TaskActionState> {
   const response = await http.post<ApiResponse<TaskActionStateDto | null>>(
-    `/task/${taskId}/reject`,
+    `/production/task/${taskId}/reject`,
     {},
     // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
     { redirectOnNotFound: false },
@@ -678,7 +681,7 @@ export async function rejectTaskApi(taskId: number): Promise<TaskActionState> {
  */
 export async function approveTaskApi(taskId: number): Promise<TaskActionState> {
   const response = await http.post<ApiResponse<TaskActionStateDto | null>>(
-    `/task/${taskId}/approve`,
+    `/production/task/${taskId}/approve`,
     {},
     // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
     { redirectOnNotFound: false },
@@ -708,7 +711,7 @@ export async function assignTaskApi(
   assigneeId: number,
 ): Promise<void> {
   const response = await http.post<ApiResponse<unknown>>(
-    `/task/${taskId}/assign`,
+    `/production/task/${taskId}/assign`,
     { assigneeId },
     // 接口处于前后端联调期，404 不跳转前端 404 页；稳定后移除该配置。
     { redirectOnNotFound: false },
@@ -834,7 +837,7 @@ export async function getTaskReviewRecordsApi(
   query: TaskReviewRecordQuery,
 ): Promise<TaskReviewRecordPage> {
   const response = await http.get<ApiResponse<TaskReviewRecordPageDto | null>>(
-    `/task/${taskId}/review-records`,
+    `/production/task/${taskId}/review-records`,
     {
       params: {
         pageNo: query.pageNo,
@@ -1051,7 +1054,7 @@ export async function getTaskDetailApi(
   query: TaskDetailQuery,
 ): Promise<TaskDetailInfo> {
   const response = await http.get<ApiResponse<TaskDetailDto>>(
-    `/task/${taskId}`,
+    `/production/task/${taskId}`,
     {
       params: {
         pageNo: query.pageNo,

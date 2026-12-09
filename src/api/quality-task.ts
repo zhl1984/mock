@@ -323,7 +323,7 @@ export async function getQualityTaskListApi(
   const pageNo = params.page ?? QUALITY_TASK_DEFAULT_PAGE;
   const pageSize = params.pageSize ?? QUALITY_TASK_DEFAULT_PAGE_SIZE;
   const response = await http.get<ApiResponse<QualityTaskListDataDto>>(
-    "/quality-tasks",
+    "/production/quality-tasks",
     {
       params: {
         pageNo,
@@ -358,7 +358,7 @@ export async function getQualityTaskDetailApi(
   taskId: string,
 ): Promise<QualityTaskDetail> {
   const response = await http.get<ApiResponse<QualityTaskDetailDto>>(
-    `/quality-tasks/${toQualityTaskId(taskId)}`,
+    `/production/quality-tasks/${toQualityTaskId(taskId)}`,
   );
   const data = unwrapRequired(
     response.data,
@@ -373,7 +373,7 @@ export async function getQualityTaskValidationRecordsApi(
   params: QualityTaskRecordListParams = {},
 ): Promise<QualityTaskValidationRecordResult> {
   const response = await http.get<ApiResponse<QualityTaskRuleCheckPageDto>>(
-    `/quality-tasks/${toQualityTaskId(taskId)}/rule-check-records`,
+    `/production/quality-tasks/${toQualityTaskId(taskId)}/rule-check-records`,
     {
       params: {
         recordId: params.recordId,
@@ -406,7 +406,7 @@ export async function getQualityTaskQualityRecordsApi(
   params: QualityTaskRecordListParams = {},
 ): Promise<QualityTaskQualityRecordResult> {
   const response = await http.get<ApiResponse<QualityTaskQualityRecordPageDto>>(
-    `/quality-tasks/${toQualityTaskId(taskId)}/quality-records`,
+    `/production/quality-tasks/${toQualityTaskId(taskId)}/quality-records`,
     {
       params: {
         submissionId: params.submissionId,
@@ -443,7 +443,7 @@ export async function submitQualityTaskStatusApi(
   result: QualityTaskSubmitResult,
 ): Promise<QualityTaskStatusSubmitResult> {
   const response = await http.patch<ApiResponse<QualityTaskStatusSubmitDto>>(
-    `/quality-tasks/${toQualityTaskId(taskId)}/status`,
+    `/production/quality-tasks/${toQualityTaskId(taskId)}/status`,
     {
       result: result === "pass" ? "PASS" : "FAIL",
     },

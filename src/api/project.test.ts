@@ -47,7 +47,7 @@ describe("创建项目接口", () => {
       post.mockResolvedValue({ data: { code, data: null } });
       await expect(createProjectApi(input)).resolves.toBeUndefined();
       expect(post).toHaveBeenCalledWith(
-        "/projects",
+        "/production/projects",
         {
           projectName: "测试项目",
           businessSceneId: 17,
@@ -78,7 +78,7 @@ describe("创建项目接口", () => {
       maxRounds: 4,
     });
     expect(post).toHaveBeenCalledWith(
-      "/projects",
+      "/production/projects",
       expect.objectContaining({
         iterationEnabled: true,
         iterationConfig: { targetAccuracy: 95, maxRounds: 4 },
@@ -144,7 +144,7 @@ describe("查询项目成员接口", () => {
 
     await expect(getProjectMembersApi("项目/A B")).resolves.toEqual(members);
     expect(get).toHaveBeenCalledWith(
-      `/projects/${encodeURIComponent("项目/A B")}/members`,
+      `/production/projects/${encodeURIComponent("项目/A B")}/members`,
       { redirectOnNotFound: false },
     );
   });
@@ -240,7 +240,7 @@ describe("编辑项目接口", () => {
         updateProjectApi("PJ001", updateInput),
       ).resolves.toBeUndefined();
       expect(put).toHaveBeenCalledWith(
-        "/projects/PJ001",
+        "/production/projects/PJ001",
         {
           startTime: "2099-01-01",
           deadline: "2099-01-02",
@@ -341,7 +341,7 @@ describe("编辑草稿转换", () => {
       targetAccuracy: 90,
       maxRounds: 4,
     });
-    expect(get).toHaveBeenCalledWith("/projects/PJ001");
+    expect(get).toHaveBeenCalledWith("/production/projects/PJ001");
   });
 
   it("members 为 null 时按空成员回填，不产生空值访问异常", async () => {
