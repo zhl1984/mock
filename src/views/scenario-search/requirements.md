@@ -11,22 +11,22 @@
 - 已选场景和数据集时，调用 `POST /semantic-search/recommend-words` 查询推荐词。首次查询及切换场景、数据集或候选状态时传空的 `excludeWords`；“换一批”传当前展示的词。请求期间禁用刷新，仅读取最新响应的 `data.words`。
 - 正在请求推荐词时，用完整显示的灰白流光提示“正在生成推荐词”替换旧词条。仅最新请求可以结束提示并更新结果，清空数据集后立即恢复空态。
 - 图片右上角的相似度标记为 36 × 36px 圆形，背景色为 `rgba(0, 0, 0, 0.3)`，百分比居中显示。
-- 点击检索或按 Enter 提交后，按钮显示加载图标。请求期间以灰白流光阶段文案替换结果总数，并在原网格中展示同尺寸的图片和文件名骨架。返回后恢复结果或空态。
+- 点击检索或按 Enter 提交后，按钮显示加载图标。请求期间以灰白流光阶段文案替换结果总数，并在原网格中展示覆盖可视区的同尺寸图片和文件名骨架（最多 15 张，不超过当前页大小），同时隐藏结果区纵向滚动条。返回后恢复结果或空态。
 - 检索词输入框字号为 16px。
-- 未选择数据集时，在推荐检索词标签与禁用的刷新按钮之间显示“暂无推荐词”。
+- 未选择数据集或后端返回空推荐词列表时，在推荐检索词标签与刷新按钮之间显示“暂无推荐词”。
 - 结果工具栏的五个批量操作暂时禁用，悬停时仍显示功能名称。
 - 场景和候选状态选择框宽度均为 140px，数据集选择框宽度为 240px。
 - 页面图标按钮中的图标统一为 16 × 16 px。
-- 场景下拉框调用 `getScenarioOptionsApi`，按接口顺序展示 `sceneName`，选中值为场景 ID。默认选中首项，接口返回空列表或加载失败时留空。候选状态支持全部、未入候选、已入候选，数据集支持多选；选中或切换场景时调用 `GET /datasets/scene-options`（`pageNo: 1`、`pageSize: 100`）加载该场景下的全部数据集选项，选项文案展示 `${name} ${generatedCount}/${totalCount}`，值为数据集 `id`，仅 `vectorGeneration.status === "SUCCESS"` 的选项可选，其余禁用。
-- 首屏加载场景与对应可选数据集并触发检索。按钮和回车提交同一查询，无数据集时提示“请选择数据集”并中止。推荐词随数据集变化或点击“换一批”刷新，点击词条回填检索框并立即按当前筛选条件提交一次检索，与点击检索按钮一致。
+- 场景下拉框调用 `getScenarioOptionsApi`，按接口顺序展示 `sceneName`，选中值为场景 ID。默认选中首项，接口返回空列表或加载失败时留空。候选状态支持全部、未入候选、已入候选，数据集支持多选；选中或切换场景时调用 `GET /dataset/datasets/scene-options`（`pageNo: 1`、`pageSize: 100`）加载该场景下的全部数据集选项，选项文案展示 `${name} ${generatedCount}/${totalCount}`，值为数据集 `id`，仅 `vectorGeneration.status === "SUCCESS"` 的选项可选，其余禁用；加载完成后自动勾选全部可选数据集，随后自动查询推荐词。
+- 首屏加载场景、自动勾选该场景下全部可选数据集并查询推荐词，不自动触发检索；结果区在未发起检索前居中展示引导提示（主色搜索图标 + “用文字找到需要的图片”），仅在用户提交检索或查看历史且结果为空时展示空状态组件。按钮和回车提交同一查询，无数据集时提示“请选择数据集”并中止。推荐词随数据集变化或点击“换一批”刷新，点击词条回填检索框并立即按当前筛选条件提交一次检索，与点击检索按钮一致。
 - 历史记录可回填本页已提交的查询条件，检索配置进入[检索配置子页](./config/requirements.md)，候选库进入[候选库子页](./candidate-library/requirements.md)。每页张数由底部分页调整。图片加入候选及五个批量工具提供图标与功能提示，本期仅占位。
 - 缩略图左上角可勾选，右上角显示相似度，图下显示文件名。结果卡片中的加入候选库按钮为 32 × 32 px。结果展示总数与跨页已选数，新检索清除已选项。
 
 ## 状态与接口依赖
 
-配置和推荐词接口默认使用与后端协议一致的局部 Mock；场景下拉、场景数据集选项以及检索、帧详情和检索历史相关接口直接调用真实后端接口。设置 `VITE_SCENE_SEARCH_MOCK=false` 后重启 Vite 或重新构建可将剩余接口切换为真实请求。候选状态为 `all`、`not_selected` 或 `selected`。
+场景下拉、场景数据集选项、检索配置、推荐词以及检索、帧详情和检索历史相关接口均直接调用真实后端接口。候选状态为 `all`、`not_selected` 或 `selected`。
 
-- `GET /datasets/scene-options` 按 `sceneId`（支持可选 `keyword`、`pageNo`、`pageSize`）查询数据集选项，前端默认以 `pageNo: 1`、`pageSize: 100` 一次查询全部选项；每项映射为 `value: id`、`label: "${name} ${generatedCount}/${totalCount}"`，仅 `vectorGeneration.status === "SUCCESS"` 可选，其余置为 `disabled`。
+- `GET /dataset/datasets/scene-options` 按 `sceneId`（支持可选 `keyword`、`pageNo`、`pageSize`）查询数据集选项，前端默认以 `pageNo: 1`、`pageSize: 100` 一次查询全部选项；每项映射为 `value: id`、`label: "${name} ${generatedCount}/${totalCount}"`，仅 `vectorGeneration.status === "SUCCESS"` 可选，其余置为 `disabled`。
 
 - `POST /semantic-search/search` 使用非空检索词、已选场景、数据集和候选状态。新检索省略 recordId；翻页或更改页大小时复用上次响应的 recordId 和提交条件。响应列表按帧返回 `frameId`、`frameName`、`framePath` 和 `inCandidate`（是否在候选库中），图片优先展示 `thumbnailPath`，为空时使用 `framePath`。
 - `GET /semantic-search/frames/{frameId}` 使用 recordId 查询该次结果的帧详情（`frameId`、`frameName`、`framePath`、存储路径、分辨率、来源数据集、检索词、分数和阈值）。

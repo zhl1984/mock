@@ -6,7 +6,7 @@ import type {
 } from "@/api/scenario-search";
 import { i18n } from "@/locales";
 
-export const terms = [
+const terms = [
   "白天的高速公路行车",
   "桥下的车辆",
   "晴天多车道",
@@ -14,9 +14,10 @@ export const terms = [
   "高速公路护栏",
   "林荫路段",
 ];
-export const datasets = ["测试数据", "高速公路", "道路采集"].map(
-  (label, value) => ({ label, value }),
-);
+const datasets = ["测试数据", "高速公路", "道路采集"].map((label, value) => ({
+  label,
+  value,
+}));
 
 /** 对列表分页，保留过滤后的总数。 */
 function paginate<T>(
@@ -32,7 +33,7 @@ function paginate<T>(
   };
 }
 
-export interface CandidateRecord {
+interface CandidateRecord {
   image: ResultImage;
   generated: boolean;
   datasetName: string;

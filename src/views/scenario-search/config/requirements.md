@@ -18,7 +18,7 @@
 
 ## 接口与状态
 
-`GET /scene-search-configs/get` 返回配置 ID 和 config，`POST /scene-search-configs/save` 提交同一 ID 和编辑后的 config。两个开关使用 0/1，模板使用 promptTemplateId。Mock 使用相同字段；召回数量和模板选项独立于查询响应。只有读取到有效配置才能保存，成功后提示。
+`GET /scene-search-configs/get` 返回配置 ID（可为 `null`）和 config，`POST /scene-search-configs/save` 原样提交该 ID（为 `null` 时传 `null`）和编辑后的 config，均直接调用真实后端接口。两个开关使用 0/1，模板使用 promptTemplateId（关闭多模态且未选模板时可为 `null`）；召回数量和模板选项独立于查询响应。只有读取到有效配置才能保存，成功后提示。
 
 ## 验收
 

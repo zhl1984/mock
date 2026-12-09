@@ -1,8 +1,4 @@
-import {
-  createCandidateLibraryMock,
-  datasets,
-  terms,
-} from "@/api/scenario-search-mock";
+import { createCandidateLibraryMock } from "@/api/scenario-search-mock";
 import http, { getHttpResponseMessage } from "@/api/http";
 import { i18n } from "@/locales";
 
@@ -71,8 +67,6 @@ export interface HistoryPage extends SearchPage {
   config: ConfigSnapshot | null;
 }
 
-// 仅影响本模块的场景检索接口，设计验收默认使用 Mock。
-const useMock = import.meta.env.VITE_SCENE_SEARCH_MOCK !== "false";
 const requestOptions = { redirectOnNotFound: false };
 
 interface SearchResponse<T> {
@@ -92,7 +86,7 @@ function readData<T>(response: { data: SearchResponse<T> }): T {
 }
 
 interface ConfigRecord {
-  id: number;
+  id: number | null;
   config: {
     historyDays: number;
     vectorSimilarity: number;
@@ -100,7 +94,7 @@ interface ConfigRecord {
     rearrangeSimilarity: number;
     rearrangeRecallNum: number;
     enableMultimodal: 0 | 1;
-    promptTemplateId: number;
+    promptTemplateId: number | null;
   };
 }
 
@@ -114,7 +108,7 @@ export interface SceneSearchConfig {
   prompt?: number;
 }
 
-/** 返回新的默认值，避免表单编辑修改 Mock 存储。 */
+/** 返回新的表单默认值，用于初始状态与重置。 */
 export function defaultSearchConfig(): SceneSearchConfig {
   return {
     retention: 7,
@@ -125,18 +119,6 @@ export function defaultSearchConfig(): SceneSearchConfig {
     multimodal: false,
   };
 }
-let saved: ConfigRecord = {
-  id: 1001,
-  config: {
-    historyDays: 7,
-    vectorSimilarity: 0.8,
-    enableSimilarityDeduplication: 1,
-    rearrangeSimilarity: 0.5,
-    rearrangeRecallNum: 50,
-    enableMultimodal: 1,
-    promptTemplateId: 2001,
-  },
-};
 
 // 配置接口仅返回模板 ID；设计页的备选项独立维护。
 export const recallOptions = [20, 50, 100].map((value) => ({
@@ -153,22 +135,22 @@ export const promptOptions = [
   "自动驾驶提示词",
 ].map((label, index) => ({ label, value: 2001 + index }));
 
-/** 无参读取配置并映射到表单，保留配置 ID 用于保存。 */
+/** 无参读取配置并映射到表单，保留配置 ID（可为 null）用于保存。 */
 export async function getSearchConfig(): Promise<{
-  id: number;
+  id: number | null;
   config: SceneSearchConfig;
 }> {
-  const response = useMock
-    ? { data: { code: "0", message: "success", data: saved } }
-    : await http.get<SearchResponse<ConfigRecord>>(
-        "/scene-search-configs/get",
-        requestOptions,
-      );
+  const response = await http.get<SearchResponse<ConfigRecord>>(
+    "/scene-search-configs/get",
+    requestOptions,
+  );
   const record = readData(response);
   const config = record?.config;
-  // 缺失或无效的字段不应被表单默认值覆盖后写回后端。
+  const id = record?.id ?? null;
+  const promptTemplateId = config?.promptTemplateId ?? null;
+  // 缺失或无效的字段不应被表单默认值覆盖后写回后端；id 与 promptTemplateId 允许为 null。
   if (
-    !Number.isSafeInteger(record?.id) ||
+    (id !== null && !Number.isSafeInteger(id)) ||
     !config ||
     !Number.isInteger(config.historyDays) ||
     !Number.isFinite(config.vectorSimilarity) ||
@@ -176,12 +158,12 @@ export async function getSearchConfig(): Promise<{
     !Number.isFinite(config.rearrangeSimilarity) ||
     !Number.isInteger(config.rearrangeRecallNum) ||
     ![0, 1].includes(config.enableMultimodal) ||
-    !Number.isSafeInteger(config.promptTemplateId)
+    (promptTemplateId !== null && !Number.isSafeInteger(promptTemplateId))
   ) {
     throw new Error(i18n.global.t("scenarioSearch.error"));
   }
   return {
-    id: record.id,
+    id,
     config: {
       retention: config.historyDays,
       similarity: config.vectorSimilarity,
@@ -189,17 +171,18 @@ export async function getSearchConfig(): Promise<{
       relevance: config.rearrangeSimilarity,
       recall: config.rearrangeRecallNum,
       multimodal: config.enableMultimodal === 1,
-      prompt: config.promptTemplateId,
+      prompt: promptTemplateId ?? undefined,
     },
   };
 }
 
-/** 按读取的 ID 保存完整配置，两个表单开关转为 0/1，成功无返回值。 */
+/** 按读取的 ID（可为 null）保存完整配置，两个表单开关转为 0/1，成功无返回值。 */
 export async function saveSearchConfig(
-  id: number,
+  id: number | null,
   config: SceneSearchConfig,
 ): Promise<void> {
-  if (config.prompt === undefined)
+  // 仅在开启多模态标注时必须选择提示词模板；关闭时允许未选并传 null。
+  if (config.multimodal && config.prompt === undefined)
     throw new Error(i18n.global.t("scenarioSearch.settings.choose"));
   const body: ConfigRecord = {
     id,
@@ -210,13 +193,9 @@ export async function saveSearchConfig(
       rearrangeSimilarity: config.relevance,
       rearrangeRecallNum: config.recall,
       enableMultimodal: config.multimodal ? 1 : 0,
-      promptTemplateId: config.prompt,
+      promptTemplateId: config.prompt ?? null,
     },
   };
-  if (useMock) {
-    saved = body;
-    return;
-  }
   readData(
     await http.post<SearchResponse<unknown>>(
       "/scene-search-configs/save",
@@ -303,7 +282,7 @@ export async function getSceneDatasetOptions(
     ...(params.keyword?.trim() ? { keyword: params.keyword.trim() } : {}),
   };
   const response = await http.get<SearchResponse<ResultPage<SceneDatasetItem>>>(
-    "/datasets/scene-options",
+    "/dataset/datasets/scene-options",
     { ...requestOptions, params: queryParams },
   );
   const data = readData(response);
@@ -333,18 +312,6 @@ export async function getSceneDatasetOptions(
   });
 }
 
-/** 返回本页可选的 Mock 数据集与初始示例查询。 */
-export async function getSceneDefaults() {
-  return {
-    datasets,
-    query: {
-      datasetIds: datasets.map((item) => item.value),
-      status: "all",
-      keyword: terms[0],
-    } satisfies SceneQuery,
-  };
-}
-
 const statuses = {
   all: "all",
   outside: "not_selected",
@@ -371,21 +338,11 @@ export async function getSceneSuggestions(
     excludeWords: [...excludeWords],
   };
   type Response = SearchResponse<{ words: string[] }>;
-  let response: { data: Response };
-  if (useMock) {
-    // 保留生成动画，并按同一请求协议排除当前展示的词条。
-    await new Promise<void>((resolve) => setTimeout(resolve, 1000));
-    const words = terms
-      .filter((word) => !body.excludeWords.includes(word))
-      .slice(0, 3);
-    response = { data: { code: "0", message: "success", data: { words } } };
-  } else {
-    response = await http.post<Response>(
-      "/semantic-search/recommend-words",
-      body,
-      requestOptions,
-    );
-  }
+  const response = await http.post<Response>(
+    "/semantic-search/recommend-words",
+    body,
+    requestOptions,
+  );
   const words = readData(response)?.words;
   if (!Array.isArray(words) || !words.every((word) => typeof word === "string"))
     throw new Error(i18n.global.t("scenarioSearch.error"));

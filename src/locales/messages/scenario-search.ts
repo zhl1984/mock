@@ -95,6 +95,7 @@ export default {
   perPage: "每页张数",
   range: "第 {start}-{end} 条，共 {total} 条",
   error: "加载失败，请重试",
+  initialGuide: "用文字找到需要的图片",
   empty: "暂无检索结果",
   noHistory: "暂无检索历史",
 };

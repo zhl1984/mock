@@ -28,7 +28,7 @@ const label = (key: string) => t("scenarioSearch.settings." + key);
 const model = ref(defaultSearchConfig());
 const form = ref<FormInstance>();
 const saving = ref(false);
-const configId = ref<number>();
+const configId = ref<number | null>();
 const rules = computed<Record<string, Rule[]>>(() => {
   const score: Rule = {
     type: "number",

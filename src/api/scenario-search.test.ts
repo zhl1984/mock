@@ -16,9 +16,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-// 关闭多模态后仍须回传查询所得 ID 和数字模板 ID。
+// 关闭多模态后仍须回传查询所得 ID 和数字模板 ID，且始终调用真实后端接口。
 it("按配置契约查询并保存编辑结果", async () => {
-  vi.stubEnv("VITE_SCENE_SEARCH_MOCK", "false");
   const api = await import("./scenario-search");
   const config = {
     historyDays: 30,
@@ -46,15 +45,37 @@ it("按配置契约查询并保存编辑结果", async () => {
     { id: 4321, config: { ...config, enableMultimodal: 0 } },
     { redirectOnNotFound: false },
   );
+
+  // 首次尚未保存过配置时后端可能返回 id 与 promptTemplateId 为 null，保存须原样回传 null。
+  const initialConfig = {
+    historyDays: 30,
+    vectorSimilarity: 0.55,
+    enableSimilarityDeduplication: 0 as const,
+    rearrangeSimilarity: 0.6,
+    rearrangeRecallNum: 20,
+    enableMultimodal: 0 as const,
+    promptTemplateId: null,
+  };
+  requests.get.mockResolvedValueOnce({
+    data: { code: "0", data: { id: null, config: initialConfig } },
+  });
+  const initial = await api.getSearchConfig();
+  expect(initial.id).toBeNull();
+  expect(initial.config.prompt).toBeUndefined();
+  await api.saveSearchConfig(initial.id, initial.config);
+  expect(requests.post).toHaveBeenLastCalledWith(
+    "/scene-search-configs/save",
+    { id: null, config: initialConfig },
+    { redirectOnNotFound: false },
+  );
 });
 
-// 推荐请求应传当前筛选条件，并使用服务端规定的候选状态编码。
+// 推荐请求应传当前筛选条件，并使用服务端规定的候选状态编码，始终调用真实后端接口。
 it.each([
   ["outside", "not_selected"],
   ["inside", "selected"],
   ["all", "all"],
 ] as const)("映射候选状态 %s 并传递排除词", async (status, candidateStatus) => {
-  vi.stubEnv("VITE_SCENE_SEARCH_MOCK", "false");
   const api = await import("./scenario-search");
   requests.post.mockResolvedValue({
     data: { code: "0", data: { words: ["车辆"] } },
@@ -67,30 +88,6 @@ it.each([
     { sceneId: 8, datasetIds: [101], candidateStatus, excludeWords: ["道路"] },
     { redirectOnNotFound: false },
   );
-});
-
-// 设计模式应能保存再读取配置，并排除上一批展示的词。
-it("Mock 保留编辑结果并支持换批", async () => {
-  const api = await import("./scenario-search");
-  const { id, config } = await api.getSearchConfig();
-  await api.saveSearchConfig(id, {
-    ...config,
-    prompt: 2002,
-    multimodal: false,
-  });
-  expect((await api.getSearchConfig()).config).toEqual({
-    ...config,
-    prompt: 2002,
-    multimodal: false,
-  });
-  const query = { datasetIds: [101], status: "all" } as const;
-  const args = { datasetIds: [...query.datasetIds], status: query.status };
-  const first = await api.getSceneSuggestions(1, args, []);
-  const next = await api.getSceneSuggestions(1, args, first);
-  expect(first).toHaveLength(3);
-  expect(next).toHaveLength(3);
-  expect(next.some((word) => first.includes(word))).toBe(false);
-  expect(requests.post).not.toHaveBeenCalled();
 });
 
 // 即使处于默认 Mock 模式，/semantic-search/search 与 /semantic-search/frames/{frameId} 也必须直接发起真实请求。
@@ -482,7 +479,7 @@ it("按场景查询数据集选项并映射展示文案与禁用状态", async (
   });
 
   const options = await getSceneDatasetOptions({ sceneId: 10, keyword: "abc" });
-  expect(requests.get).toHaveBeenCalledWith("/datasets/scene-options", {
+  expect(requests.get).toHaveBeenCalledWith("/dataset/datasets/scene-options", {
     redirectOnNotFound: false,
     params: {
       sceneId: 10,

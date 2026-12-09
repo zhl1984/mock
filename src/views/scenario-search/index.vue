@@ -18,9 +18,9 @@ import {
   ClearOutlined,
   PlusOutlined,
   FilterOutlined,
+  SearchOutlined,
 } from "@ant-design/icons-vue";
 import {
-  getSceneDefaults,
   getSceneDatasetOptions,
   createSceneSearchApi,
   type SearchHistoryEntry,
@@ -64,6 +64,8 @@ const total = ref(0),
   page = ref(1),
   size = ref(50),
   loading = ref(false);
+/** 骨架屏仅覆盖约首屏可视区（最多 15 张），避免大分页渲染过多动画节点。 */
+const skeletonCount = computed(() => Math.min(size.value, 15));
 const sizes = [10, 20, 50, 100];
 const scrollArea = ref<HTMLElement>();
 const panel = ref<"history">();
@@ -93,9 +95,17 @@ const tools = [
 let wordRequest = 0,
   resultRequest = 0;
 
+/** 尚未提交检索且不在查看历史时展示首屏引导提示，避免直接显示空结果。 */
+const showInitialGuide = computed(
+  () => submitted.value === undefined && !viewingHistory.value,
+);
 const canRecommend = computed(
   () =>
     selectedSceneId.value !== undefined && draft.value.datasetIds.length > 0,
+);
+/** 非加载态且没有可展示的推荐词时显示“暂无推荐词”。 */
+const showNoWords = computed(
+  () => !generatingWords.value && !words.value.length,
 );
 /** 条件变化从首批推荐开始，手动换批时排除当前词条。 */
 async function refreshWords(excludeWords: string[] = []) {
@@ -127,12 +137,10 @@ async function refreshWords(excludeWords: string[] = []) {
 function handleRefreshWords() {
   void refreshWords([...words.value]);
 }
-watch(
-  [selectedSceneId, () => draft.value.datasetIds, () => draft.value.status],
-  () => {
-    void refreshWords();
-  },
-);
+// 场景切换时会先清空并重新加载该场景下的可选数据集，待数据集自动全选后再触发推荐词查询。
+watch([() => draft.value.datasetIds, () => draft.value.status], () => {
+  void refreshWords();
+});
 
 /** 翻页复用已提交记录，查看历史时直接读取已保存的结果。 */
 async function loadPage(restore = false) {
@@ -295,15 +303,9 @@ async function loadDatasetOptions(
     const enabledIds = options
       .filter((item) => !item.disabled)
       .map((item) => item.value);
-    if (mode === "initial") {
-      // 首屏默认选中当前场景下所有可选（SUCCESS）数据集。
+    if (mode === "initial" || mode === "switch") {
+      // 首屏或切换场景后自动选中当前场景下所有可选（SUCCESS）数据集，随后由监听触发推荐词查询。
       draft.value.datasetIds = enabledIds;
-    } else if (mode === "switch") {
-      // 切换场景后仅保留新场景下仍可选的数据集 ID。
-      const enabledSet = new Set(enabledIds);
-      draft.value.datasetIds = draft.value.datasetIds.filter((id) =>
-        enabledSet.has(id),
-      );
     }
   } catch (error) {
     if (request === datasetRequest) {
@@ -316,8 +318,9 @@ async function loadDatasetOptions(
   }
 }
 
-/** 切换场景时重新查询该场景下的可选数据集。 */
+/** 切换场景时先清空旧数据集选择，避免携带旧场景数据集查询推荐词，再加载新场景可选数据集。 */
 function handleSceneChange() {
+  draft.value.datasetIds = [];
   void loadDatasetOptions(selectedSceneId.value, "switch");
 }
 
@@ -339,23 +342,12 @@ async function loadSceneOptions() {
   }
 }
 
-/** 加载场景与对应数据集后使用与手动提交相同的检索入口。 */
+/** 首屏仅加载场景与对应可选数据集，等待用户主动发起检索。 */
 onMounted(async () => {
   try {
-    const [defaults] = await Promise.all([
-      getSceneDefaults(),
-      loadSceneOptions(),
-    ]);
-    draft.value = {
-      ...defaults.query,
-      datasetIds: [],
-    };
+    await loadSceneOptions();
     if (selectedSceneId.value !== undefined) {
       await loadDatasetOptions(selectedSceneId.value, "initial");
-      // 仅在存在可选数据集且有默认检索词时自动触发首屏检索。
-      if (draft.value.datasetIds.length > 0 && draft.value.keyword.trim()) {
-        handleSearch();
-      }
     }
   } catch {
     message.error(label("error"));
@@ -454,7 +446,7 @@ onMounted(async () => {
           style="line-height: 20px"
           >{{ label("generating") }}</span
         >
-        <span v-if="!canRecommend" class="font-sm" style="line-height: 20px">{{
+        <span v-if="showNoWords" class="font-sm" style="line-height: 20px">{{
           label("noWords")
         }}</span>
         <a-button
@@ -497,14 +489,26 @@ onMounted(async () => {
           ></a-tooltip>
         </div>
       </div>
-      <div ref="scrollArea" class="ss-scroll flex-1" :aria-busy="loading">
+      <div
+        ref="scrollArea"
+        class="ss-scroll flex-1"
+        :class="{ 'ss-scroll--loading': loading }"
+        :aria-busy="loading"
+      >
         <div v-if="loading" class="ss-grid gap-16" aria-hidden="true">
-          <div v-for="n in size" :key="n" class="ss-card">
+          <div v-for="n in skeletonCount" :key="n" class="ss-card">
             <div class="ss-preview ss-shimmer"></div>
             <div class="ss-skeleton-caption items-center pd-x-8">
               <span class="ss-skeleton-line ss-shimmer"></span>
             </div>
           </div>
+        </div>
+        <div
+          v-else-if="showInitialGuide"
+          class="full flex-center flex-column gap-16 ss-guide"
+        >
+          <SearchOutlined class="ss-guide-icon" />
+          <p class="m-0 font-lg ss-guide-text">{{ label("initialGuide") }}</p>
         </div>
         <div v-else-if="!items.length" class="full flex-center">
           <a-empty :description="label('empty')" />
@@ -647,6 +651,17 @@ onMounted(async () => {
 }
 .ss-scroll {
   overflow: auto;
+}
+.ss-scroll--loading {
+  overflow-y: hidden;
+}
+.ss-guide-icon {
+  font-size: 0.36rem;
+  color: var(--dm-primary);
+}
+.ss-guide-text {
+  color: var(--dm-text);
+  font-weight: 500;
 }
 .ss-grid {
   display: grid;
