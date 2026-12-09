@@ -315,7 +315,7 @@ export async function getAnnotationTaskListApi(
   const pageNo = params.page ?? ANNOTATION_TASK_DEFAULT_PAGE;
   const pageSize = params.pageSize ?? ANNOTATION_TASK_DEFAULT_PAGE_SIZE;
   const response = await http.get<ApiResponse<AnnotationTaskListDataDto>>(
-    "/annotation-tasks",
+    "/production/annotation-tasks",
     {
       params: {
         pageNo,
@@ -351,7 +351,7 @@ export async function getAnnotationTaskDetailApi(
   taskId: string,
 ): Promise<AnnotationTaskDetail> {
   const response = await http.get<ApiResponse<AnnotationTaskDetailDto>>(
-    `/annotation-tasks/${toTaskId(taskId)}`,
+    `/production/annotation-tasks/${toTaskId(taskId)}`,
   );
   const data = unwrapRequired(response.data, "标注任务详情数据为空");
   return {
@@ -366,7 +366,7 @@ export async function getAnnotationTaskValidationRecordsApi(
   taskId: string,
 ): Promise<AnnotationTaskValidationRecord[]> {
   const response = await http.get<ApiResponse<AnnotationTaskRuleCheckPageDto>>(
-    `/annotation-tasks/${toTaskId(taskId)}/rule-check-records`,
+    `/production/annotation-tasks/${toTaskId(taskId)}/rule-check-records`,
     { params: { pageNo: 1, pageSize: 100 } },
   );
   const data = unwrapRequired(response.data, "规则校验记录数据为空");
@@ -383,7 +383,7 @@ export async function getAnnotationTaskQualityRecordsApi(
 ): Promise<AnnotationTaskQualityRecordsResult> {
   const response = await http.get<
     ApiResponse<AnnotationTaskQualityRecordPageDto>
-  >(`/annotation-tasks/${toTaskId(taskId)}/quality-records`, {
+  >(`/production/annotation-tasks/${toTaskId(taskId)}/quality-records`, {
     params: {
       submissionId: params.submissionId,
       itemId: params.itemId,
@@ -412,7 +412,7 @@ export async function assignAnnotationTaskApi(
   annotatorId: number,
 ): Promise<void> {
   const response = await http.post<ApiResponse<null>>(
-    `/annotation-tasks/${toTaskId(taskId)}/assign`,
+    `/production/annotation-tasks/${toTaskId(taskId)}/assign`,
     { annotatorId },
   );
   assertSuccess(response.data);
@@ -423,7 +423,7 @@ export async function getAnnotationTaskLabelConfigApi(
   taskId: string,
 ): Promise<AnnotationTaskLabelConfig> {
   const response = await http.get<ApiResponse<AnnotationTaskLabelConfigDto>>(
-    `/annotation-tasks/${toTaskId(taskId)}/label-config`,
+    `/production/annotation-tasks/${toTaskId(taskId)}/label-config`,
   );
   return unwrapRequired(response.data, "标注任务标签配置数据为空");
 }
@@ -434,7 +434,7 @@ export async function submitAnnotationTaskQualityApi(
 ): Promise<AnnotationTaskSubmitQualityResult> {
   const response = await http.post<
     ApiResponse<AnnotationTaskSubmitQualityResult>
-  >(`/annotation-tasks/${toTaskId(taskId)}/submit-quality`);
+  >(`/production/annotation-tasks/${toTaskId(taskId)}/submit-quality`);
   return unwrapRequired(response.data, "提交质检未返回结果");
 }
 
@@ -446,7 +446,7 @@ export async function getAnnotationTaskOhifStudyInstanceUidApi(
   itemId: string,
 ): Promise<string> {
   const response = await http.get<ApiResponse<AnnotationTaskOhifDto>>(
-    `/annotation-tasks/ohif/${toItemId(itemId)}`,
+    `/production/annotation-tasks/ohif/${toItemId(itemId)}`,
   );
   const data = unwrapRequired(response.data, "OHIF 影像标识为空");
   const studyInstanceUID = data.studyInstanceUID?.trim();
@@ -461,7 +461,7 @@ export async function completeIterativeAnnotationTaskApi(
   taskId: string,
 ): Promise<AnnotationTaskCompleteIterativeResult> {
   const response = await http.post<ApiResponse<boolean>>(
-    `/annotation-tasks/${toTaskId(taskId)}/complete-iterative`,
+    `/production/annotation-tasks/${toTaskId(taskId)}/complete-iterative`,
   );
   return unwrapRequired(response.data, "完成复核未返回结果");
 }

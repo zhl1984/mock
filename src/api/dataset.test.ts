@@ -47,7 +47,7 @@ describe("dataset detail response", () => {
       let body: unknown;
       http.defaults.adapter = async (config) => {
         body = JSON.parse(String(config.data));
-        expect(config.url).toBe("/datasets/297/scenes");
+        expect(config.url).toBe("/dataset/datasets/297/scenes");
         expect(config.method).toBe("put");
         return {
           status: 200,
@@ -92,10 +92,10 @@ describe("dataset detail response", () => {
 
 describe("dataset processing job requests", () => {
   it.each([
-    ["VECTOR", "/datasets/297/vector-jobs", startDatasetVectorJobApi],
+    ["VECTOR", "/dataset/datasets/297/vector-jobs", startDatasetVectorJobApi],
     [
       "MULTIMODAL",
-      "/datasets/297/multimodal-jobs",
+      "/dataset/datasets/297/multimodal-jobs",
       startDatasetMultimodalJobApi,
     ],
   ] as const)("启动 %s 时不发送请求体", async (kind, path, start) => {

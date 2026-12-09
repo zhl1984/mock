@@ -19,7 +19,7 @@ describe("场景工作台 API 业务响应", () => {
       scenarioIframeApi.getScenarioIframeQualityRecordsApi(10, query),
     ).resolves.toEqual(data);
     expect(httpMock.get).toHaveBeenCalledWith(
-      "/quality-tasks/10/quality-records",
+      "/production/quality-tasks/10/quality-records",
       { params: query, redirectOnNotFound: false },
     );
   });
@@ -48,7 +48,7 @@ describe("场景工作台 API 业务响应", () => {
       );
       expect(data.labels).toHaveLength(3);
       expect(httpMock.get).toHaveBeenCalledWith(
-        "/annotation-tasks/1/label-config",
+        "/production/annotation-tasks/1/label-config",
       );
     },
   );
@@ -144,7 +144,7 @@ describe("场景工作台 API 业务响应", () => {
       expect(result.FRAME![1]?.objects.map((object) => object.id)).toEqual([1]);
       expect(data.FRAME[0]?.objects).toHaveLength(7);
       expect(httpMock.post).toHaveBeenCalledWith(
-        "/annotation-tasks/1/items/2/annotation-results/query",
+        "/production/annotation-tasks/1/items/2/annotation-results/query",
         {
           scope: { targetTypes: ["GLOBAL", "FRAME"], frameIds: [10, 11] },
           clearDeletes: clearDeletes ?? true,
@@ -171,7 +171,7 @@ describe("场景工作台 API 业务响应", () => {
       scenarioIframeApi.saveScenarioIframeAnnotationsApi(543, 8377, input),
     ).resolves.toBe(true);
     expect(httpMock.post).toHaveBeenCalledExactlyOnceWith(
-      "/annotation-tasks/543/items/8377/annotation-results/save",
+      "/production/annotation-tasks/543/items/8377/annotation-results/save",
       { ...input, clearDeletes: false },
     );
   });
@@ -183,7 +183,7 @@ describe("场景工作台 API 业务响应", () => {
       const input = { FRAME: [], clearDeletes };
       await scenarioIframeApi.saveScenarioIframeAnnotationsApi(1, 2, input);
       expect(httpMock.post).toHaveBeenCalledWith(
-        "/annotation-tasks/1/items/2/annotation-results/save",
+        "/production/annotation-tasks/1/items/2/annotation-results/save",
         { FRAME: [], clearDeletes: clearDeletes ?? false },
       );
       expect(input.clearDeletes).toBe(clearDeletes);
@@ -196,7 +196,7 @@ describe("场景工作台 API 业务响应", () => {
       reviewResult: "REJECTED",
     });
     expect(httpMock.post).toHaveBeenCalledExactlyOnceWith(
-      "/quality-tasks/535/items/8375/review",
+      "/production/quality-tasks/535/items/8375/review",
       { reviewResult: "REJECTED" },
     );
   });
@@ -212,7 +212,7 @@ describe("场景工作台 API 业务响应", () => {
       };
       await scenarioIframeApi.reviewScenarioIframeSampleApi(535, 8375, input);
       expect(httpMock.post).toHaveBeenCalledWith(
-        "/quality-tasks/535/items/8375/review",
+        "/production/quality-tasks/535/items/8375/review",
         input,
       );
     },
@@ -243,7 +243,7 @@ describe("场景工作台 API 业务响应", () => {
       scenarioIframeApi.submitScenarioIframeSampleApi(150, 112),
     ).resolves.toBeUndefined();
     expect(httpMock.post).toHaveBeenCalledWith(
-      "/annotation-tasks/150/items/112/submit",
+      "/production/annotation-tasks/150/items/112/submit",
     );
   });
 
@@ -254,7 +254,7 @@ describe("场景工作台 API 业务响应", () => {
       scenarioIframeApi.saveScenarioIframeAnnotationsApi(150, 112, input),
     ).resolves.toBe(false);
     expect(httpMock.post).toHaveBeenCalledWith(
-      "/annotation-tasks/150/items/112/annotation-results/save",
+      "/production/annotation-tasks/150/items/112/annotation-results/save",
       { ...input, clearDeletes: false },
     );
   });
@@ -267,9 +267,12 @@ describe("场景工作台 API 业务响应", () => {
       pageNo: 2,
       pageSize: 2,
     });
-    expect(httpMock.get).toHaveBeenCalledWith("/annotation-items/112/frames", {
-      params: { pageNo: 2, pageSize: 2 },
-    });
+    expect(httpMock.get).toHaveBeenCalledWith(
+      "/production/annotation-items/112/frames",
+      {
+        params: { pageNo: 2, pageSize: 2 },
+      },
+    );
     httpMock.get.mockResolvedValue({
       data: {
         code: "0",
@@ -278,7 +281,7 @@ describe("场景工作台 API 业务响应", () => {
     });
     await scenarioIframeApi.getScenarioIframeFramesApi(112);
     expect(httpMock.get).toHaveBeenLastCalledWith(
-      "/annotation-items/112/frames",
+      "/production/annotation-items/112/frames",
       undefined,
     );
   });

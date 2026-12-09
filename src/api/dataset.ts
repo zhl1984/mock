@@ -326,7 +326,7 @@ export async function getDatasetDetailApi(datasetId: number): Promise<
         dataset: DatasetDetail;
         importRecord: DatasetImportRecord | null;
       }>
-    >(`/datasets/${datasetId}`, { redirectOnNotFound: false })
+    >(`/dataset/datasets/${datasetId}`, { redirectOnNotFound: false })
   ).data;
 }
 
@@ -337,7 +337,7 @@ export async function updateDatasetScenesApi(
 ): Promise<ApiResponse<{ scenes: DatasetScene[] }>> {
   return (
     await http.put<ApiResponse<{ scenes: DatasetScene[] }>>(
-      `/datasets/${datasetId}/scenes`,
+      `/dataset/datasets/${datasetId}/scenes`,
       { sceneIds },
       { redirectOnNotFound: false },
     )
@@ -357,7 +357,7 @@ export async function startDatasetVectorJobApi(
 ): Promise<ApiResponse<DatasetProcessingJobReceipt>> {
   return (
     await http.post<ApiResponse<DatasetProcessingJobReceipt>>(
-      `/datasets/${datasetId}/vector-jobs`,
+      `/dataset/datasets/${datasetId}/vector-jobs`,
       undefined,
       { redirectOnNotFound: false },
     )
@@ -370,7 +370,7 @@ export async function startDatasetMultimodalJobApi(
 ): Promise<ApiResponse<DatasetProcessingJobReceipt>> {
   return (
     await http.post<ApiResponse<DatasetProcessingJobReceipt>>(
-      `/datasets/${datasetId}/multimodal-jobs`,
+      `/dataset/datasets/${datasetId}/multimodal-jobs`,
       undefined,
       { redirectOnNotFound: false },
     )
@@ -381,8 +381,9 @@ export async function startDatasetMultimodalJobApi(
 export async function getDatasetTypesApi(): Promise<
   ApiResponse<DatasetTypeOption[]>
 > {
-  return (await http.get<ApiResponse<DatasetTypeOption[]>>("/dataset-types"))
-    .data;
+  return (
+    await http.get<ApiResponse<DatasetTypeOption[]>>("/dataset/dataset-types")
+  ).data;
 }
 
 /** 提交浏览器文件元数据或对象相对路径，返回导入 ID 与适用的上传会话。 */
@@ -391,7 +392,7 @@ export async function createDatasetImportApi(
 ): Promise<ApiResponse<CreateDatasetImportResult>> {
   return (
     await http.post<ApiResponse<CreateDatasetImportResult>>(
-      "/dataset-imports",
+      "/dataset/dataset-imports",
       input,
     )
   ).data;
@@ -405,7 +406,7 @@ export async function checkDatasetObjectApi(
     "datasetManagement.create.feedback.objectCheckFailed",
   );
   const response = await http.post<ApiResponse<DatasetObjectCheckResult>>(
-    "/dataset-imports/object-storage/check",
+    "/dataset/dataset-imports/object-storage/check",
     input,
     { redirectOnNotFound: false },
   );
@@ -428,7 +429,7 @@ export async function startDatasetImportApi(
 ): Promise<ApiResponse<StartDatasetImportResult>> {
   return (
     await http.post<ApiResponse<StartDatasetImportResult>>(
-      `/dataset-imports/${importId}/start`,
+      `/dataset/dataset-imports/${importId}/start`,
     )
   ).data;
 }
@@ -438,7 +439,7 @@ export async function getDatasetUploadSessionApi(
   importId: number,
 ): Promise<DatasetUploadSession> {
   const response = await http.get<ApiResponse<DatasetUploadSession>>(
-    `/dataset-imports/${importId}/upload`,
+    `/dataset/dataset-imports/${importId}/upload`,
   );
   return unwrapRequired(
     response.data,
@@ -453,7 +454,9 @@ export async function getDatasetUploadPartUrlsApi(
 ): Promise<DatasetUploadPartUrl[]> {
   const response = await http.post<
     ApiResponse<{ parts?: DatasetUploadPartUrl[] | null }>
-  >(`/dataset-imports/${importId}/upload/part-urls`, { partNumbers });
+  >(`/dataset/dataset-imports/${importId}/upload/part-urls`, {
+    partNumbers,
+  });
   const data = unwrapRequired(
     response.data,
     i18n.global.t("datasetManagement.create.feedback.error"),
@@ -471,7 +474,7 @@ export async function getDatasetUploadedPartsApi(
 
   while (hasMore) {
     const response = await http.get<ApiResponse<DatasetUploadPartPage>>(
-      `/dataset-imports/${importId}/upload/parts`,
+      `/dataset/dataset-imports/${importId}/upload/parts`,
       {
         params: { partNumberMarker: marker, pageSize: 1000 },
       },
@@ -506,7 +509,7 @@ export async function completeDatasetUploadApi(
   parts: Array<{ partNumber: number; etag: string }>,
 ): Promise<CompleteDatasetUploadResult> {
   const response = await http.post<ApiResponse<CompleteDatasetUploadResult>>(
-    `/dataset-imports/${importId}/upload/complete`,
+    `/dataset/dataset-imports/${importId}/upload/complete`,
     { parts },
   );
   return unwrapRequired(
@@ -520,7 +523,7 @@ export async function abortDatasetUploadApi(
   importId: number,
 ): Promise<DatasetUploadOperationResult> {
   const response = await http.post<ApiResponse<DatasetUploadOperationResult>>(
-    `/dataset-imports/${importId}/upload/abort`,
+    `/dataset/dataset-imports/${importId}/upload/abort`,
     undefined,
   );
   return unwrapRequired(
@@ -534,7 +537,7 @@ export async function abandonDatasetUploadApi(
   importId: number,
 ): Promise<DatasetUploadOperationResult> {
   const response = await http.post<ApiResponse<DatasetUploadOperationResult>>(
-    `/dataset-imports/${importId}/upload/abandon`,
+    `/dataset/dataset-imports/${importId}/upload/abandon`,
     { reason: "CLIENT_UPLOAD_CONTEXT_LOST" },
   );
   return unwrapRequired(
@@ -547,8 +550,9 @@ export async function abandonDatasetUploadApi(
 export async function getDatasetUploadRecordsApi(): Promise<
   DatasetUploadRecord[]
 > {
-  const response =
-    await http.get<ApiResponse<DatasetUploadRecord[]>>("/dataset-uploads");
+  const response = await http.get<ApiResponse<DatasetUploadRecord[]>>(
+    "/dataset/dataset-uploads",
+  );
   assertSuccess(response.data);
   return response.data.data ?? [];
 }
@@ -558,7 +562,7 @@ export async function deleteDatasetUploadRecordApi(
   importId: number,
 ): Promise<void> {
   const response = await http.delete<ApiResponse<unknown>>(
-    `/dataset-uploads/${importId}`,
+    `/dataset/dataset-uploads/${importId}`,
   );
   assertSuccess(response.data);
 }
@@ -566,7 +570,7 @@ export async function deleteDatasetUploadRecordApi(
 /** 软删除满足后端门禁的数据集并释放其名称。 */
 export async function deleteDatasetApi(datasetId: number): Promise<void> {
   const response = await http.delete<ApiResponse<unknown>>(
-    `/datasets/${datasetId}`,
+    `/dataset/datasets/${datasetId}`,
   );
   assertSuccess(response.data);
 }
@@ -577,7 +581,7 @@ export async function copyDatasetApi(
   clientRequestId: string,
 ): Promise<DatasetCopyResult> {
   const response = await http.post<ApiResponse<DatasetCopyReceipt>>(
-    `/datasets/${datasetId}/copy`,
+    `/dataset/datasets/${datasetId}/copy`,
     { clientRequestId },
     {
       redirectOnNotFound: false,
@@ -623,7 +627,7 @@ export async function getDatasetListApi(
   params: DatasetListParams = {},
 ): Promise<ApiResponse<DatasetListResult | null>> {
   const response = await http.get<ApiResponse<DatasetListResponse>>(
-    "/datasets",
+    "/dataset/datasets",
     {
       params: {
         pageNo: 1,
@@ -741,7 +745,7 @@ export async function getDatasetSamplesApi(
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? DATASET_SAMPLE_DEFAULT_PAGE_SIZE;
   const response = await http.get<ApiResponse<DatasetSamplePageDto>>(
-    "/datasets/samples/pageList",
+    "/dataset/datasets/samples/pageList",
     {
       // 仅此请求接管 404；401 和其他异常继续遵循全局鉴权及错误处理。
       validateStatus: (status) =>

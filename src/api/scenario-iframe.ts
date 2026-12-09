@@ -386,7 +386,7 @@ export async function getScenarioIframeTaskApi(
 ): Promise<ScenarioIframeTask> {
   const data = requiredData(
     await http.get<ScenarioIframeResponse<ScenarioIframeTask>>(
-      `/task-items/${taskId}`,
+      `/production/task-items/${taskId}`,
     ),
   );
   requireArray(data.samples);
@@ -403,7 +403,7 @@ export async function getScenarioIframeLabelConfigApi(
 ): Promise<ScenarioIframeLabelConfig> {
   const data = requiredData(
     await http.get<ScenarioIframeResponse<ScenarioIframeLabelConfig>>(
-      `/annotation-tasks/${taskId}/label-config`,
+      `/production/annotation-tasks/${taskId}/label-config`,
     ),
   );
   requireArray(data.labels);
@@ -433,7 +433,10 @@ export async function getScenarioIframeFramesApi(
   const data = requiredData(
     await http.get<
       ScenarioIframeResponse<ScenarioIframePage<ScenarioIframeFrame>>
-    >(`/annotation-items/${itemId}/frames`, params ? { params } : undefined),
+    >(
+      `/production/annotation-items/${itemId}/frames`,
+      params ? { params } : undefined,
+    ),
   );
   requireArray(data.list);
   return data;
@@ -446,7 +449,7 @@ export async function queryScenarioIframeResourcesApi(
 ): Promise<ScenarioIframeResourcesResult> {
   const data = requiredData(
     await http.post<ScenarioIframeResponse<ScenarioIframeResourcesResult>>(
-      `/annotation-items/${itemId}/frames/resources/query`,
+      `/production/annotation-items/${itemId}/frames/resources/query`,
       input,
     ),
   );
@@ -505,7 +508,7 @@ export async function queryScenarioIframeAnnotationsApi(
   }
   const data = requiredData(
     await http.post<ScenarioIframeResponse<ScenarioIframeAnnotationsResult>>(
-      `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
+      `/production/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
       { scope },
     ),
   );
@@ -534,7 +537,7 @@ export async function saveScenarioIframeAnnotationsApi(
 ): Promise<boolean> {
   return requiredData(
     await http.post<ScenarioIframeResponse<boolean>>(
-      `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
+      `/production/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
       { ...input, clearDeletes: input.clearDeletes ?? false },
     ),
   );
@@ -550,7 +553,7 @@ export async function getScenarioIframeQualityRecordsApi(
 ): Promise<ScenarioIframeQualityReviewRecords> {
   const data = requiredData(
     await http.get<ScenarioIframeResponse<ScenarioIframeQualityReviewRecords>>(
-      `/quality-tasks/${qualityTaskId}/quality-records`,
+      `/production/quality-tasks/${qualityTaskId}/quality-records`,
       { params: query, redirectOnNotFound: false },
     ),
   );
@@ -572,7 +575,7 @@ export async function updateScenarioIframeQualityIssueApi(
 ): Promise<void> {
   assertSuccess(
     await http.put<ScenarioIframeResponse<unknown>>(
-      `/quality-tasks/${qualityTaskId}/quality-issues/${issueId}`,
+      `/production/quality-tasks/${qualityTaskId}/quality-issues/${issueId}`,
       input,
       { redirectOnNotFound: false },
     ),
@@ -586,7 +589,7 @@ export async function deleteScenarioIframeQualityIssueApi(
 ): Promise<void> {
   assertSuccess(
     await http.delete<ScenarioIframeResponse<unknown>>(
-      `/quality-tasks/${qualityTaskId}/quality-issues/${issueId}`,
+      `/production/quality-tasks/${qualityTaskId}/quality-issues/${issueId}`,
       { redirectOnNotFound: false },
     ),
   );
@@ -599,7 +602,7 @@ export async function saveScenarioIframeQualityIssueApi(
 ): Promise<number> {
   return requiredData(
     await http.post<ScenarioIframeResponse<number>>(
-      `/quality-tasks/${qualityTaskId}/quality-issues`,
+      `/production/quality-tasks/${qualityTaskId}/quality-issues`,
       input,
     ),
   );
@@ -612,7 +615,7 @@ export async function submitScenarioIframeSampleApi(
 ): Promise<void> {
   assertSuccess(
     await http.post<ScenarioIframeResponse<never>>(
-      `/annotation-tasks/${taskId}/items/${itemId}/submit`,
+      `/production/annotation-tasks/${taskId}/items/${itemId}/submit`,
     ),
   );
 }
@@ -625,7 +628,7 @@ export async function reviewScenarioIframeSampleApi(
 ): Promise<ScenarioIframeQualityReviewResult> {
   const response = await http.post<
     ScenarioIframeResponse<ScenarioIframeQualityReviewResult>
-  >(`/quality-tasks/${taskId}/items/${itemId}/review`, input);
+  >(`/production/quality-tasks/${taskId}/items/${itemId}/review`, input);
   assertSuccess(response);
   return response.data.data;
 }
@@ -635,7 +638,7 @@ export async function getScenarioIframeOhifMetadataApi(
   itemId: ScenarioIframeId,
 ): Promise<ScenarioIframeOhifMetadata> {
   const response = await http.get<ScenarioIframeOhifMetadata>(
-    `/annotation-tasks/ohif/metadata/${itemId}`,
+    `/production/annotation-tasks/ohif/metadata/${itemId}`,
   );
   return response.data;
 }
@@ -646,7 +649,7 @@ export async function getScenarioIframeOhifStudyApi(
 ): Promise<ScenarioIframeOhifStudy> {
   return requiredData(
     await http.get<ScenarioIframeResponse<ScenarioIframeOhifStudy>>(
-      `/annotation-tasks/ohif/${itemId}`,
+      `/production/annotation-tasks/ohif/${itemId}`,
     ),
   );
 }
