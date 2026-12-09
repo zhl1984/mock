@@ -63,12 +63,6 @@ const multimodalTooltip = computed(() =>
       ),
 );
 const isImage2D = computed(() => detail.value?.dataType === "IMAGE_2D");
-const showVector = computed(
-  () => isImage2D.value || !!detail.value?.vectorGeneration,
-);
-const showMultimodal = computed(
-  () => isImage2D.value || !!detail.value?.multimodalLabeling,
-);
 const sceneOptions = computed(() => {
   const options = new Map<number, string>();
   for (const scene of confirmedScenes.value)
@@ -538,11 +532,11 @@ watch(datasetId, () => {
                 </div>
               </div>
             </section>
-            <section v-if="showVector || showMultimodal" class="dd-processing">
+            <section v-if="isImage2D" class="dd-processing">
               <h2 class="dd-basic-title font-md font-bold m-t-0 m-b-16">
                 {{ t("datasetManagement.detail.processing") }}
               </h2>
-              <div v-if="showVector" class="dd-processing-row">
+              <div class="dd-processing-row">
                 <span class="dd-basic-label">{{
                   t("datasetManagement.detail.vector")
                 }}</span>
@@ -571,7 +565,7 @@ watch(datasetId, () => {
                   {{ detail.vectorGeneration.totalCount ?? 0 }}</span
                 >
               </div>
-              <div v-if="showMultimodal" class="dd-processing-row">
+              <div class="dd-processing-row">
                 <span class="dd-basic-label">{{
                   t("datasetManagement.detail.multimodal")
                 }}</span>

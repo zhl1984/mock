@@ -68,6 +68,7 @@ function detailResponse(enabled: boolean) {
         id: 297,
         name: "数据集",
         status: "SUCCESS",
+        dataType: "IMAGE_2D",
         vectorGeneration: {
           finished: !enabled,
           generatedCount: 2,
@@ -207,6 +208,7 @@ describe("数据处理任务启动", () => {
       },
     });
     const host = await mountDetail();
+    expect(host.querySelector(".dd-processing")).not.toBeNull();
     expect(
       host.querySelector<HTMLButtonElement>('button[aria-label="生成向量"]')
         ?.disabled,
@@ -217,21 +219,28 @@ describe("数据处理任务启动", () => {
     ).toBe(true);
   });
 
-  it("其他类型无任务记录时不显示处理操作", async () => {
+  it("非 2D 类型即使有任务记录也不显示数据处理区块", async () => {
     api.getDatasetDetailApi.mockResolvedValue({
       code: "0",
       data: {
         dataset: {
           id: 297,
           name: "数据集",
-          dataType: "DICOM",
-          vectorGeneration: null,
-          multimodalLabeling: null,
+          dataType: "EMBODIED_VIDEO",
+          vectorGeneration: {
+            finished: true,
+            generatedCount: 2,
+            totalCount: 5,
+          },
+          multimodalLabeling: {
+            latestJob: { successCount: 1, totalCount: 3 },
+          },
         },
         importRecord: null,
       },
     });
     const host = await mountDetail();
+    expect(host.querySelector(".dd-processing")).toBeNull();
     expect(host.querySelector('button[aria-label="生成向量"]')).toBeNull();
     expect(host.querySelector('button[aria-label="多模态标注"]')).toBeNull();
   });
