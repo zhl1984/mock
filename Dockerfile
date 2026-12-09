@@ -23,5 +23,15 @@ RUN case "$BUILD_ENV" in \
 
 FROM git.whdei.com:5050/autolabeling/fe-management/base-nginx:1.22
 
-COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
+# 接口转发目标的默认值：旧单体后端，并去掉 /api 前缀，与改造前的行为一致。
+# 三服务微服务的环境在编排里覆盖为 API_UPSTREAM=<网关地址>、API_PATH_MODE=keep，
+# 两个变量的含义见 deploy/nginx/default.conf.template。
+ENV API_UPSTREAM=backend:8080 \
+    API_PATH_MODE=strip
+# 运行时由基础镜像自带的入口脚本按环境变量把模板渲染成 /etc/nginx/conf.d/default.conf。
+COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+# 再按默认值预渲染一份放进镜像：部署方式如果绕过了入口脚本，容器也按默认行为工作。
+RUN envsubst '$API_UPSTREAM $API_PATH_MODE' \
+    < /etc/nginx/templates/default.conf.template \
+    > /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
