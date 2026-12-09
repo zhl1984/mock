@@ -1,0 +1,49 @@
+# 管理端镜像的入口配置模板。容器启动时，nginx 官方镜像自带的入口脚本用环境变量把它渲染为
+# /etc/nginx/conf.d/default.conf；脚本只替换环境里存在的变量，下面的 $uri、$http_host 等是 nginx 自己的变量。
+# 接口转发目标由两个环境变量决定（默认值见 Dockerfile）：
+#   API_UPSTREAM   后端地址。默认 backend:8080（旧单体后端）；
+#                  三服务微服务环境填网关地址，例如 sc-v1-gateway:80。
+#   API_PATH_MODE  路径处理方式。strip（默认）去掉 /api 前缀后转给旧单体后端；
+#                  keep 保留 /api 前缀，三服务网关按 /api/、/api/dataset/、/api/production/ 分发。
+# 后端地址写成变量，由 nginx 在运行时解析：后端暂时不可达时容器仍能启动，只是接口返回 502，
+# 不会因为启动阶段解析不到主机名而直接退出。
+server {
+  listen 80;
+  server_name _;
+
+  root /usr/share/nginx/html;
+  index index.html;
+
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  # 入口强制校验 [nginx-cache-20261030]：发版后浏览器必取新版 index.html，
+  # 防旧入口引用已被新版本覆盖的带哈希资源 404 白屏
+  location = /index.html {
+    add_header Cache-Control "no-cache";
+  }
+
+  # 静态资源缓存（vite 产物带内容哈希，可长缓存；与 expert-cloud-frontend nginx.conf 同款）
+  location /assets/ {
+    try_files $uri =404;
+    expires 30d;
+    add_header Cache-Control "public, immutable";
+  }
+
+  location /api/ {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api_upstream ${API_UPSTREAM};
+    set $api_path_mode ${API_PATH_MODE};
+
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+    # 旧单体后端的接口不带 /api 前缀。这里只放 rewrite 指令，与下面的转发不在同一处理阶段。
+    if ($api_path_mode = "strip") {
+      rewrite ^/api/(.*) /$1 break;
+    }
+    proxy_pass http://$api_upstream;
+  }
+}
