@@ -26,7 +26,7 @@ export async function queryRoadPcAnnotations(
 ): Promise<ScenarioIframeAnnotationsResult> {
   const data = requiredData(
     await http.post<ScenarioIframeResponse<RoadPcAnnotationsResult>>(
-      `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
+      `/production/annotation-tasks/${taskId}/items/${itemId}/annotation-results/query`,
       { frameIds: input.scope.frameIds ?? [], clearDeletes: false },
     ),
   );
@@ -49,7 +49,7 @@ export async function saveRoadPcAnnotations(
 ): Promise<boolean> {
   return requiredData(
     await http.post<ScenarioIframeResponse<boolean>>(
-      `/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
+      `/production/annotation-tasks/${taskId}/items/${itemId}/annotation-results/save`,
       {
         frames: input.FRAME ?? [],
         clearDeletes: false,

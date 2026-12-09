@@ -1,4 +1,4 @@
-import {
+﻿import {
   createRouter,
   createWebHistory,
   type Router,
@@ -37,6 +37,47 @@ const developmentConfigComponent = () =>
   import("@/views/development-config/index.vue");
 
 const businessRoutes: RouteRecordRaw[] = [
+  {
+    path: "/scenario-search",
+    name: "scenario-search",
+    component: () => import("@/views/scenario-search/index.vue"),
+    children: [
+      {
+        path: "config",
+        name: "scenario-search-config",
+        component: () => import("@/views/scenario-search/config/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          permissionKeys: ["scenario-search"],
+          titleKey: "scenarioSearch.config",
+        },
+      },
+      {
+        path: "candidate-library",
+        name: "candidate-library",
+        component: () =>
+          import("@/views/scenario-search/candidate-library/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          permissionKeys: ["scenario-search"],
+          titleKey: "scenarioSearch.library",
+        },
+      },
+    ],
+    meta: {
+      layout: "main",
+      menu: true,
+      developing: false,
+      requiresAuth: true,
+      titleKey: "scenarioSearch.title",
+      groupKey: "navigation.groups.production",
+      icon: FolderOpenOutlined,
+    },
+  },
   // 工作台展示个人工作概览，边距与项目总览一致，权限按 workbench 匹配。
   {
     path: "/workbench",
@@ -434,6 +475,63 @@ const businessRoutes: RouteRecordRaw[] = [
       groupOrder: 30,
       order: 20,
       icon: DeploymentUnitOutlined,
+    },
+  },
+  {
+    path: "/prompt-template",
+    name: "prompt-template",
+    component: () => import("@/views/prompt-template/index.vue"),
+    children: [
+      {
+        path: "create",
+        name: "prompt-template-create",
+        component: () => import("@/views/prompt-template/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          developing: true,
+          permissionKeys: ["prompt-template"],
+          titleKey: "promptTemplate.createTitle",
+        },
+      },
+      {
+        path: ":id/edit",
+        name: "prompt-template-edit",
+        component: () => import("@/views/prompt-template/detail/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          developing: true,
+          permissionKeys: ["prompt-template"],
+          titleKey: "promptTemplate.editTitle",
+        },
+      },
+      {
+        path: ":id/view",
+        name: "prompt-template-view",
+        component: () => import("@/views/prompt-template/view/index.vue"),
+        meta: {
+          layout: "main",
+          menu: false,
+          requiresAuth: true,
+          developing: true,
+          permissionKeys: ["prompt-template"],
+          titleKey: "promptTemplate.viewTitle",
+        },
+      },
+    ],
+    meta: {
+      layout: "main",
+      menu: true,
+      requiresAuth: true,
+      titleKey: "promptTemplate.title",
+      groupKey: "navigation.groups.configuration",
+      groupOrder: 30,
+      order: 32,
+      icon: CodeOutlined,
+      developing: true,
     },
   },
   {

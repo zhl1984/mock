@@ -1,8 +1,29 @@
+import promptTemplate from "./prompt-template";
 import labelTemplate from "./label-template";
+import scenarioSearch from "./scenario-search";
 import scenarioRoad from "./scenario-road";
 import scenarioWorkbench from "./scenario-workbench";
 export default {
+  scenarioSearch,
+  imageViewer: {
+    fit: "适应窗口",
+    loading: "加载中",
+    retry: "加载失败，点击重试",
+    rotate: "旋转",
+    fullscreen: "全屏",
+    original: "原图",
+    download: "下载",
+    empty: "暂无图片",
+    previous: "上一张",
+    next: "下一张",
+    close: "关闭",
+    title: "图片预览",
+    failed: "图片操作失败",
+    zoomIn: "放大",
+    zoomOut: "缩小",
+  },
   labelTemplate,
+  promptTemplate,
   scenarioRoad,
   scenarioWorkbench,
   scenarioQuality: {
@@ -449,6 +470,19 @@ export default {
     detail: {
       loadFailed: "数据集不存在或加载失败",
       basicInfo: "基本信息",
+      processing: "数据处理",
+      vector: "生成向量",
+      multimodal: "多模态标注",
+      actionUnavailable: "当前不可操作",
+      processingUnavailable: "数据集不支持处理或已进入删除流程",
+      importNotReady: "数据集尚未成功导入",
+      jobActive: "同类型任务尚未结束，不能重复启动",
+      alreadySucceeded: "最近一次同类型任务已全部成功，无需再次运行",
+      templateRequired: "尚未选择提示词模板",
+      processingStartFailed: "任务启动失败，请稍后重试",
+      processingStartSuccess: "任务已启动",
+      scenesSaveFailed: "关联场景保存失败，请重试",
+      processingTemplateRequired: "请先选择提示词模板",
       name: "数据集名称",
       dataType: "数据类型",
       description: "数据集说明",
@@ -480,6 +514,7 @@ export default {
         file: "上传数据文件",
         frameInterval: "抽帧间隔（秒）",
         autoGenerateVectors: "自动生成检索向量",
+        multimodalAnnotation: "多模态标注",
       },
       frameIntervalHint:
         "用于视频检索，视频原件保留；关闭自动生成时，手动生成检索向量才开始抽帧。",
@@ -490,6 +525,7 @@ export default {
         type: "请选择数据类型",
         format: "请选择数据格式",
         scenes: "请选择场景",
+        promptTemplate: "请选择提示词模板",
       },
       importMethods: { browser: "浏览器上传", objectStorage: "对象存储导入" },
       types: {
@@ -542,6 +578,7 @@ export default {
         offline: "网络已断开，恢复网络后请重新提交",
         uploadError: "文件上传失败，请检查网络后重新提交",
         optionsError: "数据类型加载失败，请稍后重试",
+        promptTemplatesError: "提示词模板加载失败，请稍后重试",
         scenesError: "关联场景加载失败，请稍后重试",
         objectCheckFailed: "文件地址检查失败，请稍后重试",
         objectChecked: "已找到文件：{name}（{size}）",

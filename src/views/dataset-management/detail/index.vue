@@ -3,27 +3,80 @@ import { DEFAULT_EMPTY_TEXT } from "@/constants/format";
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { ThunderboltOutlined, CaretRightOutlined } from "@ant-design/icons-vue";
+import { message } from "ant-design-vue";
+import type { SelectValue } from "ant-design-vue/es/select";
 
 import {
   DATASET_SAMPLE_DEFAULT_PAGE_SIZE,
+  getDatasetDetailApi,
   getDatasetSamplesApi,
+  startDatasetMultimodalJobApi,
+  startDatasetVectorJobApi,
+  updateDatasetScenesApi,
+  type DatasetDetail,
+  type DatasetScene,
   type DatasetSample,
 } from "@/api/dataset";
-import { useDatasetStore } from "@/stores/dataset";
+import { useScenarioStore } from "@/stores/scenario";
 import { formatDateTime } from "@/utils/format";
 import {
   MAIN_LAYOUT_BREADCRUMB,
   type MainLayoutBreadcrumbSetter,
 } from "@/constants/inject";
 import { TABLE_PAGE_SIZE_OPTIONS } from "@/constants/table";
-import ImagePreview from "@/components/ImagePreview/index.vue";
+import ImagePreviewOverlay from "@/components/Image/ImagePreviewOverlay.vue";
 import DatasetSampleCard from "./components/DatasetSampleCard.vue";
-import { buildSampleNo, resolveSampleImageUrl } from "./utils";
+import {
+  buildSampleNo,
+  getProcessingReasonKey,
+  resolveSampleImageUrl,
+} from "./utils";
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const datasetStore = useDatasetStore();
+const scenarioStore = useScenarioStore();
+const detail = ref<DatasetDetail | null>(null);
+const selectedSceneIds = ref<number[]>([]);
+const confirmedScenes = ref<DatasetScene[]>([]);
+const sceneSaving = ref(false);
+let sceneRevision = 0;
+let detailRequestId = 0;
+let detailRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+let pageGeneration = 0;
+const processingSubmitting = ref({ vector: false, multimodal: false });
+const vectorAction = computed(() => detail.value?.actions?.runVector);
+const multimodalAction = computed(() => detail.value?.actions?.runMultimodal);
+const vectorTooltip = computed(() =>
+  vectorAction.value?.enabled
+    ? t("datasetManagement.detail.vector")
+    : t(
+        `datasetManagement.detail.${getProcessingReasonKey(vectorAction.value?.reason)}`,
+      ),
+);
+const multimodalTooltip = computed(() =>
+  multimodalAction.value?.enabled
+    ? t("datasetManagement.detail.multimodal")
+    : t(
+        `datasetManagement.detail.${getProcessingReasonKey(multimodalAction.value?.reason)}`,
+      ),
+);
+const isImage2D = computed(() => detail.value?.dataType === "IMAGE_2D");
+const showVector = computed(
+  () => isImage2D.value || !!detail.value?.vectorGeneration,
+);
+const showMultimodal = computed(
+  () => isImage2D.value || !!detail.value?.multimodalLabeling,
+);
+const sceneOptions = computed(() => {
+  const options = new Map<number, string>();
+  for (const scene of confirmedScenes.value)
+    options.set(scene.id, scene.sceneName || String(scene.id));
+  for (const scene of scenarioStore.scenarios)
+    options.set(scene.id, scene.sceneName);
+  return Array.from(options, ([value, label]) => ({ value, label }));
+});
 const setLayoutPath = inject<MainLayoutBreadcrumbSetter>(
   MAIN_LAYOUT_BREADCRUMB,
 );
@@ -35,13 +88,6 @@ const datasetId = computed<number | null>(() => {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 });
 
-const detail = computed(() => {
-  if (datasetId.value === null) return null;
-  return (
-    datasetStore.datasets.find((item) => item.id === datasetId.value) ?? null
-  );
-});
-
 const samples = ref<DatasetSample[]>([]);
 // 分页状态始终与已展示的卡片对应，接口失败时分页组件仍能从当前页发起重试。
 const samplePage = ref(1);
@@ -51,9 +97,22 @@ const samplesLoading = ref(false);
 const sampleScrollArea = ref<HTMLElement | null>(null);
 const loadFailed = ref(false);
 const previewOpen = ref(false);
-const previewImageUrl = ref("");
-const previewDialogWidth = ref(0);
-
+const previewIndex = ref(0);
+/** Only the clicked sample supplies preview resources; keep an array for future multi-image samples. */
+const previewSample = ref<DatasetSample>();
+const previewImages = computed(() => {
+  const sample = previewSample.value;
+  if (!sample) return [];
+  const original = resolveSampleImageUrl(sample.imagePath);
+  if (!original) return [];
+  return [
+    {
+      thumbnail: resolveSampleImageUrl(sample.thumbnailPath) || original,
+      src: original,
+      name: sample.name?.trim() || undefined,
+    },
+  ];
+});
 /** 数据集切换或页面卸载后，使用请求标识丢弃过期响应。 */
 let sampleRequestId = 0;
 
@@ -82,6 +141,11 @@ const basicItems = computed(() => {
       key: "dataType",
       label: t("datasetManagement.detail.dataType"),
       value: dataset?.dataType || DEFAULT_EMPTY_TEXT,
+    },
+    {
+      key: "scenes",
+      label: t("datasetManagement.create.fields.scenes"),
+      value: "",
     },
     {
       key: "description",
@@ -121,16 +185,173 @@ const basicItems = computed(() => {
   ];
 });
 
-/** 加载基本信息；数据集不在 Store 集合中时保留占位，不视为整体失败。 */
+/** 清理详情进度轮询，避免离开页面后继续请求。 */
+function clearDetailRefresh(): void {
+  if (detailRefreshTimer) clearTimeout(detailRefreshTimer);
+  detailRefreshTimer = undefined;
+}
+
+/** 读取详情；进行中的处理任务在 30 秒后重新查询。 */
 async function loadBasicInfo(): Promise<void> {
+  const id = datasetId.value;
+  if (id === null) return;
+  const requestId = ++detailRequestId;
+  clearDetailRefresh();
   try {
-    await datasetStore.initialize();
+    const response = await getDatasetDetailApi(id);
+    if (requestId !== detailRequestId) return;
+    if (String(response.code) !== "0" || !response.data?.dataset) {
+      throw new Error(
+        response.message || t("datasetManagement.detail.loadFailed"),
+      );
+    }
+    detail.value = {
+      ...response.data.dataset,
+      importRecord: response.data.importRecord ?? null,
+    };
+    // 保存期间保留本地选择，避免旧的轮询响应覆盖正在编辑的场景。
+    if (!sceneSaving.value) {
+      confirmedScenes.value = Array.isArray(response.data.dataset.scenes)
+        ? response.data.dataset.scenes
+        : [];
+      selectedSceneIds.value = confirmedScenes.value.map((scene) => scene.id);
+    }
     route.meta.title =
       detail.value?.name ?? t("navigation.pages.datasetDetail");
+    if (
+      detail.value?.vectorGeneration?.finished === false ||
+      detail.value?.multimodalLabeling?.latestJob?.finished === false
+    ) {
+      detailRefreshTimer = setTimeout(() => void loadBasicInfo(), 30_000);
+    }
   } catch {
-    // 基本信息失败不影响样本图库，保持占位展示即可。
-    route.meta.title = t("navigation.pages.datasetDetail");
+    // 旧请求失败不影响当前数据；轮询失败保留上次成功状态。
+    if (requestId === detailRequestId && !detail.value) {
+      route.meta.title = t("navigation.pages.datasetDetail");
+    }
   }
+}
+
+/** 串行保存完整选择；较新的修改会在前一次请求结束后继续提交。 */
+async function handleSceneChange(value: SelectValue): Promise<void> {
+  // 多选模式仅接受数值 ID；空选择作为清空关联提交。
+  if (!Array.isArray(value) || !value.every((id) => typeof id === "number"))
+    return;
+  selectedSceneIds.value = [...value];
+  sceneRevision += 1;
+  if (sceneSaving.value || datasetId.value === null) return;
+  const id = datasetId.value;
+  const generation = pageGeneration;
+  sceneSaving.value = true;
+  try {
+    let pending = true;
+    while (pending && generation === pageGeneration) {
+      const revision = sceneRevision;
+      const requestedIds = [...selectedSceneIds.value];
+      try {
+        const response = await updateDatasetScenesApi(id, requestedIds);
+        if (generation !== pageGeneration) return;
+        if (
+          String(response.code) !== "0" ||
+          !Array.isArray(response.data?.scenes)
+        ) {
+          message.error(
+            response.message || t("datasetManagement.detail.scenesSaveFailed"),
+          );
+          if (revision === sceneRevision)
+            selectedSceneIds.value = confirmedScenes.value.map(
+              (scene) => scene.id,
+            );
+        } else {
+          // 在途详情可能早于保存完成，不能覆盖已确认的关联。
+          detailRequestId += 1;
+          confirmedScenes.value = response.data.scenes;
+          if (detail.value)
+            detail.value = { ...detail.value, scenes: response.data.scenes };
+          if (revision === sceneRevision)
+            selectedSceneIds.value = response.data.scenes.map(
+              (scene) => scene.id,
+            );
+        }
+      } catch {
+        // 网络异常由全局请求层提示；恢复已确认的场景。
+        if (generation !== pageGeneration) return;
+        if (revision === sceneRevision)
+          selectedSceneIds.value = confirmedScenes.value.map(
+            (scene) => scene.id,
+          );
+      }
+      pending = revision !== sceneRevision;
+    }
+  } finally {
+    if (generation === pageGeneration) {
+      sceneSaving.value = false;
+      // 保存结果比请求发起前的详情更近，丢弃可能仍在途的旧详情。
+      void loadBasicInfo();
+    }
+  }
+}
+
+/** 请求后暂时禁用当前动作，直到详情刷新返回最新可用状态。 */
+function invalidateProcessingAction(kind: "vector" | "multimodal"): void {
+  const current = detail.value;
+  const key = kind === "vector" ? "runVector" : "runMultimodal";
+  const action = current?.actions?.[key];
+  if (!current || !action) return;
+  detail.value = {
+    ...current,
+    actions: { ...current.actions, [key]: { ...action, enabled: false } },
+  };
+}
+
+/** 登记处理任务，重读详情以同步服务端校验与任务进度。 */
+async function startProcessing(kind: "vector" | "multimodal"): Promise<void> {
+  const id = datasetId.value;
+  const action =
+    kind === "vector" ? vectorAction.value : multimodalAction.value;
+  if (
+    id === null ||
+    action?.enabled !== true ||
+    processingSubmitting.value[kind]
+  )
+    return;
+  const generation = pageGeneration;
+  processingSubmitting.value[kind] = true;
+  try {
+    const response = await (kind === "vector"
+      ? startDatasetVectorJobApi(id)
+      : startDatasetMultimodalJobApi(id));
+    if (generation !== pageGeneration) return;
+    invalidateProcessingAction(kind);
+    if (String(response.code) !== "0") {
+      const fallback =
+        response.code === "TEMPLATE_REQUIRED"
+          ? "datasetManagement.detail.processingTemplateRequired"
+          : "datasetManagement.detail.processingStartFailed";
+      message.error(response.message || t(fallback));
+    } else {
+      message.success(t("datasetManagement.detail.processingStartSuccess"));
+    }
+    await loadBasicInfo();
+  } catch {
+    // 请求异常由全局处理；仍需同步可能已被其他页面启动的任务。
+    if (generation === pageGeneration) {
+      invalidateProcessingAction(kind);
+      await loadBasicInfo();
+    }
+  } finally {
+    if (generation === pageGeneration) processingSubmitting.value[kind] = false;
+  }
+}
+
+/** 启动向量任务。 */
+function handleStartVector(): void {
+  void startProcessing("vector");
+}
+
+/** 启动多模态标注任务。 */
+function handleStartMultimodal(): void {
+  void startProcessing("multimodal");
 }
 
 /**
@@ -172,8 +393,17 @@ async function loadSamples(page: number, pageSize: number): Promise<void> {
 async function loadPage(): Promise<void> {
   // 先使旧请求失效并释放加载锁，包括路由切换到非法 ID 的情况。
   sampleRequestId += 1;
+  pageGeneration += 1;
+  sceneSaving.value = false;
+  selectedSceneIds.value = [];
+  confirmedScenes.value = [];
+  sceneRevision = 0;
+  processingSubmitting.value = { vector: false, multimodal: false };
+  detailRequestId += 1;
+  clearDetailRefresh();
+  detail.value = null;
   samplesLoading.value = false;
-  handlePreviewClose();
+  previewOpen.value = false;
   loadFailed.value = datasetId.value === null;
   if (loadFailed.value) return;
 
@@ -207,26 +437,15 @@ function formatSamplePaginationTotal(
   return t("datasetManagement.paginationTotal", { start, end, total });
 }
 
-/** 按视口约 68% 的宽度打开大图预览，并限制弹窗不超出当前视口。 */
+/** Open the clicked image inside the current page's full-screen gallery. */
 function handleSampleClick(sample: DatasetSample): void {
   const url = resolveSampleImageUrl(sample.imagePath);
-  // 卡片组件已过滤无效图片，此处继续兜底，避免打开没有内容的弹窗。
+  // Empty original URLs cannot be previewed, even when a thumbnail exists.
   if (!url) return;
-  previewDialogWidth.value = Math.min(
-    Math.max(Math.round(window.innerWidth * 0.68), 720),
-    1200,
-    window.innerWidth - 32,
-  );
-  previewImageUrl.value = url;
+  previewSample.value = sample;
+  previewIndex.value = 0;
   previewOpen.value = true;
 }
-
-/** 关闭图片预览并清理当前图片，避免下次打开短暂显示旧内容。 */
-function handlePreviewClose(): void {
-  previewOpen.value = false;
-  previewImageUrl.value = "";
-}
-
 /** 返回数据集列表页。 */
 function handleBack(): void {
   void router.push({ name: "dataset-management" });
@@ -241,10 +460,16 @@ onMounted(() => {
     { path: route.fullPath, title: t("navigation.pages.datasetDetail") },
   ]);
   void loadPage();
+  void scenarioStore.initialize().catch(() => {
+    message.error(t("datasetManagement.create.feedback.scenesError"));
+  });
 });
 
 onBeforeUnmount(() => {
   sampleRequestId += 1;
+  pageGeneration += 1;
+  detailRequestId += 1;
+  clearDetailRefresh();
   // 离开详情页时清理共享路由元数据，避免动态标题污染后续页面。
   route.meta.title = undefined;
 });
@@ -277,18 +502,107 @@ watch(datasetId, () => {
           </div>
         </template>
         <div class="dataset-detail-body">
-          <h2 class="dd-basic-title font-md font-bold m-t-0 m-b-16">
-            {{ t("datasetManagement.detail.basicInfo") }}
-          </h2>
-          <div class="dd-basic-grid">
-            <div
-              v-for="item in basicItems"
-              :key="item.key"
-              class="dd-basic-item"
-            >
-              <span class="dd-basic-label font-base">{{ item.label }}</span>
-              <span class="dd-basic-value font-base">{{ item.value }}</span>
-            </div>
+          <div class="dd-overview">
+            <section class="dd-info">
+              <h2 class="dd-basic-title font-md font-bold m-t-0 m-b-16">
+                {{ t("datasetManagement.detail.basicInfo") }}
+              </h2>
+              <div class="dd-basic-grid">
+                <div
+                  v-for="item in basicItems"
+                  :key="item.key"
+                  class="dd-basic-item"
+                >
+                  <span class="dd-basic-label font-base">{{ item.label }}</span>
+                  <a-select
+                    v-if="item.key === 'scenes'"
+                    :value="selectedSceneIds"
+                    :options="sceneOptions"
+                    :loading="sceneSaving || scenarioStore.status === 'loading'"
+                    :aria-label="item.label"
+                    :placeholder="
+                      t('datasetManagement.create.placeholders.scenes')
+                    "
+                    class="dd-scene-select"
+                    mode="multiple"
+                    option-filter-prop="label"
+                    size="middle"
+                    show-search
+                    show-arrow
+                    allow-clear
+                    @change="handleSceneChange"
+                  />
+                  <span v-else class="dd-basic-value font-base">{{
+                    item.value
+                  }}</span>
+                </div>
+              </div>
+            </section>
+            <section v-if="showVector || showMultimodal" class="dd-processing">
+              <h2 class="dd-basic-title font-md font-bold m-t-0 m-b-16">
+                {{ t("datasetManagement.detail.processing") }}
+              </h2>
+              <div v-if="showVector" class="dd-processing-row">
+                <span class="dd-basic-label">{{
+                  t("datasetManagement.detail.vector")
+                }}</span>
+                <a-tooltip
+                  v-if="
+                    isImage2D ||
+                    vectorAction?.reason !== 'PROCESSING_UNAVAILABLE'
+                  "
+                  :title="vectorTooltip"
+                >
+                  <span
+                    ><a-button
+                      :disabled="
+                        vectorAction?.enabled !== true ||
+                        processingSubmitting.vector
+                      "
+                      :loading="processingSubmitting.vector"
+                      :aria-label="t('datasetManagement.detail.vector')"
+                      @click="handleStartVector"
+                      ><template #icon
+                        ><ThunderboltOutlined /></template></a-button
+                  ></span>
+                </a-tooltip>
+                <span v-if="detail?.vectorGeneration"
+                  >{{ detail.vectorGeneration.generatedCount ?? 0 }} /
+                  {{ detail.vectorGeneration.totalCount ?? 0 }}</span
+                >
+              </div>
+              <div v-if="showMultimodal" class="dd-processing-row">
+                <span class="dd-basic-label">{{
+                  t("datasetManagement.detail.multimodal")
+                }}</span>
+                <a-tooltip
+                  v-if="
+                    isImage2D ||
+                    multimodalAction?.reason !== 'PROCESSING_UNAVAILABLE'
+                  "
+                  :title="multimodalTooltip"
+                >
+                  <span
+                    ><a-button
+                      :disabled="
+                        multimodalAction?.enabled !== true ||
+                        processingSubmitting.multimodal
+                      "
+                      :loading="processingSubmitting.multimodal"
+                      :aria-label="t('datasetManagement.detail.multimodal')"
+                      @click="handleStartMultimodal"
+                      ><template #icon
+                        ><CaretRightOutlined /></template></a-button
+                  ></span>
+                </a-tooltip>
+                <span v-if="detail?.multimodalLabeling?.latestJob"
+                  >{{ detail.multimodalLabeling.latestJob.successCount ?? 0 }} /
+                  {{
+                    detail.multimodalLabeling.latestJob.totalCount ?? 0
+                  }}</span
+                >
+              </div>
+            </section>
           </div>
         </div>
       </a-card>
@@ -332,11 +646,11 @@ watch(datasetId, () => {
         </div>
       </a-card>
 
-      <ImagePreview
-        :open="previewOpen"
-        :image-url="previewImageUrl"
-        :width="previewDialogWidth"
-        @close="handlePreviewClose"
+      <ImagePreviewOverlay
+        v-model:visible="previewOpen"
+        :data="previewImages"
+        :index="previewIndex"
+        transition="auto"
       />
     </template>
   </main>
@@ -402,6 +716,29 @@ watch(datasetId, () => {
   color: var(--dm-text);
 }
 
+.dd-overview {
+  display: flex;
+  gap: 40px;
+  flex-wrap: wrap;
+}
+
+.dd-info {
+  flex: 2 1 540px;
+  min-width: 0;
+}
+
+.dd-processing {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.dd-processing-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 /* 基本信息每行两个字段。 */
 .dd-basic-grid {
   display: grid;
@@ -427,6 +764,11 @@ watch(datasetId, () => {
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--dm-text);
+}
+
+.dd-scene-select {
+  width: min(100%, 200px);
+  min-width: 0;
 }
 
 /* 滚动区域独占剩余高度，使底部的分页操作一直可见。 */

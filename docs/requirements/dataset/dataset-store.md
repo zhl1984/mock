@@ -34,9 +34,9 @@ Store 不保存后端页码、页大小或总数。
 - 同时发生多个首次加载请求时复用同一个 Promise。
 - API 层使用 `pageNo: 1` 和 `pageSize: 10000` 单次查询，并将分页项转换为业务列表项。
 - 查询成功后使用 `datasets.value = result` 整体替换集合，不执行原地增删或排序。
-- API 返回 `hasRunningImport: true` 表示仍有导入任务运行，Store 在 30 秒后自动强制刷新。
+- API 返回 `hasRunningImport: true` 或 `hasPendingVectorProcessing: true` 时，Store 在 30 秒后自动强制刷新，以更新导入状态和向量生成进度。
 - 自动刷新执行前若外部调用 `initialize()` 或 `refresh()`，立即取消定时器并执行刷新；已有请求进行中时仍复用该请求。
-- 刷新结果仍为 `hasRunningImport: true` 时重新计时，返回 `false` 或请求失败时停止自动刷新。
+- 刷新结果中任一标记仍为 `true` 时重新计时；两个标记均为 `false` 或请求失败时停止自动刷新。缺省标记按 `false` 处理。
 - 异步导入启动成功后调用 `refresh()` 获取最新完整集合。
 
 ## 状态处理
@@ -48,7 +48,7 @@ Store 不保存后端页码、页大小或总数。
 
 ## 接口依赖
 
-- Store 只调用 `getDatasetListApi()`，并消费其 `{ list, hasRunningImport }` 返回结果。
+- Store 只调用 `getDatasetListApi()`，并消费其 `{ list, hasRunningImport, hasPendingVectorProcessing }` 返回结果。
 - API 层负责统一响应解包、后端分页参数和 `list[].dataset` 转换。
 - 创建导入、浏览器直传和启动导入不属于 Store 职责。
 - 单次大分页策略依赖后端当前只校验 `pageSize > 0`；后端增加上限时应只调整 API 层实现。

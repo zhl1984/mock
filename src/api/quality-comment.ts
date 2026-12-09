@@ -81,8 +81,8 @@ export async function getQualityCommentHistoryApi(
 ) {
   const validQualityTaskId = qualityTaskId?.trim();
   const path = validQualityTaskId
-    ? `/quality-tasks/${encodeURIComponent(validQualityTaskId)}/quality-records`
-    : `/annotation-tasks/${encodeURIComponent(annotationTaskId)}/quality-records`;
+    ? `/production/quality-tasks/${encodeURIComponent(validQualityTaskId)}/quality-records`
+    : `/production/annotation-tasks/${encodeURIComponent(annotationTaskId)}/quality-records`;
   const response = await http.get<ApiResponse<{ list?: QualityRecord[] }>>(
     path,
     { params: itemId ? { itemId } : undefined },
@@ -121,7 +121,7 @@ export async function createQualityCommentApi(
 ): Promise<string> {
   if (!input.qualityTaskId) throw new Error("缺少质检任务 ID");
   const response = await http.post<ApiResponse<string | number>>(
-    `/quality-tasks/${encodeURIComponent(input.qualityTaskId)}/quality-issues`,
+    `/production/quality-tasks/${encodeURIComponent(input.qualityTaskId)}/quality-issues`,
     {
       itemId: Number.isSafeInteger(Number(input.itemId))
         ? Number(input.itemId)

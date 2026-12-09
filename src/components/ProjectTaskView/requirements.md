@@ -47,8 +47,8 @@
 
 ## 接口依赖
 
-- `getTaskStatisticsApi(projectCode)`（`src/api/task.ts`）：`GET /task/statistics`，业务码非 `0` 或统计数值缺失/非数字时抛错，由组件弹出错误提示。
-- `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType?, checkPermissions? })`（`src/api/task.ts`）：`GET /task`，服务端分页；可选搜索与筛选（业务枚举入参，API 层转换为后端编码 `PENDING`/`IN_PROGRESS`/`COMPLETED`/`ANNOTATION`/`QUALITY`）；`checkPermissions: true` 时后端计算并返回行级操作权限，不传则不返回；后端协议字段（`taskId`/`taskType`/`taskName`/`sampleTotal` 等）在 API 层转换为 `TaskWorkItem` 业务模型并逐字段校验。
+- `getTaskStatisticsApi(projectCode)`（`src/api/task.ts`）：`GET /task/statistics`，业务码非 `0` 或数据整体缺失时抛错；统计对象或数值为空、缺失或非有限数字时按 0 兜底。
+- `getTaskListApi({ projectCode, pageNo, pageSize, keyword?, status?, taskType?, checkPermissions? })`（`src/api/task.ts`）：`GET /task`，服务端分页；可选搜索与筛选（业务枚举入参，API 层转换为后端编码 `PENDING`/`IN_PROGRESS`/`COMPLETED`/`ANNOTATION`/`QUALITY`）；`checkPermissions: true` 时后端计算并返回行级操作权限，不传则不返回；后端字段在 API 层转换为 `TaskWorkItem`，列表缺失或不是数组时按空列表处理。
 - 两个接口均处于前后端联调期，已显式配置 `redirectOnNotFound: false`，联调稳定后移除。
 
 ## 验收标准

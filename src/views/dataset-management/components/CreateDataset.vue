@@ -14,6 +14,7 @@ import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave } from "vue-router";
 import {
   getDatasetTypesApi,
+  getDatasetPromptTemplatesApi,
   type DatasetImportMethod,
   type DatasetTypeOption,
 } from "@/api/dataset";
@@ -37,13 +38,14 @@ import {
 defineOptions({ name: "CreateDataset" });
 type CreateDatasetModel = Omit<
   CreateDatasetFormValues,
-  "autoGenerateVectors" | "sceneIds" | "typeConfig"
+  "autoGenerateVectors" | "autoMultimodalLabeling" | "sceneIds" | "typeConfig"
 > & {
   files: UploadFile[];
   importMethod: DatasetImportMethod;
   relativePath: string;
   frameInterval: number | null;
   autoGenerateVectors: boolean;
+  autoMultimodalLabeling: boolean;
 };
 const emit = defineEmits<{ cancel: []; created: [] }>();
 const { t } = useI18n();
@@ -61,6 +63,7 @@ const {
   submitObjectImport,
 } = useDatasetImport();
 const datasetTypes = ref<DatasetTypeOption[]>([]);
+const promptTemplateOptions = ref<{ label: string; value: number }[]>([]);
 const formModel = reactive<CreateDatasetModel>({
   description: "",
   files: [],
@@ -68,6 +71,8 @@ const formModel = reactive<CreateDatasetModel>({
   relativePath: "",
   frameInterval: 1,
   autoGenerateVectors: false,
+  autoMultimodalLabeling: false,
+  promptTemplateId: undefined,
   name: "",
   dataType: undefined,
   dataFormat: undefined,
@@ -81,8 +86,9 @@ const selectedTypeKey = computed(
 );
 const isImage2D = computed(() => selectedTypeKey.value === "image2D");
 const showFrameInterval = computed(() => selectedTypeKey.value === "video");
-const showVectorSwitch = computed(
-  () => isImage2D.value || showFrameInterval.value,
+const showDatasetSwitches = isImage2D;
+const showPromptTemplate = computed(
+  () => showDatasetSwitches.value && formModel.autoMultimodalLabeling,
 );
 const defaultSceneByType = {
   medicalImaging: "datasetManagement.create.types.medicalImaging",
@@ -297,6 +303,18 @@ async function loadDatasetTypes(): Promise<void> {
     loadingOptions.value = false;
   }
 }
+/** 加载当前可选的提示词模板。 */
+async function loadPromptTemplates(): Promise<void> {
+  try {
+    const templates = await getDatasetPromptTemplatesApi();
+    promptTemplateOptions.value = templates.map(({ id, name }) => ({
+      label: name,
+      value: id,
+    }));
+  } catch {
+    message.error(t("datasetManagement.create.feedback.promptTemplatesError"));
+  }
+}
 /** 重置创建页内所有临时状态。 */
 function resetForm(): void {
   Object.assign(formModel, {
@@ -306,6 +324,8 @@ function resetForm(): void {
     relativePath: "",
     frameInterval: 1,
     autoGenerateVectors: false,
+    autoMultimodalLabeling: false,
+    promptTemplateId: undefined,
     name: "",
     dataType: undefined,
     dataFormat: undefined,
@@ -348,7 +368,13 @@ async function handleSubmit(): Promise<void> {
       sceneIds: selectedSceneIds.value,
       dataType: formModel.dataType,
       dataFormat: formModel.dataFormat,
-      autoGenerateVectors: formModel.autoGenerateVectors,
+      autoGenerateVectors:
+        showDatasetSwitches.value && formModel.autoGenerateVectors,
+      autoMultimodalLabeling:
+        showDatasetSwitches.value && formModel.autoMultimodalLabeling,
+      ...(showPromptTemplate.value && formModel.promptTemplateId != null
+        ? { promptTemplateId: formModel.promptTemplateId }
+        : {}),
       // 类型配置只对视频有效，避免其他数据类型收到不适用配置。
       ...(showFrameInterval.value && formModel.frameInterval != null
         ? {
@@ -392,6 +418,7 @@ async function handleSubmit(): Promise<void> {
 onMounted(() => {
   window.addEventListener("beforeunload", handleBeforeUnload);
   void loadDatasetTypes();
+  void loadPromptTemplates();
   void scenarioStore.initialize().catch(() => {
     // 场景请求已统一处理接口反馈，空状态提示失败但不阻断创建。
     scenarioLoadFailed.value = true;
@@ -556,7 +583,7 @@ watch(
           </div>
         </a-form-item>
         <div
-          v-if="showVectorSwitch"
+          v-if="showDatasetSwitches"
           class="cdp-vector-setting secondary-form-field flex-between"
         >
           <label id="dataset-vector-setting-label">
@@ -568,6 +595,40 @@ watch(
             aria-labelledby="dataset-vector-setting-label"
           />
         </div>
+        <div
+          v-if="showDatasetSwitches"
+          class="cdp-vector-setting secondary-form-field flex-between"
+          :class="{ 'cdp-vector-setting--with-template': showPromptTemplate }"
+        >
+          <label id="dataset-multimodal-setting-label">
+            {{ t("datasetManagement.create.fields.multimodalAnnotation") }}
+          </label>
+          <a-switch
+            v-model:checked="formModel.autoMultimodalLabeling"
+            :disabled="submitting"
+            aria-labelledby="dataset-multimodal-setting-label"
+          />
+        </div>
+        <a-form-item
+          v-if="showPromptTemplate"
+          class="secondary-form-field"
+          name="promptTemplateId"
+        >
+          <a-select
+            v-model:value="formModel.promptTemplateId"
+            :options="promptTemplateOptions"
+            :placeholder="
+              t('datasetManagement.create.placeholders.promptTemplate')
+            "
+            :aria-label="
+              t('datasetManagement.create.placeholders.promptTemplate')
+            "
+            option-filter-prop="label"
+            size="middle"
+            show-search
+            allow-clear
+          />
+        </a-form-item>
         <a-form-item
           class="cdp-description secondary-form-field"
           :label="t('datasetManagement.create.fields.description')"
@@ -642,6 +703,10 @@ watch(
   padding-top: 5px;
   color: var(--dm-text-1);
   font-weight: 600;
+}
+
+.cdp-vector-setting--with-template {
+  margin-bottom: 8px;
 }
 
 .cdp-frame-field + .cdp-vector-setting {

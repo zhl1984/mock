@@ -48,7 +48,7 @@
 
 ## 接口依赖
 
-- `getTaskDetailApi(taskId, query)`（`src/api/task.ts`）：`GET /task/{taskId}`，返回任务基础信息及固定任务样本分页；`query` 含 `pageNo`/`pageSize`（服务端分页）、`keyword`（样本名称模糊查询）、`status`（样本状态过滤，标注与审核任务状态集不同）、`source`（AI 标注来源过滤，须清空 `status`）。后端协议字段（`taskId`/`taskName`/`taskType`/`designerCode`/`itemStatus`/`thumbnailUrl`/`manualAnnotationCount` 等）在 API 层逐字段校验并转换为 `TaskDetailInfo` 业务模型，样本状态保留后端大写枚举。`designerCode` 缺失时转为 `null`；返回了非 `3D_DY`/`CT_DESIGNER` 的编码时按详情加载失败处理。接口处于联调期，已配置 `redirectOnNotFound: false`，联调稳定后移除。
+- `getTaskDetailApi(taskId, query)`（`src/api/task.ts`）：`GET /task/{taskId}`，返回任务基础信息及固定任务样本分页；`query` 含 `pageNo`/`pageSize`（服务端分页）、`keyword`（样本名称模糊查询）、`status`（样本状态过滤，标注与审核任务状态集不同）、`source`（AI 标注来源过滤，须清空 `status`）。后端字段在 API 层转换为 `TaskDetailInfo`，样本状态保留后端大写枚举；样本列表缺失或不是数组时按空列表处理，设计器编码缺失或不受支持时转为 `null`。接口处于联调期，已配置 `redirectOnNotFound: false`，联调稳定后移除。
 - `submitTaskApi(taskId)`（`src/api/task.ts`）：`POST /task/{taskId}/submit`（方法按领取接口惯例取 POST），提交后任务转为已完成并返回任务状态快照（与领取接口共用的 `TaskActionState` 结构）；联调期已配置 `redirectOnNotFound: false`，联调稳定后移除。
 - `rejectTaskApi(taskId)` / `approveTaskApi(taskId)`（`src/api/task.ts`）：`POST /task/{taskId}/reject` 与 `POST /task/{taskId}/approve`，审核动作完成后返回任务状态快照（与领取/提交共用的 `TaskActionState` 结构）；两接口处于联调期，已配置 `redirectOnNotFound: false`，联调稳定后移除。
 - 工作台跳转复用 `goToScenarioWorkbench`（`src/utils/common.ts`）：按 `designerCode` 生成地址，标注与审核都写 `taskId`；点云场景用 `clipId`，CT 场景先查询 `studyInstanceUID`。

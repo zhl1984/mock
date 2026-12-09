@@ -11,6 +11,12 @@ export default defineConfig(({ mode }) => {
   // 设置第三个参数为 '' 来加载所有环境变量，而不管是否有
   // `VITE_` 前缀。
   const env = loadEnv(mode, process.cwd(), "");
+  const gatewayUrl = env.VITE_PROXY_URL?.replace(/\/+$/, "");
+  const apiProxy = {
+    target: env.VITE_PROXY_URL,
+    changeOrigin: true,
+    ws: true,
+  };
   return {
     plugins: [
       vue(),
@@ -55,17 +61,20 @@ export default defineConfig(({ mode }) => {
       host: true,
       port: 3000,
       proxy: {
-        // "/rock/mock/": {
-        //   target: "http://192.168.16.38:40001",
-        //   changeOrigin: true,
-        //   rewrite: (path) => path.replace(/^\/rock\/mock/, "/mock/594"),
-        //   ws: true,
-        // },
-        [env.VITE_API_BASE_URL]: {
-          target: env.VITE_PROXY_URL,
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\//, ""),
-          ws: true,
+        // 服务前缀优先匹配。独立目标可配置为服务根地址，默认由网关接收完整前缀。
+        "^/api/dataset/": {
+          ...apiProxy,
+          target: env.VITE_DATASET_PROXY_URL || `${gatewayUrl}/dataset/`,
+          rewrite: (path) => path.replace(/^\/api\/dataset\//, "/"),
+        },
+        "^/api/production/": {
+          ...apiProxy,
+          target: env.VITE_PRODUCTION_PROXY_URL || `${gatewayUrl}/production/`,
+          rewrite: (path) => path.replace(/^\/api\/production\//, "/"),
+        },
+        "^/api/": {
+          ...apiProxy,
+          rewrite: (path) => path.replace(/^\/api\//, "/"),
         },
       },
     },

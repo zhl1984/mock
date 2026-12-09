@@ -6,7 +6,7 @@ import "@/assets/iconfont/iconfont.js";
 defineOptions({ name: "IconFont" });
 
 // 名称与本地 SVG symbol 保持一致，调用方无需传入 dm- 前缀。
-type IconFontName = "filter" | "lightning" | "sun" | "moon";
+type IconFontName = "mofabang" | "filter" | "lightning" | "sun" | "moon";
 
 type IconFontProps = {
   name: IconFontName;

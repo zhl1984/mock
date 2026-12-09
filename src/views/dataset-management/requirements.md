@@ -30,7 +30,8 @@
 - 已就绪且未删除的记录可发起复制，后端校验类型、占用、权限等门禁。点击直接提交，仅提示已受理；完成后刷新列表查看。相同行提交期间防重，未确认受理时复用原请求标识，明确返回后下次点击生成新标识。复制不增加进度、任务或自动轮询。
 
 - 「关联场景」收起和展开时均使用与数据类型一致的下拉箭头，可搜索、多选，复用场景列表的 Pinia Store。选择医学影像、自动驾驶、视频时，分别预选场景列表中的「医学影像」「自动驾驶」「具身智能」，2D 图像初始留空。场景不存在时留空，用户可手动增删，切回该类型保留本次表单填写的场景。提交时将最终选中的场景 ID 作为 `sceneIds` 传入。
-- 2D 图像与视频在来源字段下方显示「自动生成检索向量」，初始关闭。创建请求始终通过独立布尔字段 `autoGenerateVectors` 提交该开关，其他类型提交 `false`。
+- 仅 2D 图像在来源字段下方显示「自动生成检索向量」和「多模态标注」开关，初始均关闭；切换到其他类型时隐藏，切回时保留本次表单选择。创建请求分别通过布尔字段 `autoGenerateVectors` 和 `autoMultimodalLabeling` 提交开关值，其他类型均提交 `false`。
+- 开启多模态标注时在开关下显示可搜索的提示词模板单选框，初始不选，可清除；关闭或切换到不支持的类型时隐藏并保留本次选择。开启且已选择时，两种导入请求提交数值 `promptTemplateId`，其他情况省略该字段。当前数据集 API 层仅为此选择器模拟一条 ID 为 12 的模板，待真实接口就绪后替换。
 - 视频另显示「抽帧间隔（秒）」和提示，初始为 1，最小为 0.01；创建请求通过 `typeConfig.frameIntervalSeconds` 提交。2D 图像及其他类型省略 `typeConfig`。
 - 导入方式默认浏览器上传，沿用 Multipart。切换至对象存储时展示初始为空的文件地址，支持 `datasets/xxx.zip` 和 `/datasets/xxx.zip`。选好类型、格式并填入有效路径后可检查对象；检查可跳过，提交时由后端重新检查。隐藏的来源字段不参与校验或提交。
 - 对象存储使用 `POST /dataset-imports/object-storage/check` 检查对象元数据，使用 `POST /dataset-imports` 的 `OBJECT_STORAGE` 分支创建，用规范化相对路径和幂等 ID，成功后刷新数据集列表。对象导入不计算 Hash、不进入浏览器上传队列，也不受 5 GiB 限制。
@@ -78,7 +79,7 @@
 ## 接口依赖
 
 - `GET /dataset-types`：加载数据类型及其 `formats`。
-- `POST /dataset-imports`：浏览器上传携带文件 SHA-256，返回 `importId` 与 Multipart 会话；对象存储携带相对路径和幂等 ID，返回已受理的导入记录。所有导入方式均传递所选场景 ID、`autoGenerateVectors`，视频额外传递 `typeConfig.frameIntervalSeconds`。
+- `POST /dataset-imports`：浏览器上传携带文件 SHA-256，返回 `importId` 与 Multipart 会话；对象存储携带相对路径和幂等 ID，返回已受理的导入记录。所有导入方式均传递所选场景 ID、`autoGenerateVectors` 和 `autoMultimodalLabeling`，视频额外传递 `typeConfig.frameIntervalSeconds`。
 - `POST /dataset-imports/object-storage/check`：检查对象路径，返回文件名、大小和规范化的相对路径。
 - `/dataset-imports/{importId}/upload/*`：查询会话、签发分片 URL、查询分片、合并、取消和放弃任务。
 - `POST /dataset-imports/{importId}/start`：Multipart 合并成功后启动异步导入。
@@ -94,6 +95,7 @@
 - 列表与创建表单对同一数据类型显示相同的产品名称，筛选项同步使用该名称。
 - 类型和格式选项来自后端且联动正确。
 - 创建请求始终包含 `autoGenerateVectors`；视频包含最小为 0.01 秒的抽帧配置，其他类型不提交视频配置。
+- 仅 2D 图像可看到并操作两个开关；其他类型不显示开关且提交时两个字段均为 `false`。
 - 文件上传严格使用后端返回的方法、地址和请求头。
 - 数据集名称不符合长度、字符范围、首尾空格或纯数字限制时，表单展示对应提示且不得提交。
 - 只有上传成功才调用启动接口，只有启动成功才返回列表并刷新 Store。

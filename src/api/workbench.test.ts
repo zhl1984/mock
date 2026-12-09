@@ -80,10 +80,13 @@ describe("workbench HTTP API", () => {
       todayAnnotationCount: 48,
       todayQualityCount: 20,
     });
-    expect(httpMock.get).toHaveBeenCalledWith("/workbench/overview", {
-      params: {},
-      redirectOnNotFound: false,
-    });
+    expect(httpMock.get).toHaveBeenCalledWith(
+      "/production/workbench/overview",
+      {
+        params: {},
+        redirectOnNotFound: false,
+      },
+    );
   });
 
   it("rejects an overview that omits a count instead of showing zero", async () => {
@@ -114,7 +117,7 @@ describe("workbench HTTP API", () => {
 
     const page = await getWorkbenchTasksApi({ taskType: "QUALITY" });
 
-    expect(httpMock.get).toHaveBeenCalledWith("/workbench/tasks", {
+    expect(httpMock.get).toHaveBeenCalledWith("/production/workbench/tasks", {
       params: { pageNo: 1, pageSize: 10, taskType: "QUALITY" },
       redirectOnNotFound: false,
     });
@@ -159,10 +162,13 @@ describe("workbench HTTP API", () => {
       taskType: "QUALITY",
     });
 
-    expect(httpMock.get).toHaveBeenCalledWith("/workbench/projects", {
-      params: { pageNo: 1, pageSize: 10, taskType: "QUALITY" },
-      redirectOnNotFound: false,
-    });
+    expect(httpMock.get).toHaveBeenCalledWith(
+      "/production/workbench/projects",
+      {
+        params: { pageNo: 1, pageSize: 10, taskType: "QUALITY" },
+        redirectOnNotFound: false,
+      },
+    );
     expect(page.total).toBe(1);
     expect(page.counts).toEqual({ all: 8, annotation: 4, quality: 4 });
     expect(page.list[0]?.projectCode).toBe("PJ202609260018");
@@ -176,10 +182,13 @@ describe("workbench HTTP API", () => {
     await expect(getWorkbenchProjectsApi({ keyword: "点云" })).rejects.toThrow(
       "工作台暂不可用",
     );
-    expect(httpMock.get).toHaveBeenCalledWith("/workbench/projects", {
-      params: { pageNo: 1, pageSize: 10, keyword: "点云" },
-      redirectOnNotFound: false,
-    });
+    expect(httpMock.get).toHaveBeenCalledWith(
+      "/production/workbench/projects",
+      {
+        params: { pageNo: 1, pageSize: 10, keyword: "点云" },
+        redirectOnNotFound: false,
+      },
+    );
   });
 
   it("rejects an illegal page instead of falling back to the first page", async () => {

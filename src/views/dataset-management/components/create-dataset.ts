@@ -12,6 +12,8 @@ export type CreateDatasetFormValues = {
   dataType?: string;
   dataFormat?: string;
   autoGenerateVectors: boolean;
+  autoMultimodalLabeling: boolean;
+  promptTemplateId?: number;
   typeConfig?: { frameIntervalSeconds: number };
 };
 
@@ -174,6 +176,11 @@ function buildDatasetImportFields(values: DatasetImportValues) {
     dataFormat: values.dataFormat,
     sceneIds: [...new Set(values.sceneIds)].sort((left, right) => left - right),
     autoGenerateVectors: values.autoGenerateVectors,
+    autoMultimodalLabeling: values.autoMultimodalLabeling,
+    // 隐藏的模板选择不参与导入或重试的请求身份。
+    ...(values.autoMultimodalLabeling && values.promptTemplateId != null
+      ? { promptTemplateId: values.promptTemplateId }
+      : {}),
     ...(values.typeConfig ? { typeConfig: values.typeConfig } : {}),
   };
 }

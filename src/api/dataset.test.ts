@@ -4,8 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import http from "@/api/http";
 import {
   getDatasetListApi,
+  getDatasetDetailApi,
   getDatasetSamplesApi,
   getDatasetUploadedPartsApi,
+  startDatasetVectorJobApi,
+  startDatasetMultimodalJobApi,
+  updateDatasetScenesApi,
 } from "@/api/dataset";
 
 vi.mock("@/router", () => ({ toLogin: vi.fn() }));
@@ -34,6 +38,93 @@ function respondWith(status: number, data: unknown): void {
 afterEach(() => {
   http.defaults.adapter = originalAdapter;
   vi.unstubAllGlobals();
+});
+
+describe("dataset detail response", () => {
+  it.each<{ ids: number[] }>([{ ids: [12, 18] }, { ids: [] }])(
+    "场景关联完整提交 $ids",
+    async ({ ids }) => {
+      let body: unknown;
+      http.defaults.adapter = async (config) => {
+        body = JSON.parse(String(config.data));
+        expect(config.url).toBe("/dataset/datasets/297/scenes");
+        expect(config.method).toBe("put");
+        return {
+          status: 200,
+          statusText: "",
+          headers: {},
+          config,
+          data: { code: "0", data: { scenes: [] } },
+        };
+      };
+      await updateDatasetScenesApi(297, ids);
+      expect(body).toEqual({ sceneIds: ids });
+    },
+  );
+  it("保留处理状态、动作及关联场景", async () => {
+    respondWith(200, {
+      code: "0",
+      data: {
+        dataset: {
+          id: 297,
+          scenes: [{ id: 12, sceneName: "自动驾驶", available: true }],
+          vectorGeneration: {
+            finished: false,
+            generatedCount: 5,
+            totalCount: 10,
+          },
+          multimodalLabeling: { promptTemplateId: 12, latestJob: null },
+          actions: { runVector: { enabled: false, reason: "处理中" } },
+        },
+        importRecord: null,
+      },
+    });
+    const result = await getDatasetDetailApi(297);
+    expect(result.data?.dataset).toMatchObject({
+      id: 297,
+      scenes: [{ id: 12 }],
+      vectorGeneration: { finished: false },
+      multimodalLabeling: { promptTemplateId: 12 },
+      actions: { runVector: { enabled: false, reason: "处理中" } },
+    });
+  });
+});
+
+describe("dataset processing job requests", () => {
+  it.each([
+    ["VECTOR", "/dataset/datasets/297/vector-jobs", startDatasetVectorJobApi],
+    [
+      "MULTIMODAL",
+      "/dataset/datasets/297/multimodal-jobs",
+      startDatasetMultimodalJobApi,
+    ],
+  ] as const)("启动 %s 时不发送请求体", async (kind, path, start) => {
+    const requests: Array<{
+      url?: string;
+      method?: string;
+      data?: unknown;
+      redirectOnNotFound?: boolean;
+    }> = [];
+    http.defaults.adapter = async (config) => {
+      requests.push(config);
+      return {
+        status: 200,
+        statusText: "",
+        headers: {},
+        config,
+        data: { code: "0", data: { jobId: 7301, kind, status: "QUEUED" } },
+      };
+    };
+    const result = await start(297);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      url: path,
+      method: "post",
+      redirectOnNotFound: false,
+    });
+    expect(requests[0]?.data).toBeUndefined();
+    expect(result.data).toEqual({ jobId: 7301, kind, status: "QUEUED" });
+  });
 });
 
 describe("dataset sample request failures", () => {
@@ -141,11 +232,13 @@ describe("dataset multipart contract", () => {
           },
         ],
         hasRunningImport: true,
+        hasPendingVectorProcessing: true,
       },
     });
 
     const result = await getDatasetListApi();
     expect(result.data?.list).toHaveLength(1);
+    expect(result.data?.hasPendingVectorProcessing).toBe(true);
     expect(result.data?.list[0]).toMatchObject({
       id: 8,
       status: null,

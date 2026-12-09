@@ -401,7 +401,7 @@ export async function collectWorkbenchPages<T>(
  */
 export async function getWorkbenchOverviewApi(): Promise<WorkbenchOverview> {
   const data = await requestData<Record<string, unknown>>(
-    "/workbench/overview",
+    "/production/workbench/overview",
     {},
   );
   return toOverview(data);
@@ -415,10 +415,13 @@ export async function getWorkbenchTasksApi(
   query: WorkbenchTaskQuery = {},
 ): Promise<WorkbenchPage<WorkbenchTask>> {
   const page = resolvePage(query);
-  const data = await requestData<Record<string, unknown>>("/workbench/tasks", {
-    ...page,
-    ...(query.taskType ? { taskType: query.taskType } : {}),
-  });
+  const data = await requestData<Record<string, unknown>>(
+    "/production/workbench/tasks",
+    {
+      ...page,
+      ...(query.taskType ? { taskType: query.taskType } : {}),
+    },
+  );
   const meta = toPageMeta(data);
   const list = (data.list as unknown[]).map(toTask);
   return { ...meta, list };
@@ -434,7 +437,7 @@ export async function getWorkbenchProjectsApi(
   const page = resolvePage(query);
   const keyword = normalizeKeyword(query.keyword);
   const data = await requestData<Record<string, unknown>>(
-    "/workbench/projects",
+    "/production/workbench/projects",
     {
       ...page,
       ...(query.taskType ? { taskType: query.taskType } : {}),

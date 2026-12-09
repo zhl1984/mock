@@ -21,7 +21,7 @@ describe("列表多选查询参数序列化", () => {
       iterationEnabled: [true, false],
     });
     expect(get).toHaveBeenCalledWith(
-      "/projects",
+      "/production/projects",
       expect.objectContaining({
         params: {
           pageNo: 1,
@@ -40,7 +40,7 @@ describe("列表多选查询参数序列化", () => {
       projectTypeCategory: ["图像", "文本"],
     });
     expect(get).toHaveBeenCalledWith(
-      "/task/participating-projects",
+      "/production/task/participating-projects",
       expect.objectContaining({
         params: {
           pageNo: 1,

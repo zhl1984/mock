@@ -2,7 +2,7 @@
 
 ## 功能目标
 
-展示单个数据集的基本信息，并把该数据集下的全部样本以缩略图卡片平铺展示。基本信息复用全局数据集 Store，样本列表通过后端分页接口按需加载。
+展示单个数据集的基本信息、数据处理状态和样本图库。基本信息与处理状态通过详情接口加载，样本列表通过后端分页接口按需加载。
 
 ## 使用场景
 
@@ -27,12 +27,18 @@
 
 样本卡片（宽屏按 5 列平铺）：
 
+- 图片区域接入 ImageLoader，使用 direct 加载与 auto 过渡，供验证公共加载组件；保持缩略图优先、16:9 cover 和既有点击预览。空地址保留占位，加载错误由组件提供重试。
+
 - 缩略图优先使用 `DatasetSample.thumbnailPath`，为空（含纯空白）时回退 `imagePath`；两者都为空或加载失败时展示占位块。大图预览继续使用 `imagePath`。
 - 内容区优先展示样本名称，超出单行时省略，悬停可查看完整名称。名称为空时展示「样本 {no}」，编号按分页位置从 1 连续递增。
 
 ## 交互规则
 
-- 基本信息来自全局数据集 Store，不额外请求数据集详情接口。
+- 基本信息与处理状态来自 `GET /datasets/{id}`；2D 图像始终展示向量与多模态两个操作，即使对应任务记录为空。其他类型按 `vectorGeneration` 和 `multimodalLabeling` 是否非空分别展示处理状态及操作；没有任务记录时不显示进度。
+- 任务操作的可用性和原因分别读取 `actions.runVector` 和 `actions.runMultimodal`；无权限数据时禁用，非 2D 类型的 `PROCESSING_UNAVAILABLE` 隐藏运行按钮，2D 类型保留禁用按钮及原因。启动期间防止重复提交；成功登记后立即刷新详情，业务失败提示后端消息并刷新详情以同步并发启动状态。任一最新任务 `finished` 为 `false` 时每 30 秒刷新详情，均结束或未启动时停止，切换数据集和离开页面时取消定时器。
+- 禁用按钮悬浮提示按 `reason` 枚举展示中文原因：`PROCESSING_UNAVAILABLE` 为数据集不支持处理或已进入删除流程，`IMPORT_NOT_READY` 为数据集尚未成功导入，`JOB_ACTIVE` 为同类型任务尚未结束，`ALREADY_SUCCEEDED` 为最近一次同类型任务已全部成功，`TEMPLATE_REQUIRED` 为尚未选择提示词模板。未知或缺失原因显示通用不可操作提示，不展示内部编码。
+- 关联场景使用可搜索多选框，宽度为 200px，窄屏不超过可用宽度，回显详情返回的场景；每次变更立即保存完整场景 ID 数组，允许空数组清空。连续变更按顺序保存，失败时提示并回退到最近一次成功的关联，详情轮询不覆盖待保存的选择；切换数据集时忽略旧响应。场景候选复用场景 Store，已关联但不在候选中的场景仍保留显示和移除能力。
+- 多模态标注设置用于选择提示词模板；保存模板的接口契约尚待提供，不得构造虚假的成功结果。
 - 基本信息区参考质检详情采用 `1:2` 两列布局，右侧字段组从卡片宽度约三分之一处开始。
 - 详情页沿用主布局页头，内容区四周留白 24px。上方为带「基本信息」小标题的概览卡片，下方为图库，两块卡片间距 16px，图库延伸至内容区底部留白处。
 - 样本列表通过 `GET /datasets/samples/pageList` 按页请求，每次展示接口返回的当前页。使用 Ant Design Vue 分页组件，默认 10 条/页，可选择 10、20、50 条/页。切换每页条数时回到第一页。
@@ -64,7 +70,9 @@
 ## 接口依赖
 
 - `GET /datasets/samples/pageList`：按 `datasetId`、`pageNo`、`pageSize` 分页查询样本，返回 `list[{ itemId, imagePath, thumbnailPath, name }]`、`total`、`pageNo`、`pageSize`。
-- `GET /datasets`：由数据集 Store 提供，详情页复用其集合获取基本信息。
+- `GET /datasets/{id}`：获取数据集基本信息、场景及处理任务状态，响应内含 `dataset` 和 `importRecord`。
+- `PUT /datasets/{id}/scenes`：请求体 `{ sceneIds: number[] }`，整体替换关联；成功返回 `data.scenes`，空数组表示清空，业务失败保留原关联。
+- `POST /datasets/{id}/vector-jobs` 和 `POST /datasets/{id}/multimodal-jobs`：无请求体，分别登记向量和多模态任务，成功返回任务 `jobId`、`kind`、`status`；联调期配置 `redirectOnNotFound: false`。
 - API 层将 `itemId` 映射为页面模型的 `id`，`imagePath`、`thumbnailPath` 与 `name` 的 null 值原样保留；缺省缩略图归一为 null，原图含义不变。
 
 ## 验收标准
@@ -101,3 +109,11 @@
 - 字段空值占位统一引用 `src/constants/format.ts` 的 `DEFAULT_EMPTY_TEXT`，不硬编码占位文本。
 - 保留原有空值判断和有效值格式化规则；表单回填不将占位文本作为提交值。
 - 无新增接口依赖；验收时确认空值展示一致，非空内容与原有交互保持不变。
+
+## 全屏图片预览接入
+
+样本卡片点击使用 ImagePreviewOverlay 替换旧弹窗，仅展示点击样本自己的图片，仍传入数组，目前数组只包含该样本的一张图片，初始索引为 0；不在不同样本之间切换，后续可扩展为单个样本的多图。缩略图使用 thumbnailPath，展示图及原图使用 imagePath。关闭通过 visible 双向绑定。
+
+## 图片资源模型简化
+
+图片数据仅含 src（原图）、可选 thumbnail 和 name，移除 original。正文与下载共用 src，原图按钮只切换尺寸，切换时不重新请求另一个资源地址；缺省缩略图回退 src，过渡模式保持固定。
